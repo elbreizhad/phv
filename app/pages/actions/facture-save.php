@@ -1,6 +1,6 @@
 <?php
 /**
- * Action: Sauvegarder une facture
+ * Action: Créer une facture ou modifier un brouillon
  */
 $db = getDB();
 $userId = currentUserId();
@@ -11,13 +11,10 @@ $numeroFacture = getPost('numero_facture');
 $dateFacture = getPost('date_facture');
 $dateEcheance = getPost('date_echeance') ?: null;
 $modePaiement = getPost('mode_paiement') ?: null;
-$montantHt = (float)getPost('montant_ht');
-$montantTva = (float)getPost('montant_tva');
-$montantTtc = (float)getPost('montant_ttc');
 $statut = getPost('statut', 'brouillon');
 $notes = getPost('notes');
 $mentionsLegales = getPost('mentions_legales');
-$lignes = $_POST['lignes'] ?? [];
+$lignes = is_array($_POST['lignes'] ?? null) ? $_POST['lignes'] : [];
 
 // Vérifier que le client appartient à l'utilisateur
 $clientStmt = $db->prepare("SELECT id FROM clients WHERE id = ? AND user_id = ?");
@@ -36,37 +33,92 @@ if ($consultationId) {
     }
 }
 
+$factureId = (int) getPost('facture_id');
+if ($factureId) {
+    $existing = $db->prepare("SELECT statut FROM factures WHERE id = ? AND user_id = ?");
+    $existing->execute([$factureId, $userId]);
+    $existingStatut = $existing->fetchColumn();
+    if ($existingStatut === false) {
+        flashSet('error', 'Facture non trouvée.');
+        redirect('factures');
+    }
+    if ($existingStatut !== 'brouillon') {
+        flashSet('error', 'Une facture émise ne peut plus être modifiée.');
+        redirect('facture-view', ['id' => $factureId]);
+    }
+}
+
+if (!in_array($statut, ['brouillon', 'envoyee'], true)) {
+    $statut = 'brouillon';
+}
+
+// Les totaux sont recalculés ici à partir des lignes : on ne fait pas
+// confiance aux montants calculés par le navigateur.
+$lignesValides = [];
+$montantHt = 0.0;
+foreach ($lignes as $ligne) {
+    if (!is_array($ligne)) {
+        continue;
+    }
+    $description = trim($ligne['description'] ?? '');
+    if ($description === '') {
+        continue;
+    }
+    $qte = max(0, (float) ($ligne['quantite'] ?? 1));
+    $prix = max(0, (float) ($ligne['prix'] ?? 0));
+    $lignesValides[] = [$description, $qte, $prix, round($qte * $prix, 2)];
+    $montantHt += $qte * $prix;
+}
+$montantHt = round($montantHt, 2);
+$montantTva = 0.0;
+$montantTtc = $montantHt;
+
+if (empty($lignesValides)) {
+    flashSet('error', 'La facture doit contenir au moins une ligne.');
+    redirect('facture-new', $factureId ? ['id' => $factureId] : []);
+}
+if ($dateFacture === '') {
+    flashSet('error', 'La date de facture est obligatoire.');
+    redirect('facture-new', $factureId ? ['id' => $factureId] : []);
+}
+
 try {
     $db->beginTransaction();
 
-    // Créer la facture
-    $stmt = $db->prepare("
-        INSERT INTO factures (user_id, client_id, consultation_id, numero_facture, date_facture, date_echeance, montant_ht, taux_tva, montant_tva, montant_ttc, statut, mode_paiement, notes, mentions_legales)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ");
-    $stmt->execute([
-        $userId, $clientId, $consultationId, $numeroFacture, $dateFacture, $dateEcheance,
-        $montantHt, 0, $montantTva, $montantTtc, $statut, $modePaiement, $notes, $mentionsLegales
-    ]);
-    $factureId = $db->lastInsertId();
+    if ($factureId) {
+        $db->prepare("
+            UPDATE factures SET client_id = ?, consultation_id = ?, date_facture = ?, date_echeance = ?,
+                montant_ht = ?, montant_tva = ?, montant_ttc = ?, statut = ?, mode_paiement = ?, notes = ?, mentions_legales = ?
+            WHERE id = ? AND user_id = ?
+        ")->execute([
+            $clientId, $consultationId, $dateFacture, $dateEcheance,
+            $montantHt, $montantTva, $montantTtc, $statut, $modePaiement, $notes, $mentionsLegales,
+            $factureId, $userId
+        ]);
+        $db->prepare("DELETE FROM facture_lignes WHERE facture_id = ?")->execute([$factureId]);
+    } else {
+        $stmt = $db->prepare("
+            INSERT INTO factures (user_id, client_id, consultation_id, numero_facture, date_facture, date_echeance, montant_ht, taux_tva, montant_tva, montant_ttc, statut, mode_paiement, notes, mentions_legales)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $stmt->execute([
+            $userId, $clientId, $consultationId, $numeroFacture, $dateFacture, $dateEcheance,
+            $montantHt, 0, $montantTva, $montantTtc, $statut, $modePaiement, $notes, $mentionsLegales
+        ]);
+        $factureId = (int) $db->lastInsertId();
+    }
 
-    // Ajouter les lignes
     $ligneStmt = $db->prepare("INSERT INTO facture_lignes (facture_id, description, quantite, prix_unitaire, montant) VALUES (?, ?, ?, ?, ?)");
-    foreach ($lignes as $ligne) {
-        if (!empty($ligne['description'])) {
-            $qte = (float)($ligne['quantite'] ?? 1);
-            $prix = (float)($ligne['prix'] ?? 0);
-            $montant = $qte * $prix;
-            $ligneStmt->execute([$factureId, $ligne['description'], $qte, $prix, $montant]);
-        }
+    foreach ($lignesValides as [$description, $qte, $prix, $montant]) {
+        $ligneStmt->execute([$factureId, $description, $qte, $prix, $montant]);
     }
 
     $db->commit();
-    flashSet('success', 'Facture créée avec succès.');
+    flashSet('success', getPost('facture_id') ? 'Facture modifiée.' : 'Facture créée avec succès.');
     redirect('facture-view', ['id' => $factureId]);
 
 } catch (Exception $e) {
     $db->rollBack();
-    flashSet('error', 'Erreur lors de la création de la facture.');
-    redirect('facture-new');
+    flashSet('error', "Erreur lors de l'enregistrement de la facture.");
+    redirect('facture-new', getPost('facture_id') ? ['id' => (int) getPost('facture_id')] : []);
 }

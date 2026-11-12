@@ -7,12 +7,53 @@ $clientId = (int) getGet('client_id');
 $stmt = $db->prepare('SELECT * FROM clients WHERE id = ? AND user_id = ?');
 $stmt->execute([$clientId, $userId]);
 $client = $stmt->fetch();
-if (!$client) { redirect('clients'); }
 
-// Nombre de consultations existantes
-$nbC = $db->prepare("SELECT COUNT(*) FROM consultations WHERE client_id = ?");
-$nbC->execute([$clientId]);
-$nbConsult = $nbC->fetchColumn();
+if (!$client) {
+    $clientsStmt = $db->prepare('SELECT id, prenom, nom FROM clients WHERE user_id = ? ORDER BY nom, prenom');
+    $clientsStmt->execute([$userId]);
+    $clientsList = $clientsStmt->fetchAll();
+    ?>
+    <div class="page-header">
+        <div>
+            <h1>Nouvelle consultation</h1>
+            <p class="subtitle">Pour quel client ?</p>
+        </div>
+        <a href="<?= url('consultations') ?>" class="btn btn-secondary">Retour</a>
+    </div>
+    <div class="page-body animate-in">
+        <div class="card" style="max-width: 700px;">
+            <div class="card-body">
+                <?php if (empty($clientsList)): ?>
+                    <p class="text-muted">Vous n'avez pas encore de client. Créez d'abord sa fiche, puis démarrez la consultation depuis celle-ci.</p>
+                    <a href="<?= url('client-new') ?>" class="btn btn-primary">Créer un client</a>
+                <?php else: ?>
+                    <form method="GET" action="<?= APP_URL ?>/index.php">
+                        <input type="hidden" name="page" value="consultation-new">
+                        <div class="form-group">
+                            <label class="form-label">Client <span class="required">*</span></label>
+                            <select name="client_id" class="form-control" required>
+                                <option value="">Sélectionner un client...</option>
+                                <?php foreach ($clientsList as $c): ?>
+                                    <option value="<?= (int) $c['id'] ?>"><?= e($c['nom'] . ' ' . $c['prenom']) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="form-actions" style="display:flex;gap:.75rem;">
+                            <button type="submit" class="btn btn-primary">Continuer</button>
+                            <a href="<?= url('client-new') ?>" class="btn btn-outline">Nouveau client</a>
+                        </div>
+                    </form>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+    <?php
+    return;
+}
+
+$nbC = $db->prepare("SELECT COUNT(*) FROM consultations WHERE client_id = ? AND user_id = ?");
+$nbC->execute([$clientId, $userId]);
+$nbConsult = (int) $nbC->fetchColumn();
 ?>
 
 <div class="page-header">

@@ -18,6 +18,19 @@ $data = [
     'notes' => getPost('notes'),
 ];
 
+if ($data['nom'] === '' || $data['prenom'] === '') {
+    flashSet('error', 'Le nom et le prénom du client sont obligatoires.');
+    redirect($id ? 'client-edit' : 'client-new', $id ? ['id' => $id] : []);
+}
+if ($data['email'] !== '' && !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+    flashSet('error', "L'adresse email du client n'est pas valide.");
+    redirect($id ? 'client-edit' : 'client-new', $id ? ['id' => $id] : []);
+}
+if ($data['date_naissance'] && strtotime($data['date_naissance']) > time()) {
+    flashSet('error', 'La date de naissance ne peut pas être dans le futur.');
+    redirect($id ? 'client-edit' : 'client-new', $id ? ['id' => $id] : []);
+}
+
 // Calcul de l'âge
 if ($data['date_naissance']) {
     $data['age'] = (new DateTime($data['date_naissance']))->diff(new DateTime())->y;

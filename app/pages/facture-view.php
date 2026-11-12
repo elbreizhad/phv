@@ -49,6 +49,14 @@ $praticien = $userStmt->fetch();
     <div class="d-flex gap-1">
         <a href="<?= url('factures') ?>" class="btn btn-secondary">Retour</a>
         <a href="<?= url('facture-export', ['id' => $factureId]) ?>" class="btn btn-outline" target="_blank">Imprimer / PDF</a>
+        <?php if ($facture['statut'] === 'brouillon'): ?>
+            <a href="<?= url('facture-new', ['id' => $factureId]) ?>" class="btn btn-primary">Modifier</a>
+            <form method="POST" style="display: inline;" onsubmit="return confirm('Supprimer ce brouillon de facture ?');">
+                <input type="hidden" name="action" value="facture-delete">
+                <input type="hidden" name="facture_id" value="<?= $factureId ?>">
+                <button type="submit" class="btn btn-danger">Supprimer</button>
+            </form>
+        <?php endif; ?>
         <?php if ($facture['statut'] === 'envoyee'): ?>
             <form method="POST" style="display: inline;">
                 <input type="hidden" name="action" value="facture-payer">

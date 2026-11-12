@@ -40,6 +40,18 @@ try {
     $dernieres = $fallback->fetchAll();
 }
 
+$cabinetStmt = $db->prepare("SELECT nom_cabinet FROM user_settings WHERE user_id = ?");
+$cabinetStmt->execute([$userId]);
+$cabinetRenseigne = trim((string) $cabinetStmt->fetchColumn()) !== '';
+
+$premiersPas = [
+    ['done' => $cabinetRenseigne, 'titre' => 'Renseigner votre cabinet', 'texte' => "Nom, adresse, SIRET : ils apparaissent sur vos PHV et vos factures.", 'lien' => url('parametres'), 'bouton' => 'Paramètres'],
+    ['done' => $nbClients > 0, 'titre' => 'Ajouter votre premier client', 'texte' => "Sa fiche regroupe ensuite toutes ses consultations, mesures et factures.", 'lien' => url('client-new'), 'bouton' => 'Nouveau client'],
+    ['done' => $nbConsultations > 0, 'titre' => 'Démarrer une consultation', 'texte' => "Le questionnaire vous guide étape par étape, puis vous aide à rédiger la synthèse.", 'lien' => url('consultation-new'), 'bouton' => 'Nouvelle consultation'],
+    ['done' => $nbTerminees > 0, 'titre' => 'Finaliser le PHV et l\'exporter en PDF', 'texte' => "À la dernière étape, construisez le programme d'hygiène vital (conseils, menus, plantes…) et remettez-le au client en PDF.", 'lien' => null, 'bouton' => null],
+];
+$afficherPremiersPas = (int) $nbTerminees === 0;
+
 // Derniers clients
 $recentClients = $db->prepare("SELECT * FROM clients WHERE user_id = ? ORDER BY created_at DESC LIMIT 5");
 $recentClients->execute([$userId]);
@@ -58,6 +70,34 @@ $dernClients = $recentClients->fetchAll();
 </div>
 
 <div class="page-body animate-in">
+    <?php if ($afficherPremiersPas): ?>
+    <div class="card mb-3">
+        <div class="card-header">
+            <h3>Premiers pas</h3>
+            <span class="text-sm text-muted"><?= count(array_filter($premiersPas, fn($p) => $p['done'])) ?> / <?= count($premiersPas) ?> étapes</span>
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-2">Le parcours type : <strong>client → consultation (questionnaire) → synthèse → PHV → export PDF</strong>. Ce guide disparaît dès votre premier PHV finalisé.</p>
+            <ol style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.8rem;">
+                <?php foreach ($premiersPas as $i => $etape): ?>
+                <li style="display:flex;gap:.8rem;align-items:flex-start;<?= $etape['done'] ? 'opacity:.6;' : '' ?>">
+                    <span style="flex:0 0 28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:.85rem;<?= $etape['done'] ? 'background:var(--sage-500, #6b8f5e);color:#fff;' : 'background:var(--cream-100, #f3efe6);color:var(--text-muted, #777);' ?>">
+                        <?= $etape['done'] ? '✓' : $i + 1 ?>
+                    </span>
+                    <div style="flex:1;min-width:0;">
+                        <strong><?= e($etape['titre']) ?></strong>
+                        <p class="text-sm text-muted" style="margin:.15rem 0 0;"><?= e($etape['texte']) ?></p>
+                    </div>
+                    <?php if (!$etape['done'] && $etape['lien']): ?>
+                        <a href="<?= $etape['lien'] ?>" class="btn btn-outline btn-sm"><?= e($etape['bouton']) ?></a>
+                    <?php endif; ?>
+                </li>
+                <?php endforeach; ?>
+            </ol>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <!-- Stats -->
     <div class="stats-grid">
         <div class="stat-card">

@@ -4,7 +4,10 @@
  */
 $db = getDB();
 $codes = $db->query("
-    SELECT tc.*, u.prenom AS createur_prenom, u.nom AS createur_nom
+    SELECT tc.*, u.prenom AS createur_prenom, u.nom AS createur_nom,
+        (SELECT GROUP_CONCAT(CONCAT(pu.prenom, ' ', pu.nom) SEPARATOR ', ')
+         FROM subscriptions s JOIN users pu ON pu.id = s.user_id
+         WHERE s.source = CONCAT('code:', tc.code)) AS utilise_par
     FROM trial_codes tc
     LEFT JOIN users u ON u.id = tc.created_by
     ORDER BY tc.created_at DESC
@@ -52,6 +55,7 @@ $codes = $db->query("
                         <th>Code</th>
                         <th>Durée</th>
                         <th>Utilisations</th>
+                        <th>Utilisé par</th>
                         <th>Expiration du code</th>
                         <th>Créé par</th>
                         <th>Statut</th>
@@ -61,9 +65,13 @@ $codes = $db->query("
                 <tbody>
                 <?php foreach ($codes as $c): ?>
                     <tr>
-                        <td><code><?= e($c['code']) ?></code></td>
+                        <td style="white-space:nowrap;">
+                            <code><?= e($c['code']) ?></code>
+                            <button type="button" class="btn btn-outline btn-sm" style="padding:.1rem .4rem;" onclick="navigator.clipboard.writeText('<?= e($c['code']) ?>').then(() => { this.textContent = 'Copié'; setTimeout(() => this.textContent = 'Copier', 1500); })">Copier</button>
+                        </td>
                         <td><?= (int) $c['duree_jours'] ?> j</td>
                         <td><?= (int) $c['usage_count'] ?> / <?= (int) $c['usage_max'] ?></td>
+                        <td class="text-muted text-sm"><?= $c['utilise_par'] ? e($c['utilise_par']) : '-' ?></td>
                         <td class="text-muted"><?= $c['expires_at'] ? formatDate($c['expires_at']) : '-' ?></td>
                         <td class="text-muted"><?= $c['createur_prenom'] ? e($c['createur_prenom'] . ' ' . $c['createur_nom']) : '-' ?></td>
                         <td>
@@ -83,7 +91,7 @@ $codes = $db->query("
                     </tr>
                 <?php endforeach; ?>
                 <?php if (empty($codes)): ?>
-                    <tr><td colspan="7" class="text-muted" style="padding:1rem;">Aucun code généré pour le moment.</td></tr>
+                    <tr><td colspan="8" class="text-muted" style="padding:1rem;">Aucun code généré pour le moment.</td></tr>
                 <?php endif; ?>
                 </tbody>
             </table>

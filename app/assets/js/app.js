@@ -30,8 +30,10 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     // Auto-save indication
-    const forms = document.querySelectorAll('form');
+    // Les formulaires de recherche/filtre (GET) ne contiennent rien à "perdre".
+    const forms = document.querySelectorAll('form:not([method="GET"]):not([method="get"])');
     forms.forEach(function(form) {
+        if (!form.getAttribute('method')) return;
         let changed = false;
         form.addEventListener('change', function() {
             changed = true;

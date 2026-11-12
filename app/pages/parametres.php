@@ -125,21 +125,9 @@ $prestations = $prestationsStmt->fetchAll();
                 <div class="card-body">
                     <div style="display:flex; align-items:center; gap:.6rem; padding:.4rem 0;">
                         <input type="checkbox" id="trame_v2_enabled" name="trame_v2_enabled" value="1" <?= !empty($settings['trame_v2_enabled']) ? 'checked' : '' ?> style="width:20px; height:20px; cursor:pointer;">
-                        <label for="trame_v2_enabled" style="cursor:pointer; font-weight:500;">Utiliser la trame V2 (15 sections - TaNaturo / ESN)</label>
+                        <label for="trame_v2_enabled" style="cursor:pointer; font-weight:500;">Utiliser le questionnaire détaillé (15 sections) pour les nouvelles consultations</label>
                     </div>
-                    <p class="form-hint">Les nouvelles consultations utiliseront un questionnaire détaillé inspiré du format officiel ESN : premières impressions, antécédents familiaux tabulaires, habitat, journal alimentaire 24h, tégumentaire & endocrinien enrichis, synthèse terrain. Les consultations déjà démarrées conservent leur trame d'origine.</p>
-                    <p class="form-hint" style="background:#f3f5ef; padding:.4rem .6rem; border-radius:4px;">
-                        État actuel en base : <strong><?= !empty($settings['trame_v2_enabled']) ? '✅ V2 activée' : '⭕ V1 (par défaut)' ?></strong>
-                        — user_settings.trame_v2_enabled = <code><?= var_export($settings['trame_v2_enabled'] ?? null, true) ?></code>
-                    </p>
-
-                    <?php if (!empty($_SESSION['trame_v2_debug'])): $dbg = $_SESSION['trame_v2_debug']; unset($_SESSION['trame_v2_debug']); ?>
-                    <div style="background:#1e1e1e; color:#0f0; padding:.8rem; border-radius:6px; font-family:monospace; font-size:12px; white-space:pre-wrap; margin-top:.6rem;">🐛 DEBUG TRAME V2 (dernier save)
-<?php foreach ($dbg as $k => $v): ?>
-  <?= str_pad($k, 35) ?> : <?= is_scalar($v) ? var_export($v, true) : json_encode($v, JSON_UNESCAPED_UNICODE) ?>
-<?php endforeach; ?>
-</div>
-                    <?php endif; ?>
+                    <p class="form-hint">Décoché (recommandé pour débuter) : questionnaire classique en 5 étapes, plus rapide. Coché : questionnaire approfondi en 15 sections (premières impressions, antécédents familiaux, habitat, journal alimentaire 24h, synthèse terrain…), pour des bilans plus complets. Les consultations déjà commencées gardent leur questionnaire d'origine.</p>
                 </div>
             </div>
 

@@ -27,14 +27,27 @@ if ($statutFiltre) {
     $sql .= " AND c.statut = ?";
     $params[] = $statutFiltre;
 }
-$sql .= " ORDER BY c.updated_at DESC";
+$parPage = 50;
+$pageNum = max(1, (int) getGet('p', '1'));
+$countSql = "SELECT COUNT(*) FROM consultations c JOIN clients cl ON c.client_id = cl.id WHERE c.user_id = ?"
+    . ($search ? " AND (cl.nom LIKE ? OR cl.prenom LIKE ? OR c.motif LIKE ?)" : '')
+    . ($statutFiltre ? " AND c.statut = ?" : '');
+$countStmt = $db->prepare($countSql);
+$countStmt->execute($params);
+$totalConsultations = (int) $countStmt->fetchColumn();
+$nbPages = max(1, (int) ceil($totalConsultations / $parPage));
+$pageNum = min($pageNum, $nbPages);
+$offset = ($pageNum - 1) * $parPage;
+$baseParams = array_filter(['search' => $search, 'statut' => $statutFiltre]);
+
+$sql .= " ORDER BY c.updated_at DESC LIMIT $parPage OFFSET $offset";
 
 try {
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
     $consultations = $stmt->fetchAll();
 } catch (PDOException $e) {
-    $fallback = $db->prepare("SELECT c.*, cl.nom AS client_nom, cl.prenom AS client_prenom, 'v1' AS resolved_trame FROM consultations c JOIN clients cl ON c.client_id = cl.id WHERE c.user_id = ? ORDER BY c.updated_at DESC");
+    $fallback = $db->prepare("SELECT c.*, cl.nom AS client_nom, cl.prenom AS client_prenom, 'v1' AS resolved_trame FROM consultations c JOIN clients cl ON c.client_id = cl.id WHERE c.user_id = ? ORDER BY c.updated_at DESC LIMIT $parPage OFFSET $offset");
     $fallback->execute([$userId]);
     $consultations = $fallback->fetchAll();
 }
@@ -43,9 +56,9 @@ try {
 <div class="page-header">
     <div>
         <h1>Consultations</h1>
-        <p class="subtitle"><?= count($consultations) ?> consultation<?= count($consultations) > 1 ? 's' : '' ?></p>
+        <p class="subtitle"><?= $totalConsultations ?> consultation<?= $totalConsultations > 1 ? 's' : '' ?></p>
     </div>
-    <a href="<?= url('clients') ?>" class="btn btn-primary">
+    <a href="<?= url('consultation-new') ?>" class="btn btn-primary">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nouvelle consultation
     </a>
@@ -144,6 +157,19 @@ try {
                     <?php endforeach; ?>
                     </tbody>
                 </table>
+                <?php if ($nbPages > 1): ?>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem 1.5rem;border-top:1px solid var(--cream-200, #eee);flex-wrap:wrap;gap:.5rem;">
+                    <span class="text-sm text-muted">Page <?= $pageNum ?> / <?= $nbPages ?></span>
+                    <div style="display:flex;gap:.5rem;">
+                        <?php if ($pageNum > 1): ?>
+                            <a href="<?= url('consultations', $baseParams + ['p' => $pageNum - 1]) ?>" class="btn btn-outline btn-sm">← Précédentes</a>
+                        <?php endif; ?>
+                        <?php if ($pageNum < $nbPages): ?>
+                            <a href="<?= url('consultations', $baseParams + ['p' => $pageNum + 1]) ?>" class="btn btn-outline btn-sm">Suivantes →</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
     </div>

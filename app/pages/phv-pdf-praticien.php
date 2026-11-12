@@ -5,7 +5,7 @@
  * Fonctionne pour V1 et V2.
  */
 
-$debugMode = isset($_GET['debug']);
+$debugMode = isset($_GET['debug']) && isAdmin();
 if ($debugMode) {
     ini_set('display_errors', 1);
     error_reporting(E_ALL);
@@ -374,7 +374,7 @@ exit;
         echo '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Erreur PDF</title></head><body style="font-family:sans-serif;padding:2rem;max-width:800px;margin:auto;">';
         echo '<h1 style="color:#c0392b;">Erreur lors de la génération du PDF praticien</h1>';
         echo '<p>' . htmlspecialchars($e->getMessage()) . '</p>';
-        echo '<p><a href="?page=phv-pdf-praticien&id=' . (int)($_GET['id'] ?? 0) . '&debug=1">Mode debug</a> · <a href="javascript:history.back()">← Retour</a></p>';
+        echo '<p>' . (isAdmin() ? '<a href="?page=phv-pdf-praticien&id=' . (int)($_GET['id'] ?? 0) . '&debug=1">Mode debug</a> · ' : '') . '<a href="javascript:history.back()">← Retour</a></p>';
         echo '</body></html>';
     }
     exit;

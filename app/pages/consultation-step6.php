@@ -1458,9 +1458,12 @@ $suggestionsHydrologie = getSuggestionsCategorie($tagsProfil, 'hydrologie');
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="15 18 9 12 15 6"/></svg>
                 Précédent (<?= $isV2 ? 'Synthèse V2' : 'Synthèse' ?>)
             </a>
-            <div class="d-flex gap-1">
-                <button type="submit" name="finalize" value="0" class="btn btn-primary btn-lg">Enregistrer le PHV</button>
-                <button type="submit" name="finalize" value="1" class="btn btn-terra btn-lg">Terminer la consultation</button>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:.4rem;">
+                <div class="d-flex gap-1">
+                    <button type="submit" name="finalize" value="0" class="btn btn-primary btn-lg" title="Sauvegarde le PHV, vous pourrez le reprendre plus tard">Enregistrer le PHV</button>
+                    <button type="submit" name="finalize" value="1" class="btn btn-terra btn-lg" title="Sauvegarde le PHV et classe la consultation comme terminée">Terminer la consultation</button>
+                </div>
+                <p class="form-hint" style="margin:0;text-align:right;">« Enregistrer » garde la consultation en cours. « Terminer » la classe comme terminée (elle reste modifiable) et son PHV servira de référence lors des séances de suivi.</p>
             </div>
         </div>
     </form>

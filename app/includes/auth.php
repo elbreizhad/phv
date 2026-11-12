@@ -60,6 +60,8 @@ function requireAuth(): void {
         $actif = $stmt->fetchColumn();
         if ($actif === false || (int) $actif === 0) {
             logout();
+            session_start();
+            flashSet('error', "Votre compte a été désactivé. Contactez l'administrateur.");
             header('Location: ' . APP_URL . '/index.php?page=login');
             exit;
         }
@@ -83,6 +85,7 @@ function isAdmin(): bool {
 function requireAdmin(): void {
     requireAuth();
     if (!isAdmin()) {
+        flashSet('error', 'Accès réservé aux administrateurs.');
         header('Location: ' . APP_URL . '/index.php?page=dashboard');
         exit;
     }

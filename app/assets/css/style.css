@@ -1278,8 +1278,10 @@ select.form-control {
        sur une seule ligne. */
     .card-header,
     .form-actions,
-    .d-flex {
+    .d-flex,
+    .phv-wizard-nav {
         flex-wrap: wrap;
+        gap: .5rem;
     }
     .btn {
         white-space: normal;

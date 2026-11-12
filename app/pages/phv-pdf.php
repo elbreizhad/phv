@@ -7,7 +7,7 @@
  */
 
 // DEBUG activé si ?debug=1 dans l'URL
-$debugMode = isset($_GET['debug']);
+$debugMode = isset($_GET['debug']) && isAdmin();
 if ($debugMode) {
     ini_set('display_errors', 1);
     ini_set('display_startup_errors', 1);
@@ -136,7 +136,9 @@ try {
         echo '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Erreur PDF</title></head><body style="font-family:sans-serif;padding:2rem;max-width:800px;margin:auto;">';
         echo '<h1 style="color:#c0392b;">Erreur lors de la génération du PDF</h1>';
         echo '<p>' . htmlspecialchars($e->getMessage()) . '</p>';
-        echo '<p><a href="?page=phv-pdf&id=' . (int)($_GET['id'] ?? 0) . '&debug=1">Lancer le mode debug</a> pour plus d\'informations.</p>';
+        if (isAdmin()) {
+            echo '<p><a href="?page=phv-pdf&id=' . (int)($_GET['id'] ?? 0) . '&debug=1">Lancer le mode debug</a> pour plus d\'informations.</p>';
+        }
         echo '<p><a href="javascript:history.back()">← Retour</a></p>';
         echo '</body></html>';
     }

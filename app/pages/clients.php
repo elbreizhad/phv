@@ -3,21 +3,42 @@ $db = getDB();
 $userId = currentUserId();
 
 $search = getGet('search');
-if ($search) {
-    $stmt = $db->prepare("SELECT * FROM clients WHERE user_id = ? AND (nom LIKE ? OR prenom LIKE ? OR email LIKE ?) ORDER BY nom, prenom");
-    $like = "%$search%";
-    $stmt->execute([$userId, $like, $like, $like]);
-} else {
-    $stmt = $db->prepare("SELECT * FROM clients WHERE user_id = ? ORDER BY created_at DESC");
-    $stmt->execute([$userId]);
+$tri = getGet('tri') === 'nom' ? 'nom' : 'recent';
+$parPage = 50;
+$pageNum = max(1, (int) getGet('p', '1'));
+
+$where = 'c.user_id = ?';
+$params = [$userId];
+if ($search !== '') {
+    $where .= ' AND (c.nom LIKE ? OR c.prenom LIKE ? OR c.email LIKE ? OR c.telephone LIKE ?)';
+    $like = '%' . $search . '%';
+    array_push($params, $like, $like, $like, $like);
 }
+
+$countStmt = $db->prepare("SELECT COUNT(*) FROM clients c WHERE $where");
+$countStmt->execute($params);
+$totalClients = (int) $countStmt->fetchColumn();
+$nbPages = max(1, (int) ceil($totalClients / $parPage));
+$pageNum = min($pageNum, $nbPages);
+$offset = ($pageNum - 1) * $parPage;
+
+$orderBy = ($tri === 'nom' || $search !== '') ? 'c.nom, c.prenom' : 'c.created_at DESC';
+$stmt = $db->prepare("
+    SELECT c.*, (SELECT COUNT(*) FROM consultations co WHERE co.client_id = c.id) AS nb_consult
+    FROM clients c
+    WHERE $where
+    ORDER BY $orderBy
+    LIMIT $parPage OFFSET $offset
+");
+$stmt->execute($params);
 $clients = $stmt->fetchAll();
+$baseParams = array_filter(['search' => $search, 'tri' => $tri === 'nom' ? 'nom' : '']);
 ?>
 
 <div class="page-header">
     <div>
         <h1>Clients</h1>
-        <p class="subtitle"><?= count($clients) ?> client<?= count($clients) > 1 ? 's' : '' ?> enregistré<?= count($clients) > 1 ? 's' : '' ?></p>
+        <p class="subtitle"><?= $totalClients ?> client<?= $totalClients > 1 ? 's' : '' ?><?= $search !== '' ? ' trouvé' . ($totalClients > 1 ? 's' : '') : ' enregistré' . ($totalClients > 1 ? 's' : '') ?></p>
     </div>
     <a href="<?= url('client-new') ?>" class="btn btn-primary">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -29,9 +50,13 @@ $clients = $stmt->fetchAll();
     <!-- Recherche -->
     <div class="card mb-3">
         <div class="card-body" style="padding: 0.8rem 1.5rem;">
-            <form method="GET" action="<?= APP_URL ?>/index.php" style="display:flex;gap:0.8rem;align-items:center;">
+            <form method="GET" action="<?= APP_URL ?>/index.php" style="display:flex;gap:0.8rem;align-items:center;flex-wrap:wrap;">
                 <input type="hidden" name="page" value="clients">
-                <input type="text" name="search" class="form-control" placeholder="Rechercher un client..." value="<?= e($search) ?>" style="max-width: 350px;">
+                <input type="text" name="search" class="form-control" placeholder="Nom, prénom, email ou téléphone..." value="<?= e($search) ?>" style="max-width: 350px;">
+                <select name="tri" class="form-control" style="max-width: 200px;" onchange="this.form.submit()">
+                    <option value="">Plus récents d'abord</option>
+                    <option value="nom" <?= $tri === 'nom' ? 'selected' : '' ?>>Ordre alphabétique</option>
+                </select>
                 <button type="submit" class="btn btn-outline btn-sm">Rechercher</button>
                 <?php if ($search): ?>
                     <a href="<?= url('clients') ?>" class="btn btn-secondary btn-sm">Effacer</a>
@@ -46,9 +71,15 @@ $clients = $stmt->fetchAll();
             <?php if (empty($clients)): ?>
                 <div class="empty-state">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                    <?php if ($search !== ''): ?>
+                    <h3>Aucun résultat</h3>
+                    <p>Aucun client ne correspond à « <?= e($search) ?> ».</p>
+                    <a href="<?= url('clients') ?>" class="btn btn-outline">Voir tous les clients</a>
+                    <?php else: ?>
                     <h3>Aucun client</h3>
                     <p>Commencez par ajouter votre premier client.</p>
                     <a href="<?= url('client-new') ?>" class="btn btn-primary">Ajouter un client</a>
+                    <?php endif; ?>
                 </div>
             <?php else: ?>
                 <table class="table">
@@ -64,9 +95,7 @@ $clients = $stmt->fetchAll();
                     </thead>
                     <tbody>
                     <?php foreach ($clients as $cl):
-                        $nbC = $db->prepare("SELECT COUNT(*) FROM consultations WHERE client_id = ?");
-                        $nbC->execute([$cl['id']]);
-                        $nbConsult = $nbC->fetchColumn();
+                        $nbConsult = (int) $cl['nb_consult'];
                     ?>
                         <tr>
                             <td>
@@ -94,6 +123,19 @@ $clients = $stmt->fetchAll();
                     <?php endforeach; ?>
                     </tbody>
                 </table>
+                <?php if ($nbPages > 1): ?>
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:.8rem 1.5rem;border-top:1px solid var(--cream-200, #eee);flex-wrap:wrap;gap:.5rem;">
+                    <span class="text-sm text-muted">Page <?= $pageNum ?> / <?= $nbPages ?></span>
+                    <div style="display:flex;gap:.5rem;">
+                        <?php if ($pageNum > 1): ?>
+                            <a href="<?= url('clients', $baseParams + ['p' => $pageNum - 1]) ?>" class="btn btn-outline btn-sm">← Précédents</a>
+                        <?php endif; ?>
+                        <?php if ($pageNum < $nbPages): ?>
+                            <a href="<?= url('clients', $baseParams + ['p' => $pageNum + 1]) ?>" class="btn btn-outline btn-sm">Suivants →</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
     </div>

@@ -20,6 +20,27 @@ $settingsStmt = $db->prepare("SELECT * FROM user_settings WHERE user_id = ?");
 $settingsStmt->execute([$userId]);
 $settings = $settingsStmt->fetch() ?: [];
 
+// Édition d'un brouillon existant
+$editId = (int) getGet('id');
+$facture = null;
+$factureLignes = [];
+if ($editId) {
+    $fStmt = $db->prepare("SELECT * FROM factures WHERE id = ? AND user_id = ?");
+    $fStmt->execute([$editId, $userId]);
+    $facture = $fStmt->fetch();
+    if (!$facture) {
+        flashSet('error', 'Facture non trouvée.');
+        redirect('factures');
+    }
+    if ($facture['statut'] !== 'brouillon') {
+        flashSet('error', "Une facture émise ne peut plus être modifiée. Pour corriger une erreur, annulez-la et créez-en une nouvelle.");
+        redirect('facture-view', ['id' => $editId]);
+    }
+    $lStmt = $db->prepare("SELECT description, quantite, prix_unitaire FROM facture_lignes WHERE facture_id = ? ORDER BY id");
+    $lStmt->execute([$editId]);
+    $factureLignes = $lStmt->fetchAll();
+}
+
 // Prochain numéro de facture
 $year = date('Y');
 $lastFacture = $db->prepare("SELECT numero_facture FROM factures WHERE user_id = ? AND YEAR(date_facture) = ? ORDER BY id DESC LIMIT 1");
@@ -30,16 +51,16 @@ if ($last && preg_match('/(\d+)$/', $last, $matches)) {
 } else {
     $nextNum = 1;
 }
-$numeroFacture = 'F' . $year . '-' . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+$numeroFacture = $facture['numero_facture'] ?? ('F' . $year . '-' . str_pad($nextNum, 4, '0', STR_PAD_LEFT));
 
 // Client pré-sélectionné
-$clientId = getGet('client_id', '');
-$consultationId = getGet('consultation_id', '');
+$clientId = $facture['client_id'] ?? getGet('client_id', '');
+$consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
 ?>
 
 <div class="page-header">
     <div>
-        <h1>Nouvelle facture</h1>
+        <h1><?= $facture ? 'Modifier la facture' : 'Nouvelle facture' ?></h1>
         <p class="subtitle"><?= e($numeroFacture) ?></p>
     </div>
     <a href="<?= url('factures') ?>" class="btn btn-secondary">Retour</a>
@@ -48,6 +69,7 @@ $consultationId = getGet('consultation_id', '');
 <div class="page-body animate-in">
     <form method="POST" action="<?= url('factures') ?>" id="facture-form">
         <input type="hidden" name="action" value="facture-save">
+        <input type="hidden" name="facture_id" value="<?= (int) $editId ?>">
         <input type="hidden" name="numero_facture" value="<?= e($numeroFacture) ?>">
         <input type="hidden" name="consultation_id" value="<?= e($consultationId) ?>">
 
@@ -70,20 +92,20 @@ $consultationId = getGet('consultation_id', '');
                         </div>
                         <div class="form-group">
                             <label class="form-label">Date facture <span class="required">*</span></label>
-                            <input type="date" name="date_facture" class="form-control" required value="<?= date('Y-m-d') ?>">
+                            <input type="date" name="date_facture" class="form-control" required value="<?= e($facture['date_facture'] ?? date('Y-m-d')) ?>">
                         </div>
                     </div>
                     <div class="form-row">
                         <div class="form-group">
                             <label class="form-label">Date d'échéance</label>
-                            <input type="date" name="date_echeance" class="form-control" value="<?= date('Y-m-d', strtotime('+30 days')) ?>">
+                            <input type="date" name="date_echeance" class="form-control" value="<?= e($facture['date_echeance'] ?? date('Y-m-d', strtotime('+30 days'))) ?>">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Mode de paiement</label>
                             <select name="mode_paiement" class="form-control">
                                 <option value="">-- Non défini --</option>
                                 <?php foreach (MODES_PAIEMENT as $key => $label): ?>
-                                    <option value="<?= $key ?>"><?= $label ?></option>
+                                    <option value="<?= $key ?>" <?= ($facture['mode_paiement'] ?? '') === $key ? 'selected' : '' ?>><?= $label ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -164,11 +186,11 @@ $consultationId = getGet('consultation_id', '');
             <div class="card-body">
                 <div class="form-group">
                     <label class="form-label">Notes (visible sur la facture)</label>
-                    <textarea name="notes" class="form-control" rows="2" placeholder="Notes pour le client..."></textarea>
+                    <textarea name="notes" class="form-control" rows="2" placeholder="Notes pour le client..."><?= e($facture['notes'] ?? '') ?></textarea>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Mentions légales</label>
-                    <textarea name="mentions_legales" class="form-control" rows="3"><?= e($settings['mentions_facture'] ?? 'Naturopathe certifié - Non conventionné - Règlement à réception') ?></textarea>
+                    <textarea name="mentions_legales" class="form-control" rows="3"><?= e($facture['mentions_legales'] ?? $settings['mentions_facture'] ?? 'Naturopathe certifié - Non conventionné - Règlement à réception') ?></textarea>
                 </div>
             </div>
         </div>
@@ -177,7 +199,7 @@ $consultationId = getGet('consultation_id', '');
             <a href="<?= url('factures') ?>" class="btn btn-secondary">Annuler</a>
             <div class="d-flex gap-1">
                 <button type="submit" name="statut" value="brouillon" class="btn btn-outline">Enregistrer brouillon</button>
-                <button type="submit" name="statut" value="envoyee" class="btn btn-primary">Créer et marquer envoyée</button>
+                <button type="submit" name="statut" value="envoyee" class="btn btn-primary" onclick="return confirm('Une fois marquée envoyée, la facture ne pourra plus être modifiée ni supprimée. Continuer ?');"><?= $facture ? 'Enregistrer et marquer envoyée' : 'Créer et marquer envoyée' ?></button>
             </div>
         </div>
     </form>
@@ -197,12 +219,16 @@ function addLigne(description = '', quantite = 1, prix = 0) {
     const tbody = document.getElementById('lignes-body');
     const tr = document.createElement('tr');
     tr.innerHTML = `
-        <td><input type="text" name="lignes[${ligneIndex}][description]" class="form-control" value="${description}" required></td>
-        <td><input type="number" name="lignes[${ligneIndex}][quantite]" class="form-control ligne-qte" value="${quantite}" min="1" step="0.5" onchange="calculateTotals()"></td>
-        <td><input type="number" name="lignes[${ligneIndex}][prix]" class="form-control ligne-prix" value="${prix}" min="0" step="0.01" onchange="calculateTotals()"></td>
-        <td class="ligne-montant" style="font-weight: 600; text-align: right;">${(quantite * prix).toFixed(2)} €</td>
+        <td><input type="text" name="lignes[${ligneIndex}][description]" class="form-control" required></td>
+        <td><input type="number" name="lignes[${ligneIndex}][quantite]" class="form-control ligne-qte" min="0.5" step="0.5" onchange="calculateTotals()"></td>
+        <td><input type="number" name="lignes[${ligneIndex}][prix]" class="form-control ligne-prix" min="0" step="0.01" onchange="calculateTotals()"></td>
+        <td class="ligne-montant" style="font-weight: 600; text-align: right;"></td>
         <td><button type="button" class="btn btn-danger btn-sm" onclick="removeLigne(this)">&times;</button></td>
     `;
+    const inputs = tr.querySelectorAll('input');
+    inputs[0].value = description;
+    inputs[1].value = quantite;
+    inputs[2].value = prix;
     tbody.appendChild(tr);
     ligneIndex++;
     calculateTotals();
@@ -243,6 +269,10 @@ function calculateTotals() {
     document.getElementById('montant_ttc').value = totalTTC.toFixed(2);
 }
 
-// Ajouter une ligne vide par défaut
-addLigne('Consultation naturopathie', 1, 70);
+const lignesExistantes = <?= json_encode(array_map(fn($l) => [$l['description'], (float) $l['quantite'], (float) $l['prix_unitaire']], $factureLignes), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+if (lignesExistantes.length) {
+    lignesExistantes.forEach(l => addLigne(l[0], l[1], l[2]));
+} else {
+    addLigne('Consultation naturopathie', 1, 70);
+}
 </script>

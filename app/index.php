@@ -21,7 +21,7 @@ if (!in_array($page, $publicPages)) {
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes'];
+$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'pdf-test'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -63,7 +63,6 @@ $validPages = [
     'client-view',
     'client-evolution',
     'client-objectifs',
-    'client-documents',
     'client-timeline',
     // Consultations
     'consultations',
@@ -82,7 +81,6 @@ $validPages = [
     // Facturation
     'factures',
     'facture-new',
-    'facture-edit',
     'facture-view',
     'facture-export',
     // Ressources
@@ -100,9 +98,6 @@ $validPages = [
     'protocole-edit',
     'recettes',
     'recette-edit',
-    // Bilans
-    'bilan-alimentaire',
-    'bilan-alimentaire-edit',
     // Statistiques
     'statistiques',
     // Paramètres
@@ -116,14 +111,12 @@ $validPages = [
     'admin-user-edit',
     'admin-systeme',
     'admin-codes',
-    // Questionnaire pré-consultation (public)
-    'questionnaire-pre',
     // Téléconsultation
     'teleconsultation',
     'visio-client',
 ];
 
-if (!in_array($page, $validPages)) {
+if (!in_array($page, $validPages) || !file_exists(__DIR__ . '/pages/' . $page . '.php')) {
     $page = 'dashboard';
 }
 
@@ -201,6 +194,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/facture-save.php';
             break;
 
+        case 'facture-delete':
+            require __DIR__ . '/pages/actions/facture-delete.php';
+            break;
+
         case 'facture-payer':
             require __DIR__ . '/pages/actions/facture-payer.php';
             break;
@@ -239,6 +236,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/admin-user-save.php';
             break;
 
+        case 'admin-user-grant-trial':
+            requireAdmin();
+            require __DIR__ . '/pages/actions/admin-user-grant-trial.php';
+            break;
+
         case 'admin-user-toggle':
             requireAdmin();
             require __DIR__ . '/pages/actions/admin-user-toggle.php';
@@ -266,8 +268,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'prestation-delete':
             $prestationId = (int)getPost('prestation_id');
             $db = getDB();
-            $db->prepare("DELETE FROM prestations WHERE id = ? AND user_id = ?")->execute([$prestationId, currentUserId()]);
-            flashSet('success', 'Prestation supprimée.');
+            $del = $db->prepare("DELETE FROM prestations WHERE id = ? AND user_id = ?");
+            $del->execute([$prestationId, currentUserId()]);
+            if ($del->rowCount() > 0) {
+                flashSet('success', 'Prestation supprimée.');
+            } else {
+                flashSet('error', "Élément introuvable, ou élément de la bibliothèque commune (non supprimable).");
+            }
             redirect('parametres');
             break;
 
@@ -279,8 +286,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'recette-delete':
             $recetteId = (int)getPost('recette_id');
             $db = getDB();
-            $db->prepare("DELETE FROM recettes WHERE id = ? AND user_id = ?")->execute([$recetteId, currentUserId()]);
-            flashSet('success', 'Recette supprimée.');
+            $del = $db->prepare("DELETE FROM recettes WHERE id = ? AND user_id = ?");
+            $del->execute([$recetteId, currentUserId()]);
+            if ($del->rowCount() > 0) {
+                flashSet('success', 'Recette supprimée.');
+            } else {
+                flashSet('error', "Élément introuvable, ou élément de la bibliothèque commune (non supprimable).");
+            }
             redirect('recettes');
             break;
 
@@ -288,8 +300,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'protocole-delete':
             $protocoleId = (int)getPost('protocole_id');
             $db = getDB();
-            $db->prepare("DELETE FROM protocoles WHERE id = ? AND user_id = ?")->execute([$protocoleId, currentUserId()]);
-            flashSet('success', 'Protocole supprimé.');
+            $del = $db->prepare("DELETE FROM protocoles WHERE id = ? AND user_id = ?");
+            $del->execute([$protocoleId, currentUserId()]);
+            if ($del->rowCount() > 0) {
+                flashSet('success', 'Protocole supprimé.');
+            } else {
+                flashSet('error', "Élément introuvable, ou élément de la bibliothèque commune (non supprimable).");
+            }
             redirect('protocoles');
             break;
 
@@ -297,8 +314,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'phv-template-delete':
             $templateId = (int)getPost('template_id');
             $db = getDB();
-            $db->prepare("DELETE FROM phv_templates WHERE id = ? AND user_id = ?")->execute([$templateId, currentUserId()]);
-            flashSet('success', 'Template supprimé.');
+            $del = $db->prepare("DELETE FROM phv_templates WHERE id = ? AND user_id = ?");
+            $del->execute([$templateId, currentUserId()]);
+            if ($del->rowCount() > 0) {
+                flashSet('success', 'Template supprimé.');
+            } else {
+                flashSet('error', "Élément introuvable, ou élément de la bibliothèque commune (non supprimable).");
+            }
             redirect('phv-templates');
             break;
     }
@@ -311,7 +333,7 @@ if ($page === 'logout') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire-pre', 'visio-client'];
+$noLayout = ['login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

@@ -5,12 +5,39 @@
 $db = getDB();
 
 $users = $db->query("
-    SELECT u.*, us.nom_cabinet,
+    SELECT u.*, us.nom_cabinet, s.statut AS abo_statut, s.date_fin AS abo_fin, p.nom AS abo_plan,
         (SELECT COUNT(*) FROM clients c WHERE c.user_id = u.id) AS nb_clients
     FROM users u
     LEFT JOIN user_settings us ON us.user_id = u.id
+    LEFT JOIN subscriptions s ON s.user_id = u.id
+    LEFT JOIN subscription_plans p ON p.id = s.plan_id
     ORDER BY u.id
 ")->fetchAll();
+
+function adminAboBadge(array $u): string {
+    if ($u['role'] === 'admin') {
+        return '<span class="text-muted text-sm">Non concerné</span>';
+    }
+    $statut = $u['abo_statut'] ?? 'aucun';
+    if (in_array($statut, ['essai', 'actif'], true) && $u['abo_fin'] && $u['abo_fin'] < date('Y-m-d')) {
+        $statut = 'expire';
+    }
+    $map = [
+        'essai'  => ['badge-sage', 'Essai'],
+        'actif'  => ['badge-success', 'Actif'],
+        'expire' => ['badge-danger', 'Expiré'],
+        'annule' => ['badge-danger', 'Annulé'],
+        'aucun'  => ['badge-secondary', 'Aucun'],
+    ];
+    [$cls, $label] = $map[$statut] ?? $map['aucun'];
+    $html = '<span class="badge ' . $cls . '">' . $label . '</span>';
+    if (in_array($statut, ['essai', 'actif'], true)) {
+        $html .= '<br><span class="text-sm text-muted">' . ($u['abo_fin'] ? "jusqu'au " . formatDate($u['abo_fin']) : 'sans limite') . '</span>';
+    } elseif ($statut === 'expire' && $u['abo_fin']) {
+        $html .= '<br><span class="text-sm text-muted">le ' . formatDate($u['abo_fin']) . '</span>';
+    }
+    return $html;
+}
 ?>
 
 <div class="page-header">
@@ -35,7 +62,8 @@ $users = $db->query("
                         <th>Email</th>
                         <th>Rôle</th>
                         <th>Clients</th>
-                        <th>Statut</th>
+                        <th>Abonnement</th>
+                        <th>Compte</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -56,6 +84,7 @@ $users = $db->query("
                             </span>
                         </td>
                         <td><?= (int) $u['nb_clients'] ?></td>
+                        <td><?= adminAboBadge($u) ?></td>
                         <td>
                             <span class="badge <?= $u['actif'] ? 'badge-success' : 'badge-danger' ?>">
                                 <?= $u['actif'] ? 'Actif' : 'Désactivé' ?>
@@ -63,6 +92,14 @@ $users = $db->query("
                         </td>
                         <td class="actions">
                             <a href="<?= url('admin-user-edit', ['id' => $u['id']]) ?>" class="btn btn-outline btn-sm">Modifier</a>
+                            <?php if ($u['role'] !== 'admin'): ?>
+                            <form method="POST" style="display:inline-flex;gap:.3rem;align-items:center;" onsubmit="return confirm('Accorder ' + this.jours.value + ' jours d\'essai à ce praticien ?');">
+                                <input type="hidden" name="action" value="admin-user-grant-trial">
+                                <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
+                                <input type="number" name="jours" value="30" min="1" max="365" class="form-control" style="width:70px;padding:.25rem .4rem;" title="Durée de l'essai en jours">
+                                <button type="submit" class="btn btn-outline btn-sm">Offrir l'essai</button>
+                            </form>
+                            <?php endif; ?>
                             <?php if ($u['id'] != currentUserId()): ?>
                             <form method="POST" style="display:inline;" onsubmit="return confirm('<?= $u['actif'] ? 'Désactiver' : 'Réactiver' ?> ce compte ?');">
                                 <input type="hidden" name="action" value="admin-user-toggle">

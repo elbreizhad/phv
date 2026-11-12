@@ -59,7 +59,8 @@ if ($userId) {
     $hash = password_hash($password, PASSWORD_DEFAULT);
     $stmt = $db->prepare("INSERT INTO users (prenom, nom, username, email, telephone, role, password_hash, actif) VALUES (?, ?, ?, ?, ?, ?, ?, 1)");
     $stmt->execute([$prenom, $nom, $username, $email ?: null, $telephone ?: null, $role, $hash]);
-    flashSet('success', 'Praticien créé.');
+    $newId = (int) $db->lastInsertId();
+    flashSet('success', "Praticien créé. Identifiants à lui transmettre :\nIdentifiant : $username\nMot de passe : $password\n\nIl n'a pas encore d'abonnement : utilisez « Offrir l'essai » ci-dessous ou donnez-lui un code d'essai.");
 }
 
 redirect('admin-users');

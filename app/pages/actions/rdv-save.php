@@ -48,6 +48,26 @@ if (!$heureFin && $heureDebut && $dureeMinutes) {
     $heureFin = date('H:i', $fin);
 }
 
+if ($dateRdv === '' || $heureDebut === '') {
+    flashSet('error', "La date et l'heure de début du rendez-vous sont obligatoires.");
+    redirect('agenda', $dateRdv ? ['date' => $dateRdv] : []);
+}
+if ($heureFin && strtotime($heureFin) <= strtotime($heureDebut)) {
+    flashSet('error', "L'heure de fin doit être après l'heure de début.");
+    redirect('agenda', ['date' => $dateRdv]);
+}
+
+// Chevauchement avec un autre rendez-vous non annulé du même praticien :
+// on enregistre quand même (cas volontaire possible) mais on prévient.
+$overlapStmt = $db->prepare("
+    SELECT titre, heure_debut FROM rendez_vous
+    WHERE user_id = ? AND date_rdv = ? AND id != ? AND statut != 'annule'
+      AND heure_debut < ? AND heure_fin > ?
+    LIMIT 1
+");
+$overlapStmt->execute([$userId, $dateRdv, $rdvId, $heureFin, $heureDebut]);
+$overlap = $overlapStmt->fetch();
+
 if ($rdvId) {
     // Mise à jour
     if ($visioEnabled) {
@@ -93,6 +113,10 @@ if ($rdvId) {
         $visioEnabled, $visioRoomId, $visioPassword
     ]);
     flashSet('success', 'Rendez-vous créé avec succès.');
+}
+
+if ($overlap) {
+    flashSet('warning', 'Rendez-vous enregistré, mais attention : il chevauche « ' . $overlap['titre'] . ' » (' . substr($overlap['heure_debut'], 0, 5) . ').');
 }
 
 redirect('agenda', ['date' => $dateRdv]);
