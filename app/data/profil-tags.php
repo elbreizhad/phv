@@ -105,6 +105,16 @@ function detecterTagsProfil(array $consultation, ?array $synthese, array $repons
         $tags['digestif'] = 8;
     }
 
+    // MICI : maladie de Crohn, rectocolite hémorragique. "mici" et "rch" sont
+    // cherchés en mot entier : en sous-chaîne ils matchent "domicile", "marche"...
+    $texteMici = $motif . ' ' . $antecedents . ' ' . $digTroubles;
+    if (contientMot($texteMici, ['crohn', 'rectocolite', 'colite ulcéreuse', 'colite ulcereuse', 'maladie inflammatoire chronique de l'])
+        || preg_match('/\b(mici|rch)\b/iu', $texteMici)) {
+        $tags['mici'] = 10;
+        $tags['digestif'] = isset($tags['digestif']) ? max($tags['digestif'], 8) : 8;
+        $tags['inflammation'] = isset($tags['inflammation']) ? max($tags['inflammation'], 8) : 8;
+    }
+
     // Candidose (digestive)
     if (contientMot($motif . $antecedents . $digTroubles, ['candidose', 'candida'])) {
         $tags['candidose'] = 10;
@@ -381,7 +391,7 @@ function renderTagsBadges(array $tags, int $limit = 8): string {
 
     $couleurs = [
         'diabete' => '#e65100', 'metabolique' => '#ef6c00',
-        'digestif' => '#2e7d32', 'sii' => '#388e3c', 'candidose' => '#4caf50',
+        'digestif' => '#2e7d32', 'sii' => '#388e3c', 'mici' => '#1b5e20', 'candidose' => '#4caf50',
         'hepatique' => '#5d4037', 'detox' => '#795548', 'foie' => '#6d4c41',
         'stress' => '#7b1fa2', 'anxiete' => '#9c27b0', 'burnout' => '#6a1b9a',
         'depression' => '#4a148c', 'sommeil' => '#311b92',

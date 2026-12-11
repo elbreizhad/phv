@@ -1689,4 +1689,65 @@ La détox \"printanière systématique\" n'a pas de justification physiologique 
 - Toujours associer B9 avec B12 (uniquement présente dans les produits animaux) et B6 pour une méthylation optimale, en particulier chez les profils végétariens/végans, sous contraception récente, ou en cas de fausses couches à répétition
 - Un dosage de l'homocystéine peut orienter vers un besoin accru en cette triode vitaminique"
     ],
+    // ============================================
+    // MICI (maladie de Crohn, rectocolite hémorragique)
+    // ============================================
+    [
+        'categorie' => 'alimentation',
+        'tags' => ['mici'],
+        'titre' => 'MICI - alimentation en poussée',
+        'contenu' => "ALIMENTATION EN PÉRIODE DE POUSSÉE :
+- Alimentation pauvre en résidus : réduire les fibres insolubles (crudités, peaux, graines, céréales complètes, légumineuses entières)
+- Légumes cuits et mixés (carotte, courgette pelée, potiron), fruits cuits épluchés (compote, banane mûre)
+- Protéines faciles : œufs, poisson, volaille, bouillon d'os
+- Fractionner en 5-6 petits repas, manger lentement
+- Boire régulièrement (eau, bouillons) pour compenser les pertes liées à la diarrhée
+- Suivre en priorité les consignes du gastro-entérologue, notamment en cas de sténose"
+    ],
+    [
+        'categorie' => 'alimentation',
+        'tags' => ['mici'],
+        'titre' => 'MICI - alimentation en rémission',
+        'contenu' => "ALIMENTATION EN RÉMISSION :
+- Réintroduire progressivement les fibres, en commençant par les fibres solubles (avoine, pomme cuite, carotte) et les légumes cuits
+- Base méditerranéenne anti-inflammatoire : poissons gras 2-3 fois/semaine, huile d'olive, huile de colza, légumes variés selon tolérance
+- Limiter fortement les produits ultra-transformés et les additifs (émulsifiants, carraghénanes)
+- Réduire viande rouge, charcuteries, sucres raffinés, alcool et sodas
+- Tenir un journal alimentaire pour repérer les aliments mal tolérés (tolérance très individuelle)"
+    ],
+    [
+        'categorie' => 'complements',
+        'tags' => ['mici'],
+        'titre' => 'MICI - corriger les carences',
+        'contenu' => "SOUTIEN NUTRITIONNEL MICI (à valider avec le gastro-entérologue) :
+- Faire doser : vitamine D, ferritine, B12, folates, zinc, magnésium
+- Vitamine D : souvent basse, à corriger selon dosage
+- Fer et B12 : carences fréquentes (atteinte iléale, saignements), supplémentation adaptée au bilan
+- Oméga-3 EPA/DHA : soutien anti-inflammatoire
+- En rémission : glutamine pour la muqueuse, probiotiques ciblés selon tolérance
+- Prudence sous immunosuppresseurs ou biothérapie : vérifier chaque complément avec le médecin"
+    ],
+    [
+        'categorie' => 'phytologie',
+        'tags' => ['mici'],
+        'titre' => 'MICI - plantes de la muqueuse',
+        'contenu' => "PHYTOLOGIE MICI (en complément du traitement médical) :
+- Tisane camomille matricaire + mélisse : apaisement de la muqueuse et des spasmes
+- Guimauve et réglisse DGL : mucilages protecteurs de la muqueuse
+- Curcuma (forme biodisponible) et Boswellia : anti-inflammatoires, plutôt en rémission
+- À éviter : plantes immunostimulantes (échinacée), laxatifs stimulants (séné, bourdaine)
+- Vérifier les interactions (anticoagulants, immunosuppresseurs) avant toute cure"
+    ],
+    [
+        'categorie' => 'stress',
+        'tags' => ['mici'],
+        'titre' => 'MICI - stress et poussées',
+        'contenu' => "GESTION DU STRESS ET MICI :
+- Le stress est un déclencheur reconnu des poussées (axe intestin-cerveau)
+- Cohérence cardiaque 3 fois par jour (5 minutes)
+- Méditation de pleine conscience, sophrologie ou hypnose
+- Sommeil régulier, repas pris au calme
+- Association de patients (afa Crohn RCH France) pour l'information et le soutien
+- Arrêt du tabac : facteur aggravant majeur de la maladie de Crohn"
+    ],
 ];

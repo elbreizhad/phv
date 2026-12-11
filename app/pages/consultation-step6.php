@@ -2445,7 +2445,7 @@ function matchProtocolesToConsultation(array $consultation, ?array $synthese, ar
     // Mots-clés par type de protocole
     $keywords = [
         'detox' => ['détox', 'detox', 'foie', 'hépatique', 'drainage', 'toxines', 'nettoyage', 'cure'],
-        'digestif' => ['digestif', 'digestion', 'ballonnement', 'intestin', 'colon', 'constipation', 'diarrhée', 'sii', 'fodmap', 'microbiote', 'dysbiose', 'perméabilité'],
+        'digestif' => ['digestif', 'digestion', 'ballonnement', 'intestin', 'colon', 'constipation', 'diarrhée', 'sii', 'fodmap', 'microbiote', 'dysbiose', 'perméabilité', 'crohn', 'mici', 'rectocolite'],
         'stress' => ['stress', 'anxiété', 'angoisse', 'burnout', 'épuisement', 'fatigue nerveuse', 'sommeil', 'insomnie'],
         'immunite' => ['immunité', 'infection', 'rhume', 'grippe', 'défenses', 'immunitaire', 'hiver'],
         'hormonal' => ['hormonal', 'hormone', 'cycle', 'règles', 'menstruel', 'spm', 'ménopause', 'préménopause', 'fertilité', 'thyroïde'],
