@@ -55,9 +55,17 @@ function deployRun(string $targetDir): array {
     $zipUrl = "https://api.github.com/repos/" . GITHUB_REPO . "/zipball/" . GITHUB_BRANCH;
     $tmpZip = tempnam(sys_get_temp_dir(), 'deploy_') . '.zip';
 
-    $zipContent = deployDownloadFile($zipUrl, GITHUB_TOKEN);
+    $httpCode = 0;
+    $zipContent = deployDownloadFile($zipUrl, GITHUB_TOKEN, $httpCode);
     if ($zipContent === false) {
-        throw new RuntimeException("Échec du téléchargement depuis GitHub.");
+        $raisons = [
+            0   => "impossible de joindre GitHub depuis le serveur (réseau, pare-feu ou extension cURL)",
+            401 => "jeton GitHub invalide ou expiré : générez-en un nouveau et mettez à jour GITHUB_TOKEN dans config/deploy-config.php",
+            403 => "accès refusé : le jeton n'a pas le droit de lire ce dépôt (permission Contents en lecture), ou limite d'appels GitHub atteinte",
+            404 => "dépôt ou branche introuvable (vérifiez GITHUB_REPO et GITHUB_BRANCH : " . GITHUB_BRANCH . "), ou jeton sans accès à ce dépôt privé",
+        ];
+        $raison = $raisons[$httpCode] ?? "réponse HTTP $httpCode";
+        throw new RuntimeException("Échec du téléchargement depuis GitHub : $raison.");
     }
     file_put_contents($tmpZip, $zipContent);
 
@@ -201,7 +209,7 @@ function deployRun(string $targetDir): array {
     return $log;
 }
 
-function deployDownloadFile(string $url, string $token = '')
+function deployDownloadFile(string $url, string $token = '', int &$httpCode = 0)
 {
     $headers = ['User-Agent: php-deploy-script'];
     if ($token !== '') {
@@ -217,7 +225,8 @@ function deployDownloadFile(string $url, string $token = '')
             CURLOPT_TIMEOUT => 120,
         ]);
         $content = curl_exec($ch);
-        $ok = $content !== false && curl_getinfo($ch, CURLINFO_HTTP_CODE) === 200;
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $ok = $content !== false && $httpCode === 200;
         curl_close($ch);
         return $ok ? $content : false;
     }
@@ -225,7 +234,13 @@ function deployDownloadFile(string $url, string $token = '')
     $context = stream_context_create([
         'http' => ['header' => implode("\r\n", $headers)],
     ]);
-    return @file_get_contents($url, false, $context);
+    $content = @file_get_contents($url, false, $context);
+    // Après une redirection, plusieurs lignes de statut : la dernière fait foi.
+    $statusLines = array_values(array_filter($http_response_header ?? [], fn($h) => str_starts_with($h, 'HTTP/')));
+    if ($statusLines && preg_match('#HTTP/\S+\s+(\d{3})#', end($statusLines), $m)) {
+        $httpCode = (int) $m[1];
+    }
+    return $content;
 }
 
 function deployCopyRecursive(string $source, string $target, array $excludeFromOverwrite, string $relative = '')
