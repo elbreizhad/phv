@@ -8,6 +8,11 @@ if ($editMode) {
     $stmt->execute([getGet('id'), currentUserId()]);
     $client = $stmt->fetch();
     if (!$client) { redirect('clients'); }
+} elseif (getGet('demande') !== '') {
+    // Pré-remplissage depuis une demande de rendez-vous du site public
+    $stmt = getDB()->prepare('SELECT prenom, nom, email, telephone FROM demandes_rdv WHERE id = ? AND user_id = ?');
+    $stmt->execute([(int) getGet('demande'), currentUserId()]);
+    $client = $stmt->fetch() ?: null;
 }
 ?>
 

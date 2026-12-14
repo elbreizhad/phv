@@ -10,3 +10,8 @@ define('GITHUB_BRANCH', 'main');
 // Dépôt privé : jeton d'accès GitHub (Settings > Developer settings > Personal access tokens,
 // droit "repo" en lecture suffit).
 define('GITHUB_TOKEN', 'CHANGE_MOI_PAR_TON_TOKEN_GITHUB');
+
+// Site public NaturoVisio (facultatif) : chemin ABSOLU du dossier racine du
+// domaine naturovisio.fr sur le serveur, ex. '/home/moncompte/naturovisio.fr'.
+// Laisser vide pour ne pas déployer le site public.
+define('SITE_TARGET_DIR', '');

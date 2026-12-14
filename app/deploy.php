@@ -87,7 +87,8 @@ function deployRun(string $targetDir): array {
     if (empty($extractedFolders)) {
         throw new RuntimeException("Dossier extrait introuvable.");
     }
-    $sourceDir = $extractedFolders[0] . '/app';
+    $extractedRoot = $extractedFolders[0];
+    $sourceDir = $extractedRoot . '/app';
     if (!is_dir($sourceDir)) {
         throw new RuntimeException("Le dossier 'app' est introuvable dans l'archive.");
     }
@@ -101,8 +102,6 @@ function deployRun(string $targetDir): array {
 
     $log[] = "Copie des fichiers vers $targetDir...";
     deployCopyRecursive($sourceDir, $targetDir, $excludeFromOverwrite);
-
-    deployDeleteRecursive($tmpDir);
 
     require_once $targetDir . '/config/database.php';
 
@@ -137,6 +136,29 @@ function deployRun(string $targetDir): array {
             : implode(' / ', $subscriptionChanges);
     } catch (Throwable $e) {
         $log[] = "Attention : la vérification du schéma abonnements a échoué (" . $e->getMessage() . ").";
+    }
+
+    $log[] = "Vérification du schéma du site public (pages praticiens, demandes de RDV)...";
+    try {
+        require_once $targetDir . '/data/site-schema.php';
+        $log = array_merge($log, syncSiteSchema(getDB()));
+    } catch (Throwable $e) {
+        $log[] = "Attention : la vérification du schéma du site public a échoué (" . $e->getMessage() . ").";
+    }
+
+    // Site public NaturoVisio (dossier site/ du dépôt), seulement si un dossier
+    // de destination est configuré dans config/deploy-config.php.
+    if (defined('SITE_TARGET_DIR') && SITE_TARGET_DIR !== '') {
+        $siteSource = $extractedRoot . '/site';
+        if (!is_dir($siteSource)) {
+            $log[] = "Site public : dossier 'site' absent de l'archive, ignoré.";
+        } elseif (!is_dir(SITE_TARGET_DIR) || !is_writable(SITE_TARGET_DIR)) {
+            $log[] = "Attention : site public non déployé, le dossier " . SITE_TARGET_DIR . " n'existe pas ou n'est pas accessible en écriture.";
+        } else {
+            deployCopyRecursive($siteSource, SITE_TARGET_DIR, ['config/site-config.php']);
+            $log[] = "Site public copié vers " . SITE_TARGET_DIR . "."
+                . (file_exists(SITE_TARGET_DIR . '/config/site-config.php') ? '' : " À faire : créer config/site-config.php à partir de config/site-config.sample.php.");
+        }
     }
 
     $log[] = "Synchronisation des fiches pathologies en base...";
@@ -203,6 +225,8 @@ function deployRun(string $targetDir): array {
     } catch (Throwable $e) {
         $log[] = "Attention : la synchronisation des ressources a échoué (" . $e->getMessage() . ").";
     }
+
+    deployDeleteRecursive($tmpDir);
 
     $log[] = "Déploiement terminé avec succès.";
 

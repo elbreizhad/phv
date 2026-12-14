@@ -1,0 +1,43 @@
+<?php
+$themes = siteThemes();
+$theme = $_GET['theme'] ?? '';
+$theme = array_key_exists($theme, $themes) ? $theme : null;
+
+try {
+    $praticiens = getPraticiens($theme);
+} catch (Throwable $e) {
+    $praticiens = [];
+}
+
+$titre = $theme ? 'Naturopathe en visio : ' . mb_strtolower($themes[$theme], 'UTF-8') : 'Trouver un naturopathe en visio';
+$meta = [
+    'title' => $titre . ' | NaturoVisio',
+    'description' => 'Choisissez un naturopathe certifié et réservez une séance en visio' . ($theme ? ' (' . mb_strtolower($themes[$theme], 'UTF-8') . ')' : '') . ', partout en France, sans déplacement.',
+    'canonical' => siteUrl('/naturopathes') . ($theme ? '?theme=' . $theme : ''),
+];
+require __DIR__ . '/../includes/header.php';
+?>
+<section class="ask">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Fil d'Ariane"><a href="<?= h(siteUrl('/')) ?>">Accueil</a> › Naturopathes</nav>
+    <h1><?= h($titre) ?></h1>
+    <p class="lead">Tous nos naturopathes consultent en visio : choisissez celui ou celle qui vous correspond et indiquez vos disponibilités.</p>
+    <div class="chips" aria-label="Filtrer par thème">
+      <a class="chip" aria-pressed="<?= $theme ? 'false' : 'true' ?>" href="<?= h(siteUrl('/naturopathes')) ?>" style="text-decoration:none">Tous</a>
+      <?php foreach ($themes as $k => $label): ?>
+        <a class="chip" aria-pressed="<?= $theme === $k ? 'true' : 'false' ?>" href="<?= h(siteUrl('/naturopathes?theme=' . $k)) ?>" style="text-decoration:none"><?= h($label) ?></a>
+      <?php endforeach; ?>
+    </div>
+    <?php if ($praticiens): ?>
+      <div class="cards">
+        <?php foreach ($praticiens as $p): ?><?= praticienCard($p) ?><?php endforeach; ?>
+      </div>
+    <?php else: ?>
+      <div class="noresult" style="display:block">
+        <strong>Aucun naturopathe n'est encore inscrit<?= $theme ? ' sur ce thème' : '' ?>.</strong>
+        <p style="margin:.4em 0 0">Revenez très bientôt<?= $theme ? ', ou <a href="' . h(siteUrl('/naturopathes')) . '">voyez tous les naturopathes</a>' : '' ?>.</p>
+      </div>
+    <?php endif; ?>
+  </div>
+</section>
+<?php require __DIR__ . '/../includes/footer.php'; ?>

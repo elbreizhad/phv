@@ -106,6 +106,9 @@ $validPages = [
     'parametres-prestations',
     // Abonnement
     'abonnement',
+    // Site public NaturoVisio
+    'ma-page-publique',
+    'demandes',
     // Administration (accès admin uniquement, vérifié plus bas)
     'admin-users',
     'admin-user-edit',
@@ -244,6 +247,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'admin-user-toggle':
             requireAdmin();
             require __DIR__ . '/pages/actions/admin-user-toggle.php';
+            break;
+
+        // Site public NaturoVisio
+        case 'page-publique-save':
+            require __DIR__ . '/pages/actions/page-publique-save.php';
+            break;
+
+        case 'demande-statut':
+            $statut = getPost('statut');
+            if (in_array($statut, ['nouvelle', 'traitee', 'archivee'], true)) {
+                getDB()->prepare("UPDATE demandes_rdv SET statut = ? WHERE id = ? AND user_id = ?")
+                    ->execute([$statut, (int) getPost('demande_id'), currentUserId()]);
+            }
+            $retour = getPost('retour');
+            redirect('demandes', ['statut' => in_array($retour, ['nouvelle', 'traitee', 'archivee'], true) ? $retour : 'nouvelle']);
             break;
 
         // Abonnement
