@@ -1,0 +1,3 @@
+# Identifiants et sauvegardes : jamais accessibles depuis le web.
+# (Les scripts PHP de l'appli lisent ces fichiers directement sur le disque.)
+Require all denied
