@@ -1,0 +1,16 @@
+Options -Indexes
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# Appli installée dans le dossier app/ du site public (naturovisio.fr/app/...) :
+# on renvoie vers son sous-domaine (app.naturovisio.fr) pour n'avoir qu'une adresse.
+RewriteCond %{REQUEST_URI} ^/app(/|$)
+RewriteCond %{HTTP_HOST} !^app\. [NC]
+RewriteCond %{HTTP_HOST} ^(?:www\.)?(.+)$ [NC]
+RewriteRule ^(.*)$ https://app.%1/$1 [R=301,L]
+
+# Scripts SQL d'installation : jamais servis
+RewriteRule ^sql(/|$) - [F,L]
+</IfModule>

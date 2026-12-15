@@ -12,6 +12,7 @@ define('GITHUB_BRANCH', 'main');
 define('GITHUB_TOKEN', 'CHANGE_MOI_PAR_TON_TOKEN_GITHUB');
 
 // Site public NaturoVisio : installé par défaut dans le sous-dossier site/
-// de l'appli. Pour l'installer ailleurs (domaine naturovisio.fr), décommenter
-// avec le chemin ABSOLU du dossier du domaine ; '' pour ne pas l'installer.
-// define('SITE_TARGET_DIR', '/home/moncompte/naturovisio.fr');
+// de l'appli. Organisation naturovisio.fr (site à la racine de public_html,
+// appli dans public_html/app) : décommenter la ligne ci-dessous, qui vise le
+// dossier parent de l'appli. '' pour ne pas installer le site.
+// define('SITE_TARGET_DIR', dirname(__DIR__, 2));

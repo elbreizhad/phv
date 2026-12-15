@@ -6,12 +6,18 @@
  * config/site-config.php n'est jamais écrasé par un déploiement.
  */
 
-// Base de données : la même que l'appli PHV.
-// Si le site est installé dans le dossier site/ de l'appli (ex.
-// naturo.pertec.fr/site), on réutilise directement les identifiants de
-// l'appli : rien à recopier.
-$appDbConfig = __DIR__ . '/../../config/database.php';
-if (file_exists($appDbConfig)) {
+// Base de données : la même que l'appli PHV. On réutilise directement les
+// identifiants de l'appli quand on la trouve à côté du site :
+//  - appli dans le sous-dossier app/ du site (naturovisio.fr + app.naturovisio.fr)
+//  - site dans le sous-dossier site/ de l'appli (naturo.pertec.fr/site)
+$appDbConfig = null;
+foreach ([__DIR__ . '/../app/config/database.php', __DIR__ . '/../../config/database.php'] as $candidat) {
+    if (file_exists($candidat)) {
+        $appDbConfig = $candidat;
+        break;
+    }
+}
+if ($appDbConfig) {
     require_once $appDbConfig;
     define('SITE_DB_HOST', DB_HOST);
     define('SITE_DB_NAME', DB_NAME);
@@ -28,12 +34,12 @@ if (file_exists($appDbConfig)) {
 }
 
 // Adresse du site, sans / final. Exemples :
-//   'https://naturo.pertec.fr/site'  (phase de test, dans le dossier de l'appli)
 //   'https://naturovisio.fr'         (domaine définitif)
-define('SITE_URL', 'https://naturo.pertec.fr/site');
+//   'https://naturo.pertec.fr/site'  (site dans le dossier de l'appli)
+define('SITE_URL', 'https://naturovisio.fr');
 
 // true : le site n'est pas référencé par Google (phase de test). À passer à
-// false une fois sur le domaine définitif, sinon Google ne l'indexera pas.
+// false une fois le site validé, sinon Google ne l'indexera pas.
 define('SITE_NOINDEX', true);
 
 // true  : pages praticiens en sous-domaine (stephanie-perrin.naturovisio.fr)
@@ -43,10 +49,10 @@ define('SITE_NOINDEX', true);
 define('SITE_SUBDOMAINS', false);
 
 // Adresse de l'appli praticien (lien « Espace praticien », e-mails).
-define('SITE_APP_URL', 'https://naturo.pertec.fr');
+define('SITE_APP_URL', 'https://app.naturovisio.fr');
 
 // Expéditeur des e-mails de notification envoyés aux praticiens.
-define('SITE_MAIL_FROM', 'NaturoVisio <ne-pas-repondre@pertec.fr>');
+define('SITE_MAIL_FROM', 'NaturoVisio <ne-pas-repondre@naturovisio.fr>');
 
 // Éditeur du site (mentions légales).
 define('SITE_EDITEUR', '[Nom / raison sociale, adresse, SIRET]');

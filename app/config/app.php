@@ -9,7 +9,7 @@ define('APP_URL', ''); // Racine du site (vide = racine)
 
 // Site public NaturoVisio (dossier site/ du dépôt) : utilisé pour afficher
 // aux praticiens l'adresse de leur page publique.
-define('SITE_PUBLIC_URL', 'https://naturo.pertec.fr/site'); // phase de test ; plus tard https://naturovisio.fr
+define('SITE_PUBLIC_URL', 'https://naturovisio.fr');
 define('SITE_PUBLIC_SUBDOMAINS', false); // doit correspondre à SITE_SUBDOMAINS du site
 
 // Catégories de motifs de consultation

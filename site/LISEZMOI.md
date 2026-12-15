@@ -5,32 +5,35 @@ question), annuaire des naturopathes, page de chaque praticien avec demande
 de rendez-vous en visio. Il partage la base de données de l'appli PHV mais
 n'affiche et ne collecte **aucune donnée de santé**.
 
-## Phase de test : naturo.pertec.fr/site (installation automatique)
+## Organisation sur le serveur (PlanetHoster)
 
-Le déploiement de l'appli installe le site dans son sous-dossier `site/` et
-crée `site/config/site-config.php` à partir du modèle : il réutilise les
-identifiants de base de l'appli, rien à recopier.
+```
+public_html/                 ← naturovisio.fr : ce site public
+├── index.php, .htaccess, assets/, pages/, includes/, data/
+├── config/site-config.php   (créé au 1er déploiement, jamais écrasé)
+└── app/                     ← app.naturovisio.fr : l'appli PHV
+    └── config/database.php, deploy-config.php (jamais écrasés)
+```
 
-1. Lancer un déploiement (bouton « Actualiser le site » ou deploy.php).
-2. Ouvrir https://naturo.pertec.fr/site
-3. Dans l'appli : menu « Ma page publique », remplir et cocher « Publier ».
-4. Compléter les mentions légales dans `site/config/site-config.php`.
+- Le site lit automatiquement les identifiants de base de l'appli
+  (`app/config/database.php`) : rien à recopier.
+- `naturovisio.fr/app/...` redirige vers `app.naturovisio.fr`.
+- Un seul déploiement (depuis l'appli) met à jour l'appli et le site, grâce à
+  cette ligne dans `app/config/deploy-config.php` :
+  `define('SITE_TARGET_DIR', dirname(__DIR__, 2));`
 
-Pendant cette phase, `SITE_NOINDEX` vaut `true` : le site est caché de
-Google (pour ne pas créer de doublon avant le vrai domaine).
+Créer la page d'un praticien ne demande aucun fichier : il remplit
+« Ma page publique » dans l'appli et coche « Publier ».
 
-## Passage sur naturovisio.fr
+Tant que `SITE_NOINDEX` vaut `true` dans `config/site-config.php`, le site
+est caché de Google. Le passer à `false` une fois validé, puis déclarer le
+site dans Google Search Console avec `https://naturovisio.fr/sitemap.xml`.
 
-1. Créer le domaine dans le World Panel PlanetHoster, activer le HTTPS.
-2. Dans `config/deploy-config.php` de l'appli :
-   `define('SITE_TARGET_DIR', '/home/moncompte/naturovisio.fr');`
-3. Déployer, puis dans le `config/site-config.php` du nouveau dossier :
-   identifiants de base, `SITE_URL` = `https://naturovisio.fr`,
-   `SITE_NOINDEX` = `false`.
-4. Dans `app/config/app.php` : `SITE_PUBLIC_URL` = `https://naturovisio.fr`.
-5. Rediriger `naturo.pertec.fr/site` vers le nouveau domaine (301).
-6. Déclarer le site dans Google Search Console et y envoyer
-   `https://naturovisio.fr/sitemap.xml`.
+## Variante : site dans le dossier de l'appli
+
+Sans `SITE_TARGET_DIR`, le déploiement installe le site dans le dossier
+`site/` de l'appli (ex. `naturo.pertec.fr/site`, avec
+`SITE_URL` = `https://naturo.pertec.fr/site`).
 
 ## Pages praticiens en sous-domaine (facultatif)
 
