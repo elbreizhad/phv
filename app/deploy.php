@@ -105,6 +105,19 @@ function deployRun(string $targetDir): array {
 
     require_once $targetDir . '/config/database.php';
 
+    // Nouvel hébergement : restauration de la sauvegarde déposée à la main
+    // dans config/import.sql (seulement si la base est encore vide).
+    try {
+        require_once $targetDir . '/data/db-import.php';
+        $importLog = dbImportIfNeeded(getDB(), $targetDir);
+        if ($importLog) {
+            $log[] = "Restauration de la base depuis config/import.sql...";
+            $log = array_merge($log, $importLog);
+        }
+    } catch (Throwable $e) {
+        $log[] = "Attention : la restauration de la base a échoué (" . $e->getMessage() . ").";
+    }
+
     $log[] = "Vérification du schéma de la table phv...";
     try {
         require_once $targetDir . '/data/phv-schema.php';

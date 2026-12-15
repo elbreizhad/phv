@@ -2,13 +2,15 @@
 /**
  * Configuration de la base de données
  *
- * PRODUCTION: Modifiez ces valeurs selon votre hébergeur
+ * Modèle : sur le serveur, ce fichier contient les vrais identifiants et
+ * n'est jamais écrasé par un déploiement. Ne jamais y committer de vrai
+ * mot de passe (dépôt public).
  */
 
 define('DB_HOST', 'localhost');
-define('DB_NAME', 'pertec_natu');       // Nom de la base
-define('DB_USER', 'pertec_naturo');     // Utilisateur
-define('DB_PASS', 'Z;WV0i3W%I');
+define('DB_NAME', 'nom_de_la_base');       // Nom de la base
+define('DB_USER', 'utilisateur');         // Utilisateur
+define('DB_PASS', 'mot_de_passe');
 define('DB_CHARSET', 'utf8mb4');
 
 function getDB(): PDO {
