@@ -17,6 +17,13 @@ require __DIR__ . '/includes/bootstrap.php';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = '/' . trim(rawurldecode($path), '/');
 
+// Site installé dans un sous-dossier (ex. https://naturo.pertec.fr/site) :
+// on retire ce préfixe pour router.
+$base = siteBasePath();
+if ($base !== '' && ($path === $base || strpos($path, $base . '/') === 0)) {
+    $path = '/' . trim(substr($path, strlen($base)), '/');
+}
+
 // Sous-domaine praticien : stephanie-perrin.naturovisio.fr
 if (SITE_SUBDOMAINS) {
     $mainHost = parse_url(SITE_URL, PHP_URL_HOST);
@@ -68,7 +75,9 @@ if ($path === '/') {
     require __DIR__ . '/pages/sitemap.php';
 } elseif ($path === '/robots.txt') {
     header('Content-Type: text/plain; charset=utf-8');
-    echo "User-agent: *\nAllow: /\nDisallow: /demande\n\nSitemap: " . siteUrl('/sitemap.xml') . "\n";
+    echo siteNoindex()
+        ? "User-agent: *\nDisallow: /\n"
+        : "User-agent: *\nAllow: /\nDisallow: /demande\n\nSitemap: " . siteUrl('/sitemap.xml') . "\n";
 } else {
     notFound();
 }

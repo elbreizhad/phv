@@ -35,6 +35,18 @@ function h(?string $s): string
 }
 
 /** Adresse absolue d'un chemin du site principal. */
+/** Préfixe de chemin du site (ex. '/site'), vide s'il est à la racine du domaine. */
+function siteBasePath(): string
+{
+    return rtrim((string) parse_url(SITE_URL, PHP_URL_PATH), '/');
+}
+
+/** Pages exclues de Google tant que le site est en test (SITE_NOINDEX). */
+function siteNoindex(): bool
+{
+    return defined('SITE_NOINDEX') && SITE_NOINDEX;
+}
+
 function siteUrl(string $path = '/'): string
 {
     return rtrim(SITE_URL, '/') . $path;
@@ -105,7 +117,10 @@ function getPraticiens(?string $theme = null): array
 function startSession(): void
 {
     if (session_status() === PHP_SESSION_NONE) {
-        session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
+        // Cookie propre au site public : ne se mélange pas avec la session de
+        // l'appli quand les deux sont sur le même domaine.
+        session_name('NVSESS');
+        session_set_cookie_params(['path' => (SITE_SUBDOMAINS ? '/' : (siteBasePath() ?: '/')), 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
         session_start();
     }
 }

@@ -11,7 +11,7 @@ define('GITHUB_BRANCH', 'main');
 // droit "repo" en lecture suffit).
 define('GITHUB_TOKEN', 'CHANGE_MOI_PAR_TON_TOKEN_GITHUB');
 
-// Site public NaturoVisio (facultatif) : chemin ABSOLU du dossier racine du
-// domaine naturovisio.fr sur le serveur, ex. '/home/moncompte/naturovisio.fr'.
-// Laisser vide pour ne pas déployer le site public.
-define('SITE_TARGET_DIR', '');
+// Site public NaturoVisio : installé par défaut dans le sous-dossier site/
+// de l'appli. Pour l'installer ailleurs (domaine naturovisio.fr), décommenter
+// avec le chemin ABSOLU du dossier du domaine ; '' pour ne pas l'installer.
+// define('SITE_TARGET_DIR', '/home/moncompte/naturovisio.fr');

@@ -146,18 +146,27 @@ function deployRun(string $targetDir): array {
         $log[] = "Attention : la vérification du schéma du site public a échoué (" . $e->getMessage() . ").";
     }
 
-    // Site public NaturoVisio (dossier site/ du dépôt), seulement si un dossier
-    // de destination est configuré dans config/deploy-config.php.
-    if (defined('SITE_TARGET_DIR') && SITE_TARGET_DIR !== '') {
+    // Site public NaturoVisio (dossier site/ du dépôt). Par défaut il est
+    // installé dans le sous-dossier site/ de l'appli (ex. naturo.pertec.fr/site).
+    // SITE_TARGET_DIR (config/deploy-config.php) permet de choisir un autre
+    // dossier (ex. celui de naturovisio.fr), ou '' pour ne pas l'installer.
+    $siteTarget = defined('SITE_TARGET_DIR') ? SITE_TARGET_DIR : $targetDir . '/site';
+    if ($siteTarget !== '') {
         $siteSource = $extractedRoot . '/site';
+        if (!is_dir($siteTarget)) {
+            @mkdir($siteTarget, 0755, true);
+        }
         if (!is_dir($siteSource)) {
             $log[] = "Site public : dossier 'site' absent de l'archive, ignoré.";
-        } elseif (!is_dir(SITE_TARGET_DIR) || !is_writable(SITE_TARGET_DIR)) {
-            $log[] = "Attention : site public non déployé, le dossier " . SITE_TARGET_DIR . " n'existe pas ou n'est pas accessible en écriture.";
+        } elseif (!is_dir($siteTarget) || !is_writable($siteTarget)) {
+            $log[] = "Attention : site public non installé, le dossier $siteTarget n'existe pas ou n'est pas accessible en écriture.";
         } else {
-            deployCopyRecursive($siteSource, SITE_TARGET_DIR, ['config/site-config.php']);
-            $log[] = "Site public copié vers " . SITE_TARGET_DIR . "."
-                . (file_exists(SITE_TARGET_DIR . '/config/site-config.php') ? '' : " À faire : créer config/site-config.php à partir de config/site-config.sample.php.");
+            deployCopyRecursive($siteSource, $siteTarget, ['config/site-config.php']);
+            $log[] = "Site public installé dans $siteTarget.";
+            $siteConfig = $siteTarget . '/config/site-config.php';
+            if (!file_exists($siteConfig) && copy($siteTarget . '/config/site-config.sample.php', $siteConfig)) {
+                $log[] = "Configuration du site public créée (config/site-config.php) : pensez à compléter les mentions légales.";
+            }
         }
     }
 

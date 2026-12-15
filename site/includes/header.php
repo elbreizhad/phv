@@ -10,7 +10,7 @@ $cssV = @filemtime(__DIR__ . '/../assets/site.css') ?: 1;
 <?php if (!empty($meta['description'])): ?>
 <meta name="description" content="<?= h($meta['description']) ?>">
 <?php endif; ?>
-<?php if (!empty($meta['noindex'])): ?>
+<?php if (!empty($meta['noindex']) || siteNoindex()): ?>
 <meta name="robots" content="noindex">
 <?php endif; ?>
 <?php if (!empty($meta['canonical'])): ?>

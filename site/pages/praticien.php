@@ -116,7 +116,7 @@ require __DIR__ . '/../includes/header.php';
       <?php endif; ?>
     </div>
 
-    <form method="POST" action="/demande">
+    <form method="POST" action="<?= h(SITE_SUBDOMAINS ? '/demande' : siteUrl('/demande')) ?>">
       <?php if ($flash): ?>
         <div class="f full alert <?= $flash['ok'] ? 'alert-ok' : 'alert-err' ?>" role="alert"><?= h($flash['msg']) ?></div>
       <?php endif; ?>
