@@ -1,6 +1,8 @@
 <?php
+require_once __DIR__ . '/../data/consultation-beta.php';
 $db = getDB();
 $userId = currentUserId();
+$betaIds = consultBetaIds($db, $userId);
 
 $search = getGet('search');
 $statutFiltre = getGet('statut');
@@ -135,6 +137,9 @@ try {
                             }
                         } else {
                             $continueUrl = url($stepPage, ['id' => $c['id']]);
+                        }
+                        if (isset($betaIds[(int)$c['id']])) {
+                            $continueUrl = url('consultation-beta', ['id' => $c['id']]);
                         }
                     ?>
                         <tr>

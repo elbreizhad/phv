@@ -121,6 +121,15 @@ function phvBetaTexteConsultation(PDO $db, array $consultation): array
         }
     } catch (PDOException $e) {
     }
+    // Notes prises pendant une consultation bêta
+    try {
+        $st = $db->prepare("SELECT notes FROM consultation_beta WHERE consultation_id = ?");
+        $st->execute([$consultation['id']]);
+        foreach (json_decode((string)$st->fetchColumn(), true) ?: [] as $n) {
+            $morceaux[] = (string)($n['texte'] ?? '');
+        }
+    } catch (PDOException $e) {
+    }
     return [mb_strtolower(implode(' ', $morceaux)), array_map('mb_strtolower', array_filter($liees))];
 }
 

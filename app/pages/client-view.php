@@ -1,7 +1,9 @@
 <?php
+require_once __DIR__ . '/../data/consultation-beta.php';
 $db = getDB();
 $clientId = (int) getGet('id');
 $userId = currentUserId();
+$betaIds = consultBetaIds($db, $userId);
 
 $stmt = $db->prepare('SELECT * FROM clients WHERE id = ? AND user_id = ?');
 $stmt->execute([$clientId, $userId]);
@@ -175,6 +177,9 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                                         }
                                     } else {
                                         $continueUrl = url('consultation-step' . max(1, min(6, (int)$c['current_step'])), ['id' => $c['id']]);
+                                    }
+                                    if (isset($betaIds[(int)$c['id']])) {
+                                        $continueUrl = url('consultation-beta', ['id' => $c['id']]);
                                     }
                                     ?>
                                     <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm">

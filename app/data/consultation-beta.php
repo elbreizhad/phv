@@ -1,0 +1,302 @@
+<?php
+/**
+ * Consultation bêta : écran utilisé PENDANT la séance (notes rapides
+ * horodatées, repères de l'anamnèse, alertes de sécurité, fiches suggérées),
+ * puis passage au PHV bêta. Aucune IA à ce stade : tout repose sur des
+ * mots-clés et des règles fixes.
+ * Totalement séparé du parcours classique (questionnaire, table phv).
+ */
+require_once __DIR__ . '/phv-beta.php';
+
+function syncConsultationBetaSchema(PDO $db): array
+{
+    $db->exec("CREATE TABLE IF NOT EXISTS consultation_beta (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        consultation_id INT NOT NULL UNIQUE,
+        user_id INT NOT NULL,
+        mode ENUM('transcription','notes','sans_ia') NOT NULL DEFAULT 'notes',
+        consentement_at DATETIME NULL,
+        consentement_detail VARCHAR(255) NULL,
+        notes JSON NULL,
+        reperes JSON NULL,
+        fiches_retenues JSON NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (consultation_id) REFERENCES consultations(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    return ['Table de la consultation bêta vérifiée (consultation_beta).'];
+}
+
+/** Modes de prise de notes : clé => [libellé, texte de l'accord demandé à la cliente (null = aucun)]. */
+function consultBetaModes(): array
+{
+    return [
+        'transcription' => ['Transcription', "La cliente accepte l'enregistrement de la séance et son traitement pseudonymisé par l'IA."],
+        'notes'         => ['Notes rapides', "La cliente accepte que les notes de séance soient traitées, pseudonymisées, par l'IA."],
+        'sans_ia'       => ['Sans IA', null],
+    ];
+}
+
+/**
+ * Repères de l'anamnèse : clé => [libellé, raccourci (null = pas de bouton), mots-clés].
+ * Les mots-clés sont écrits sans accents, en minuscules : ils sont cherchés au
+ * début d'un mot, dans le texte des notes débarrassé de ses accents.
+ */
+function consultBetaReperes(): array
+{
+    return [
+        'motif'        => ['Motif', null, ['motif', 'consulte pour', 'vient pour', 'souhaite', 'objectif', 'attente']],
+        'antecedents'  => ['Antécédents', 'Antécédents', ['antecedent', 'opere', 'operation', 'chirurgi', 'hospitalis', 'accident', 'diagnostiqu', 'cancer', 'enfance']],
+        'traitements'  => ['Traitements', 'Traitements', ['traitement', 'medicament', 'ordonnance', 'comprime', 'pilule', 'levothyrox', 'kardegic', 'anticoagul', 'complement', 'gelule', 'supplement']],
+        'sommeil'      => ['Sommeil', 'Sommeil', ['sommeil', 'dort', 'dormir', 'endorm', 'insomn', 'reveil', 'nuit', 'sieste', 'cauchemar', 'couche']],
+        'digestion'    => ['Digestion', 'Digestion', ['digest', 'ballonn', 'gaz', 'transit', 'constip', 'diarrh', 'reflux', 'brulure', 'ventre', 'nausee', 'colique', 'estomac']],
+        'alimentation' => ['Alimentation', 'Alimentation', ['aliment', 'mange', 'repas', 'petit-dej', 'petit dej', 'dejeuner', 'diner', 'grignot', 'sucre', 'cafe', 'viande', 'legume', 'fruit', 'gluten', 'laitage', 'regime']],
+        'hydratation'  => ['Hydratation', 'Hydratation', ['hydrat', 'boit', 'boire', 'eau', 'tisane', 'soif', 'litre']],
+        'activite'     => ['Activité physique', 'Activité', ['sport', 'activite physique', 'marche', 'course', 'velo', 'yoga', 'natation', 'sedentaire', 'muscu', 'pilates', 'gym']],
+        'stress'       => ['Stress / émotions', 'Stress', ['stress', 'angoiss', 'anxi', 'emotion', 'colere', 'triste', 'pleur', 'deprim', 'burn', 'moral', 'irritab', 'rumin', 'charge mentale', 'nerveu']],
+        'hormonal'     => ['Cycle hormonal', 'Cycle', ['cycle', 'regles', 'menstru', 'menopaus', 'premenstru', 'ovul', 'endometri', 'sopk', 'thyroid', 'libido', 'bouffee', 'grossesse', 'contracep']],
+        'peau'         => ['Peau', 'Peau', ['peau', 'eczema', 'acne', 'psoriasis', 'demangeaison', 'prurit', 'bouton', 'cheveu', 'ongle', 'urticaire', 'cutane']],
+        'energie'      => ['Énergie', 'Énergie', ['energie', 'fatigu', 'epuis', 'coup de pompe', 'vitalite', 'tonus', 'las']],
+        'elimination'  => ['Élimination', 'Élimination', ['elimin', 'urine', 'uriner', 'selles', 'transpir', 'sueur', 'rein', 'foie', 'emonct', 'miction']],
+    ];
+}
+
+/**
+ * Alertes de sécurité, par règles fixes (pas d'IA, pas de diagnostic) :
+ * [niveau, titre, conduite à tenir, expression cherchée dans le texte sans accents].
+ * niveau « medecin » = orienter vers un médecin ; « vigilance » = prudence
+ * sur les plantes et compléments.
+ */
+function consultBetaAlertes(): array
+{
+    return [
+        ['medecin', 'Sang dans les selles ou les urines',
+            "Ne pas retarder l'avis médical.",
+            'sang[^.\n]{0,40}(selle|urine|pipi)|(selle|urine)s?[^.\n]{0,40}sang|rectorragi|hematuri|melena|selles noires'],
+        ['medecin', 'Fièvre',
+            "Fièvre signalée : orienter vers un médecin si elle est inexpliquée ou persistante.",
+            'fievre|febrile'],
+        ['medecin', 'Amaigrissement',
+            "Perte de poids : orienter vers un médecin si elle est inexpliquée (sans changement d'alimentation ou d'activité).",
+            'amaigri|maigri|perte de poids|perdu \d+ ?(kg|kilo)'],
+        ['vigilance', 'Thyroïde / Levothyrox',
+            "Vigilance plantes et compléments : pas d'apports iodés (algues, fucus) ni de plantes agissant sur la thyroïde sans avis du médecin ; espacer fer, calcium et magnésium d'au moins 4 h du Levothyrox.",
+            'levothyrox|thyrox|euthyral|thyroid|hypothyro|hyperthyro|hashimoto|basedow'],
+        ['vigilance', 'Antécédent de cancer du sein',
+            "Vigilance : aucune plante ni complément à action œstrogénique (soja, trèfle rouge, houblon, sauge, lin en compléments…) ; faire valider tout complément par l'équipe d'oncologie (interactions avec l'hormonothérapie).",
+            'cancer[^.\n]{0,25}sein|sein[^.\n]{0,25}cancer|tamoxif|letrozol|anastrozol|hormonotherapie'],
+        ['vigilance', 'Vésicule biliaire',
+            "Vigilance : prudence avec les plantes cholérétiques et cholagogues (radis noir, artichaut, desmodium, boldo, curcuma à forte dose), surtout en cas de calculs ; avis médical.",
+            'vesicul|biliaire|cholecyst|lithiase'],
+        ['vigilance', 'Anticoagulant / antiagrégant',
+            "Risque de saignement et d'interactions : éviter ou faire valider ginkgo, curcuma et ail en compléments, oméga-3 et vitamine E à forte dose, saule, reine-des-prés, harpagophytum, millepertuis.",
+            'kardegic|aspirine|anticoagul|antiagreg|previscan|fluindione|coumadine|warfarin|sintrom|acenocoumarol|xarelto|rivaroxaban|eliquis|apixaban|pradaxa|dabigatran|plavix|clopidogrel|heparine|lovenox'],
+    ];
+}
+
+/** Texte sans accents, en minuscules (même règle que la page, côté navigateur). */
+function consultBetaNormaliser(string $texte): string
+{
+    $t = mb_strtolower($texte);
+    if (class_exists('Normalizer')) {
+        $t = preg_replace('/\p{Mn}+/u', '', Normalizer::normalize($t, Normalizer::FORM_D));
+    } else {
+        $t = strtr($t, ['à' => 'a', 'â' => 'a', 'ä' => 'a', 'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+            'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ÿ' => 'y', 'œ' => 'oe', 'æ' => 'ae']);
+    }
+    return $t;
+}
+
+/** Enregistrement de la séance (ou valeurs par défaut s'il n'existe pas encore). */
+function consultBetaCharger(PDO $db, int $consultId, int $userId): array
+{
+    $st = $db->prepare("SELECT * FROM consultation_beta WHERE consultation_id = ? AND user_id = ?");
+    $st->execute([$consultId, $userId]);
+    $row = $st->fetch();
+    if (!$row) {
+        return ['existe' => false, 'mode' => 'notes', 'consentement_at' => null, 'consentement_detail' => null,
+                'notes' => [], 'reperes' => [], 'fiches_retenues' => [], 'updated_at' => null];
+    }
+    return [
+        'existe' => true,
+        'mode' => $row['mode'],
+        'consentement_at' => $row['consentement_at'],
+        'consentement_detail' => $row['consentement_detail'],
+        'notes' => json_decode((string)$row['notes'], true) ?: [],
+        'reperes' => json_decode((string)$row['reperes'], true) ?: [],
+        'fiches_retenues' => json_decode((string)$row['fiches_retenues'], true) ?: [],
+        'updated_at' => $row['updated_at'],
+    ];
+}
+
+/** Crée la ligne de séance si besoin (appelé à la création de la consultation). */
+function consultBetaCreer(PDO $db, int $consultId, int $userId): void
+{
+    $db->prepare("INSERT IGNORE INTO consultation_beta (consultation_id, user_id, mode, notes, reperes, fiches_retenues) VALUES (?, ?, 'notes', '[]', '{}', '[]')")
+        ->execute([$consultId, $userId]);
+}
+
+/**
+ * Enregistre l'état envoyé par la page. Les notes sont FUSIONNÉES avec celles
+ * déjà en base (seules les notes explicitement supprimées disparaissent) :
+ * un envoi incomplet, depuis un autre onglet ou après une coupure réseau, ne
+ * peut donc pas effacer de notes.
+ * @return array état enregistré
+ */
+function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in): array
+{
+    $actuel = consultBetaCharger($db, $consultId, $userId);
+    $modes = consultBetaModes();
+    $mode = isset($modes[$in['mode'] ?? '']) ? $in['mode'] : $actuel['mode'];
+    $themes = consultBetaReperes();
+
+    // --- notes : fusion par identifiant ---
+    $notes = [];
+    foreach ($actuel['notes'] as $n) {
+        if (isset($n['id'])) {
+            $notes[$n['id']] = $n;
+        }
+    }
+    foreach ((array)($in['notes'] ?? []) as $n) {
+        if (!is_array($n)) {
+            continue;
+        }
+        $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($n['id'] ?? ''));
+        $texte = trim(mb_substr((string)($n['texte'] ?? ''), 0, 4000));
+        if ($id === '' || $texte === '') {
+            continue;
+        }
+        $t = (string)($n['t'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $t)) {
+            $t = $notes[$id]['t'] ?? date('Y-m-d H:i:s');
+        }
+        $theme = (string)($n['theme'] ?? '');
+        $notes[mb_substr($id, 0, 40)] = ['id' => mb_substr($id, 0, 40), 't' => $t, 'texte' => $texte, 'theme' => isset($themes[$theme]) ? $theme : ''];
+    }
+    foreach ((array)($in['supprimees'] ?? []) as $id) {
+        unset($notes[(string)$id]);
+    }
+    $notes = array_values($notes);
+    usort($notes, fn($a, $b) => [$a['t'], $a['id']] <=> [$b['t'], $b['id']]);
+    $notes = array_slice($notes, 0, 1000);
+
+    // --- repères : état coché + origine (auto / manuel) ---
+    $reperes = [];
+    foreach ((array)($in['reperes'] ?? $actuel['reperes']) as $k => $r) {
+        if (isset($themes[$k]) && is_array($r)) {
+            $reperes[$k] = ['coche' => !empty($r['coche']), 'source' => ($r['source'] ?? '') === 'manuel' ? 'manuel' : 'auto'];
+        }
+    }
+
+    // --- fiches retenues : uniquement des fiches existantes ---
+    $noms = array_column(getFichesPathologies(), 'nom');
+    $fiches = array_values(array_unique(array_filter(
+        array_map('strval', (array)($in['fiches'] ?? $actuel['fiches_retenues'])),
+        fn($n) => in_array($n, $noms, true)
+    )));
+    $fiches = array_slice($fiches, 0, 20);
+
+    // --- accord de la cliente : horodaté la première fois, effacé s'il est retiré ---
+    $consentAt = $actuel['consentement_at'];
+    $consentDetail = $actuel['consentement_detail'];
+    $accord = array_key_exists('consentement', $in) ? !empty($in['consentement']) : $consentAt !== null;
+    if ($mode === 'sans_ia' || !$accord) {
+        $consentAt = null;
+        $consentDetail = null;
+    } elseif ($consentAt === null || $consentDetail !== $modes[$mode][1]) {
+        $consentAt = date('Y-m-d H:i:s');
+        $consentDetail = $modes[$mode][1];
+    }
+
+    $json = fn($v) => json_encode($v, JSON_UNESCAPED_UNICODE);
+    $notesJson = $json($notes);
+    $reperesJson = $json((object)$reperes);
+    $fichesJson = $json($fiches);
+    if ($actuel['existe']) {
+        $db->prepare("UPDATE consultation_beta SET mode = ?, consentement_at = ?, consentement_detail = ?, notes = ?, reperes = ?, fiches_retenues = ?
+                      WHERE consultation_id = ? AND user_id = ?")
+            ->execute([$mode, $consentAt, $consentDetail, $notesJson, $reperesJson, $fichesJson, $consultId, $userId]);
+    } else {
+        $db->prepare("INSERT INTO consultation_beta (consultation_id, user_id, mode, consentement_at, consentement_detail, notes, reperes, fiches_retenues)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+            ->execute([$consultId, $userId, $mode, $consentAt, $consentDetail, $notesJson, $reperesJson, $fichesJson]);
+    }
+    // La consultation remonte en tête des listes (« mis à jour »).
+    $db->prepare("UPDATE consultations SET updated_at = NOW() WHERE id = ? AND user_id = ?")->execute([$consultId, $userId]);
+
+    return ['mode' => $mode, 'consentement_at' => $consentAt, 'consentement_detail' => $consentDetail,
+            'notes' => $notes, 'reperes' => $reperes, 'fiches_retenues' => $fiches];
+}
+
+/** Fiches suggérées d'après la consultation (motif, fiche client) et les notes de séance. */
+function consultBetaSuggestions(PDO $db, array $consultation): array
+{
+    [$texte, $liees] = phvBetaTexteConsultation($db, $consultation);
+    $out = [];
+    foreach (phvBetaSuggestFiches($texte, $liees) as $s) {
+        $out[] = ['nom' => $s['fiche']['nom'], 'systeme' => (string)($s['fiche']['systeme'] ?? ''),
+                  'pourquoi' => $s['score'] >= 100 ? 'Reliée au motif' : 'Repéré : ' . implode(', ', $s['mots'])];
+    }
+    return $out;
+}
+
+/** Ids des consultations menées en mode bêta (pour les liens « Continuer » des listes). */
+function consultBetaIds(PDO $db, int $userId): array
+{
+    try {
+        $st = $db->prepare("SELECT consultation_id FROM consultation_beta WHERE user_id = ?");
+        $st->execute([$userId]);
+        return array_fill_keys(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
+    } catch (PDOException $e) {
+        return []; // table pas encore créée
+    }
+}
+
+/** Découpe un conseil de fiche en lignes (même règle que le bouton « Insérer ses conseils » du PHV bêta). */
+function consultBetaLignes(string $texte): array
+{
+    $lignes = preg_split('/(?<=[.;!?])\s+(?=[A-ZÀ-ÖØ-Þ0-9])/u', trim($texte)) ?: [];
+    return array_values(array_filter(array_map(fn($l) => preg_replace('/[.;]$/u', '', trim($l)), $lignes), 'strlen'));
+}
+
+/**
+ * Pré-remplit le PHV bêta avec les fiches retenues en séance : la fiche est
+ * cochée et ses conseils sont ajoutés aux sections (sans doublon). Les fiches
+ * déjà présentes dans le PHV bêta ne sont pas réinsérées : rien de ce que la
+ * praticienne a déjà rédigé n'est modifié ni supprimé.
+ * @return int nombre de fiches ajoutées
+ */
+function consultBetaPreremplirPhv(PDO $db, int $consultId, int $userId, array $fichesRetenues): int
+{
+    $contenu = phvBetaContenu($db, $consultId);
+    $parNom = [];
+    foreach (getFichesPathologies() as $f) {
+        $parNom[$f['nom']] = $f;
+    }
+    $ajoutees = 0;
+    foreach ($fichesRetenues as $nom) {
+        if (!isset($parNom[$nom]) || in_array($nom, $contenu['fiches'], true)) {
+            continue;
+        }
+        foreach (phvBetaFicheMap() as $champ => $sec) {
+            $existantes = array_map('trim', explode("\n", (string)$contenu['sections'][$sec]));
+            $nouvelles = array_diff(consultBetaLignes((string)($parNom[$nom][$champ] ?? '')), $existantes);
+            if ($nouvelles) {
+                $contenu['sections'][$sec] = trim(trim((string)$contenu['sections'][$sec]) . "\n" . implode("\n", $nouvelles));
+            }
+        }
+        $contenu['fiches'][] = $nom;
+        $ajoutees++;
+    }
+    if ($ajoutees === 0 && !$contenu['nouveau']) {
+        return 0;
+    }
+    $json = json_encode(['sections' => $contenu['sections'], 'produits' => array_values($contenu['produits']), 'fiches' => array_values($contenu['fiches'])], JSON_UNESCAPED_UNICODE);
+    if ($contenu['nouveau']) {
+        $db->prepare("INSERT INTO phv_beta (consultation_id, user_id, contenu) VALUES (?, ?, ?)")->execute([$consultId, $userId, $json]);
+    } else {
+        $db->prepare("UPDATE phv_beta SET contenu = ? WHERE consultation_id = ? AND user_id = ?")->execute([$json, $consultId, $userId]);
+    }
+    return $ajoutees;
+}

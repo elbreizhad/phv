@@ -1,0 +1,419 @@
+<?php
+/**
+ * Consultation bêta : écran utilisé PENDANT la séance.
+ * Notes rapides horodatées, repères de l'anamnèse, alertes de sécurité et
+ * fiches suggérées ; enregistrement automatique (AJAX) avec copie de secours
+ * sur l'appareil tant que le serveur n'a pas confirmé.
+ */
+require_once __DIR__ . '/../data/consultation-beta.php';
+
+$db = getDB();
+$userId = currentUserId();
+$consultId = (int)getGet('id');
+
+$consultation = phvBetaConsultation($db, $consultId, $userId);
+if (!$consultation) {
+    // (en-tête de page déjà envoyé : pas de redirection possible ici)
+    echo '<div class="page-body"><div class="card"><div class="card-body">Consultation introuvable. <a href="' . e(url('consultations')) . '">Retour aux consultations</a></div></div></div>';
+    return;
+}
+try {
+    $seance = consultBetaCharger($db, $consultId, $userId);
+    $suggestions = consultBetaSuggestions($db, $consultation);
+} catch (PDOException $e) {
+    echo '<div class="page-body"><div class="card"><div class="card-body">La consultation bêta sera disponible après le prochain déploiement (table à créer : lancez le déploiement une seconde fois).</div></div></div>';
+    return;
+}
+
+$age = phvBetaAge($consultation['client_dob'] ?? null);
+$modes = consultBetaModes();
+$reperes = consultBetaReperes();
+$jsonOpts = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+
+$reperesJs = [];
+foreach ($reperes as $k => [$label, $raccourci, $mots]) {
+    $reperesJs[] = ['cle' => $k, 'label' => $label, 'raccourci' => $raccourci, 'mots' => $mots];
+}
+$alertesJs = array_map(fn($a) => ['niveau' => $a[0], 'titre' => $a[1], 'conduite' => $a[2], 'motif' => $a[3]], consultBetaAlertes());
+// Repères cochés ou décochés à la main (les autres sont recalculés d'après les notes)
+$manuels = [];
+foreach ($seance['reperes'] as $k => $r) {
+    if (($r['source'] ?? '') === 'manuel') {
+        $manuels[$k] = !empty($r['coche']);
+    }
+}
+$contexte = trim(implode("\n", array_filter([
+    (string)$consultation['motif'],
+    (string)($consultation['client_traitements'] ?? ''),
+    (string)($consultation['client_antecedents'] ?? ''),
+])));
+?>
+<style>
+body.cb-focus .sidebar, body.cb-focus .mobile-topbar, body.cb-focus .sidebar-overlay{display:none!important}
+body.cb-focus .main-content{margin-left:0!important}
+.cb-beta{display:inline-block;font-size:.72rem;font-weight:700;background:#fff1e3;color:#8a3a0f;border-radius:999px;padding:.1rem .55rem;vertical-align:middle;margin-left:.4rem}
+.cb-top{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;align-items:center;margin-bottom:1rem}
+.cb-modes{display:inline-flex;border:1px solid #cfd8cc;border-radius:12px;overflow:hidden;background:#fff}
+.cb-modes button{border:0;background:none;padding:.65rem 1rem;font-size:.95rem;cursor:pointer;min-height:44px;color:inherit}
+.cb-modes button+button{border-left:1px solid #cfd8cc}
+.cb-modes button.on{background:var(--primary,#2d5a3d);color:#fff;font-weight:600}
+.cb-accord{display:flex;gap:.5rem;align-items:flex-start;font-size:.9rem;max-width:560px;cursor:pointer}
+.cb-accord input{width:22px;height:22px;flex:none;margin-top:.1rem}
+.cb-accord small{display:block;color:#2d5a3d;font-weight:600}
+.cb-statut{margin-left:auto;font-size:.85rem;padding:.3rem .7rem;border-radius:999px;background:#eef4ec;color:#2d5a3d;white-space:nowrap}
+.cb-statut.attente{background:#f3f4f6;color:#4b5563}
+.cb-statut.erreur{background:#fdecea;color:#9b1c1c}
+.cb-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:1.25rem;align-items:start}
+@media(max-width:900px){.cb-grid{grid-template-columns:minmax(0,1fr)}}
+.cb-notes-card{display:flex;flex-direction:column;min-height:60vh}
+.cb-fil{flex:1;overflow-y:auto;max-height:calc(100vh - 330px);min-height:240px;padding:1rem;display:flex;flex-direction:column;gap:.6rem}
+@media(max-width:900px){.cb-fil{max-height:55vh}}
+.cb-note{display:flex;gap:.6rem;align-items:flex-start;background:#f8faf7;border-radius:10px;padding:.55rem .7rem}
+.cb-note time{font-size:.78rem;color:#6b7280;font-variant-numeric:tabular-nums;padding-top:.15rem;flex:none}
+.cb-note .cb-txt{flex:1;white-space:pre-wrap;line-height:1.45;word-break:break-word}
+.cb-note .cb-tag{display:inline-block;font-size:.72rem;font-weight:600;background:#e3ede0;color:#2d5a3d;border-radius:999px;padding:.05rem .5rem;margin-right:.35rem}
+.cb-note .cb-acts{display:flex;gap:.25rem;flex:none}
+.cb-note .cb-acts button{border:0;background:none;color:#6b7280;cursor:pointer;font-size:1rem;min-width:36px;min-height:36px;border-radius:8px}
+.cb-note .cb-acts button:hover{background:#e9eee7}
+.cb-note textarea{width:100%;min-height:70px}
+.cb-vide{color:#6b7280;text-align:center;margin:auto;max-width:420px}
+.cb-composer{position:sticky;bottom:0;background:#fff;border-top:1px solid #e5e7eb;padding:.75rem 1rem;border-radius:0 0 12px 12px}
+.cb-chips{display:flex;gap:.4rem;overflow-x:auto;padding-bottom:.5rem;-webkit-overflow-scrolling:touch}
+.cb-chip{flex:none;border:1px solid #cfd8cc;background:#f6f8f5;border-radius:999px;padding:.4rem .85rem;font-size:.88rem;cursor:pointer;min-height:38px;color:inherit}
+.cb-chip.on{background:var(--primary,#2d5a3d);border-color:var(--primary,#2d5a3d);color:#fff}
+.cb-saisie{display:flex;gap:.5rem;align-items:flex-end}
+.cb-saisie textarea{flex:1;resize:none;font-size:1rem;line-height:1.4;min-height:48px;max-height:160px}
+.cb-saisie .btn{min-height:48px}
+.cb-side{display:flex;flex-direction:column;gap:1rem;position:sticky;top:1rem}
+@media(max-width:900px){.cb-side{display:contents}#cbAlertesCard{order:-1}}
+.cb-alerte{border-radius:10px;padding:.6rem .75rem;margin-bottom:.5rem;font-size:.88rem;line-height:1.4}
+.cb-alerte strong{display:block;font-size:.92rem}
+.cb-alerte.medecin{background:#fdecea;border-left:4px solid #c62828}
+.cb-alerte.vigilance{background:#fff4e0;border-left:4px solid #e08a00}
+.cb-alerte small{display:block;color:#6b7280;margin-top:.2rem}
+.cb-reperes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.35rem}
+.cb-reperes label{display:flex;gap:.45rem;align-items:center;padding:.4rem .5rem;border-radius:8px;cursor:pointer;font-size:.9rem;min-height:40px}
+.cb-reperes label.coche{background:#eef4ec}
+.cb-reperes input{width:20px;height:20px;flex:none}
+.cb-reperes small{color:#6b7280;font-size:.7rem;margin-left:auto}
+.cb-fiche{display:flex;gap:.5rem;align-items:center;justify-content:space-between;border:1px solid #e5e7eb;border-radius:10px;padding:.5rem .6rem;margin-bottom:.45rem}
+.cb-fiche.on{border-color:var(--primary,#2d5a3d);background:#f3f8f1}
+.cb-fiche span{font-size:.9rem;font-weight:600}
+.cb-fiche small{display:block;font-weight:400;color:#6b7280;font-size:.78rem}
+.cb-fiche button{flex:none;min-height:38px}
+.cb-ctx{font-size:.85rem;line-height:1.45}
+.cb-ctx dt{font-weight:600;margin-top:.4rem}
+.cb-ctx dd{margin:0;white-space:pre-wrap;color:#374151}
+.cb-avancement{font-size:.8rem;color:#6b7280;font-weight:400}
+</style>
+
+<div class="page-header">
+    <div>
+        <h1>Séance en cours <span class="cb-beta">BÊTA</span></h1>
+        <p class="subtitle"><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?><?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
+    </div>
+    <div class="d-flex gap-1" style="flex-wrap:wrap">
+        <button type="button" class="btn btn-secondary" id="cbFocus">Plein écran</button>
+        <button type="button" class="btn btn-terra" id="cbFinir">Rédiger le PHV →</button>
+    </div>
+</div>
+
+<div class="page-body animate-in">
+    <div class="cb-top">
+        <div class="cb-modes" role="radiogroup" aria-label="Mode de prise de notes" id="cbModes">
+            <?php foreach ($modes as $k => [$label]): ?>
+                <button type="button" role="radio" data-mode="<?= $k ?>"><?= e($label) ?></button>
+            <?php endforeach; ?>
+        </div>
+        <label class="cb-accord" id="cbAccordBox">
+            <input type="checkbox" id="cbAccord">
+            <span><span id="cbAccordTxt"></span><small id="cbAccordDate"></small></span>
+        </label>
+        <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span>
+    </div>
+    <div class="alert alert-info mb-2" id="cbInfoTranscription" hidden>
+        La transcription automatique arrivera avec le pack Premium. En attendant, notez l'essentiel ci-dessous.
+        <strong id="cbSansAccord" hidden>Sans l'accord de la cliente, n'enregistrez pas la séance.</strong>
+    </div>
+
+    <div class="cb-grid">
+        <div class="card cb-notes-card">
+            <div class="card-header"><h3>Notes de séance <span class="cb-avancement" id="cbNb"></span></h3></div>
+            <div class="cb-fil" id="cbFil" aria-live="polite"></div>
+            <div class="cb-composer">
+                <div class="cb-chips" id="cbChips"></div>
+                <div class="cb-saisie">
+                    <textarea id="cbSaisie" class="form-control" rows="1" placeholder="Note rapide… (Entrée pour ajouter)" title="Maj+Entrée pour aller à la ligne" autocomplete="off"></textarea>
+                    <button type="button" class="btn btn-primary" id="cbAjouter">Ajouter</button>
+                </div>
+            </div>
+        </div>
+
+        <aside class="cb-side">
+            <div class="card" id="cbAlertesCard" hidden><div class="card-header"><h3>Alertes de sécurité</h3></div>
+                <div class="card-body" id="cbAlertes"></div></div>
+
+            <div class="card"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
+                <div class="card-body"><ul class="cb-reperes" id="cbReperes"></ul>
+                    <p class="text-sm text-muted" style="margin:.6rem 0 0">Cochés d'après vos notes ; touchez un repère pour le cocher ou le décocher vous-même.</p></div></div>
+
+            <div class="card"><div class="card-header"><h3>Fiches suggérées</h3></div>
+                <div class="card-body">
+                    <div id="cbFiches"></div>
+                    <div class="d-flex gap-1" style="margin-top:.5rem">
+                        <select id="cbFicheSel" class="form-control" style="flex:1;min-width:0">
+                            <option value="">Autre fiche…</option>
+                            <?php foreach (getFichesPathologies() as $f): ?><option><?= e($f['nom']) ?></option><?php endforeach; ?>
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-sm" id="cbFicheAdd">Retenir</button>
+                    </div>
+                </div></div>
+
+            <div class="card"><div class="card-header"><h3>Repères client</h3></div>
+                <div class="card-body"><dl class="cb-ctx" style="margin:0">
+                    <dt>Motif</dt><dd><?= e($consultation['motif'] ?: '—') ?></dd>
+                    <?php if (!empty($consultation['client_profession'])): ?><dt>Profession</dt><dd><?= e($consultation['client_profession']) ?></dd><?php endif; ?>
+                    <dt>Traitements (fiche client)</dt><dd><?= e(($consultation['client_traitements'] ?? '') ?: '—') ?></dd>
+                    <dt>Antécédents (fiche client)</dt><dd><?= e(($consultation['client_antecedents'] ?? '') ?: '—') ?></dd>
+                </dl></div></div>
+        </aside>
+    </div>
+</div>
+
+<form method="POST" action="<?= url('consultation-beta', ['id' => $consultId]) ?>" id="cbFinForm" hidden>
+    <input type="hidden" name="action" value="consultation-beta-finish">
+    <input type="hidden" name="consultation_id" value="<?= $consultId ?>">
+</form>
+
+<script>
+(function(){
+const CID=<?= $consultId ?>;
+const API=<?= json_encode(url('consultation-beta-api'), $jsonOpts) ?>;
+const CLE='phv-cb-'+<?= (int)$userId ?>+'-'+CID;
+const MODES=<?= json_encode($modes, $jsonOpts) ?>;
+const REPERES=<?= json_encode($reperesJs, $jsonOpts) ?>;
+const ALERTES=<?= json_encode($alertesJs, $jsonOpts) ?>;
+const CONTEXTE=<?= json_encode($contexte, $jsonOpts) ?>;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const pad=n=>String(n).padStart(2,'0');
+const maintenant=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
+const heure=t=>String(t||'').slice(11,16);
+const dateFr=t=>t?`le ${t.slice(8,10)}/${t.slice(5,7)}/${t.slice(0,4)} à ${t.slice(11,16)}`:'';
+REPERES.forEach(r=>r.re=new RegExp('(^|[^a-z0-9])('+r.mots.map(m=>reEsc(m)).join('|')+')'));
+ALERTES.forEach(a=>a.re=new RegExp(a.motif));
+
+/* ---- état ---- */
+let state={
+  mode:<?= json_encode($seance['mode']) ?>,
+  consentement:<?= $seance['consentement_at'] ? 'true' : 'false' ?>,
+  consentementAt:<?= json_encode($seance['consentement_at']) ?>,
+  notes:<?= json_encode(array_values($seance['notes']), $jsonOpts) ?>,
+  supprimees:[],
+  manuels:<?= json_encode((object)$manuels, $jsonOpts) ?>,
+  fiches:<?= json_encode(array_values($seance['fiches_retenues']), $jsonOpts) ?>,
+};
+let suggestions=<?= json_encode($suggestions, $jsonOpts) ?>;
+let theme='';          // thème choisi par un raccourci pour la prochaine note
+let rev=0, revEnregistree=0, enCours=null, relance=null, depart=false;
+
+// Copie de secours restée sur l'appareil (enregistrement non confirmé) : on la fusionne.
+try{
+  const local=JSON.parse(localStorage.getItem(CLE)||'null');
+  if(local&&local.pending){
+    const parId=new Map(state.notes.map(n=>[n.id,n]));
+    (local.notes||[]).forEach(n=>parId.set(n.id,n));
+    (local.supprimees||[]).forEach(id=>parId.delete(id));
+    state.notes=[...parId.values()].sort((a,b)=>(a.t+a.id).localeCompare(b.t+b.id));
+    state.supprimees=local.supprimees||[];
+    ['mode','consentement','consentementAt','manuels','fiches'].forEach(k=>{if(k in local)state[k]=local[k]});
+    rev=1;
+  }
+}catch(e){}
+
+/* ---- calculs ---- */
+function texteNotes(){return norm(state.notes.map(n=>n.texte).join('\n'))}
+function reperesEtat(){
+  const t=texteNotes(), themes=new Set(state.notes.map(n=>n.theme).filter(Boolean)), out={};
+  REPERES.forEach(r=>{
+    const auto=themes.has(r.cle)||r.re.test(t);
+    const manuel=Object.prototype.hasOwnProperty.call(state.manuels,r.cle);
+    out[r.cle]={coche:manuel?!!state.manuels[r.cle]:auto,source:manuel?'manuel':'auto',auto};
+  });
+  return out;
+}
+
+/* ---- affichage ---- */
+function rendreMode(){
+  document.querySelectorAll('#cbModes button').forEach(b=>{const on=b.dataset.mode===state.mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
+  const txt=MODES[state.mode][1];
+  $('#cbAccordBox').hidden=!txt;
+  $('#cbAccordTxt').textContent=txt||'';
+  $('#cbAccord').checked=!!state.consentement;
+  $('#cbAccordDate').textContent=state.consentement?'Accord recueilli '+dateFr(state.consentementAt||maintenant()):'';
+  $('#cbInfoTranscription').hidden=state.mode!=='transcription';
+  $('#cbSansAccord').hidden=!!state.consentement;
+}
+function rendreNotes(){
+  const fil=$('#cbFil'), bas=fil.scrollHeight-fil.scrollTop-fil.clientHeight<60;
+  const libelle=Object.fromEntries(REPERES.map(r=>[r.cle,r.raccourci||r.label]));
+  fil.innerHTML=state.notes.length?state.notes.map(n=>`<div class="cb-note" data-id="${esc(n.id)}">
+      <time>${esc(heure(n.t))}</time>
+      <div class="cb-txt">${n.theme?`<span class="cb-tag">${esc(libelle[n.theme]||n.theme)}</span>`:''}${esc(n.texte)}</div>
+      <div class="cb-acts"><button type="button" title="Modifier" data-modif>✎</button><button type="button" title="Supprimer" data-suppr>✕</button></div>
+    </div>`).join(''):'<p class="cb-vide">Notez ici, en quelques mots, ce que la cliente vous confie. Les repères et les alertes se mettent à jour tout seuls.</p>';
+  $('#cbNb').textContent=state.notes.length?`· ${state.notes.length} note${state.notes.length>1?'s':''}`:'';
+  if(bas)fil.scrollTop=fil.scrollHeight;
+}
+function rendreReperes(){
+  const etat=reperesEtat(); let n=0;
+  $('#cbReperes').innerHTML=REPERES.map(r=>{const e=etat[r.cle];if(e.coche)n++;
+    return `<li><label class="${e.coche?'coche':''}"><input type="checkbox" data-repere="${r.cle}" ${e.coche?'checked':''}> ${esc(r.label)}${e.source==='manuel'?'<small>à la main</small>':''}</label></li>`}).join('');
+  $('#cbReperesNb').textContent=`· ${n}/${REPERES.length}`;
+}
+function rendreAlertes(){
+  const tNotes=texteNotes(), tCtx=norm(CONTEXTE), html=[];
+  ALERTES.forEach(a=>{
+    const src=[a.re.test(tNotes)&&'notes',a.re.test(tCtx)&&'fiche client'].filter(Boolean);
+    if(src.length)html.push(`<div class="cb-alerte ${a.niveau}"><strong>${a.niveau==='medecin'?'Orienter vers un médecin — ':'Vigilance — '}${esc(a.titre)}</strong>${esc(a.conduite)}<small>Repéré dans : ${src.join(', ')}</small></div>`);
+  });
+  html.sort((a,b)=>(b.includes('medecin')?1:0)-(a.includes('medecin')?1:0));
+  $('#cbAlertesCard').hidden=!html.length;
+  $('#cbAlertes').innerHTML=html.join('');
+}
+function rendreFiches(){
+  const vues=new Map();
+  state.fiches.forEach(n=>vues.set(n,{nom:n,pourquoi:'Retenue'}));
+  suggestions.forEach(s=>{if(vues.has(s.nom))vues.get(s.nom).pourquoi=s.pourquoi;else vues.set(s.nom,s)});
+  $('#cbFiches').innerHTML=vues.size?[...vues.values()].map(f=>{const on=state.fiches.includes(f.nom);
+    return `<div class="cb-fiche${on?' on':''}"><span>${esc(f.nom)}<small>${esc(f.pourquoi||'')}</small></span>
+      <button type="button" class="btn ${on?'btn-primary':'btn-secondary'} btn-sm" data-fiche="${esc(f.nom)}">${on?'Retenue ✓':'Retenir'}</button></div>`}).join('')
+    :'<p class="text-sm text-muted" style="margin:0">Les fiches apparaîtront au fil des notes.</p>';
+}
+function rendreChips(){
+  $('#cbChips').innerHTML=REPERES.filter(r=>r.raccourci).map(r=>`<button type="button" class="cb-chip${theme===r.cle?' on':''}" data-theme="${r.cle}">${esc(r.raccourci)}</button>`).join('');
+}
+function toutRendre(){rendreMode();rendreNotes();rendreReperes();rendreAlertes();rendreFiches();rendreChips()}
+
+/* ---- enregistrement ---- */
+function statut(txt,classe){const s=$('#cbStatut');s.textContent=txt;s.className='cb-statut '+(classe||'')}
+function copieLocale(){try{localStorage.setItem(CLE,JSON.stringify({...state,pending:true}))}catch(e){}}
+function charge(){
+  const etat=reperesEtat(), reperes={};
+  Object.entries(etat).forEach(([k,v])=>reperes[k]={coche:v.coche,source:v.source});
+  return {consultation_id:CID,mode:state.mode,consentement:state.consentement,notes:state.notes,supprimees:state.supprimees,reperes,fiches:state.fiches};
+}
+function modifie(immediat){
+  rev++;copieLocale();statut('Modifications non enregistrées…','attente');
+  clearTimeout(relance);
+  if(immediat)enregistrer();else relance=setTimeout(enregistrer,1500);
+}
+async function enregistrer(){
+  if(enCours){await enCours;if(rev===revEnregistree)return true}
+  if(rev===revEnregistree)return true;
+  const revEnvoyee=rev, supprEnvoyees=[...state.supprimees];
+  statut('Enregistrement…','attente');
+  enCours=(async()=>{
+    try{
+      const r=await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-consultation-beta'},body:JSON.stringify(charge())});
+      const d=await r.json().catch(()=>null);
+      if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:(r.redirected||!d?'Session expirée ? Reconnectez-vous dans un autre onglet.':'Erreur '+r.status));
+      revEnregistree=Math.max(revEnregistree,revEnvoyee);
+      state.supprimees=state.supprimees.filter(id=>!supprEnvoyees.includes(id));
+      state.consentementAt=d.consentement_at;
+      suggestions=d.suggestions||suggestions;
+      if(rev===revEnregistree){try{localStorage.removeItem(CLE)}catch(e){}statut('✓ Enregistré à '+d.enregistre_a)}
+      else copieLocale();
+      rendreMode();rendreFiches();
+      return true;
+    }catch(e){
+      statut('⚠ Non enregistré — notes gardées sur cet appareil. '+(e instanceof TypeError?'Pas de connexion.':(e.message||'')),'erreur');
+      clearTimeout(relance);relance=setTimeout(enregistrer,10000);
+      return false;
+    }finally{enCours=null}
+  })();
+  return enCours;
+}
+setInterval(()=>{if(rev!==revEnregistree&&!enCours)enregistrer()},20000);
+function envoiDeSortie(){
+  if(rev===revEnregistree)return;
+  copieLocale();
+  try{fetch(API,{method:'POST',keepalive:true,credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-consultation-beta'},body:JSON.stringify(charge())})}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')envoiDeSortie()});
+window.addEventListener('pagehide',envoiDeSortie);
+window.addEventListener('beforeunload',e=>{if(!depart&&rev!==revEnregistree){e.preventDefault();e.returnValue=''}});
+window.addEventListener('online',()=>enregistrer());
+
+/* ---- interactions ---- */
+function ajouterNote(){
+  const ta=$('#cbSaisie'), texte=ta.value.trim();
+  if(!texte)return;
+  state.notes.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:maintenant(),texte,theme});
+  ta.value='';theme='';ajusterSaisie();
+  const fil=$('#cbFil');rendreNotes();fil.scrollTop=fil.scrollHeight;rendreReperes();rendreAlertes();rendreChips();
+  ta.focus();
+  modifie(true);
+}
+function ajusterSaisie(){const ta=$('#cbSaisie');ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,160)+'px'}
+$('#cbSaisie').addEventListener('input',ajusterSaisie);
+$('#cbSaisie').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ajouterNote()}});
+$('#cbAjouter').addEventListener('click',ajouterNote);
+$('#cbChips').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;theme=theme===b.dataset.theme?'':b.dataset.theme;rendreChips();$('#cbSaisie').focus()});
+$('#cbFil').addEventListener('click',e=>{
+  const div=e.target.closest('.cb-note');if(!div)return;
+  const note=state.notes.find(n=>n.id===div.dataset.id);if(!note)return;
+  if(e.target.closest('[data-suppr]')){
+    if(!confirm('Supprimer cette note ?'))return;
+    state.notes=state.notes.filter(n=>n.id!==note.id);state.supprimees.push(note.id);
+    rendreNotes();rendreReperes();rendreAlertes();modifie(true);
+  }else if(e.target.closest('[data-modif]')){
+    const txt=div.querySelector('.cb-txt');
+    txt.innerHTML=`<textarea class="form-control">${esc(note.texte)}</textarea><div style="margin-top:.35rem;display:flex;gap:.35rem"><button type="button" class="btn btn-primary btn-sm" data-ok>Valider</button><button type="button" class="btn btn-secondary btn-sm" data-annuler>Annuler</button></div>`;
+    txt.querySelector('textarea').focus();
+  }else if(e.target.closest('[data-ok]')){
+    const v=div.querySelector('textarea').value.trim();
+    if(v){note.texte=v;modifie(true)}
+    rendreNotes();rendreReperes();rendreAlertes();
+  }else if(e.target.closest('[data-annuler]')){rendreNotes()}
+});
+$('#cbReperes').addEventListener('change',e=>{
+  const k=e.target.dataset.repere;if(!k)return;
+  const auto=reperesEtat()[k].auto;
+  if(e.target.checked===auto)delete state.manuels[k];else state.manuels[k]=e.target.checked; // revient en automatique s'il rejoint le calcul
+  rendreReperes();modifie(false);
+});
+$('#cbModes').addEventListener('click',e=>{
+  const b=e.target.closest('[data-mode]');if(!b||b.dataset.mode===state.mode)return;
+  state.mode=b.dataset.mode;state.consentement=false;state.consentementAt=null; // un autre mode demande un nouvel accord
+  rendreMode();modifie(true);
+});
+$('#cbAccord').addEventListener('change',e=>{state.consentement=e.target.checked;state.consentementAt=e.target.checked?maintenant():null;rendreMode();modifie(true)});
+function basculerFiche(nom){
+  state.fiches=state.fiches.includes(nom)?state.fiches.filter(n=>n!==nom):[...state.fiches,nom];
+  rendreFiches();modifie(true);
+}
+$('#cbFiches').addEventListener('click',e=>{const b=e.target.closest('[data-fiche]');if(b)basculerFiche(b.dataset.fiche)});
+$('#cbFicheAdd').addEventListener('click',()=>{const n=$('#cbFicheSel').value;if(n&&!state.fiches.includes(n))basculerFiche(n);$('#cbFicheSel').value=''});
+$('#cbFinir').addEventListener('click',async()=>{
+  const b=$('#cbFinir');b.disabled=true;b.textContent='Enregistrement…';
+  clearTimeout(relance);
+  const ok=await enregistrer();
+  if(!ok||rev!==revEnregistree){
+    b.disabled=false;b.textContent='Rédiger le PHV →';
+    alert("Les notes n'ont pas pu être enregistrées sur le serveur (connexion ?). Elles restent gardées sur cet appareil : réessayez dans un instant.");
+    return;
+  }
+  depart=true;$('#cbFinForm').submit();
+});
+function appliquerFocus(on){document.body.classList.toggle('cb-focus',on);$('#cbFocus').textContent=on?'Afficher le menu':'Plein écran';try{localStorage.setItem('phv-cb-focus',on?'1':'0')}catch(e){}}
+$('#cbFocus').addEventListener('click',()=>appliquerFocus(!document.body.classList.contains('cb-focus')));
+appliquerFocus((()=>{try{return localStorage.getItem('phv-cb-focus')!=='0'}catch(e){return true}})());
+
+toutRendre();
+$('#cbFil').scrollTop=$('#cbFil').scrollHeight;
+if(rev!==revEnregistree){statut('Reprise des notes gardées sur cet appareil…','attente');enregistrer()}
+})();
+</script>

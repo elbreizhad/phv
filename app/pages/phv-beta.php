@@ -51,6 +51,17 @@ foreach ($toutesFiches as $f) {
 $jsonOpts = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 
 $titreCourant = null;
+
+// Notes et fiches de la consultation bêta (écran de séance), s'il y en a une
+$seance = null;
+try {
+    $st = $db->prepare("SELECT notes, fiches_retenues FROM consultation_beta WHERE consultation_id = ? AND user_id = ?");
+    $st->execute([$consultId, $userId]);
+    if ($row = $st->fetch()) {
+        $seance = ['notes' => json_decode((string)$row['notes'], true) ?: [], 'fiches' => json_decode((string)$row['fiches_retenues'], true) ?: []];
+    }
+} catch (PDOException $e) {
+}
 ?>
 <style>
 .pb-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:1.25rem;align-items:start}
@@ -80,7 +91,11 @@ $titreCourant = null;
         <p class="subtitle"><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?> · consultation du <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
     </div>
     <div class="d-flex gap-1" style="flex-wrap:wrap">
-        <a href="<?= url('consultation-step6', ['id' => $consultId]) ?>" class="btn btn-secondary">PHV actuel</a>
+        <?php if ($seance): ?>
+            <a href="<?= url('consultation-beta', ['id' => $consultId]) ?>" class="btn btn-secondary">← Notes de séance</a>
+        <?php else: ?>
+            <a href="<?= url('consultation-step6', ['id' => $consultId]) ?>" class="btn btn-secondary">PHV actuel</a>
+        <?php endif; ?>
         <?php if (!$contenu['nouveau']): ?>
             <a href="<?= url('phv-beta-print', ['id' => $consultId]) ?>" class="btn btn-terra" target="_blank" rel="noopener">Aperçu / PDF</a>
         <?php endif; ?>
@@ -145,13 +160,22 @@ $titreCourant = null;
             </div>
 
             <aside class="pb-side">
+                <?php if ($seance && $seance['notes']): ?>
+                <div class="card"><div class="card-header"><h3>Notes de séance</h3></div><div class="card-body">
+                    <div style="max-height:260px;overflow:auto;font-size:.85rem;line-height:1.45">
+                        <?php foreach ($seance['notes'] as $n): ?>
+                            <p style="margin:0 0 .45rem;white-space:pre-wrap"><span class="text-muted"><?= e(substr((string)($n['t'] ?? ''), 11, 5)) ?></span> <?= e((string)($n['texte'] ?? '')) ?></p>
+                        <?php endforeach; ?>
+                    </div>
+                </div></div>
+                <?php endif; ?>
                 <div class="card"><div class="card-header"><h3>Fiches pathologies</h3></div><div class="card-body">
                     <p class="text-sm text-muted" style="margin-top:0">Proposées d'après le motif, les réponses et la synthèse. Cochez celles qui servent de base au PHV.</p>
                     <div id="pbFiches">
                         <?php
                         $affichees = [];
                         foreach ($suggestions as $s) { $affichees[$s['fiche']['nom']] = $s['score'] >= 100 ? 'Reliée au motif' : 'Repéré : ' . implode(', ', $s['mots']); }
-                        foreach ($contenu['fiches'] as $n) { if (!isset($affichees[$n]) && isset($fichesJs[$n])) { $affichees[$n] = 'Ajoutée'; } }
+                        foreach ($contenu['fiches'] as $n) { if (!isset($affichees[$n]) && isset($fichesJs[$n])) { $affichees[$n] = in_array($n, $seance['fiches'] ?? [], true) ? 'Retenue en séance' : 'Ajoutée'; } }
                         ?>
                         <?php if (!$affichees): ?><p class="text-sm text-muted" id="pbAucune">Aucune fiche repérée : ajoutez-en une ci-dessous.</p><?php endif; ?>
                         <?php foreach ($affichees as $nom => $pourquoi): ?>

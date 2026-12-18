@@ -37,10 +37,12 @@ if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscripti
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
+$apiPages = ['consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
+    } elseif ($page === 'consultation-beta-api') {
+        $apiFile = '/pages/actions/consultation-beta-api.php';
     } elseif ($page === 'rdv-notes-save') {
         $apiFile = '/pages/actions/rdv-notes-save.php';
     } else {
@@ -75,6 +77,7 @@ $validPages = [
     'consultation-step6',
     'consultation-v2',
     'consultation-view',
+    'consultation-beta',
     // Agenda
     'agenda',
     'agenda-api',
@@ -167,6 +170,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'synthese-save':
             require __DIR__ . '/pages/actions/synthese-save.php';
+            break;
+
+        case 'consultation-beta-finish':
+            require __DIR__ . '/pages/actions/consultation-beta-finish.php';
             break;
 
         case 'phv-save':

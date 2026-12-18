@@ -39,7 +39,23 @@ try {
 }
 $consultId = $db->lastInsertId();
 
+// Consultation bêta : écran de séance (notes rapides) au lieu du questionnaire.
+if (getPost('parcours') === 'beta') {
+    try {
+        require_once __DIR__ . '/../../data/consultation-beta.php';
+        syncConsultationBetaSchema($db); // au cas où le déploiement n'a pas encore créé la table
+        consultBetaCreer($db, (int) $consultId, $userId);
+        flashSet('success', 'Consultation bêta créée : prenez vos notes pendant la séance.');
+        redirect('consultation-beta', ['id' => $consultId]);
+    } catch (PDOException $e) {
+        $erreurBeta = "La consultation bêta n'est pas encore disponible (relancez le déploiement) : le questionnaire classique a été ouvert.";
+    }
+}
+
 flashSet('success', 'Consultation créée. Remplissez le questionnaire étape par étape.');
+if (isset($erreurBeta)) {
+    flashSet('error', $erreurBeta);
+}
 if ($useV2) {
     redirect('consultation-v2', ['id' => $consultId, 'step' => 1]);
 } else {
