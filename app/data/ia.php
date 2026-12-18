@@ -13,8 +13,8 @@
  *    inconnus supprimés après la réponse) ;
  *  - le brouillon est marqué « à vérifier » jusqu'à validation.
  *
- * Clé API : fichier config/ia.php sur le serveur (jamais dans Git) :
- *   <?php define('ANTHROPIC_API_KEY', 'sk-ant-...');
+ * Réglages (clé API, activation, plafonds) : Administration > IA, enregistrés
+ * dans config/ia.php sur le serveur (jamais dans Git, jamais servi par le web).
  */
 require_once __DIR__ . '/consultation-beta.php';
 
@@ -45,21 +45,82 @@ function syncIaSchema(PDO $db): array
     return $log;
 }
 
-/** Clé API lue dans config/ia.php (absente = IA désactivée). */
+// Tarif de Claude Opus 5.5, en dollars par million de tokens (réflexion comprise dans la sortie)
+const IA_PRIX_ENTREE = 4.0;
+const IA_PRIX_SORTIE = 20.0;
+
+/** Réglages par défaut (modifiables dans Administration > IA). */
+function iaReglagesDefaut(): array
+{
+    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'taux_eur' => 0.92];
+}
+
+/**
+ * Réglages lus dans config/ia.php (hors du web, jamais dans Git).
+ * Deux formats acceptés : « return [...] » (écrit par l'admin) ou l'ancien
+ * « define('ANTHROPIC_API_KEY', ...) ».
+ */
+function iaConfig(bool $relire = false): array
+{
+    static $cache = null;
+    if ($cache !== null && !$relire) {
+        return $cache;
+    }
+    $cfg = iaReglagesDefaut();
+    $fichier = __DIR__ . '/../config/ia.php';
+    if (is_file($fichier)) {
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($fichier, true);
+        }
+        $lu = defined('ANTHROPIC_API_KEY') ? null : (static fn() => include $fichier)();
+        if (is_array($lu)) {
+            $cfg = array_merge($cfg, array_intersect_key($lu, $cfg));
+        } elseif (defined('ANTHROPIC_API_KEY')) {
+            $cfg['cle'] = (string)ANTHROPIC_API_KEY;
+        }
+    }
+    $cfg['cle'] = trim((string)$cfg['cle']);
+    $cfg['active'] = (bool)$cfg['active'];
+    $cfg['plafond_brouillons'] = max(0, (int)$cfg['plafond_brouillons']);
+    $cfg['plafond_questions'] = max(0, (int)$cfg['plafond_questions']);
+    $cfg['taux_eur'] = (float)$cfg['taux_eur'] > 0 ? (float)$cfg['taux_eur'] : 0.92;
+    return $cache = $cfg;
+}
+
+/** Enregistre les réglages dans config/ia.php. @throws RuntimeException */
+function iaEnregistrerConfig(array $cfg): void
+{
+    $cfg = array_merge(iaReglagesDefaut(), array_intersect_key($cfg, iaReglagesDefaut()));
+    $dossier = __DIR__ . '/../config';
+    $fichier = $dossier . '/ia.php';
+    $contenu = "<?php\n// Réglages de l'IA (Administration > IA). Ne jamais mettre ce fichier dans Git.\nreturn " . var_export($cfg, true) . ";\n";
+    $tmp = $dossier . '/ia.php.tmp' . bin2hex(random_bytes(4));
+    if (!is_writable($dossier) || file_put_contents($tmp, $contenu, LOCK_EX) === false || !rename($tmp, $fichier)) {
+        @unlink($tmp);
+        throw new RuntimeException("Impossible d'écrire config/ia.php sur le serveur (droits du dossier config/).");
+    }
+    @chmod($fichier, 0640);
+    iaConfig(true);
+}
+
+/** Clé API (null = IA non configurée). */
 function iaCle(): ?string
 {
-    $fichier = __DIR__ . '/../config/ia.php';
-    if (!defined('ANTHROPIC_API_KEY') && is_file($fichier)) {
-        require_once $fichier;
-    }
-    $cle = defined('ANTHROPIC_API_KEY') ? trim((string)ANTHROPIC_API_KEY) : '';
+    $cle = iaConfig()['cle'];
     return $cle !== '' ? $cle : null;
 }
 
-/** Le praticien a-t-il accès à l'IA ? (clé configurée + Premium, ou administrateur) */
+/** Clé masquée pour l'affichage (…abcd). */
+function iaCleMasquee(): string
+{
+    $cle = iaCle();
+    return $cle === null ? '' : substr($cle, 0, 7) . '…' . substr($cle, -4);
+}
+
+/** Le praticien a-t-il accès à l'IA ? (clé configurée, IA activée, Premium ou administrateur) */
 function iaAcces(int $userId): bool
 {
-    if (iaCle() === null || PHP_VERSION_ID < 80100) {
+    if (iaCle() === null || !iaConfig()['active'] || PHP_VERSION_ID < 80100) {
         return false;
     }
     if (isAdmin()) {
@@ -72,6 +133,37 @@ function iaAcces(int $userId): bool
     } catch (PDOException $e) {
         return false; // colonne pas encore créée
     }
+}
+
+/** Utilisations réussies ce mois-ci, par type. */
+function iaUtilisationsMois(int $userId, string $usage): int
+{
+    try {
+        $st = getDB()->prepare("SELECT COUNT(*) FROM ia_journal WHERE user_id = ? AND usage_type = ? AND statut = 'ok' AND created_at >= ?");
+        $st->execute([$userId, $usage, date('Y-m-01 00:00:00')]);
+        return (int)$st->fetchColumn();
+    } catch (PDOException $e) {
+        return 0;
+    }
+}
+
+/** Vérifie le plafond mensuel du praticien (les administrateurs n'en ont pas). @throws RuntimeException */
+function iaVerifierPlafond(int $userId, string $usage): void
+{
+    if (isAdmin()) {
+        return;
+    }
+    $plafond = $usage === 'brouillon_phv' ? iaConfig()['plafond_brouillons'] : iaConfig()['plafond_questions'];
+    if ($plafond > 0 && iaUtilisationsMois($userId, $usage) >= $plafond) {
+        throw new RuntimeException('Plafond mensuel atteint (' . $plafond . ($usage === 'brouillon_phv' ? ' brouillons' : ' suggestions de questions')
+            . ' par mois). Il se renouvelle le 1er du mois ; contactez l\'administrateur pour l\'augmenter.');
+    }
+}
+
+/** Coût estimé en dollars. */
+function iaCout(int $entree, int $sortie): float
+{
+    return $entree / 1e6 * IA_PRIX_ENTREE + $sortie / 1e6 * IA_PRIX_SORTIE;
 }
 
 /** Pourquoi l'IA ne peut pas être utilisée pour cette séance (null = elle peut). */
@@ -155,13 +247,35 @@ Règles impératives :
 TXT;
 
 /** Client SDK Anthropic (SDK embarqué dans lib/anthropic). */
-function iaClient(): Anthropic\Client
+function iaClient(?string $cle = null): Anthropic\Client
 {
     require_once __DIR__ . '/../lib/anthropic/vendor/autoload.php';
     return new Anthropic\Client(
-        apiKey: iaCle(),
+        apiKey: $cle ?? iaCle(),
         requestOptions: ['transporter' => new GuzzleHttp\Client(['timeout' => 170, 'connect_timeout' => 15]), 'maxRetries' => 1],
     );
+}
+
+/**
+ * Teste la clé sans rien générer (lecture de la fiche du modèle : gratuit).
+ * @return string message pour l'administrateur
+ * @throws RuntimeException
+ */
+function iaTesterCle(string $cle): string
+{
+    if (PHP_VERSION_ID < 80100) {
+        throw new RuntimeException('PHP ' . PHP_VERSION . ' sur le serveur : l\'IA demande PHP 8.1 ou plus (à changer dans le panneau de l\'hébergeur).');
+    }
+    try {
+        $modele = iaClient($cle)->models->retrieve(IA_MODELE);
+        return 'Clé valide : le modèle ' . $modele->displayName . ' est accessible.';
+    } catch (Anthropic\Core\Exceptions\AuthenticationException | Anthropic\Core\Exceptions\PermissionDeniedException $e) {
+        throw new RuntimeException('Clé refusée par Anthropic (invalide, révoquée ou sans accès à ce modèle).');
+    } catch (Anthropic\Core\Exceptions\APIStatusException $e) {
+        throw new RuntimeException('Réponse inattendue d\'Anthropic (erreur ' . $e->getCode() . ').');
+    } catch (Anthropic\Core\Exceptions\APIConnectionException $e) {
+        throw new RuntimeException('Impossible de joindre api.anthropic.com depuis le serveur.');
+    }
 }
 
 /**
@@ -171,6 +285,7 @@ function iaClient(): Anthropic\Client
  */
 function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne, array $schema, string $effort, int $maxTokens): array
 {
+    iaVerifierPlafond($userId, $usage);
     @set_time_limit(240);
     $statut = 'erreur';
     $entree = $sortie = 0;

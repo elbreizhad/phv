@@ -1,0 +1,205 @@
+<?php
+/**
+ * Administration - IA (Claude, pack Premium) : réglages, accès des
+ * praticiens et consommation.
+ */
+require_once __DIR__ . '/../data/ia.php';
+
+$db = getDB();
+$cfg = iaConfig();
+$cleOk = iaCle() !== null;
+$phpOk = PHP_VERSION_ID >= 80100;
+$euro = fn(float $usd) => number_format($usd * $cfg['taux_eur'], 2, ',', ' ') . ' €';
+$nb = fn($n) => number_format((int)$n, 0, ',', ' ');
+
+$schemaOk = true;
+try {
+    $praticiens = $db->query("SELECT id, prenom, nom, username, role, actif, ia_premium FROM users ORDER BY role = 'admin' DESC, nom, prenom")->fetchAll();
+    $debutMois = date('Y-m-01 00:00:00');
+    $st = $db->prepare("SELECT user_id, usage_type, COUNT(*) n, SUM(tokens_entree) e, SUM(tokens_sortie) s
+        FROM ia_journal WHERE created_at >= ? AND statut = 'ok' GROUP BY user_id, usage_type");
+    $st->execute([$debutMois]);
+    $moisParUser = [];
+    foreach ($st->fetchAll() as $r) {
+        $u = &$moisParUser[(int)$r['user_id']];
+        $u[$r['usage_type']] = (int)$r['n'];
+        $u['cout'] = ($u['cout'] ?? 0) + iaCout((int)$r['e'], (int)$r['s']);
+        unset($u);
+    }
+    $parMois = $db->query("SELECT DATE_FORMAT(created_at, '%Y-%m') mois,
+            SUM(usage_type = 'brouillon_phv' AND statut = 'ok') brouillons, SUM(usage_type = 'questions' AND statut = 'ok') questions,
+            SUM(statut <> 'ok') echecs, SUM(tokens_entree) e, SUM(tokens_sortie) s
+        FROM ia_journal WHERE created_at >= DATE_SUB(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 11 MONTH)
+        GROUP BY mois ORDER BY mois DESC")->fetchAll();
+    $derniers = $db->query("SELECT j.*, u.prenom, u.nom FROM ia_journal j JOIN users u ON u.id = j.user_id ORDER BY j.id DESC LIMIT 25")->fetchAll();
+} catch (PDOException $e) {
+    $schemaOk = false;
+}
+$libUsage = ['brouillon_phv' => 'Brouillon PHV', 'questions' => 'Questions'];
+$libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badge-danger'], 'refus' => ['Refusé', 'badge-warning'],
+              'tronque' => ['Coupé', 'badge-warning'], 'limite' => ['Limite atteinte', 'badge-warning']];
+?>
+
+<div class="page-header">
+    <div>
+        <h1>Administration — IA</h1>
+        <p class="subtitle">Claude (pack Premium) : questions pendant la séance et brouillon du PHV bêta</p>
+    </div>
+</div>
+
+<div class="page-body animate-in">
+    <?php if (!$schemaOk): ?>
+        <div class="alert alert-warning mb-2">Les tables de l'IA ne sont pas encore créées : lancez le déploiement (deux fois).</div>
+    <?php endif; ?>
+
+    <div class="card mb-2">
+        <div class="card-header"><h3>État</h3></div>
+        <div class="card-body">
+            <?php
+            $etat = !$phpOk ? ['badge-danger', 'Indisponible : PHP ' . PHP_VERSION . ' sur le serveur (8.1 ou plus requis)']
+                : (!$cleOk ? ['badge-warning', 'Non configurée : aucune clé API']
+                : (!$cfg['active'] ? ['badge-secondary', 'Désactivée (interrupteur général)'] : ['badge-success', 'Active']));
+            ?>
+            <p style="margin:0"><span class="badge <?= $etat[0] ?>"><?= e($etat[1]) ?></span>
+                <?php if ($cleOk): ?><span class="text-sm text-muted" style="margin-left:.5rem">Clé : <code><?= e(iaCleMasquee()) ?></code></span><?php endif; ?>
+                <span class="text-sm text-muted" style="margin-left:.5rem">Modèle : <?= e(IA_MODELE) ?></span></p>
+        </div>
+    </div>
+
+    <div class="card mb-2">
+        <div class="card-header"><h3>Réglages</h3></div>
+        <div class="card-body">
+            <form method="POST" action="<?= url('admin-ia') ?>" autocomplete="off">
+                <input type="hidden" name="action" value="admin-ia-save">
+                <input type="hidden" name="quoi" value="reglages">
+
+                <div class="form-group">
+                    <label class="form-label">Clé API Anthropic</label>
+                    <input type="password" name="cle" class="form-control" style="max-width:520px" autocomplete="new-password"
+                           placeholder="<?= $cleOk ? 'Clé enregistrée — laisser vide pour la conserver' : 'sk-ant-…' ?>">
+                    <p class="form-hint">À créer sur console.anthropic.com (rubrique API Keys). Elle est enregistrée sur le serveur dans config/ia.php (dossier fermé au web, jamais dans Git) et n'est plus jamais réaffichée en entier.</p>
+                </div>
+
+                <label class="form-check" style="display:flex;gap:.5rem;align-items:center;margin-bottom:1rem;cursor:pointer">
+                    <input type="checkbox" name="active" value="1" <?= $cfg['active'] ? 'checked' : '' ?> style="width:20px;height:20px">
+                    <span><strong>IA activée</strong> — décocher coupe l'IA pour tout le monde, sans supprimer la clé ni les accès.</span>
+                </label>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Brouillons de PHV par praticien et par mois</label>
+                        <input type="number" name="plafond_brouillons" class="form-control" min="0" value="<?= (int)$cfg['plafond_brouillons'] ?>">
+                        <p class="form-hint">0 = illimité. Environ 0,10 à 0,15 € par brouillon.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Suggestions de questions par praticien et par mois</label>
+                        <input type="number" name="plafond_questions" class="form-control" min="0" value="<?= (int)$cfg['plafond_questions'] ?>">
+                        <p class="form-hint">0 = illimité. Quelques centimes par suggestion.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Taux de conversion $ → €</label>
+                        <input type="number" name="taux_eur" class="form-control" min="0.1" max="5" step="0.01" value="<?= e((string)$cfg['taux_eur']) ?>">
+                        <p class="form-hint">Anthropic facture en dollars ; sert à l'estimation en euros.</p>
+                    </div>
+                </div>
+                <p class="text-sm text-muted">Les administrateurs ne sont pas soumis aux plafonds.</p>
+
+                <div class="d-flex gap-1" style="flex-wrap:wrap">
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                    <button type="submit" class="btn btn-secondary" name="tester" value="1">Enregistrer et tester la clé</button>
+                </div>
+            </form>
+            <?php if ($cleOk): ?>
+                <form method="POST" action="<?= url('admin-ia') ?>" style="margin-top:1rem" onsubmit="return confirm('Supprimer la clé API ? L\'IA sera coupée pour tout le monde.');">
+                    <input type="hidden" name="action" value="admin-ia-save">
+                    <input type="hidden" name="quoi" value="supprimer-cle">
+                    <button type="submit" class="btn btn-outline btn-sm">Supprimer la clé</button>
+                </form>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <?php if ($schemaOk): ?>
+    <div class="card mb-2">
+        <div class="card-header"><h3>Accès des praticiens</h3></div>
+        <div class="card-body" style="padding:0">
+            <form method="POST" action="<?= url('admin-ia') ?>">
+                <input type="hidden" name="action" value="admin-ia-save">
+                <input type="hidden" name="quoi" value="acces">
+                <table class="table">
+                    <thead><tr><th>Accès IA</th><th>Praticien</th><th>Brouillons ce mois</th><th>Questions ce mois</th><th>Coût ce mois</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($praticiens as $p): $m = $moisParUser[(int)$p['id']] ?? []; $admin = $p['role'] === 'admin'; ?>
+                        <tr>
+                            <td>
+                                <?php if ($admin): ?>
+                                    <span class="badge badge-sage" title="Les administrateurs ont toujours accès">Toujours</span>
+                                <?php else: ?>
+                                    <input type="hidden" name="praticiens[]" value="<?= (int)$p['id'] ?>">
+                                    <input type="checkbox" name="ia[]" value="<?= (int)$p['id'] ?>" <?= $p['ia_premium'] ? 'checked' : '' ?> style="width:20px;height:20px" aria-label="Accès IA pour <?= e($p['prenom'] . ' ' . $p['nom']) ?>">
+                                <?php endif; ?>
+                            </td>
+                            <td><strong><?= e($p['prenom'] . ' ' . $p['nom']) ?></strong> <span class="text-sm text-muted"><?= e($p['username']) ?><?= $admin ? ' · admin' : '' ?><?= $p['actif'] ? '' : ' · désactivé' ?></span></td>
+                            <td><?= $nb($m['brouillon_phv'] ?? 0) ?><?= (!$admin && $cfg['plafond_brouillons']) ? ' / ' . $cfg['plafond_brouillons'] : '' ?></td>
+                            <td><?= $nb($m['questions'] ?? 0) ?><?= (!$admin && $cfg['plafond_questions']) ? ' / ' . $cfg['plafond_questions'] : '' ?></td>
+                            <td><?= $euro($m['cout'] ?? 0) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+                <div style="padding:1rem 1.25rem"><button type="submit" class="btn btn-primary">Enregistrer les accès</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card mb-2">
+        <div class="card-header"><h3>Consommation par mois</h3></div>
+        <div class="card-body" style="padding:0">
+            <?php if (!$parMois): ?>
+                <p class="text-muted" style="padding:1rem 1.25rem;margin:0">Aucune utilisation pour l'instant.</p>
+            <?php else: ?>
+            <table class="table">
+                <thead><tr><th>Mois</th><th>Brouillons</th><th>Questions</th><th>Échecs</th><th>Tokens (entrée / sortie)</th><th>Coût estimé</th></tr></thead>
+                <tbody>
+                <?php foreach ($parMois as $r): $usd = iaCout((int)$r['e'], (int)$r['s']); ?>
+                    <tr>
+                        <td><?= e(date('m/Y', strtotime($r['mois'] . '-01'))) ?></td>
+                        <td><?= $nb($r['brouillons']) ?></td>
+                        <td><?= $nb($r['questions']) ?></td>
+                        <td><?= $nb($r['echecs']) ?></td>
+                        <td class="text-sm"><?= $nb($r['e']) ?> / <?= $nb($r['s']) ?></td>
+                        <td><strong><?= $euro($usd) ?></strong> <span class="text-sm text-muted">(<?= number_format($usd, 2, ',', ' ') ?> $)</span></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            <p class="text-sm text-muted" style="padding:0 1.25rem 1rem;margin:0">Estimation d'après le tarif public de <?= e(IA_MODELE) ?> (<?= IA_PRIX_ENTREE ?> $ / <?= IA_PRIX_SORTIE ?> $ par million de tokens en entrée / sortie). Le montant exact figure sur console.anthropic.com.</p>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3>Derniers appels</h3></div>
+        <div class="card-body" style="padding:0">
+            <?php if (!$derniers): ?>
+                <p class="text-muted" style="padding:1rem 1.25rem;margin:0">Aucun appel pour l'instant.</p>
+            <?php else: ?>
+            <table class="table">
+                <thead><tr><th>Date</th><th>Praticien</th><th>Usage</th><th>Statut</th><th>Coût</th></tr></thead>
+                <tbody>
+                <?php foreach ($derniers as $r): $s = $libStatut[$r['statut']] ?? [$r['statut'], 'badge-secondary']; ?>
+                    <tr>
+                        <td class="text-sm"><?= e(date('d/m/Y H:i', strtotime($r['created_at']))) ?></td>
+                        <td><?= e($r['prenom'] . ' ' . $r['nom']) ?></td>
+                        <td><?= e($libUsage[$r['usage_type']] ?? $r['usage_type']) ?></td>
+                        <td><span class="badge <?= $s[1] ?>"><?= e($s[0]) ?></span></td>
+                        <td class="text-sm"><?= $euro(iaCout((int)$r['tokens_entree'], (int)$r['tokens_sortie'])) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+</div>

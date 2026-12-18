@@ -84,7 +84,7 @@ $isEdit = $editedUser !== null;
                         <span>Accès à l'IA (pack Premium) : questions pendant la séance et brouillon du PHV bêta</span>
                     </label>
                     <?php require_once __DIR__ . '/../data/ia.php'; if (iaCle() === null): ?>
-                        <p class="text-sm text-muted mt-1">L'IA n'est pas encore configurée sur le serveur (fichier config/ia.php absent) : l'accès restera sans effet jusque-là.</p>
+                        <p class="text-sm text-muted mt-1">L'IA n'est pas encore configurée (aucune clé API) : voir <a href="<?= url('admin-ia') ?>">Administration &gt; IA</a>.</p>
                     <?php endif; ?>
                 </div>
                 <?php endif; ?>

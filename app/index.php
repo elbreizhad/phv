@@ -21,7 +21,7 @@ if (!in_array($page, $publicPages)) {
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'pdf-test'];
+$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'pdf-test'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -121,6 +121,7 @@ $validPages = [
     'admin-user-edit',
     'admin-systeme',
     'admin-codes',
+    'admin-ia',
     // Téléconsultation
     'teleconsultation',
     'visio-client',
@@ -289,6 +290,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'admin-code-save':
             requireAdmin();
             require __DIR__ . '/pages/actions/admin-code-save.php';
+            break;
+
+        case 'admin-ia-save':
+            requireAdmin();
+            require __DIR__ . '/pages/actions/admin-ia-save.php';
             break;
 
         case 'admin-code-toggle':
