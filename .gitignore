@@ -1,3 +1,6 @@
 
 # Config serveur du site public (identifiants base de données)
 site/config/site-config.php
+
+# Clé API de l'IA (serveur uniquement, jamais dans Git)
+app/config/ia.php

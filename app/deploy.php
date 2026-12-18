@@ -162,6 +162,8 @@ function deployRun(string $targetDir): array {
         $log = array_merge($log, syncPhvBetaSchema(getDB()));
         require_once $targetDir . '/data/consultation-beta.php';
         $log = array_merge($log, syncConsultationBetaSchema(getDB()));
+        require_once $targetDir . '/data/ia.php';
+        $log = array_merge($log, syncIaSchema(getDB()));
     } catch (Throwable $e) {
         $log[] = "Attention : la vérification du schéma du site public a échoué (" . $e->getMessage() . ").";
     }

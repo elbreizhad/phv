@@ -103,6 +103,21 @@ try {
 </div>
 
 <div class="page-body animate-in">
+    <?php if (!empty($contenu['ia'])): $ia = $contenu['ia']; ?>
+        <div class="card mb-2" style="border:2px solid <?= !empty($ia['a_verifier']) ? '#e08a00' : '#2d5a3d' ?>"><div class="card-body">
+            <strong><?= !empty($ia['a_verifier']) ? "✨ Brouillon rédigé par l'IA — à vérifier" : "✨ Brouillon IA relu et validé" ?></strong>
+            <span class="text-sm text-muted"> · rédigé le <?= e(date('d/m/Y à H:i', strtotime($ia['genere_at'] ?? 'now'))) ?></span>
+            <?php if (!empty($ia['points'])): ?>
+                <p style="margin:.5rem 0 .25rem;font-weight:600">Points à vérifier :</p>
+                <ul style="margin:0 0 .5rem 1.2rem"><?php foreach ($ia['points'] as $pt): ?><li><?= e($pt) ?></li><?php endforeach; ?></ul>
+            <?php endif; ?>
+            <p class="text-sm text-muted" style="margin:.25rem 0 .5rem">L'IA ne pose pas de diagnostic et peut se tromper : relisez chaque section, les produits et leurs posologies.</p>
+            <label style="display:flex;gap:.5rem;align-items:center;font-weight:600;cursor:pointer">
+                <input type="checkbox" name="ia_valide" value="1" form="pbForm" style="width:20px;height:20px" <?= empty($ia['a_verifier']) ? 'checked' : '' ?>>
+                J'ai relu et validé ce brouillon
+            </label>
+        </div></div>
+    <?php endif; ?>
     <?php if ($contenu['nouveau']): ?>
         <div class="alert alert-info mb-2">
             Version d'essai du nouveau PHV : le PHV actuel n'est pas modifié.

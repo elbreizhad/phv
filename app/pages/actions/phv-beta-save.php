@@ -42,7 +42,17 @@ foreach ($ids as $i => $id) {
 
 $fiches = array_values(array_filter(array_map(fn($s) => mb_substr(trim((string)$s), 0, 200), (array)($_POST['fiches'] ?? []))));
 
-$contenu = json_encode(['sections' => $sections, 'produits' => $produits, 'fiches' => $fiches], JSON_UNESCAPED_UNICODE);
+$donnees = ['sections' => $sections, 'produits' => $produits, 'fiches' => $fiches];
+// Brouillon rédigé par l'IA : on garde son origine et la validation de la praticienne
+$avant = phvBetaContenu($db, $consultId);
+if (!empty($avant['ia']) && is_array($avant['ia'])) {
+    $donnees['ia'] = $avant['ia'];
+    $donnees['ia']['a_verifier'] = getPost('ia_valide') !== '1';
+    if (!$donnees['ia']['a_verifier'] && empty($avant['ia']['valide_at'])) {
+        $donnees['ia']['valide_at'] = date('Y-m-d H:i:s');
+    }
+}
+$contenu = json_encode($donnees, JSON_UNESCAPED_UNICODE);
 
 $st = $db->prepare("SELECT id FROM phv_beta WHERE consultation_id = ?");
 $st->execute([$consultId]);

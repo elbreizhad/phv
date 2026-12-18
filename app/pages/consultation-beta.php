@@ -5,7 +5,7 @@
  * fiches suggérées ; enregistrement automatique (AJAX) avec copie de secours
  * sur l'appareil tant que le serveur n'a pas confirmé.
  */
-require_once __DIR__ . '/../data/consultation-beta.php';
+require_once __DIR__ . '/../data/ia.php';
 
 $db = getDB();
 $userId = currentUserId();
@@ -26,6 +26,14 @@ try {
 }
 
 $age = phvBetaAge($consultation['client_dob'] ?? null);
+$iaDispo = iaAcces($userId);
+$phvExiste = false;
+try {
+    $st = $db->prepare("SELECT 1 FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
+    $st->execute([$consultId, $userId]);
+    $phvExiste = (bool)$st->fetchColumn();
+} catch (PDOException $e) {
+}
 $modes = consultBetaModes();
 $reperes = consultBetaReperes();
 $jsonOpts = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
@@ -114,6 +122,9 @@ body.cb-focus .main-content{margin-left:0!important}
     </div>
     <div class="d-flex gap-1" style="flex-wrap:wrap">
         <button type="button" class="btn btn-secondary" id="cbFocus">Plein écran</button>
+        <?php if ($iaDispo): ?>
+            <button type="button" class="btn btn-secondary" id="cbFinirIa" title="Brouillon du PHV rédigé par l'IA, à relire et valider">✨ Brouillon IA du PHV</button>
+        <?php endif; ?>
         <button type="button" class="btn btn-terra" id="cbFinir">Rédiger le PHV →</button>
     </div>
 </div>
@@ -153,6 +164,15 @@ body.cb-focus .main-content{margin-left:0!important}
             <div class="card" id="cbAlertesCard" hidden><div class="card-header"><h3>Alertes de sécurité</h3></div>
                 <div class="card-body" id="cbAlertes"></div></div>
 
+            <?php if ($iaDispo): ?>
+            <div class="card" id="cbIaCard"><div class="card-header"><h3>Questions à poser <span class="cb-beta" style="background:#efe9fb;color:#5b3c9b">IA</span></h3></div>
+                <div class="card-body">
+                    <div id="cbQuestions"><p class="text-sm text-muted" style="margin:0">L'IA propose 2 ou 3 questions d'après vos notes et les repères pas encore abordés.</p></div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="cbQuestionsBtn" style="margin-top:.6rem">Suggérer des questions</button>
+                    <p class="text-sm text-muted" id="cbIaRaison" style="margin:.5rem 0 0" hidden></p>
+                </div></div>
+            <?php endif; ?>
+
             <div class="card"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
                 <div class="card-body"><ul class="cb-reperes" id="cbReperes"></ul>
                     <p class="text-sm text-muted" style="margin:.6rem 0 0">Cochés d'après vos notes ; touchez un repère pour le cocher ou le décocher vous-même.</p></div></div>
@@ -183,7 +203,12 @@ body.cb-focus .main-content{margin-left:0!important}
 <form method="POST" action="<?= url('consultation-beta', ['id' => $consultId]) ?>" id="cbFinForm" hidden>
     <input type="hidden" name="action" value="consultation-beta-finish">
     <input type="hidden" name="consultation_id" value="<?= $consultId ?>">
+    <input type="hidden" name="ia" id="cbFinIa" value="0">
 </form>
+<div id="cbAttente" style="position:fixed;inset:0;background:rgba(255,255,255,.85);z-index:500;display:none;align-items:center;justify-content:center;text-align:center;padding:2rem">
+    <div><div style="font-size:2rem">✨</div><p style="font-size:1.1rem;font-weight:600;margin:.5rem 0">L'IA rédige le brouillon du PHV…</p>
+    <p class="text-muted">Cela prend en général moins d'une minute. Ne fermez pas la page.</p></div>
+</div>
 
 <script>
 (function(){
@@ -194,6 +219,7 @@ const MODES=<?= json_encode($modes, $jsonOpts) ?>;
 const REPERES=<?= json_encode($reperesJs, $jsonOpts) ?>;
 const ALERTES=<?= json_encode($alertesJs, $jsonOpts) ?>;
 const CONTEXTE=<?= json_encode($contexte, $jsonOpts) ?>;
+const IA=<?= $iaDispo ? 'true' : 'false' ?>, PHV_EXISTE=<?= $phvExiste ? 'true' : 'false' ?>;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -255,6 +281,17 @@ function rendreMode(){
   $('#cbAccordDate').textContent=state.consentement?'Accord recueilli '+dateFr(state.consentementAt||maintenant()):'';
   $('#cbInfoTranscription').hidden=state.mode!=='transcription';
   $('#cbSansAccord').hidden=!!state.consentement;
+  if(IA){
+    const raison=iaRaison();
+    $('#cbIaRaison').hidden=!raison;$('#cbIaRaison').textContent=raison?'Indisponible : '+raison:'';
+    $('#cbQuestionsBtn').disabled=!!raison;$('#cbFinirIa').disabled=!!raison;
+    $('#cbFinirIa').title=raison||"Brouillon du PHV rédigé par l'IA, à relire et valider";
+  }
+}
+function iaRaison(){
+  if(state.mode==='sans_ia')return 'séance en mode « Sans IA ».';
+  if(!state.consentement)return "cochez l'accord de la cliente (en haut).";
+  return '';
 }
 function rendreNotes(){
   const fil=$('#cbFil'), bas=fil.scrollHeight-fil.scrollTop-fil.clientHeight<60;
@@ -397,17 +434,46 @@ function basculerFiche(nom){
 }
 $('#cbFiches').addEventListener('click',e=>{const b=e.target.closest('[data-fiche]');if(b)basculerFiche(b.dataset.fiche)});
 $('#cbFicheAdd').addEventListener('click',()=>{const n=$('#cbFicheSel').value;if(n&&!state.fiches.includes(n))basculerFiche(n);$('#cbFicheSel').value=''});
-$('#cbFinir').addEventListener('click',async()=>{
-  const b=$('#cbFinir');b.disabled=true;b.textContent='Enregistrement…';
+async function finir(avecIa){
+  if(avecIa&&PHV_EXISTE&&!confirm("Cette consultation a déjà un PHV bêta : le brouillon de l'IA remplacera son contenu. Continuer ?"))return;
+  const b=$(avecIa?'#cbFinirIa':'#cbFinir'), texte=b.textContent;b.disabled=true;b.textContent='Enregistrement…';
   clearTimeout(relance);
   const ok=await enregistrer();
   if(!ok||rev!==revEnregistree){
-    b.disabled=false;b.textContent='Rédiger le PHV →';
+    b.disabled=false;b.textContent=texte;
     alert("Les notes n'ont pas pu être enregistrées sur le serveur (connexion ?). Elles restent gardées sur cet appareil : réessayez dans un instant.");
     return;
   }
+  $('#cbFinIa').value=avecIa?'1':'0';
+  if(avecIa)$('#cbAttente').style.display='flex';
   depart=true;$('#cbFinForm').submit();
-});
+}
+$('#cbFinir').addEventListener('click',()=>finir(false));
+if(IA){
+  $('#cbFinirIa').addEventListener('click',()=>finir(true));
+  $('#cbQuestionsBtn').addEventListener('click',async()=>{
+    const b=$('#cbQuestionsBtn');b.disabled=true;b.textContent='Réflexion…';
+    const zone=$('#cbQuestions');
+    try{
+      if(!(await enregistrer()))throw new Error("notes pas encore enregistrées (connexion ?).");
+      const r=await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-consultation-beta'},body:JSON.stringify({...charge(),action:'questions'})});
+      const d=await r.json().catch(()=>null);
+      if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:'erreur '+r.status);
+      if(d.erreur_ia)throw new Error(d.erreur_ia);
+      const libelle=Object.fromEntries(REPERES.map(x=>[x.cle,x.label]));
+      zone.innerHTML=(d.questions||[]).map(q=>`<div class="cb-fiche" style="display:block"><span>${esc(q.question)}</span>
+        <small>${q.repere?esc(libelle[q.repere]||'')+' · ':''}${esc(q.pourquoi)}</small>
+        <button type="button" class="btn btn-secondary btn-sm" style="margin-top:.35rem" data-q="${esc(q.question)}" data-r="${esc(q.repere)}">Noter la réponse</button></div>`).join('')||'<p class="text-sm text-muted">Aucune question proposée.</p>';
+    }catch(e){
+      zone.innerHTML=`<p class="text-sm" style="color:#9b1c1c;margin:0">${esc(e.message||'Erreur')}</p>`;
+    }finally{b.disabled=!!iaRaison();b.textContent='Suggérer d\'autres questions'}
+  });
+  $('#cbQuestions').addEventListener('click',e=>{
+    const b=e.target.closest('[data-q]');if(!b)return;
+    theme=REPERES.some(x=>x.cle===b.dataset.r&&x.raccourci)?b.dataset.r:'';rendreChips();
+    const ta=$('#cbSaisie');ta.value=b.dataset.q+' → ';ajusterSaisie();ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
+  });
+}
 function appliquerFocus(on){document.body.classList.toggle('cb-focus',on);$('#cbFocus').textContent=on?'Afficher le menu':'Plein écran';try{localStorage.setItem('phv-cb-focus',on?'1':'0')}catch(e){}}
 $('#cbFocus').addEventListener('click',()=>appliquerFocus(!document.body.classList.contains('cb-focus')));
 appliquerFocus((()=>{try{return localStorage.getItem('phv-cb-focus')!=='0'}catch(e){return true}})());

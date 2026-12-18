@@ -109,6 +109,11 @@ a{color:#2d5a3d}
     <a href="<?= url('phv-beta', ['id' => $consultId]) ?>">Modifier</a>
     <button type="button" onclick="window.print()">Imprimer / enregistrer en PDF</button>
 </div>
+<?php if (!empty($contenu['ia']['a_verifier'])): ?>
+<div style="max-width:210mm;margin:0 auto 1rem;background:#fdecea;border:2px solid #c62828;color:#7f1d1d;padding:.75rem 1rem;border-radius:8px;font-family:sans-serif">
+    <strong>BROUILLON RÉDIGÉ PAR L'IA — NON VALIDÉ.</strong> Relisez-le et cochez « J'ai relu et validé » dans le PHV bêta avant de le remettre à la cliente.
+</div>
+<?php endif; ?>
 <div class="page">
     <div class="bandeau"><strong>Programme d'hygiène de vie</strong><em>Conseils personnalisés en naturopathie</em></div>
     <p class="citation">« Que ton alimentation soit ta première médecine. »</p>

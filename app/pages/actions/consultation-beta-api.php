@@ -4,7 +4,7 @@
  * (notes, mode, accord, repères, fiches retenues) et fiches suggérées.
  * Appelée par la page à chaque note ajoutée et régulièrement.
  */
-require_once __DIR__ . '/../../data/consultation-beta.php';
+require_once __DIR__ . '/../../data/ia.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -40,13 +40,30 @@ try {
         consultBetaApiFin(404, ['ok' => false, 'erreur' => 'Consultation introuvable.']);
     }
     $etat = consultBetaEnregistrer($db, $consultId, $userId, $in);
-    consultBetaApiFin(200, [
+    $base = [
         'ok' => true,
         'enregistre_a' => date('H:i'),
         'nb_notes' => count($etat['notes']),
         'consentement_at' => $etat['consentement_at'],
         'suggestions' => consultBetaSuggestions($db, $consultation),
-    ]);
+    ];
+
+    // Questions suggérées par l'IA (Premium), sur demande
+    if (($in['action'] ?? '') === 'questions') {
+        $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (pack Premium)." : iaRefusSeance($etat);
+        if ($refus !== null) {
+            consultBetaApiFin(200, $base + ['erreur_ia' => $refus]);
+        }
+        session_write_close(); // ne bloque pas les autres onglets pendant l'appel
+        try {
+            $questions = iaQuestions($userId, $consultation, $etat);
+            consultBetaApiFin(200, $base + ['questions' => $questions]);
+        } catch (RuntimeException $e) {
+            consultBetaApiFin(200, $base + ['erreur_ia' => $e->getMessage()]);
+        }
+    }
+
+    consultBetaApiFin(200, $base);
 } catch (PDOException $e) {
     consultBetaApiFin(500, ['ok' => false, 'erreur' => "Enregistrement impossible (base de données). Les notes restent gardées sur cet appareil."]);
 }
