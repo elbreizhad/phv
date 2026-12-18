@@ -37,7 +37,7 @@ function iaModeles(): array
 /** Modèle réglé pour un usage ('questions' ou 'brouillon_phv'). */
 function iaModele(string $usage): string
 {
-    return iaConfig()[$usage === 'questions' ? 'modele_questions' : 'modele_brouillon'];
+    return iaConfig()[['questions' => 'modele_questions', 'correction' => 'modele_corrections'][$usage] ?? 'modele_brouillon'];
 }
 
 /** Libellé lisible d'un identifiant de modèle. */
@@ -76,7 +76,8 @@ function iaReglagesDefaut(): array
 {
     return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'taux_eur' => 0.92,
             // Mix conseillé : Haiku (rapide, quasi gratuit) en séance, Sonnet pour rédiger
-            'modele_questions' => 'claude-haiku-5-5', 'modele_brouillon' => 'claude-sonnet-5-5'];
+            'modele_questions' => 'claude-haiku-5-5', 'modele_brouillon' => 'claude-sonnet-5-5',
+            'modele_corrections' => 'claude-haiku-5-5'];
 }
 
 /**
@@ -108,7 +109,7 @@ function iaConfig(bool $relire = false): array
     $cfg['plafond_brouillons'] = max(0, (int)$cfg['plafond_brouillons']);
     $cfg['plafond_questions'] = max(0, (int)$cfg['plafond_questions']);
     $cfg['taux_eur'] = (float)$cfg['taux_eur'] > 0 ? (float)$cfg['taux_eur'] : 0.92;
-    foreach (['modele_questions', 'modele_brouillon'] as $k) {
+    foreach (['modele_questions', 'modele_brouillon', 'modele_corrections'] as $k) {
         if (!isset(iaModeles()[$cfg[$k]])) {
             $cfg[$k] = iaReglagesDefaut()[$k];
         }
@@ -182,7 +183,7 @@ function iaVerifierPlafond(int $userId, string $usage): void
     if (isAdmin()) {
         return;
     }
-    $plafond = $usage === 'brouillon_phv' ? iaConfig()['plafond_brouillons'] : iaConfig()['plafond_questions'];
+    $plafond = ['brouillon_phv' => iaConfig()['plafond_brouillons'], 'questions' => iaConfig()['plafond_questions']][$usage] ?? 0;
     if ($plafond > 0 && iaUtilisationsMois($userId, $usage) >= $plafond) {
         throw new RuntimeException('Plafond mensuel atteint (' . $plafond . ($usage === 'brouillon_phv' ? ' brouillons' : ' suggestions de questions')
             . ' par mois). Il se renouvelle le 1er du mois ; contactez l\'administrateur pour l\'augmenter.');
@@ -545,5 +546,127 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
         $points[] = "$retires produit(s) proposé(s) hors de votre catalogue ont été retirés.";
     }
     $out['ia'] = ['genere_at' => date('Y-m-d H:i:s'), 'modele' => $modeleUtilise, 'a_verifier' => true, 'points' => $points];
+    return $out;
+}
+
+/**
+ * Noms de médicaments courants en France : la reconnaissance vocale les
+ * déforme souvent (« lévo tirox », « car des gics »…). Sert d'indice à l'IA
+ * qui relit la transcription ; liste indicative, non exhaustive.
+ */
+function iaMedicamentsCourants(): array
+{
+    return ['Levothyrox', 'Euthyrox', 'L-Thyroxine', 'Kardégic', 'Aspirine', 'Plavix', 'Eliquis', 'Xarelto', 'Préviscan', 'Coumadine',
+        'Doliprane', 'Dafalgan', 'Efferalgan', 'Advil', 'Nurofen', 'Ibuprofène', 'Voltarène', 'Profénid', 'Tramadol', 'Lamaline', 'Antadys',
+        'Spasfon', 'Débridat', 'Météospasmyl', 'Gaviscon', 'Inexium', 'Mopral', 'Oméprazole', 'Pantoprazole', 'Ésoméprazole', 'Smecta',
+        'Imodium', 'Duphalac', 'Movicol', 'Forlax', 'Microlax', 'Metformine', 'Glucophage', 'Ozempic', 'Trulicity', 'Insuline',
+        'Tahor', 'Crestor', 'Atorvastatine', 'Rosuvastatine', 'Simvastatine', 'Ramipril', 'Amlodipine', 'Bisoprolol', 'Lasilix',
+        'Lexomil', 'Xanax', 'Témesta', 'Seresta', 'Atarax', 'Stilnox', 'Imovane', 'Zolpidem', 'Deroxat', 'Paroxétine', 'Sertraline',
+        'Zoloft', 'Seroplex', 'Escitalopram', 'Prozac', 'Fluoxétine', 'Effexor', 'Venlafaxine', 'Lyrica', 'Lithium', 'Dépakine',
+        'Lamictal', 'Ritaline', 'Ventoline', 'Seretide', 'Symbicort', 'Aerius', 'Cétirizine', 'Zyrtec', 'Cortisone', 'Prednisolone',
+        'Solupred', 'Utrogestan', 'Duphaston', 'Lutéran', 'Lutényl', 'Androcur', 'Provames', 'Oestrodose', 'Dostinex', 'Optimizette',
+        'Leeloo', 'Mirena', 'Tamoxifène', 'Létrozole', 'Prolia', 'Fosamax', 'Uvedose', 'Zymad', 'Tardyferon', 'Fumafer',
+        'Spéciafoldine', 'Magné B6', 'Allopurinol', 'Zyloric', 'Colchicine', 'Euphytose', 'Tanakan', 'Sinemet', 'Modopar', 'Donépézil',
+        'Roaccutane', 'Isotrétinoïne', 'Doxycycline', 'Amoxicilline', 'Augmentin'];
+}
+
+/**
+ * Pendant la transcription : relit les dernières lignes orales et propose des
+ * corrections de mots mal reconnus (médicaments, plantes, compléments,
+ * termes de naturopathie), dans le contexte de la séance.
+ * @param string[] $ids notes orales à relire
+ * @return array [['id','avant','apres','categorie','raison'], …]
+ */
+function iaCorrections(PDO $db, int $userId, array $consultation, array $seance, array $ids): array
+{
+    $oral = [];
+    foreach ($seance['notes'] as $n) {
+        if (($n['source'] ?? '') === 'voix' && in_array($n['id'], $ids, true)) {
+            $oral[$n['id']] = $n;
+        }
+    }
+    $oral = array_slice($oral, -15, null, true);
+    if (!$oral) {
+        return [];
+    }
+    $lignes = [];
+    foreach ($oral as $id => $n) {
+        $lignes[] = "[$id] " . (($n['qui'] ?? '') === 'naturo' ? 'Naturopathe' : 'Cliente') . ' : ' . iaPseudonymiser($n['texte'], $consultation);
+    }
+
+    // Vocabulaire de référence : ce que la séance et le site connaissent déjà
+    require_once __DIR__ . '/ressources.php';
+    $vocab = [];
+    foreach (['getRessourcesPhytologie', 'getRessourcesAromatologie', 'getRessourcesMicronutrition', 'getRessourcesMycotherapie'] as $fn) {
+        foreach ($fn() as $item) {
+            $vocab[] = (string)$item['nom'];
+        }
+    }
+    $produits = [];
+    try {
+        $st = $db->prepare("SELECT nom, laboratoire FROM produits WHERE user_id = ? AND actif = 1");
+        $st->execute([$userId]);
+        foreach ($st->fetchAll() as $p) {
+            $produits[] = trim($p['nom'] . ($p['laboratoire'] ? ' (' . $p['laboratoire'] . ')' : ''));
+        }
+    } catch (PDOException $e) {
+    }
+
+    $consigne = "Contexte : consultation de naturopathie en France, transcrite en direct par la reconnaissance vocale du navigateur. "
+        . "Cette reconnaissance déforme souvent les noms de médicaments, de plantes, d'huiles essentielles, de compléments alimentaires "
+        . "et les termes de santé ou de naturopathie (émonctoires, terrain, cure, drainage, microbiote, cohérence cardiaque…), "
+        . "en les découpant en mots courants qui se prononcent pareil.\n\n"
+        . "Traitements notés sur la fiche de la cliente : " . (($consultation['client_traitements'] ?? '') ?: 'non renseignés') . "\n"
+        . "Antécédents notés sur la fiche : " . (($consultation['client_antecedents'] ?? '') ?: 'non renseignés') . "\n"
+        . "Motif : " . ($consultation['motif'] ?: 'non renseigné') . "\n\n"
+        . "Produits du catalogue de la naturopathe : " . ($produits ? implode(', ', $produits) : 'aucun') . "\n"
+        . "Plantes, huiles essentielles, micronutriments et champignons connus : " . implode(', ', $vocab) . "\n"
+        . "Médicaments courants : " . implode(', ', iaMedicamentsCourants()) . "\n"
+        . "Fiches de naturopathie : " . implode(', ', array_column(getFichesPathologies(), 'nom')) . "\n\n"
+        . "Lignes de la transcription à relire (identifiant entre crochets) :\n" . implode("\n", $lignes) . "\n\n"
+        . "Repère les mots mal reconnus et propose leur orthographe correcte, en priorité les noms de médicaments, plantes, "
+        . "huiles essentielles, compléments et termes de santé. Ne propose une correction que si le sens de la phrase et le contexte "
+        . "de la séance la rendent très probable ; dans le doute, abstiens-toi. Ne reformule pas, ne corrige ni la ponctuation ni "
+        . "la grammaire du langage parlé. Pour chaque correction : l'identifiant de la ligne, le passage fautif recopié EXACTEMENT "
+        . "comme il apparaît dans la ligne (le plus court possible), le remplacement, la catégorie et une raison en quelques mots. "
+        . "Aucune correction n'est une réponse valable.";
+    $schema = [
+        'type' => 'object',
+        'properties' => [
+            'corrections' => [
+                'type' => 'array',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'id' => ['type' => 'string', 'enum' => array_keys($oral)],
+                        'avant' => ['type' => 'string'],
+                        'apres' => ['type' => 'string'],
+                        'categorie' => ['type' => 'string', 'enum' => ['medicament', 'plante', 'huile_essentielle', 'complement', 'pathologie', 'terme', 'autre']],
+                        'raison' => ['type' => 'string'],
+                    ],
+                    'required' => ['id', 'avant', 'apres', 'categorie', 'raison'],
+                    'additionalProperties' => false,
+                ],
+            ],
+        ],
+        'required' => ['corrections'],
+        'additionalProperties' => false,
+    ];
+    $res = iaAppeler($userId, (int)$consultation['id'], 'correction', $consigne, $schema, 'low', 4000);
+    $out = [];
+    foreach ((array)($res['corrections'] ?? []) as $c) {
+        $id = (string)($c['id'] ?? '');
+        $avant = trim((string)($c['avant'] ?? ''));
+        $apres = trim((string)($c['apres'] ?? ''));
+        // Le passage doit exister tel quel dans la note d'origine (non pseudonymisée)
+        if (!isset($oral[$id]) || $avant === '' || $apres === '' || mb_strtolower($avant) === mb_strtolower($apres)
+            || mb_strlen($apres) > 80 || mb_stripos($oral[$id]['texte'], $avant) === false) {
+            continue;
+        }
+        $out[] = ['id' => $id, 'avant' => $avant, 'apres' => $apres, 'categorie' => (string)$c['categorie'], 'raison' => mb_substr((string)($c['raison'] ?? ''), 0, 200)];
+        if (count($out) >= 8) {
+            break;
+        }
+    }
     return $out;
 }

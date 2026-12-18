@@ -63,6 +63,21 @@ try {
         }
     }
 
+    // Relecture de la transcription par l'IA : corrections de mots mal reconnus
+    if (($in['action'] ?? '') === 'corrections') {
+        $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (pack Premium)." : iaRefusSeance($etat);
+        if ($refus !== null) {
+            consultBetaApiFin(200, $base + ['erreur_ia' => $refus]);
+        }
+        $ids = array_values(array_filter(array_map('strval', (array)($in['ids'] ?? [])), 'strlen'));
+        session_write_close();
+        try {
+            consultBetaApiFin(200, $base + ['corrections' => iaCorrections($db, $userId, $consultation, $etat, $ids)]);
+        } catch (RuntimeException $e) {
+            consultBetaApiFin(200, $base + ['erreur_ia' => $e->getMessage()]);
+        }
+    }
+
     consultBetaApiFin(200, $base);
 } catch (PDOException $e) {
     consultBetaApiFin(500, ['ok' => false, 'erreur' => "Enregistrement impossible (base de données). Les notes restent gardées sur cet appareil."]);

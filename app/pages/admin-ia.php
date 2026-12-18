@@ -45,7 +45,7 @@ try {
 } catch (PDOException $e) {
     $schemaOk = false;
 }
-$libUsage = ['brouillon_phv' => 'Brouillon PHV', 'questions' => 'Questions'];
+$libUsage = ['brouillon_phv' => 'Brouillon PHV', 'questions' => 'Questions', 'correction' => 'Relecture transcription'];
 $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badge-danger'], 'refus' => ['Refusé', 'badge-warning'],
               'tronque' => ['Coupé', 'badge-warning'], 'limite' => ['Limite atteinte', 'badge-warning']];
 ?>
@@ -72,7 +72,7 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
             ?>
             <p style="margin:0"><span class="badge <?= $etat[0] ?>"><?= e($etat[1]) ?></span>
                 <?php if ($cleOk): ?><span class="text-sm text-muted" style="margin-left:.5rem">Clé : <code><?= e(iaCleMasquee()) ?></code></span><?php endif; ?>
-                <span class="text-sm text-muted" style="margin-left:.5rem">Questions : <?= e(iaModeleNom($cfg['modele_questions'])) ?> · Brouillon : <?= e(iaModeleNom($cfg['modele_brouillon'])) ?></span></p>
+                <span class="text-sm text-muted" style="margin-left:.5rem">Questions : <?= e(iaModeleNom($cfg['modele_questions'])) ?> · Relecture : <?= e(iaModeleNom($cfg['modele_corrections'])) ?> · Brouillon : <?= e(iaModeleNom($cfg['modele_brouillon'])) ?></span></p>
         </div>
     </div>
 
@@ -119,15 +119,25 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                         </select>
                         <p class="form-hint">La qualité de rédaction et la prudence comptent : Sonnet ou Opus.</p>
                     </div>
+                    <div class="form-group">
+                        <label class="form-label">Modèle pour relire la transcription vocale</label>
+                        <select name="modele_corrections" class="form-control">
+                            <?php foreach (iaModeles() as $id => [$nom]): ?>
+                                <option value="<?= e($id) ?>" <?= $cfg['modele_corrections'] === $id ? 'selected' : '' ?>><?= e($nom) ?> — ≈ <?= $estim($id, 5000, 600) ?> par relecture</option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="form-hint">Corrige les noms de médicaments, plantes… mal reconnus, environ toutes les 40 s pendant la transcription. Haiku suffit.</p>
+                    </div>
                 </div>
                 <table class="table table-editable mb-2" style="font-size:.85rem">
-                    <thead><tr><th>Modèle</th><th>Tarif ($ / million de tokens, entrée / sortie)</th><th>Questions (par clic)</th><th>Brouillon (notes)</th><th>Brouillon (1 h de transcription)</th><th></th></tr></thead>
+                    <thead><tr><th>Modèle</th><th>Tarif ($ / million de tokens, entrée / sortie)</th><th>Questions (par clic)</th><th>Relecture (1 h de transcription)</th><th>Brouillon (notes)</th><th>Brouillon (1 h de transcription)</th><th></th></tr></thead>
                     <tbody>
                     <?php foreach (iaModeles() as $id => [$nom, $pe, $ps, $repli, $desc]): ?>
                         <tr>
                             <td><strong><?= e($nom) ?></strong></td>
                             <td><?= e(rtrim(rtrim(number_format($pe, 2, ',', ''), '0'), ',')) ?> / <?= e(rtrim(rtrim(number_format($ps, 2, ',', ''), '0'), ',')) ?></td>
                             <td><?= $estim($id, 4000, 1500) ?></td>
+                            <td><?= $estim($id, 5000 * 60, 600 * 60) ?></td>
                             <td><?= $estim($id, 6000, 5000) ?></td>
                             <td><?= $estim($id, 21000, 5000) ?></td>
                             <td class="text-muted"><?= e($desc) ?><?= $repli ? '' : ' Pas de repli automatique : un refus s\'affiche comme une erreur.' ?></td>

@@ -127,6 +127,15 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-micro.on::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;animation:cbPulse 1.2s infinite}
 @keyframes cbPulse{50%{opacity:.25}}
 .cb-direct{padding:.5rem 1rem;color:#5b3c9b;font-style:italic;border-top:1px dashed #ddd5ee;background:#faf8fd;font-size:.92rem}
+.cb-corr{border-top:1px solid #e9e2f6;background:#fbf9fe;padding:.55rem 1rem;max-height:220px;overflow-y:auto}
+.cb-corr[hidden]{display:none}
+.cb-corr-tete{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.82rem;font-weight:600;color:#5b3c9b;margin-bottom:.35rem}
+.cb-corr-item{display:flex;align-items:center;gap:.5rem;padding:.3rem 0;border-top:1px dashed #e9e2f6;font-size:.9rem}
+.cb-corr-item:first-of-type{border-top:0}
+.cb-corr-item .cb-corr-txt{flex:1;min-width:0}
+.cb-corr-item del{color:#9b1c1c}
+.cb-corr-item small{display:block;color:#6b7280;font-size:.76rem}
+.cb-corr-item button{min-height:34px}
 .cb-micro-info{padding:.45rem 1rem;font-size:.82rem;color:#6b7280;border-top:1px solid #f0f0f0}
 /* pas de classe .alert : app.js efface les .alert au bout de 5 s */
 .cb-info{padding:.8rem 1.1rem;border-radius:var(--radius-sm,8px);font-size:.88rem;line-height:1.5;background:#e8f0f5;color:#2a5a7a;border:1px solid #c8dce8}
@@ -189,10 +198,12 @@ body.cb-focus .main-content{margin-left:0!important}
 
         <div class="card cb-notes-card">
             <div class="card-header"><h3>Notes de séance <span class="cb-avancement" id="cbNb"></span></h3>
-                <button type="button" class="btn btn-secondary btn-sm cb-micro" id="cbMicro" hidden>🎙 Transcrire</button></div>
+                <span class="d-flex gap-1"><?php if ($iaDispo): ?><button type="button" class="btn btn-secondary btn-sm" id="cbRelire" hidden title="L'IA relit la transcription et propose de corriger les mots mal reconnus">✨ Relire</button><?php endif; ?>
+                <button type="button" class="btn btn-secondary btn-sm cb-micro" id="cbMicro" hidden>🎙 Transcrire</button></span></div>
             <div class="cb-fil" id="cbFil" aria-live="polite"></div>
             <div class="cb-direct" id="cbDirect" hidden></div>
             <p class="cb-micro-info" id="cbMicroInfo" hidden></p>
+            <div class="cb-corr" id="cbCorr" hidden aria-live="polite"></div>
             <div class="cb-composer">
                 <div class="cb-chips" id="cbChips"></div>
                 <div class="cb-saisie">
@@ -338,6 +349,7 @@ function rendreMicro(){
   b.disabled=!Reco||!state.consentement;
   b.classList.toggle('on',ecoute);b.textContent=ecoute?'Arrêter':'🎙 Transcrire';
   $('#cbDirect').hidden=!ecoute;
+  if(IA){const r=$('#cbRelire');r.hidden=!visible||!state.notes.some(n=>n.source==='voix');r.disabled=!!iaRaison()||corrEnCours}
 }
 function erreurMicro(msg){const i=$('#cbMicroInfo');i.hidden=false;i.textContent=msg;i.dataset.erreur='1'}
 /* Qui parle ? La reconnaissance du navigateur ne distingue pas les voix : on devine
@@ -401,8 +413,62 @@ function arreterMicro(){
   if(provisoire){const p=provisoire;provisoire='';ajouterOral(p)}
   if(verrou){verrou.release().catch(()=>{});verrou=null}
   rendreMicro();
+  if(IA&&!depart)setTimeout(()=>relireOral(false),1500); // dernière relecture de ce qui vient d'être dit
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ecoute){garderEcran();if(!reco)lancerReco()}});
+
+/* ---- relecture de la transcription par l'IA (mots mal reconnus : médicaments, plantes…) ---- */
+let corrEnCours=false, propositions=[];
+const relues={}, ignorees=new Set(), cleCorr=c=>c.id+'|'+c.avant+'|'+c.apres;
+const CAT={medicament:'médicament',plante:'plante',huile_essentielle:'huile essentielle',complement:'complément',pathologie:'pathologie',terme:'terme de santé',autre:''};
+async function relireOral(force){
+  if(!IA||corrEnCours||iaRaison())return;
+  const aRelire=state.notes.filter(n=>n.source==='voix'&&relues[n.id]!==n.texte);
+  const nouveaux=aRelire.reduce((t,n)=>t+n.texte.length-(relues[n.id]||'').length,0);
+  if(!aRelire.length){if(force)rendreCorrections('Rien de nouveau à relire.');return}
+  if(!force&&nouveaux<80)return;
+  corrEnCours=true;rendreMicro();
+  const envoyes=Object.fromEntries(aRelire.map(n=>[n.id,n.texte]));
+  try{
+    if(!(await enregistrer()))throw new Error('notes pas encore enregistrées');
+    const r=await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-consultation-beta'},body:JSON.stringify({...charge(),action:'corrections',ids:Object.keys(envoyes)})});
+    const d=await r.json().catch(()=>null);
+    if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:'erreur '+r.status);
+    if(d.erreur_ia)throw new Error(d.erreur_ia);
+    Object.assign(relues,envoyes);
+    (d.corrections||[]).forEach(c=>{if(!ignorees.has(cleCorr(c))&&!propositions.some(p=>cleCorr(p)===cleCorr(c)))propositions.push(c)});
+    if(force&&!(d.corrections||[]).length&&!propositions.length)rendreCorrections('Aucun mot à corriger.');else rendreCorrections();
+  }catch(e){rendreCorrections('Relecture impossible : '+(e.message||'erreur'))}
+  finally{corrEnCours=false;rendreMicro()}
+}
+function rendreCorrections(message){
+  // on ne garde que les propositions dont le passage est encore dans la note
+  propositions=propositions.filter(c=>{const n=state.notes.find(x=>x.id===c.id);return n&&n.texte.toLowerCase().includes(c.avant.toLowerCase())});
+  const z=$('#cbCorr');
+  if(!propositions.length){z.hidden=!message;z.innerHTML=message?`<div class="cb-corr-tete">${esc(message)}</div>`:'';if(message)setTimeout(()=>{if(!propositions.length)z.hidden=true},4000);return}
+  z.hidden=false;
+  z.innerHTML=`<div class="cb-corr-tete"><span>✨ Corrections proposées par l'IA (${propositions.length})</span><button type="button" class="btn btn-secondary btn-sm" data-tout>Tout corriger</button></div>`
+    +propositions.map((c,i)=>`<div class="cb-corr-item"><div class="cb-corr-txt"><del>${esc(c.avant)}</del> → <strong>${esc(c.apres)}</strong>${CAT[c.categorie]?` <span class="cb-tag">${esc(CAT[c.categorie])}</span>`:''}<small>${esc(c.raison)}</small></div>
+      <button type="button" class="btn btn-primary btn-sm" data-corr="${i}">Corriger</button><button type="button" class="btn btn-secondary btn-sm" data-ign="${i}" title="Ignorer">✕</button></div>`).join('');
+}
+function appliquerCorrection(c){
+  const n=state.notes.find(x=>x.id===c.id);if(!n)return;
+  const i=n.texte.toLowerCase().indexOf(c.avant.toLowerCase());if(i<0)return;
+  n.texte=n.texte.slice(0,i)+c.apres+n.texte.slice(i+c.avant.length);
+  if(relues[n.id]!==undefined)relues[n.id]=n.texte; // déjà relue : inutile de la renvoyer
+}
+$('#cbCorr').addEventListener('click',e=>{
+  const t=e.target.closest('[data-corr],[data-ign],[data-tout]');if(!t)return;
+  if(t.dataset.tout!==undefined){propositions.forEach(appliquerCorrection);propositions=[]}
+  else if(t.dataset.corr!==undefined){const c=propositions[+t.dataset.corr];appliquerCorrection(c);propositions=propositions.filter(p=>p!==c)}
+  else{const c=propositions[+t.dataset.ign];ignorees.add(cleCorr(c));propositions=propositions.filter(p=>p!==c)}
+  rendreNotes();rendreReperes();rendreAlertes();rendreCorrections();
+  if(t.dataset.ign===undefined)modifie(true);
+});
+if(IA){
+  $('#cbRelire').addEventListener('click',()=>relireOral(true));
+  setInterval(()=>{if(ecoute)relireOral(false)},40000);
+}
 function iaRaison(){
   if(state.mode==='sans_ia')return 'séance en mode « Sans IA ».';
   if(!state.consentement)return "cochez l'accord de la cliente (en haut).";
