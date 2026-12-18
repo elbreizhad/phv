@@ -137,30 +137,58 @@ function phvBetaTexteConsultation(PDO $db, array $consultation): array
 }
 
 /** Classe les fiches pathologies d'après la consultation. Retourne [[fiche, score, mots], …]. */
+/** Minuscules sans accents (comparaisons du lexique des fiches). */
+function phvBetaSansAccents(string $t): string
+{
+    $t = mb_strtolower($t);
+    if (class_exists('Normalizer')) {
+        return preg_replace('/\p{Mn}+/u', '', Normalizer::normalize($t, Normalizer::FORM_D));
+    }
+    return strtr($t, ['à' => 'a', 'â' => 'a', 'ä' => 'a', 'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+        'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ÿ' => 'y', 'œ' => 'oe', 'æ' => 'ae']);
+}
+
+/**
+ * Fiches à suggérer d'après le texte de la consultation.
+ * Score : fiche reliée au motif (100), mot du nom de la fiche (6),
+ * expression du lexique des mots de tous les jours (4 par expression trouvée).
+ */
 function phvBetaSuggestFiches(string $texte, array $liees): array
 {
+    require_once __DIR__ . '/fiches-lexique.php';
     $vides = ['syndrome', 'maladie', 'maladies', 'chronique', 'troubles', 'trouble', 'accompagnement', 'naturopathique',
-              'personnes', 'infection', 'infections', 'pathologies', 'effets', 'secondaires', 'traitements', 'contraception', 'exposition'];
+              'personnes', 'infection', 'infections', 'pathologies', 'effets', 'secondaires', 'traitements', 'contraception', 'exposition', 'jeune', 'enfant', 'sante', 'feminine', 'sexuelle', 'courants', 'humeur', 'personnalite'];
+    $t = ' ' . preg_replace('/[^a-z0-9]+/', ' ', phvBetaSansAccents($texte)) . ' ';
+    $lexique = fichesLexique();
     $res = [];
     foreach (getFichesPathologies() as $f) {
         $score = in_array(mb_strtolower($f['nom']), $liees, true) ? 100 : 0;
         $mots = [];
-        foreach (preg_split('/[^\p{L}]+/u', mb_strtolower($f['nom'])) as $m) {
-            if (mb_strlen($m) < 5 || in_array($m, $vides, true)) {
+        foreach (preg_split('/[^a-z]+/', phvBetaSansAccents($f['nom'])) as $m) {
+            if (strlen($m) < 5 || in_array($m, $vides, true)) {
                 continue;
             }
-            $racine = mb_substr($m, 0, 6);
-            if (mb_strpos($texte, $racine) !== false) {
-                $score += 10;
+            if (str_contains($t, ' ' . substr($m, 0, 6))) {
+                $score += 6;
                 $mots[] = $m;
             }
         }
+        foreach ($lexique[$f['nom']] ?? [] as $expr) {
+            $e = ' ' . preg_replace('/[^a-z0-9]+/', ' ', $expr);
+            // mots courts (sigles) : mot entier ; sinon début de mot
+            if (str_contains($t, strlen($expr) <= 4 ? $e . ' ' : $e)) {
+                $score += 4;
+                $mots[] = $expr;
+            }
+        }
         if ($score > 0) {
-            $res[] = ['fiche' => $f, 'score' => $score, 'mots' => array_unique($mots)];
+            // « fatigu » est déjà dit par « fatigue » : on n'affiche que la forme la plus longue
+            $mots = array_values(array_filter(array_unique($mots), fn($m) => !array_filter($mots, fn($x) => $x !== $m && str_starts_with($x, $m))));
+            $res[] = ['fiche' => $f, 'score' => $score, 'mots' => $mots];
         }
     }
-    usort($res, fn($a, $b) => $b['score'] <=> $a['score']);
-    return array_slice($res, 0, 8);
+    usort($res, fn($a, $b) => [$b['score'], count($b['mots'])] <=> [$a['score'], count($a['mots'])]);
+    return array_slice($res, 0, 6);
 }
 
 /** Âge à partir d'une date de naissance. */
