@@ -100,6 +100,8 @@ $validPages = [
     'recette-edit',
     'produits',
     'produit-edit',
+    'phv-beta',
+    'phv-beta-print',
     // Statistiques
     'statistiques',
     // Paramètres
@@ -299,6 +301,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         // Recettes
+        case 'phv-beta-save':
+            require __DIR__ . '/pages/actions/phv-beta-save.php';
+            break;
+
         case 'produit-save':
             require __DIR__ . '/pages/actions/produit-save.php';
             break;
@@ -373,7 +379,7 @@ if ($page === 'logout') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client'];
+$noLayout = ['phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

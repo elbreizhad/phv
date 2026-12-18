@@ -1,0 +1,244 @@
+<?php
+/**
+ * PHV bêta : édition au format « document cabinet », à côté du PHV actuel.
+ */
+require_once __DIR__ . '/../data/phv-beta.php';
+
+$db = getDB();
+$userId = currentUserId();
+$consultId = (int)getGet('id');
+
+try {
+    $consultation = phvBetaConsultation($db, $consultId, $userId);
+    if (!$consultation) {
+        flashSet('error', 'Consultation introuvable.');
+        redirect('consultations');
+    }
+    $contenu = phvBetaContenu($db, $consultId);
+} catch (PDOException $e) {
+    echo '<div class="page-body"><div class="card"><div class="card-body">Le PHV bêta sera disponible après le prochain déploiement (tables à créer).</div></div></div>';
+    return;
+}
+
+[$texte, $liees] = phvBetaTexteConsultation($db, $consultation);
+$suggestions = phvBetaSuggestFiches($texte, $liees);
+$toutesFiches = getFichesPathologies();
+$categories = produitCategories();
+
+$catalogue = [];
+try {
+    $st = $db->prepare("SELECT id, nom, laboratoire, categorie, posologie, duree, photo, fiches FROM produits WHERE user_id = ? AND actif = 1 ORDER BY categorie, nom");
+    $st->execute([$userId]);
+    foreach ($st->fetchAll() as $p) {
+        $catalogue[(int)$p['id']] = [
+            'id' => (int)$p['id'], 'nom' => $p['nom'], 'labo' => (string)$p['laboratoire'], 'cat' => $p['categorie'],
+            'poso' => (string)$p['posologie'], 'duree' => (string)$p['duree'], 'img' => produitPhotoUrl($p['photo']),
+            'fiches' => $p['fiches'] ? (json_decode($p['fiches'], true) ?: []) : [],
+        ];
+    }
+} catch (PDOException $e) {
+}
+
+// Données des fiches utiles au navigateur (insertion dans les sections)
+$fichesJs = [];
+foreach ($toutesFiches as $f) {
+    $d = ['nom' => $f['nom'], 'idees' => trim(($f['complements'] ? 'Compléments : ' . $f['complements'] . "\n" : '') . ($f['phytotherapie'] ? 'Phyto : ' . $f['phytotherapie'] . "\n" : '') . ($f['aromatherapie'] ? 'Aroma : ' . $f['aromatherapie'] . "\n" : '') . ($f['notes'] ? 'Notes : ' . $f['notes'] : ''))];
+    foreach (phvBetaFicheMap() as $champ => $sec) {
+        $d[$sec] = (string)($f[$champ] ?? '');
+    }
+    $fichesJs[$f['nom']] = $d;
+}
+$jsonOpts = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+
+$titreCourant = null;
+?>
+<style>
+.pb-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:1.25rem;align-items:start}
+@media(max-width:1100px){.pb-grid{grid-template-columns:minmax(0,1fr)}}
+.pb-side{position:sticky;top:1rem;display:flex;flex-direction:column;gap:1rem}
+@media(max-width:1100px){.pb-side{position:static}}
+.pb-sec textarea{min-height:90px;font-size:.95rem;line-height:1.5}
+.pb-sec h4{margin:1rem 0 .35rem;font-size:.95rem}
+.pb-fiche{border:1px solid var(--border-color,#e5e7eb);border-radius:10px;padding:.6rem .75rem;margin-bottom:.5rem}
+.pb-fiche.on{border-color:var(--primary,#2d5a3d);box-shadow:0 0 0 1px var(--primary,#2d5a3d) inset}
+.pb-fiche label{display:flex;gap:.5rem;align-items:flex-start;font-weight:600;font-size:.9rem;cursor:pointer}
+.pb-fiche small{display:block;color:#6b7280;font-weight:400}
+.pb-fiche .pb-acts{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem}
+.pb-prodsugg{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.35rem}
+.pb-chip{font-size:.78rem;border:1px solid #d1d5db;background:#f6f8f5;border-radius:999px;padding:.15rem .6rem;cursor:pointer}
+.pb-table{width:100%;border-collapse:collapse;font-size:.9rem}
+.pb-table td,.pb-table th{border-bottom:1px solid #eef0ee;padding:.45rem;vertical-align:top;text-align:left}
+.pb-table img{width:44px;height:44px;object-fit:contain;border-radius:6px;background:#f5f7f4}
+.pb-table input{width:100%}
+.pb-idees{white-space:pre-wrap;font-size:.8rem;color:#4b5563;background:#f8faf7;border-radius:8px;padding:.5rem;margin-top:.4rem;max-height:180px;overflow:auto}
+.pb-beta{display:inline-block;font-size:.72rem;font-weight:700;background:#fff1e3;color:#8a3a0f;border-radius:999px;padding:.1rem .55rem;vertical-align:middle;margin-left:.4rem}
+</style>
+
+<div class="page-header">
+    <div>
+        <h1>PHV <span class="pb-beta">BÊTA</span></h1>
+        <p class="subtitle"><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?> · consultation du <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
+    </div>
+    <div class="d-flex gap-1" style="flex-wrap:wrap">
+        <a href="<?= url('consultation-step6', ['id' => $consultId]) ?>" class="btn btn-secondary">PHV actuel</a>
+        <?php if (!$contenu['nouveau']): ?>
+            <a href="<?= url('phv-beta-print', ['id' => $consultId]) ?>" class="btn btn-terra" target="_blank" rel="noopener">Aperçu / PDF</a>
+        <?php endif; ?>
+    </div>
+</div>
+
+<div class="page-body animate-in">
+    <?php if ($contenu['nouveau']): ?>
+        <div class="alert alert-info mb-2">
+            Version d'essai du nouveau PHV : le PHV actuel n'est pas modifié.
+            <?= !empty($contenu['repris']) ? 'Les textes du PHV actuel ont été repris pour démarrer.' : '' ?>
+            Choisissez les fiches à droite pour insérer leurs conseils, puis ajoutez vos produits.
+        </div>
+    <?php endif; ?>
+
+    <form method="POST" action="<?= url('phv-beta', ['id' => $consultId]) ?>" id="pbForm">
+        <input type="hidden" name="action" value="phv-beta-save">
+        <input type="hidden" name="consultation_id" value="<?= $consultId ?>">
+        <input type="hidden" name="apres" id="pbApres" value="">
+
+        <div class="pb-grid">
+            <div>
+                <div class="card mb-2 pb-sec"><div class="card-body">
+                    <p class="text-sm text-muted" style="margin-top:0">Une ligne = une puce dans le document. Une ligne qui finit par « : » devient un petit titre.</p>
+                    <?php foreach (phvBetaSections() as $k => [$titre, $sous, $aide]): ?>
+                        <?php if ($titre !== $titreCourant): $titreCourant = $titre; ?>
+                            <h3 style="margin:1.25rem 0 .25rem;color:var(--primary,#2d5a3d)"><?= e($titre) ?></h3>
+                        <?php endif; ?>
+                        <?php if ($sous): ?><h4><?= e($sous) ?></h4><?php endif; ?>
+                        <textarea class="form-control" name="sec[<?= $k ?>]" id="sec-<?= $k ?>" placeholder="<?= e($aide) ?>"><?= e($contenu['sections'][$k] ?? '') ?></textarea>
+                    <?php endforeach; ?>
+                </div></div>
+
+                <div class="card mb-2"><div class="card-header"><h3>Produits conseillés</h3></div><div class="card-body">
+                    <?php if (!$catalogue): ?>
+                        <p class="text-muted">Votre catalogue est vide. <a href="<?= url('produit-edit') ?>">Ajoutez vos produits</a> (photo, lien, posologie) pour les insérer ici.</p>
+                    <?php else: ?>
+                        <div class="d-flex gap-1 flex-wrap align-center mb-2">
+                            <select id="pbAddSel" class="form-control" style="flex:1;min-width:220px">
+                                <?php foreach ($categories as $ck => $cl): ?>
+                                    <optgroup label="<?= e($cl) ?>">
+                                        <?php foreach ($catalogue as $p): if ($p['cat'] !== $ck) { continue; } ?>
+                                            <option value="<?= $p['id'] ?>"><?= e($p['nom'] . ($p['labo'] ? ' (' . $p['labo'] . ')' : '')) ?></option>
+                                        <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="button" class="btn btn-secondary" id="pbAddBtn">Ajouter</button>
+                        </div>
+                    <?php endif; ?>
+                    <div style="overflow-x:auto">
+                        <table class="pb-table"><thead><tr><th></th><th>Produit</th><th>Posologie</th><th>Durée / remarques</th><th></th></tr></thead>
+                            <tbody id="pbProds"></tbody></table>
+                    </div>
+                    <p class="text-sm text-muted" id="pbProdsVide">Aucun produit pour l'instant.</p>
+                </div></div>
+
+                <div class="d-flex gap-1 flex-wrap mb-2">
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                    <button type="submit" class="btn btn-terra" onclick="document.getElementById('pbApres').value='apercu'">Enregistrer et voir le document</button>
+                </div>
+            </div>
+
+            <aside class="pb-side">
+                <div class="card"><div class="card-header"><h3>Fiches pathologies</h3></div><div class="card-body">
+                    <p class="text-sm text-muted" style="margin-top:0">Proposées d'après le motif, les réponses et la synthèse. Cochez celles qui servent de base au PHV.</p>
+                    <div id="pbFiches">
+                        <?php
+                        $affichees = [];
+                        foreach ($suggestions as $s) { $affichees[$s['fiche']['nom']] = $s['score'] >= 100 ? 'Reliée au motif' : 'Repéré : ' . implode(', ', $s['mots']); }
+                        foreach ($contenu['fiches'] as $n) { if (!isset($affichees[$n]) && isset($fichesJs[$n])) { $affichees[$n] = 'Ajoutée'; } }
+                        ?>
+                        <?php if (!$affichees): ?><p class="text-sm text-muted" id="pbAucune">Aucune fiche repérée : ajoutez-en une ci-dessous.</p><?php endif; ?>
+                        <?php foreach ($affichees as $nom => $pourquoi): ?>
+                            <div class="pb-fiche<?= in_array($nom, $contenu['fiches'], true) ? ' on' : '' ?>" data-nom="<?= e($nom) ?>">
+                                <label><input type="checkbox" name="fiches[]" value="<?= e($nom) ?>" <?= in_array($nom, $contenu['fiches'], true) ? 'checked' : '' ?>> <span><?= e($nom) ?><small><?= e($pourquoi) ?></small></span></label>
+                                <div class="pb-acts">
+                                    <button type="button" class="btn btn-secondary btn-sm" data-inserer>Insérer ses conseils</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-idees>Idées produits</button>
+                                </div>
+                                <div class="pb-idees" hidden></div>
+                                <div class="pb-prodsugg"></div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="d-flex gap-1" style="margin-top:.5rem">
+                        <select id="pbFicheSel" class="form-control" style="flex:1;min-width:0">
+                            <option value="">Autre fiche…</option>
+                            <?php foreach ($toutesFiches as $f): ?><option><?= e($f['nom']) ?></option><?php endforeach; ?>
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-sm" id="pbFicheAdd">Ajouter</button>
+                    </div>
+                </div></div>
+            </aside>
+        </div>
+    </form>
+</div>
+
+<script>
+(function(){
+const FICHES=<?= json_encode($fichesJs, $jsonOpts) ?>;
+const CATALOGUE=<?= json_encode((object)$catalogue, $jsonOpts) ?>;
+const INITIAL=<?= json_encode(array_values($contenu['produits']), $jsonOpts) ?>;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---- produits ---- */
+function addProduit(id,poso,rem){
+  const p=CATALOGUE[id];if(!p)return;
+  if(document.querySelector(`#pbProds tr[data-id="${p.id}"]`))return;
+  const tr=document.createElement('tr');tr.dataset.id=p.id;
+  tr.innerHTML=`<td>${p.img?`<img src="${esc(p.img)}" alt="">`:''}</td>
+   <td><strong>${esc(p.nom)}</strong>${p.labo?`<br><small>${esc(p.labo)}</small>`:''}<input type="hidden" name="prod_id[]" value="${p.id}"></td>
+   <td><input class="form-control" name="prod_poso[]" value="${esc(poso??p.poso)}"></td>
+   <td><input class="form-control" name="prod_rem[]" value="${esc(rem??p.duree)}"></td>
+   <td><button type="button" class="btn btn-secondary btn-sm" title="Retirer" data-retirer>✕</button></td>`;
+  $('#pbProds').appendChild(tr);majVide();
+}
+function majVide(){$('#pbProdsVide').hidden=!!$('#pbProds tr')}
+INITIAL.forEach(p=>addProduit(p.id,p.posologie,p.remarques));majVide();
+$('#pbProds').addEventListener('click',e=>{if(e.target.closest('[data-retirer]')){e.target.closest('tr').remove();majVide()}});
+$('#pbAddBtn')?.addEventListener('click',()=>addProduit($('#pbAddSel').value));
+
+/* ---- fiches ---- */
+function produitsDeFiche(nom){return Object.values(CATALOGUE).filter(p=>(p.fiches||[]).includes(nom))}
+function initFiche(div){
+  const nom=div.dataset.nom,sugg=div.querySelector('.pb-prodsugg');
+  sugg.innerHTML=produitsDeFiche(nom).map(p=>`<button type="button" class="pb-chip" data-prod="${p.id}">+ ${esc(p.nom)}</button>`).join('');
+}
+document.querySelectorAll('.pb-fiche').forEach(initFiche);
+$('#pbFiches').addEventListener('click',e=>{
+  const div=e.target.closest('.pb-fiche');if(!div)return;const f=FICHES[div.dataset.nom];
+  if(e.target.closest('[data-prod]')){addProduit(e.target.closest('[data-prod]').dataset.prod);return}
+  if(e.target.closest('[data-idees]')){const b=div.querySelector('.pb-idees');b.textContent=f?.idees||'Pas d\'idées produits dans cette fiche.';b.hidden=!b.hidden;return}
+  if(e.target.closest('[data-inserer]')&&f){
+    let n=0;
+    for(const k of ['rappels','limiter','privilegier','activite','stress','routine_soir']){
+      if(!f[k])continue;
+      const ta=document.getElementById('sec-'+k);
+      const lignes=f[k].split(/(?<=[.;!?])\s+(?=[A-ZÀ-ÖØ-Þ0-9])/u).map(s=>s.trim().replace(/[.;]$/,'')).filter(Boolean);
+      const deja=new Set(ta.value.split('\n').map(s=>s.trim()));
+      const ajout=lignes.filter(l=>!deja.has(l));
+      if(ajout.length){ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+ajout.join('\n');n+=ajout.length}
+    }
+    const cb=div.querySelector('input[type=checkbox]');cb.checked=true;div.classList.add('on');
+    e.target.closest('[data-inserer]').textContent=n?`${n} conseil${n>1?'s':''} insérés`:'Déjà insérés';
+  }
+});
+$('#pbFiches').addEventListener('change',e=>{const d=e.target.closest('.pb-fiche');if(d)d.classList.toggle('on',e.target.checked)});
+$('#pbFicheAdd').addEventListener('click',()=>{
+  const nom=$('#pbFicheSel').value;if(!nom||!FICHES[nom])return;
+  if([...document.querySelectorAll('.pb-fiche')].some(d=>d.dataset.nom===nom))return;
+  $('#pbAucune')?.remove();
+  const div=document.createElement('div');div.className='pb-fiche on';div.dataset.nom=nom;
+  div.innerHTML=`<label><input type="checkbox" name="fiches[]" value="${esc(nom)}" checked> <span>${esc(nom)}<small>Ajoutée</small></span></label>
+   <div class="pb-acts"><button type="button" class="btn btn-secondary btn-sm" data-inserer>Insérer ses conseils</button><button type="button" class="btn btn-secondary btn-sm" data-idees>Idées produits</button></div>
+   <div class="pb-idees" hidden></div><div class="pb-prodsugg"></div>`;
+  $('#pbFiches').appendChild(div);initFiche(div);
+});
+})();
+</script>

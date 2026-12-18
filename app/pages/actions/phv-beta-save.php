@@ -1,0 +1,59 @@
+<?php
+/**
+ * Action : enregistrer le PHV bêta d'une consultation.
+ */
+require_once __DIR__ . '/../../data/phv-beta.php';
+
+$db = getDB();
+$userId = currentUserId();
+$consultId = (int)getPost('consultation_id');
+
+if (!phvBetaConsultation($db, $consultId, $userId)) {
+    flashSet('error', 'Consultation introuvable.');
+    redirect('consultations');
+}
+
+$sections = [];
+foreach (array_keys(phvBetaSections()) as $k) {
+    $sections[$k] = mb_substr(trim((string)($_POST['sec'][$k] ?? '')), 0, 20000);
+}
+
+// Produits : seulement ceux du catalogue de ce praticien
+$ids = array_map('intval', (array)($_POST['prod_id'] ?? []));
+$poso = (array)($_POST['prod_poso'] ?? []);
+$rem = (array)($_POST['prod_rem'] ?? []);
+$autorises = [];
+if ($ids) {
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $st = $db->prepare("SELECT id FROM produits WHERE user_id = ? AND id IN ($in)");
+    $st->execute(array_merge([$userId], $ids));
+    $autorises = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+}
+$produits = [];
+foreach ($ids as $i => $id) {
+    if (in_array($id, $autorises, true)) {
+        $produits[] = [
+            'id' => $id,
+            'posologie' => mb_substr(trim((string)($poso[$i] ?? '')), 0, 500),
+            'remarques' => mb_substr(trim((string)($rem[$i] ?? '')), 0, 500),
+        ];
+    }
+}
+
+$fiches = array_values(array_filter(array_map(fn($s) => mb_substr(trim((string)$s), 0, 200), (array)($_POST['fiches'] ?? []))));
+
+$contenu = json_encode(['sections' => $sections, 'produits' => $produits, 'fiches' => $fiches], JSON_UNESCAPED_UNICODE);
+
+$st = $db->prepare("SELECT id FROM phv_beta WHERE consultation_id = ?");
+$st->execute([$consultId]);
+if ($st->fetchColumn()) {
+    $db->prepare("UPDATE phv_beta SET contenu = ? WHERE consultation_id = ? AND user_id = ?")->execute([$contenu, $consultId, $userId]);
+} else {
+    $db->prepare("INSERT INTO phv_beta (consultation_id, user_id, contenu) VALUES (?, ?, ?)")->execute([$consultId, $userId, $contenu]);
+}
+
+flashSet('success', 'PHV bêta enregistré.');
+if (getPost('apres') === 'apercu') {
+    redirect('phv-beta-print', ['id' => $consultId]);
+}
+redirect('phv-beta', ['id' => $consultId]);

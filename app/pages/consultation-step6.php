@@ -204,6 +204,7 @@ $suggestionsHydrologie = getSuggestionsCategorie($tagsProfil, 'hydrologie');
             PDF client
         </a>
         <?php endif; ?>
+        <a href="<?= url('phv-beta', ['id' => $consultId]) ?>" class="btn btn-secondary" title="Nouvelle mise en forme du PHV, en essai (le PHV actuel n'est pas modifié)">PHV bêta</a>
         <a href="<?= url('phv-pdf-praticien', ['id' => $consultId]) ?>" class="btn btn-primary" title="Dossier complet avec toutes les questions/réponses (interne)">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             PDF praticien
