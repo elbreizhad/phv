@@ -71,8 +71,10 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-statut{margin-left:auto;font-size:.85rem;padding:.3rem .7rem;border-radius:999px;background:#eef4ec;color:#2d5a3d;white-space:nowrap}
 .cb-statut.attente{background:#f3f4f6;color:#4b5563}
 .cb-statut.erreur{background:#fdecea;color:#9b1c1c}
-.cb-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:1.25rem;align-items:start}
-@media(max-width:900px){.cb-grid{grid-template-columns:minmax(0,1fr)}}
+.cb-zone{container:cb/inline-size}
+/* 3 colonnes : repères | notes | alertes, IA, fiches */
+.cb-grid{display:grid;grid-template-columns:minmax(200px,250px) minmax(0,1fr) minmax(240px,310px);grid-template-areas:"gauche notes droite";gap:1.1rem;align-items:start}
+.cb-gauche{grid-area:gauche}.cb-notes-card{grid-area:notes}.cb-side{grid-area:droite}
 .cb-notes-card{display:flex;flex-direction:column;min-height:60vh}
 .cb-fil{flex:1;overflow-y:auto;max-height:calc(100vh - 330px);min-height:240px;padding:1rem;display:flex;flex-direction:column;gap:.6rem}
 @media(max-width:900px){.cb-fil{max-height:55vh}}
@@ -92,14 +94,13 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-saisie{display:flex;gap:.5rem;align-items:flex-end}
 .cb-saisie textarea{flex:1;resize:none;font-size:1rem;line-height:1.4;min-height:48px;max-height:160px}
 .cb-saisie .btn{min-height:48px}
-.cb-side{display:flex;flex-direction:column;gap:1rem;position:sticky;top:1rem}
-@media(max-width:900px){.cb-side{display:contents}#cbAlertesCard{order:-1}}
+.cb-side,.cb-gauche{display:flex;flex-direction:column;gap:1rem;position:sticky;top:1rem}
 .cb-alerte{border-radius:10px;padding:.6rem .75rem;margin-bottom:.5rem;font-size:.88rem;line-height:1.4}
 .cb-alerte strong{display:block;font-size:.92rem}
 .cb-alerte.medecin{background:#fdecea;border-left:4px solid #c62828}
 .cb-alerte.vigilance{background:#fff4e0;border-left:4px solid #e08a00}
 .cb-alerte small{display:block;color:#6b7280;margin-top:.2rem}
-.cb-reperes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:.35rem}
+.cb-reperes{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:.2rem}
 .cb-reperes label{display:flex;gap:.45rem;align-items:center;padding:.4rem .5rem;border-radius:8px;cursor:pointer;font-size:.9rem;min-height:40px}
 .cb-reperes label.coche{background:#eef4ec}
 .cb-reperes input{width:20px;height:20px;flex:none}
@@ -112,7 +113,22 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-ctx{font-size:.85rem;line-height:1.45}
 .cb-ctx dt{font-weight:600;margin-top:.4rem}
 .cb-ctx dd{margin:0;white-space:pre-wrap;color:#374151}
+.cb-note.voix{background:#f4f1fb}
+.cb-note.voix time::after{content:" 🎙";font-size:.75rem}
+.cb-notes-card .card-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.cb-micro{min-height:40px;display:inline-flex;align-items:center;gap:.45rem}
+.cb-micro[hidden],.cb-direct[hidden],.cb-micro-info[hidden]{display:none}
+.cb-micro.on{background:#c62828;border-color:#c62828;color:#fff}
+.cb-micro.on::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;animation:cbPulse 1.2s infinite}
+@keyframes cbPulse{50%{opacity:.25}}
+.cb-direct{padding:.5rem 1rem;color:#5b3c9b;font-style:italic;border-top:1px dashed #ddd5ee;background:#faf8fd;font-size:.92rem}
+.cb-micro-info{padding:.45rem 1rem;font-size:.82rem;color:#6b7280;border-top:1px solid #f0f0f0}
 .cb-avancement{font-size:.8rem;color:#6b7280;font-weight:400}
+/* Colonnes réduites (placé en dernier pour l'emporter) */
+@container cb (max-width:900px){.cb-grid{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"notes droite" "notes gauche"}}
+@container cb (max-width:640px){.cb-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:none}
+  .cb-gauche,.cb-side{display:contents}.cb-notes-card{grid-area:auto}#cbAlertesCard{order:-1}.cb-side>.card{order:1}.cb-gauche>.card{order:2}
+  .cb-reperes{grid-template-columns:1fr 1fr}}
 </style>
 
 <div class="page-header">
@@ -143,14 +159,32 @@ body.cb-focus .main-content{margin-left:0!important}
         <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span>
     </div>
     <div class="alert alert-info mb-2" id="cbInfoTranscription" hidden>
-        La transcription automatique arrivera avec le pack Premium. En attendant, notez l'essentiel ci-dessous.
-        <strong id="cbSansAccord" hidden>Sans l'accord de la cliente, n'enregistrez pas la séance.</strong>
+        Touchez « 🎙 Transcrire » au-dessus des notes : le texte s'ajoute au fil pendant que vous parlez, et vous pouvez toujours taper vos propres notes à côté.
+        La reconnaissance vocale est faite par le navigateur (Apple sous Safari, Google sous Chrome) : l'audio part chez eux pour être converti, rien n'est enregistré sur notre serveur à part le texte.
+        <strong id="cbSansAccord" hidden>Sans l'accord de la cliente, ne transcrivez pas la séance.</strong>
     </div>
 
-    <div class="cb-grid">
+    <div class="cb-zone"><div class="cb-grid">
+        <aside class="cb-gauche">
+            <div class="card"><div class="card-header"><h3>Repères client</h3></div>
+                <div class="card-body"><dl class="cb-ctx" style="margin:0">
+                    <dt>Motif</dt><dd><?= e($consultation['motif'] ?: '—') ?></dd>
+                    <?php if (!empty($consultation['client_profession'])): ?><dt>Profession</dt><dd><?= e($consultation['client_profession']) ?></dd><?php endif; ?>
+                    <dt>Traitements (fiche client)</dt><dd><?= e(($consultation['client_traitements'] ?? '') ?: '—') ?></dd>
+                    <dt>Antécédents (fiche client)</dt><dd><?= e(($consultation['client_antecedents'] ?? '') ?: '—') ?></dd>
+                </dl></div></div>
+            <div class="card"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
+                <div class="card-body"><ul class="cb-reperes" id="cbReperes"></ul>
+                    <p class="text-sm text-muted" style="margin:.6rem 0 0">Cochés d'après vos notes ; touchez un repère pour le cocher ou le décocher vous-même.</p></div></div>
+
+        </aside>
+
         <div class="card cb-notes-card">
-            <div class="card-header"><h3>Notes de séance <span class="cb-avancement" id="cbNb"></span></h3></div>
+            <div class="card-header"><h3>Notes de séance <span class="cb-avancement" id="cbNb"></span></h3>
+                <button type="button" class="btn btn-secondary btn-sm cb-micro" id="cbMicro" hidden>🎙 Transcrire</button></div>
             <div class="cb-fil" id="cbFil" aria-live="polite"></div>
+            <div class="cb-direct" id="cbDirect" hidden></div>
+            <p class="cb-micro-info" id="cbMicroInfo" hidden></p>
             <div class="cb-composer">
                 <div class="cb-chips" id="cbChips"></div>
                 <div class="cb-saisie">
@@ -173,10 +207,6 @@ body.cb-focus .main-content{margin-left:0!important}
                 </div></div>
             <?php endif; ?>
 
-            <div class="card"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
-                <div class="card-body"><ul class="cb-reperes" id="cbReperes"></ul>
-                    <p class="text-sm text-muted" style="margin:.6rem 0 0">Cochés d'après vos notes ; touchez un repère pour le cocher ou le décocher vous-même.</p></div></div>
-
             <div class="card"><div class="card-header"><h3>Fiches suggérées</h3></div>
                 <div class="card-body">
                     <div id="cbFiches"></div>
@@ -189,15 +219,8 @@ body.cb-focus .main-content{margin-left:0!important}
                     </div>
                 </div></div>
 
-            <div class="card"><div class="card-header"><h3>Repères client</h3></div>
-                <div class="card-body"><dl class="cb-ctx" style="margin:0">
-                    <dt>Motif</dt><dd><?= e($consultation['motif'] ?: '—') ?></dd>
-                    <?php if (!empty($consultation['client_profession'])): ?><dt>Profession</dt><dd><?= e($consultation['client_profession']) ?></dd><?php endif; ?>
-                    <dt>Traitements (fiche client)</dt><dd><?= e(($consultation['client_traitements'] ?? '') ?: '—') ?></dd>
-                    <dt>Antécédents (fiche client)</dt><dd><?= e(($consultation['client_antecedents'] ?? '') ?: '—') ?></dd>
-                </dl></div></div>
         </aside>
-    </div>
+    </div></div>
 </div>
 
 <form method="POST" action="<?= url('consultation-beta', ['id' => $consultId]) ?>" id="cbFinForm" hidden>
@@ -281,6 +304,7 @@ function rendreMode(){
   $('#cbAccordDate').textContent=state.consentement?'Accord recueilli '+dateFr(state.consentementAt||maintenant()):'';
   $('#cbInfoTranscription').hidden=state.mode!=='transcription';
   $('#cbSansAccord').hidden=!!state.consentement;
+  rendreMicro();
   if(IA){
     const raison=iaRaison();
     $('#cbIaRaison').hidden=!raison;$('#cbIaRaison').textContent=raison?'Indisponible : '+raison:'';
@@ -288,6 +312,70 @@ function rendreMode(){
     $('#cbFinirIa').title=raison||"Brouillon du PHV rédigé par l'IA, à relire et valider";
   }
 }
+/* ---- transcription vocale (reconnaissance du navigateur : aucun token Claude) ---- */
+const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;
+let reco=null, ecoute=false, voixId=null, voixDebut=0, finalsVus=0, provisoire='', verrou=null, relanceMicro=null;
+function rendreMicro(){
+  const b=$('#cbMicro'), info=$('#cbMicroInfo'), visible=state.mode==='transcription';
+  b.hidden=!visible;
+  if(!visible||!state.consentement){if(ecoute)arreterMicro();}
+  let msg='';
+  if(visible&&!Reco)msg="Ce navigateur ne fait pas la reconnaissance vocale : utilisez Safari (iPad) ou Chrome, ou le micro du clavier.";
+  else if(visible&&!state.consentement)msg="Cochez l'accord de la cliente pour lancer la transcription.";
+  if(msg||!info.dataset.erreur){info.hidden=!msg;info.textContent=msg}
+  b.disabled=!Reco||!state.consentement;
+  b.classList.toggle('on',ecoute);b.textContent=ecoute?'Arrêter':'🎙 Transcrire';
+  $('#cbDirect').hidden=!ecoute;
+}
+function erreurMicro(msg){const i=$('#cbMicroInfo');i.hidden=false;i.textContent=msg;i.dataset.erreur='1'}
+function ajouterOral(texte){
+  texte=texte.trim();if(!texte)return;
+  const der=state.notes[state.notes.length-1];
+  if(der&&der.id===voixId&&der.texte.length<1200&&Date.now()-voixDebut<120000){der.texte+=' '+texte}
+  else{
+    voixId='v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);voixDebut=Date.now();
+    state.notes.push({id:voixId,t:maintenant(),texte:texte.charAt(0).toUpperCase()+texte.slice(1),theme:'',source:'voix'});
+  }
+  rendreNotes();rendreReperes();rendreAlertes();modifie(false);
+}
+async function garderEcran(){try{if(ecoute&&navigator.wakeLock&&!verrou){verrou=await navigator.wakeLock.request('screen');verrou.addEventListener('release',()=>verrou=null)}}catch(e){}}
+function lancerReco(){
+  reco=new Reco();reco.lang='fr-FR';reco.continuous=true;reco.interimResults=true;
+  finalsVus=0;provisoire='';
+  reco.onresult=e=>{
+    let fin='',interim='';
+    for(let i=0;i<e.results.length;i++){
+      const t=e.results[i][0].transcript;
+      if(e.results[i].isFinal){if(i>=finalsVus){fin+=' '+t;finalsVus=i+1}}else interim+=t;
+    }
+    if(fin)ajouterOral(fin);
+    provisoire=interim;$('#cbDirect').textContent=interim?'🎙 '+interim:'🎙 J\'écoute…';
+  };
+  reco.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){erreurMicro("Micro refusé : autorisez le micro pour ce site (Réglages > Safari > Micro sur iPad), puis réessayez.");arreterMicro()}
+    else if(e.error==='network')erreurMicro("Reconnaissance vocale indisponible (pas de connexion ?) : nouvel essai automatique…");
+    else if(e.error==='audio-capture'){erreurMicro("Aucun micro détecté.");arreterMicro()}
+  };
+  reco.onend=()=>{ // Safari et Chrome s'arrêtent seuls au bout d'un moment : on relance tant que c'est actif
+    if(provisoire){ajouterOral(provisoire);provisoire=''}
+    reco=null;
+    if(ecoute){clearTimeout(relanceMicro);relanceMicro=setTimeout(()=>{if(ecoute&&document.visibilityState==='visible')lancerReco()},300)}
+  };
+  try{reco.start()}catch(e){}
+}
+function demarrerMicro(){
+  if(!Reco||!state.consentement||state.mode!=='transcription')return;
+  const i=$('#cbMicroInfo');delete i.dataset.erreur;i.hidden=true;
+  ecoute=true;voixId=null;$('#cbDirect').textContent='🎙 J\'écoute…';lancerReco();garderEcran();rendreMicro();
+}
+function arreterMicro(){
+  ecoute=false;clearTimeout(relanceMicro);
+  if(reco){reco.onresult=reco.onerror=reco.onend=null;try{reco.stop()}catch(e){}reco=null}
+  if(provisoire){const p=provisoire;provisoire='';ajouterOral(p)}
+  if(verrou){verrou.release().catch(()=>{});verrou=null}
+  rendreMicro();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ecoute){garderEcran();if(!reco)lancerReco()}});
 function iaRaison(){
   if(state.mode==='sans_ia')return 'séance en mode « Sans IA ».';
   if(!state.consentement)return "cochez l'accord de la cliente (en haut).";
@@ -296,7 +384,7 @@ function iaRaison(){
 function rendreNotes(){
   const fil=$('#cbFil'), bas=fil.scrollHeight-fil.scrollTop-fil.clientHeight<60;
   const libelle=Object.fromEntries(REPERES.map(r=>[r.cle,r.raccourci||r.label]));
-  fil.innerHTML=state.notes.length?state.notes.map(n=>`<div class="cb-note" data-id="${esc(n.id)}">
+  fil.innerHTML=state.notes.length?state.notes.map(n=>`<div class="cb-note${n.source==='voix'?' voix':''}" data-id="${esc(n.id)}">
       <time>${esc(heure(n.t))}</time>
       <div class="cb-txt">${n.theme?`<span class="cb-tag">${esc(libelle[n.theme]||n.theme)}</span>`:''}${esc(n.texte)}</div>
       <div class="cb-acts"><button type="button" title="Modifier" data-modif>✎</button><button type="button" title="Supprimer" data-suppr>✕</button></div>
@@ -388,6 +476,7 @@ window.addEventListener('online',()=>enregistrer());
 function ajouterNote(){
   const ta=$('#cbSaisie'), texte=ta.value.trim();
   if(!texte)return;
+  voixId=null;
   state.notes.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:maintenant(),texte,theme});
   ta.value='';theme='';ajusterSaisie();
   const fil=$('#cbFil');rendreNotes();fil.scrollTop=fil.scrollHeight;rendreReperes();rendreAlertes();rendreChips();
@@ -398,6 +487,7 @@ function ajusterSaisie(){const ta=$('#cbSaisie');ta.style.height='auto';ta.style
 $('#cbSaisie').addEventListener('input',ajusterSaisie);
 $('#cbSaisie').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ajouterNote()}});
 $('#cbAjouter').addEventListener('click',ajouterNote);
+$('#cbMicro').addEventListener('click',()=>ecoute?arreterMicro():demarrerMicro());
 $('#cbChips').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;theme=theme===b.dataset.theme?'':b.dataset.theme;rendreChips();$('#cbSaisie').focus()});
 $('#cbFil').addEventListener('click',e=>{
   const div=e.target.closest('.cb-note');if(!div)return;
@@ -436,6 +526,7 @@ $('#cbFiches').addEventListener('click',e=>{const b=e.target.closest('[data-fich
 $('#cbFicheAdd').addEventListener('click',()=>{const n=$('#cbFicheSel').value;if(n&&!state.fiches.includes(n))basculerFiche(n);$('#cbFicheSel').value=''});
 async function finir(avecIa){
   if(avecIa&&PHV_EXISTE&&!confirm("Cette consultation a déjà un PHV bêta : le brouillon de l'IA remplacera son contenu. Continuer ?"))return;
+  if(ecoute)arreterMicro();
   const b=$(avecIa?'#cbFinirIa':'#cbFinir'), texte=b.textContent;b.disabled=true;b.textContent='Enregistrement…';
   clearTimeout(relance);
   const ok=await enregistrer();

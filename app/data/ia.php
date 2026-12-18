@@ -196,8 +196,25 @@ function iaPseudonymiser(string $texte, array $consultation): string
 }
 
 /** Contexte de la séance commun aux deux usages (pseudonymisé). */
-function iaContexteSeance(array $consultation, array $seance): string
+function iaContexteSeance(array $consultation, array $seance, ?int $limiteOral = null): string
 {
+    // Transcription orale : pour les questions, seule la fin de séance compte (coût maîtrisé).
+    $notes = $seance['notes'];
+    if ($limiteOral !== null) {
+        $total = 0;
+        for ($i = count($notes) - 1; $i >= 0; $i--) {
+            if (($notes[$i]['source'] ?? '') !== 'voix') {
+                continue;
+            }
+            if ($total >= $limiteOral) {
+                unset($notes[$i]);
+                continue;
+            }
+            $total += mb_strlen($notes[$i]['texte']);
+        }
+        $notes = array_values($notes);
+    }
+    $oral = in_array('voix', array_column($notes, 'source'), true);
     $age = phvBetaAge($consultation['client_dob'] ?? null);
     $lignes = [
         'Cliente : ' . ($age !== null ? $age . ' ans' : 'âge non renseigné')
@@ -209,12 +226,15 @@ function iaContexteSeance(array $consultation, array $seance): string
         '',
         'Notes de séance (horodatées) :',
     ];
-    $themes = consultBetaReperes();
-    foreach ($seance['notes'] as $n) {
-        $theme = isset($themes[$n['theme'] ?? '']) ? '[' . $themes[$n['theme']][0] . '] ' : '';
-        $lignes[] = '- ' . substr((string)$n['t'], 11, 5) . ' ' . $theme . $n['texte'];
+    if ($oral) {
+        $lignes[] = '(Les lignes « oral » sont la transcription automatique de la séance : naturopathe et cliente ne sont pas distinguées, des mots peuvent être mal reconnus ; les autres lignes sont les notes de la naturopathe.)';
     }
-    if (!$seance['notes']) {
+    $themes = consultBetaReperes();
+    foreach ($notes as $n) {
+        $theme = isset($themes[$n['theme'] ?? '']) ? '[' . $themes[$n['theme']][0] . '] ' : '';
+        $lignes[] = '- ' . substr((string)$n['t'], 11, 5) . ' ' . (($n['source'] ?? '') === 'voix' ? '(oral) ' : '') . $theme . $n['texte'];
+    }
+    if (!$notes) {
         $lignes[] = '(aucune note pour l\'instant)';
     }
     // Alertes de sécurité détectées par les règles fixes
@@ -350,7 +370,7 @@ function iaQuestions(int $userId, array $consultation, array $seance): array
             $manquants[] = "$k ($label)";
         }
     }
-    $consigne = iaContexteSeance($consultation, $seance) . "\n\n"
+    $consigne = iaContexteSeance($consultation, $seance, 12000) . "\n\n"
         . 'Repères de l\'anamnèse pas encore abordés : ' . ($manquants ? implode(', ', $manquants) : 'aucun') . "\n\n"
         . "Propose 2 ou 3 questions, courtes et ouvertes, que la naturopathe peut poser maintenant à la cliente pour compléter l'anamnèse. "
         . "Priorité aux repères pas encore abordés qui ont un lien avec le motif, puis aux points des notes à préciser. "

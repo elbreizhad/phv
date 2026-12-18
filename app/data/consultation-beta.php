@@ -32,7 +32,7 @@ function syncConsultationBetaSchema(PDO $db): array
 function consultBetaModes(): array
 {
     return [
-        'transcription' => ['Transcription', "La cliente accepte l'enregistrement de la séance et son traitement pseudonymisé par l'IA."],
+        'transcription' => ['Transcription', "La cliente accepte que la séance soit transcrite par la reconnaissance vocale de l'appareil (l'audio n'est pas conservé) et que le texte soit traité, pseudonymisé, par l'IA."],
         'notes'         => ['Notes rapides', "La cliente accepte que les notes de séance soient traitées, pseudonymisées, par l'IA."],
         'sans_ia'       => ['Sans IA', null],
     ];
@@ -172,7 +172,8 @@ function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in)
             $t = $notes[$id]['t'] ?? date('Y-m-d H:i:s');
         }
         $theme = (string)($n['theme'] ?? '');
-        $notes[mb_substr($id, 0, 40)] = ['id' => mb_substr($id, 0, 40), 't' => $t, 'texte' => $texte, 'theme' => isset($themes[$theme]) ? $theme : ''];
+        $notes[mb_substr($id, 0, 40)] = ['id' => mb_substr($id, 0, 40), 't' => $t, 'texte' => $texte, 'theme' => isset($themes[$theme]) ? $theme : '',
+            'source' => ($n['source'] ?? '') === 'voix' ? 'voix' : ''];
     }
     foreach ((array)($in['supprimees'] ?? []) as $id) {
         unset($notes[(string)$id]);
