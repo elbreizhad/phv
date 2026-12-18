@@ -9,28 +9,38 @@ $db = getDB();
 $cfg = iaConfig();
 $cleOk = iaCle() !== null;
 $phpOk = PHP_VERSION_ID >= 80100;
-$euro = fn(float $usd) => number_format($usd * $cfg['taux_eur'], 2, ',', ' ') . ' €';
+$euro = fn(float $usd) => ($usd > 0 && $usd * $cfg['taux_eur'] < 0.005) ? '< 0,01 €' : number_format($usd * $cfg['taux_eur'], 2, ',', ' ') . ' €';
 $nb = fn($n) => number_format((int)$n, 0, ',', ' ');
 
 $schemaOk = true;
 try {
     $praticiens = $db->query("SELECT id, prenom, nom, username, role, actif, ia_premium FROM users ORDER BY role = 'admin' DESC, nom, prenom")->fetchAll();
     $debutMois = date('Y-m-01 00:00:00');
-    $st = $db->prepare("SELECT user_id, usage_type, COUNT(*) n, SUM(tokens_entree) e, SUM(tokens_sortie) s
-        FROM ia_journal WHERE created_at >= ? AND statut = 'ok' GROUP BY user_id, usage_type");
+    $st = $db->prepare("SELECT user_id, usage_type, modele, COUNT(*) n, SUM(tokens_entree) e, SUM(tokens_sortie) s
+        FROM ia_journal WHERE created_at >= ? AND statut = 'ok' GROUP BY user_id, usage_type, modele");
     $st->execute([$debutMois]);
     $moisParUser = [];
     foreach ($st->fetchAll() as $r) {
         $u = &$moisParUser[(int)$r['user_id']];
-        $u[$r['usage_type']] = (int)$r['n'];
-        $u['cout'] = ($u['cout'] ?? 0) + iaCout((int)$r['e'], (int)$r['s']);
+        $u[$r['usage_type']] = ($u[$r['usage_type']] ?? 0) + (int)$r['n'];
+        $u['cout'] = ($u['cout'] ?? 0) + iaCout((int)$r['e'], (int)$r['s'], $r['modele']);
         unset($u);
     }
-    $parMois = $db->query("SELECT DATE_FORMAT(created_at, '%Y-%m') mois,
+    // Coût calculé modèle par modèle (chaque modèle a son tarif), puis regroupé par mois
+    $parMois = [];
+    foreach ($db->query("SELECT DATE_FORMAT(created_at, '%Y-%m') mois, modele,
             SUM(usage_type = 'brouillon_phv' AND statut = 'ok') brouillons, SUM(usage_type = 'questions' AND statut = 'ok') questions,
             SUM(statut <> 'ok') echecs, SUM(tokens_entree) e, SUM(tokens_sortie) s
         FROM ia_journal WHERE created_at >= DATE_SUB(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 11 MONTH)
-        GROUP BY mois ORDER BY mois DESC")->fetchAll();
+        GROUP BY mois, modele ORDER BY mois DESC")->fetchAll() as $r) {
+        $m = &$parMois[$r['mois']];
+        $m ??= ['mois' => $r['mois'], 'brouillons' => 0, 'questions' => 0, 'echecs' => 0, 'e' => 0, 's' => 0, 'usd' => 0.0];
+        foreach (['brouillons', 'questions', 'echecs', 'e', 's'] as $k) {
+            $m[$k] += (int)$r[$k];
+        }
+        $m['usd'] += iaCout((int)$r['e'], (int)$r['s'], $r['modele']);
+        unset($m);
+    }
     $derniers = $db->query("SELECT j.*, u.prenom, u.nom FROM ia_journal j JOIN users u ON u.id = j.user_id ORDER BY j.id DESC LIMIT 25")->fetchAll();
 } catch (PDOException $e) {
     $schemaOk = false;
@@ -62,7 +72,7 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
             ?>
             <p style="margin:0"><span class="badge <?= $etat[0] ?>"><?= e($etat[1]) ?></span>
                 <?php if ($cleOk): ?><span class="text-sm text-muted" style="margin-left:.5rem">Clé : <code><?= e(iaCleMasquee()) ?></code></span><?php endif; ?>
-                <span class="text-sm text-muted" style="margin-left:.5rem">Modèle : <?= e(IA_MODELE) ?></span></p>
+                <span class="text-sm text-muted" style="margin-left:.5rem">Questions : <?= e(iaModeleNom($cfg['modele_questions'])) ?> · Brouillon : <?= e(iaModeleNom($cfg['modele_brouillon'])) ?></span></p>
         </div>
     </div>
 
@@ -85,16 +95,58 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                     <span><strong>IA activée</strong> — décocher coupe l'IA pour tout le monde, sans supprimer la clé ni les accès.</span>
                 </label>
 
+                <?php
+                // Estimation par appel : questions ≈ 4 000 tokens en entrée / 1 500 en sortie,
+                // brouillon ≈ 6 000 / 5 000 (notes tapées) ; une heure de transcription ajoute ≈ 15 000 en entrée.
+                $estim = fn(string $id, int $e, int $s) => number_format(iaCout($e, $s, $id) * $cfg['taux_eur'], $id === 'claude-haiku-5-5' ? 3 : 2, ',', ' ') . ' €';
+                ?>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Modèle pour les questions à poser (en séance)</label>
+                        <select name="modele_questions" class="form-control">
+                            <?php foreach (iaModeles() as $id => [$nom]): ?>
+                                <option value="<?= e($id) ?>" <?= $cfg['modele_questions'] === $id ? 'selected' : '' ?>><?= e($nom) ?> — ≈ <?= $estim($id, 4000, 1500) ?> par clic</option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="form-hint">Ici la rapidité compte : Haiku répond en quelques secondes.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Modèle pour le brouillon du PHV</label>
+                        <select name="modele_brouillon" class="form-control">
+                            <?php foreach (iaModeles() as $id => [$nom]): ?>
+                                <option value="<?= e($id) ?>" <?= $cfg['modele_brouillon'] === $id ? 'selected' : '' ?>><?= e($nom) ?> — ≈ <?= $estim($id, 6000, 5000) ?> par brouillon</option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="form-hint">La qualité de rédaction et la prudence comptent : Sonnet ou Opus.</p>
+                    </div>
+                </div>
+                <table class="table table-editable mb-2" style="font-size:.85rem">
+                    <thead><tr><th>Modèle</th><th>Tarif ($ / million de tokens, entrée / sortie)</th><th>Questions (par clic)</th><th>Brouillon (notes)</th><th>Brouillon (1 h de transcription)</th><th></th></tr></thead>
+                    <tbody>
+                    <?php foreach (iaModeles() as $id => [$nom, $pe, $ps, $repli, $desc]): ?>
+                        <tr>
+                            <td><strong><?= e($nom) ?></strong></td>
+                            <td><?= e(rtrim(rtrim(number_format($pe, 2, ',', ''), '0'), ',')) ?> / <?= e(rtrim(rtrim(number_format($ps, 2, ',', ''), '0'), ',')) ?></td>
+                            <td><?= $estim($id, 4000, 1500) ?></td>
+                            <td><?= $estim($id, 6000, 5000) ?></td>
+                            <td><?= $estim($id, 21000, 5000) ?></td>
+                            <td class="text-muted"><?= e($desc) ?><?= $repli ? '' : ' Pas de repli automatique : un refus s\'affiche comme une erreur.' ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+                <p class="text-sm text-muted" style="margin-top:-.5rem">Estimations ; le coût réel de chaque appel s'affiche plus bas, dans « Consommation » et « Derniers appels ».</p>
+
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Brouillons de PHV par praticien et par mois</label>
                         <input type="number" name="plafond_brouillons" class="form-control" min="0" value="<?= (int)$cfg['plafond_brouillons'] ?>">
-                        <p class="form-hint">0 = illimité. Environ 0,10 à 0,15 € par brouillon.</p>
+                        <p class="form-hint">0 = illimité.</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Suggestions de questions par praticien et par mois</label>
                         <input type="number" name="plafond_questions" class="form-control" min="0" value="<?= (int)$cfg['plafond_questions'] ?>">
-                        <p class="form-hint">0 = illimité. Quelques centimes par suggestion.</p>
+                        <p class="form-hint">0 = illimité.</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Taux de conversion $ → €</label>
@@ -161,7 +213,7 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
             <table class="table">
                 <thead><tr><th>Mois</th><th>Brouillons</th><th>Questions</th><th>Échecs</th><th>Tokens (entrée / sortie)</th><th>Coût estimé</th></tr></thead>
                 <tbody>
-                <?php foreach ($parMois as $r): $usd = iaCout((int)$r['e'], (int)$r['s']); ?>
+                <?php foreach ($parMois as $r): $usd = $r['usd']; ?>
                     <tr>
                         <td><?= e(date('m/Y', strtotime($r['mois'] . '-01'))) ?></td>
                         <td><?= $nb($r['brouillons']) ?></td>
@@ -173,7 +225,7 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                 <?php endforeach; ?>
                 </tbody>
             </table>
-            <p class="text-sm text-muted" style="padding:0 1.25rem 1rem;margin:0">Estimation d'après le tarif public de <?= e(IA_MODELE) ?> (<?= IA_PRIX_ENTREE ?> $ / <?= IA_PRIX_SORTIE ?> $ par million de tokens en entrée / sortie). Le montant exact figure sur console.anthropic.com.</p>
+            <p class="text-sm text-muted" style="padding:0 1.25rem 1rem;margin:0">Estimation d'après le tarif public de chaque modèle utilisé. Le montant exact figure sur console.anthropic.com.</p>
             <?php endif; ?>
         </div>
     </div>
@@ -185,15 +237,16 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                 <p class="text-muted" style="padding:1rem 1.25rem;margin:0">Aucun appel pour l'instant.</p>
             <?php else: ?>
             <table class="table">
-                <thead><tr><th>Date</th><th>Praticien</th><th>Usage</th><th>Statut</th><th>Coût</th></tr></thead>
+                <thead><tr><th>Date</th><th>Praticien</th><th>Usage</th><th>Modèle</th><th>Statut</th><th>Coût</th></tr></thead>
                 <tbody>
                 <?php foreach ($derniers as $r): $s = $libStatut[$r['statut']] ?? [$r['statut'], 'badge-secondary']; ?>
                     <tr>
                         <td class="text-sm"><?= e(date('d/m/Y H:i', strtotime($r['created_at']))) ?></td>
                         <td><?= e($r['prenom'] . ' ' . $r['nom']) ?></td>
                         <td><?= e($libUsage[$r['usage_type']] ?? $r['usage_type']) ?></td>
+                        <td class="text-sm"><?= e(iaModeleNom($r['modele'])) ?></td>
                         <td><span class="badge <?= $s[1] ?>"><?= e($s[0]) ?></span></td>
-                        <td class="text-sm"><?= $euro(iaCout((int)$r['tokens_entree'], (int)$r['tokens_sortie'])) ?></td>
+                        <td class="text-sm"><?= $euro(iaCout((int)$r['tokens_entree'], (int)$r['tokens_sortie'], $r['modele'])) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

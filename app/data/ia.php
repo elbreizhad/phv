@@ -18,7 +18,33 @@
  */
 require_once __DIR__ . '/consultation-beta.php';
 
-const IA_MODELE = 'claude-opus-5-5';
+/**
+ * Modèles proposés dans Administration > IA, choisis séparément pour les
+ * questions et pour le brouillon du PHV.
+ * id => [libellé, prix entrée, prix sortie ($ par million de tokens, réflexion
+ * comprise dans la sortie), repli automatique côté Anthropic en cas de refus, description]
+ * (Haiku 5.5 : tarif valable jusqu'à 100 000 tokens par demande, bien au-delà de nos usages.)
+ */
+function iaModeles(): array
+{
+    return [
+        'claude-opus-5-5'   => ['Claude Opus 5.5', 4.0, 20.0, true, "Le plus fin et le plus prudent ; le plus lent et le plus cher."],
+        'claude-sonnet-5-5' => ['Claude Sonnet 5.5', 2.0, 10.0, true, "Très proche d'Opus pour la rédaction, deux fois moins cher."],
+        'claude-haiku-5-5'  => ['Claude Haiku 5.5', 0.10, 0.50, false, "Très rapide et presque gratuit, moins fin : idéal pour les questions en séance."],
+    ];
+}
+
+/** Modèle réglé pour un usage ('questions' ou 'brouillon_phv'). */
+function iaModele(string $usage): string
+{
+    return iaConfig()[$usage === 'questions' ? 'modele_questions' : 'modele_brouillon'];
+}
+
+/** Libellé lisible d'un identifiant de modèle. */
+function iaModeleNom(string $id): string
+{
+    return iaModeles()[$id][0] ?? $id;
+}
 
 function syncIaSchema(PDO $db): array
 {
@@ -45,14 +71,12 @@ function syncIaSchema(PDO $db): array
     return $log;
 }
 
-// Tarif de Claude Opus 5.5, en dollars par million de tokens (réflexion comprise dans la sortie)
-const IA_PRIX_ENTREE = 4.0;
-const IA_PRIX_SORTIE = 20.0;
-
 /** Réglages par défaut (modifiables dans Administration > IA). */
 function iaReglagesDefaut(): array
 {
-    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'taux_eur' => 0.92];
+    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'taux_eur' => 0.92,
+            // Mix conseillé : Haiku (rapide, quasi gratuit) en séance, Sonnet pour rédiger
+            'modele_questions' => 'claude-haiku-5-5', 'modele_brouillon' => 'claude-sonnet-5-5'];
 }
 
 /**
@@ -84,6 +108,11 @@ function iaConfig(bool $relire = false): array
     $cfg['plafond_brouillons'] = max(0, (int)$cfg['plafond_brouillons']);
     $cfg['plafond_questions'] = max(0, (int)$cfg['plafond_questions']);
     $cfg['taux_eur'] = (float)$cfg['taux_eur'] > 0 ? (float)$cfg['taux_eur'] : 0.92;
+    foreach (['modele_questions', 'modele_brouillon'] as $k) {
+        if (!isset(iaModeles()[$cfg[$k]])) {
+            $cfg[$k] = iaReglagesDefaut()[$k];
+        }
+    }
     return $cache = $cfg;
 }
 
@@ -161,9 +190,11 @@ function iaVerifierPlafond(int $userId, string $usage): void
 }
 
 /** Coût estimé en dollars. */
-function iaCout(int $entree, int $sortie): float
+function iaCout(int $entree, int $sortie, string $modele): float
 {
-    return $entree / 1e6 * IA_PRIX_ENTREE + $sortie / 1e6 * IA_PRIX_SORTIE;
+    // modèle inconnu (ancien, ou repli d'Anthropic) : tarif Opus, le plus prudent
+    [, $prixEntree, $prixSortie] = iaModeles()[$modele] ?? iaModeles()['claude-opus-5-5'];
+    return $entree / 1e6 * $prixEntree + $sortie / 1e6 * $prixSortie;
 }
 
 /** Pourquoi l'IA ne peut pas être utilisée pour cette séance (null = elle peut). */
@@ -287,8 +318,11 @@ function iaTesterCle(string $cle): string
         throw new RuntimeException('PHP ' . PHP_VERSION . ' sur le serveur : l\'IA demande PHP 8.1 ou plus (à changer dans le panneau de l\'hébergeur).');
     }
     try {
-        $modele = iaClient($cle)->models->retrieve(IA_MODELE);
-        return 'Clé valide : le modèle ' . $modele->displayName . ' est accessible.';
+        $noms = [];
+        foreach (array_unique([iaConfig()['modele_questions'], iaConfig()['modele_brouillon']]) as $id) {
+            $noms[] = iaClient($cle)->models->retrieve($id)->displayName;
+        }
+        return 'Clé valide : ' . implode(' et ', $noms) . (count($noms) > 1 ? ' sont accessibles.' : ' est accessible.');
     } catch (Anthropic\Core\Exceptions\AuthenticationException | Anthropic\Core\Exceptions\PermissionDeniedException $e) {
         throw new RuntimeException('Clé refusée par Anthropic (invalide, révoquée ou sans accès à ce modèle).');
     } catch (Anthropic\Core\Exceptions\APIStatusException $e) {
@@ -303,23 +337,29 @@ function iaTesterCle(string $cle): string
  * @return array données décodées
  * @throws RuntimeException message lisible par la praticienne
  */
-function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne, array $schema, string $effort, int $maxTokens): array
+function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne, array $schema, string $effort, int $maxTokens, ?string &$modeleUtilise = null): array
 {
     iaVerifierPlafond($userId, $usage);
     @set_time_limit(240);
     $statut = 'erreur';
     $entree = $sortie = 0;
+    $modele = $modeleUtilise = iaModele($usage);
+    $params = [
+        'model' => $modele,
+        'maxTokens' => $maxTokens,
+        'system' => IA_REGLES,
+        'messages' => [['role' => 'user', 'content' => $consigne]],
+        'thinking' => ['type' => 'adaptive'],
+        'outputConfig' => ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => $schema]],
+    ];
+    if (iaModeles()[$modele][3]) {
+        // En cas de refus, Anthropic relance lui-même sur un modèle adapté
+        $params['fallbacks'] = 'default';
+        $params['betas'] = ['server-side-fallback-2026-07-01'];
+    }
     try {
-        $message = iaClient()->beta->messages->create(
-            model: IA_MODELE,
-            maxTokens: $maxTokens,
-            system: IA_REGLES,
-            messages: [['role' => 'user', 'content' => $consigne]],
-            thinking: ['type' => 'adaptive'],
-            outputConfig: ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => $schema]],
-            fallbacks: 'default',
-            betas: ['server-side-fallback-2026-07-01'],
-        );
+        $message = iaClient()->beta->messages->create(...$params);
+        $modele = $modeleUtilise = (string)($message->model ?? $modele) ?: $modele;
         $entree = (int)$message->usage->inputTokens;
         $sortie = (int)$message->usage->outputTokens;
         if ($message->stopReason === 'refusal') {
@@ -354,7 +394,7 @@ function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne
     } finally {
         try {
             getDB()->prepare("INSERT INTO ia_journal (user_id, consultation_id, usage_type, modele, tokens_entree, tokens_sortie, statut) VALUES (?, ?, ?, ?, ?, ?, ?)")
-                ->execute([$userId, $consultId, $usage, IA_MODELE, $entree, $sortie, $statut]);
+                ->execute([$userId, $consultId, $usage, $modele, $entree, $sortie, $statut]);
         } catch (PDOException $e) {
         }
     }
@@ -482,7 +522,7 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
         'additionalProperties' => false,
     ];
 
-    $res = iaAppeler($userId, (int)$consultation['id'], 'brouillon_phv', $consigne, $schema, 'medium', 16000);
+    $res = iaAppeler($userId, (int)$consultation['id'], 'brouillon_phv', $consigne, $schema, 'medium', 16000, $modeleUtilise);
 
     $out = ['sections' => [], 'produits' => [], 'fiches' => array_values($seance['fiches_retenues'])];
     foreach (array_keys($sections) as $k) {
@@ -504,6 +544,6 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
     if ($retires) {
         $points[] = "$retires produit(s) proposé(s) hors de votre catalogue ont été retirés.";
     }
-    $out['ia'] = ['genere_at' => date('Y-m-d H:i:s'), 'modele' => IA_MODELE, 'a_verifier' => true, 'points' => $points];
+    $out['ia'] = ['genere_at' => date('Y-m-d H:i:s'), 'modele' => $modeleUtilise, 'a_verifier' => true, 'points' => $points];
     return $out;
 }

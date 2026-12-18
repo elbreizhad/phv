@@ -24,6 +24,11 @@ try {
         $cfg['plafond_questions'] = max(0, (int)getPost('plafond_questions'));
         $taux = (float)str_replace(',', '.', getPost('taux_eur'));
         $cfg['taux_eur'] = ($taux >= 0.1 && $taux <= 5) ? $taux : 0.92;
+        foreach (['modele_questions', 'modele_brouillon'] as $k) {
+            if (isset(iaModeles()[getPost($k)])) {
+                $cfg[$k] = getPost($k);
+            }
+        }
         iaEnregistrerConfig($cfg);
 
         if (getPost('tester') === '1') {

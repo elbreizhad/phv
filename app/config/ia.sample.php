@@ -14,4 +14,6 @@ return [
     'plafond_brouillons' => 0,  // par praticien et par mois, 0 = illimité
     'plafond_questions' => 0,   // par praticien et par mois, 0 = illimité
     'taux_eur' => 0.92,         // conversion $ -> € pour l'estimation des coûts
+    'modele_questions' => 'claude-haiku-5-5',  // questions en séance (rapide)
+    'modele_brouillon' => 'claude-sonnet-5-5', // brouillon du PHV (claude-opus-5-5 pour le plus fin)
 ];
