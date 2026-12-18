@@ -126,6 +126,12 @@ $validPages = [
     'visio-client',
 ];
 
+// Déconnexion (avant le contrôle ci-dessous : il n'y a pas de fichier pages/logout.php)
+if ($page === 'logout') {
+    logout();
+    redirect('login');
+}
+
 if (!in_array($page, $validPages) || !file_exists(__DIR__ . '/pages/' . $page . '.php')) {
     $page = 'dashboard';
 }
@@ -377,12 +383,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('phv-templates');
             break;
     }
-}
-
-// Logout
-if ($page === 'logout') {
-    logout();
-    redirect('login');
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
