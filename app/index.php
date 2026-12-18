@@ -98,6 +98,8 @@ $validPages = [
     'protocole-edit',
     'recettes',
     'recette-edit',
+    'produits',
+    'produit-edit',
     // Statistiques
     'statistiques',
     // Paramètres
@@ -297,6 +299,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         // Recettes
+        case 'produit-save':
+            require __DIR__ . '/pages/actions/produit-save.php';
+            break;
+
+        case 'produit-delete':
+            require_once __DIR__ . '/data/produits-schema.php';
+            $db = getDB();
+            $pid = (int)getPost('produit_id');
+            $st = $db->prepare("SELECT photo FROM produits WHERE id = ? AND user_id = ?");
+            $st->execute([$pid, currentUserId()]);
+            if ($row = $st->fetch()) {
+                if ($row['photo'] && produitPhotoUrl($row['photo'])) {
+                    @unlink(__DIR__ . '/uploads/' . $row['photo']);
+                }
+                $db->prepare("DELETE FROM produits WHERE id = ? AND user_id = ?")->execute([$pid, currentUserId()]);
+                flashSet('success', 'Produit supprimé.');
+            }
+            redirect('produits');
+            break;
+
         case 'recette-save':
             require __DIR__ . '/pages/actions/recette-save.php';
             break;

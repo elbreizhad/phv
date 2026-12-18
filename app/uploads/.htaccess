@@ -1,0 +1,9 @@
+# Photos envoyées par les praticiens (produits du catalogue).
+# Aucune liste de dossier, et aucun script exécutable ici, même s'il était envoyé.
+Options -Indexes
+<FilesMatch "\.(php\d?|phtml|phar|pl|py|cgi|sh|html?|svg|js)$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_php.c>
+  php_flag engine off
+</IfModule>

@@ -98,6 +98,7 @@ function deployRun(string $targetDir): array {
         'config/database.php',
         'config/deploy-config.php',
         'exports',
+        'uploads',
     ];
 
     $log[] = "Copie des fichiers vers $targetDir...";
@@ -155,6 +156,8 @@ function deployRun(string $targetDir): array {
     try {
         require_once $targetDir . '/data/site-schema.php';
         $log = array_merge($log, syncSiteSchema(getDB()));
+        require_once $targetDir . '/data/produits-schema.php';
+        $log = array_merge($log, syncProduitsSchema(getDB()));
     } catch (Throwable $e) {
         $log[] = "Attention : la vérification du schéma du site public a échoué (" . $e->getMessage() . ").";
     }
