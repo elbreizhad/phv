@@ -1219,6 +1219,12 @@ select.form-control {
     }
 }
 
+/* Libellés de colonne injectés par initResponsiveTables() (app.js) :
+   utiles seulement en mobile (règles dans le bloc ci-dessous). */
+table.table td .row-detail-label {
+    display: none;
+}
+
 @media (max-width: 768px) {
     .sidebar {
         width: min(260px, 82vw);
