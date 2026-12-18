@@ -126,6 +126,9 @@ function phvBetaTexteConsultation(PDO $db, array $consultation): array
         $st = $db->prepare("SELECT notes FROM consultation_beta WHERE consultation_id = ?");
         $st->execute([$consultation['id']]);
         foreach (json_decode((string)$st->fetchColumn(), true) ?: [] as $n) {
+            if (($n['qui'] ?? '') === 'naturo') {
+                continue; // une question posée n'est pas une réponse de la cliente
+            }
             $morceaux[] = (string)($n['texte'] ?? '');
         }
     } catch (PDOException $e) {

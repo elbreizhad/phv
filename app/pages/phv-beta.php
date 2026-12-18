@@ -179,7 +179,7 @@ try {
                 <div class="card"><div class="card-header"><h3>Notes de séance</h3></div><div class="card-body">
                     <div style="max-height:260px;overflow:auto;font-size:.85rem;line-height:1.45">
                         <?php foreach ($seance['notes'] as $n): ?>
-                            <p style="margin:0 0 .45rem;white-space:pre-wrap"><span class="text-muted"><?= e(substr((string)($n['t'] ?? ''), 11, 5)) ?></span> <?= e((string)($n['texte'] ?? '')) ?></p>
+                            <p style="margin:0 0 .45rem;white-space:pre-wrap"><span class="text-muted"><?= e(substr((string)($n['t'] ?? ''), 11, 5)) ?></span> <?php if (($n['source'] ?? '') === 'voix'): ?><strong class="text-muted"><?= ($n['qui'] ?? '') === 'naturo' ? 'Vous :' : 'Cliente :' ?></strong> <?php endif; ?><?= e((string)($n['texte'] ?? '')) ?></p>
                         <?php endforeach; ?>
                     </div>
                 </div></div>

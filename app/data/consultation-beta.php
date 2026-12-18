@@ -173,7 +173,9 @@ function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in)
         }
         $theme = (string)($n['theme'] ?? '');
         $notes[mb_substr($id, 0, 40)] = ['id' => mb_substr($id, 0, 40), 't' => $t, 'texte' => $texte, 'theme' => isset($themes[$theme]) ? $theme : '',
-            'source' => ($n['source'] ?? '') === 'voix' ? 'voix' : ''];
+            'source' => ($n['source'] ?? '') === 'voix' ? 'voix' : '',
+            // oral : qui parle (deviné par la page, corrigeable) ; « naturo » = vos questions
+            'qui' => ($n['source'] ?? '') === 'voix' && in_array($n['qui'] ?? '', ['naturo', 'cliente'], true) ? $n['qui'] : ''];
     }
     foreach ((array)($in['supprimees'] ?? []) as $id) {
         unset($notes[(string)$id]);

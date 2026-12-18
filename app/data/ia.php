@@ -227,19 +227,19 @@ function iaContexteSeance(array $consultation, array $seance, ?int $limiteOral =
         'Notes de séance (horodatées) :',
     ];
     if ($oral) {
-        $lignes[] = '(Les lignes « oral » sont la transcription automatique de la séance : naturopathe et cliente ne sont pas distinguées, des mots peuvent être mal reconnus ; les autres lignes sont les notes de la naturopathe.)';
+        $lignes[] = '(Les lignes « oral » sont la transcription automatique de la séance. Qui parle (naturopathe ou cliente) est deviné automatiquement et peut être faux ; des mots peuvent être mal reconnus. Une question de la naturopathe n\'est pas une information sur la cliente : ne retiens que ce que la cliente dit ou confirme. Les autres lignes sont les notes tapées par la naturopathe.)';
     }
     $themes = consultBetaReperes();
     foreach ($notes as $n) {
         $theme = isset($themes[$n['theme'] ?? '']) ? '[' . $themes[$n['theme']][0] . '] ' : '';
-        $lignes[] = '- ' . substr((string)$n['t'], 11, 5) . ' ' . (($n['source'] ?? '') === 'voix' ? '(oral) ' : '') . $theme . $n['texte'];
+        $lignes[] = '- ' . substr((string)$n['t'], 11, 5) . ' ' . (($n['source'] ?? '') === 'voix' ? (($n['qui'] ?? '') === 'naturo' ? '(oral, naturopathe) ' : '(oral, cliente) ') : '') . $theme . $n['texte'];
     }
     if (!$notes) {
         $lignes[] = '(aucune note pour l\'instant)';
     }
     // Alertes de sécurité détectées par les règles fixes
     $texte = consultBetaNormaliser(implode("\n", array_merge(
-        array_column($seance['notes'], 'texte'),
+        array_column(array_filter($seance['notes'], fn($n) => ($n['qui'] ?? '') !== 'naturo'), 'texte'),
         [(string)$consultation['motif'], (string)($consultation['client_traitements'] ?? ''), (string)($consultation['client_antecedents'] ?? '')]
     )));
     $alertes = [];

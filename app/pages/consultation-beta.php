@@ -114,7 +114,12 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-ctx dt{font-weight:600;margin-top:.4rem}
 .cb-ctx dd{margin:0;white-space:pre-wrap;color:#374151}
 .cb-note.voix{background:#f4f1fb}
-.cb-note.voix time::after{content:" 🎙";font-size:.75rem}
+.cb-note.voix.naturo{background:#f3f4f6;margin-left:2.2rem}
+.cb-note.voix.naturo .cb-txt{color:#4b5563}
+.cb-qui{flex:none;border:1px solid #cdbfe9;background:#fff;color:#5b3c9b;border-radius:999px;font-size:.74rem;font-weight:700;padding:.15rem .55rem;min-height:30px;cursor:pointer}
+.cb-note.naturo .cb-qui{border-color:#d1d5db;color:#4b5563}
+.cb-reperes label.entendu{outline:1px dashed #b9a6e3}
+.cb-reperes small.cb-entendu{color:#5b3c9b}
 .cb-notes-card .card-header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 .cb-micro{min-height:40px;display:inline-flex;align-items:center;gap:.45rem}
 .cb-micro[hidden],.cb-direct[hidden],.cb-micro-info[hidden]{display:none}
@@ -123,6 +128,9 @@ body.cb-focus .main-content{margin-left:0!important}
 @keyframes cbPulse{50%{opacity:.25}}
 .cb-direct{padding:.5rem 1rem;color:#5b3c9b;font-style:italic;border-top:1px dashed #ddd5ee;background:#faf8fd;font-size:.92rem}
 .cb-micro-info{padding:.45rem 1rem;font-size:.82rem;color:#6b7280;border-top:1px solid #f0f0f0}
+/* pas de classe .alert : app.js efface les .alert au bout de 5 s */
+.cb-info{padding:.8rem 1.1rem;border-radius:var(--radius-sm,8px);font-size:.88rem;line-height:1.5;background:#e8f0f5;color:#2a5a7a;border:1px solid #c8dce8}
+.cb-info[hidden]{display:none}
 .cb-avancement{font-size:.8rem;color:#6b7280;font-weight:400}
 /* Colonnes réduites (placé en dernier pour l'emporter) */
 @container cb (max-width:900px){.cb-grid{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"notes droite" "notes gauche"}}
@@ -158,7 +166,7 @@ body.cb-focus .main-content{margin-left:0!important}
         </label>
         <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span>
     </div>
-    <div class="alert alert-info mb-2" id="cbInfoTranscription" hidden>
+    <div class="cb-info mb-2" id="cbInfoTranscription" hidden>
         Touchez « 🎙 Transcrire » au-dessus des notes : le texte s'ajoute au fil pendant que vous parlez, et vous pouvez toujours taper vos propres notes à côté.
         La reconnaissance vocale est faite par le navigateur (Apple sous Safari, Google sous Chrome) : l'audio part chez eux pour être converti, rien n'est enregistré sur notre serveur à part le texte.
         <strong id="cbSansAccord" hidden>Sans l'accord de la cliente, ne transcrivez pas la séance.</strong>
@@ -175,7 +183,7 @@ body.cb-focus .main-content{margin-left:0!important}
                 </dl></div></div>
             <div class="card"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
                 <div class="card-body"><ul class="cb-reperes" id="cbReperes"></ul>
-                    <p class="text-sm text-muted" style="margin:.6rem 0 0">Cochés d'après vos notes ; touchez un repère pour le cocher ou le décocher vous-même.</p></div></div>
+                    <p class="text-sm text-muted" style="margin:.6rem 0 0">Cochés d'après vos notes tapées ; à l'oral, ils sont seulement signalés « entendu ? ». Touchez un repère pour le cocher ou le décocher.</p></div></div>
 
         </aside>
 
@@ -283,13 +291,17 @@ try{
 }catch(e){}
 
 /* ---- calculs ---- */
-function texteNotes(){return norm(state.notes.map(n=>n.texte).join('\n'))}
+// Texte servant aux détections. Vos questions dites à l'oral n'en font jamais partie.
+function texteNotes(){return norm(state.notes.filter(n=>n.qui!=='naturo').map(n=>n.texte).join('\n'))}
+const texteTape=()=>norm(state.notes.filter(n=>n.source!=='voix').map(n=>n.texte).join('\n'));
+const texteOral=()=>norm(state.notes.filter(n=>n.source==='voix').map(n=>n.texte).join('\n'));
 function reperesEtat(){
-  const t=texteNotes(), themes=new Set(state.notes.map(n=>n.theme).filter(Boolean)), out={};
+  // Cochés tout seuls : seulement d'après les notes tapées. L'oral ne fait que signaler « entendu ? ».
+  const t=texteTape(), o=texteOral(), themes=new Set(state.notes.map(n=>n.theme).filter(Boolean)), out={};
   REPERES.forEach(r=>{
     const auto=themes.has(r.cle)||r.re.test(t);
     const manuel=Object.prototype.hasOwnProperty.call(state.manuels,r.cle);
-    out[r.cle]={coche:manuel?!!state.manuels[r.cle]:auto,source:manuel?'manuel':'auto',auto};
+    out[r.cle]={coche:manuel?!!state.manuels[r.cle]:auto,source:manuel?'manuel':'auto',auto,entendu:!auto&&r.re.test(o)};
   });
   return out;
 }
@@ -328,13 +340,28 @@ function rendreMicro(){
   $('#cbDirect').hidden=!ecoute;
 }
 function erreurMicro(msg){const i=$('#cbMicroInfo');i.hidden=false;i.textContent=msg;i.dataset.erreur='1'}
+/* Qui parle ? La reconnaissance du navigateur ne distingue pas les voix : on devine
+   d'après la phrase (question, « vous » / « je »), et un toucher sur l'étiquette corrige. */
+let dernierQui='cliente', dernierFinal=0;
+function quiParle(texte){
+  const t=' '+norm(texte).replace(/['’-]/g,' ').replace(/\s+/g,' ').trim()+' ';
+  const vous=/ (vous|votre|vos) /.test(t), je=/ (je|j|moi|mon|ma|mes|me|m) /.test(t);
+  if(texte.includes('?'))return 'naturo';
+  if(/^ (oui|non|pas|un peu|jamais|souvent|parfois|rarement|toujours|bof|ca depend|c est|ah|euh ben|ben) /.test(t))return 'cliente';
+  if(/^ (est ce|qu est ce|comment|pourquoi|quand|combien|quel|quelle|quels|quelles|depuis quand|avez|etes|prenez|faites|mangez|dormez|buvez|pouvez|voulez|ressentez|aimez|et vous|et votre|alors vous|je vous|on va|d accord et) /.test(t))return 'naturo';
+  if(/ \w+ez vous /.test(t))return 'naturo';            // avez-vous, dormez-vous…
+  if(vous&&!je)return 'naturo';
+  if(je)return 'cliente';
+  return Date.now()-dernierFinal<2500?dernierQui:'cliente'; // fragment sans indice : suite de la même phrase
+}
 function ajouterOral(texte){
   texte=texte.trim();if(!texte)return;
+  const qui=quiParle(texte);dernierQui=qui;dernierFinal=Date.now();
   const der=state.notes[state.notes.length-1];
-  if(der&&der.id===voixId&&der.texte.length<1200&&Date.now()-voixDebut<120000){der.texte+=' '+texte}
+  if(der&&der.id===voixId&&der.qui===qui&&der.texte.length<1200&&Date.now()-voixDebut<120000){der.texte+=' '+texte}
   else{
     voixId='v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);voixDebut=Date.now();
-    state.notes.push({id:voixId,t:maintenant(),texte:texte.charAt(0).toUpperCase()+texte.slice(1),theme:'',source:'voix'});
+    state.notes.push({id:voixId,t:maintenant(),texte:texte.charAt(0).toUpperCase()+texte.slice(1),theme:'',source:'voix',qui});
   }
   rendreNotes();rendreReperes();rendreAlertes();modifie(false);
 }
@@ -384,8 +411,8 @@ function iaRaison(){
 function rendreNotes(){
   const fil=$('#cbFil'), bas=fil.scrollHeight-fil.scrollTop-fil.clientHeight<60;
   const libelle=Object.fromEntries(REPERES.map(r=>[r.cle,r.raccourci||r.label]));
-  fil.innerHTML=state.notes.length?state.notes.map(n=>`<div class="cb-note${n.source==='voix'?' voix':''}" data-id="${esc(n.id)}">
-      <time>${esc(heure(n.t))}</time>
+  fil.innerHTML=state.notes.length?state.notes.map(n=>`<div class="cb-note${n.source==='voix'?' voix'+(n.qui==='naturo'?' naturo':''):''}" data-id="${esc(n.id)}">
+      <time>${esc(heure(n.t))}</time>${n.source==='voix'?`<button type="button" class="cb-qui" data-qui title="Toucher pour changer qui parle">${n.qui==='naturo'?'Vous':'Cliente'}</button>`:''}
       <div class="cb-txt">${n.theme?`<span class="cb-tag">${esc(libelle[n.theme]||n.theme)}</span>`:''}${esc(n.texte)}</div>
       <div class="cb-acts"><button type="button" title="Modifier" data-modif>✎</button><button type="button" title="Supprimer" data-suppr>✕</button></div>
     </div>`).join(''):'<p class="cb-vide">Notez ici, en quelques mots, ce que la cliente vous confie. Les repères et les alertes se mettent à jour tout seuls.</p>';
@@ -395,13 +422,14 @@ function rendreNotes(){
 function rendreReperes(){
   const etat=reperesEtat(); let n=0;
   $('#cbReperes').innerHTML=REPERES.map(r=>{const e=etat[r.cle];if(e.coche)n++;
-    return `<li><label class="${e.coche?'coche':''}"><input type="checkbox" data-repere="${r.cle}" ${e.coche?'checked':''}> ${esc(r.label)}${e.source==='manuel'?'<small>à la main</small>':''}</label></li>`}).join('');
+    const entendu=e.entendu&&!e.coche;
+    return `<li><label class="${e.coche?'coche':''}${entendu?' entendu':''}"${entendu?' title="Mot entendu à l\'oral : cochez si le sujet a vraiment été abordé"':''}><input type="checkbox" data-repere="${r.cle}" ${e.coche?'checked':''}> ${esc(r.label)}${e.source==='manuel'?'<small>à la main</small>':entendu?'<small class="cb-entendu">entendu ?</small>':''}</label></li>`}).join('');
   $('#cbReperesNb').textContent=`· ${n}/${REPERES.length}`;
 }
 function rendreAlertes(){
   const tNotes=texteNotes(), tCtx=norm(CONTEXTE), html=[];
   ALERTES.forEach(a=>{
-    const src=[a.re.test(tNotes)&&'notes',a.re.test(tCtx)&&'fiche client'].filter(Boolean);
+    const src=[a.re.test(tNotes)&&'séance',a.re.test(tCtx)&&'fiche client'].filter(Boolean);
     if(src.length)html.push(`<div class="cb-alerte ${a.niveau}"><strong>${a.niveau==='medecin'?'Orienter vers un médecin — ':'Vigilance — '}${esc(a.titre)}</strong>${esc(a.conduite)}<small>Repéré dans : ${src.join(', ')}</small></div>`);
   });
   html.sort((a,b)=>(b.includes('medecin')?1:0)-(a.includes('medecin')?1:0));
@@ -492,6 +520,11 @@ $('#cbChips').addEventListener('click',e=>{const b=e.target.closest('[data-theme
 $('#cbFil').addEventListener('click',e=>{
   const div=e.target.closest('.cb-note');if(!div)return;
   const note=state.notes.find(n=>n.id===div.dataset.id);if(!note)return;
+  if(e.target.closest('[data-qui]')){
+    note.qui=note.qui==='naturo'?'cliente':'naturo';
+    if(note.id===voixId)voixId=null; // la suite repart dans une nouvelle note
+    rendreNotes();rendreReperes();rendreAlertes();modifie(true);return;
+  }
   if(e.target.closest('[data-suppr]')){
     if(!confirm('Supprimer cette note ?'))return;
     state.notes=state.notes.filter(n=>n.id!==note.id);state.supprimees.push(note.id);
