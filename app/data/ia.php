@@ -283,6 +283,9 @@ function iaContexteSeance(array $consultation, array $seance, ?int $limiteOral =
             $alertes[] = '- ' . ($niveau === 'medecin' ? 'ORIENTER VERS UN MÉDECIN' : 'VIGILANCE') . " — $titre : $conduite";
         }
     }
+    foreach (interactionsTrouvees($texte) as $i) {
+        $alertes[] = "- INTERACTION — {$i[1]} et {$i[3]} : {$i[5]} {$i[6]}";
+    }
     if ($alertes) {
         $lignes[] = '';
         $lignes[] = 'Alertes de sécurité repérées (à respecter impérativement) :';

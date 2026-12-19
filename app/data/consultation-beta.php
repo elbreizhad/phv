@@ -7,6 +7,7 @@
  * Totalement séparé du parcours classique (questionnaire, table phv).
  */
 require_once __DIR__ . '/phv-beta.php';
+require_once __DIR__ . '/interactions.php';
 
 function syncConsultationBetaSchema(PDO $db): array
 {

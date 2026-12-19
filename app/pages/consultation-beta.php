@@ -43,6 +43,7 @@ $reperesJs = [];
 foreach ($reperes as $k => [$label, $raccourci, $mots]) {
     $reperesJs[] = ['cle' => $k, 'label' => $label, 'raccourci' => $raccourci, 'mots' => $mots];
 }
+$interactionsJs = array_map(fn($i) => ['produit' => $i[1], 'mp' => $i[2], 'medic' => $i[3], 'mm' => $i[4], 'risque' => $i[5], 'conduite' => $i[6], 'source' => $i[7]], interactionsBase());
 $alertesJs = array_map(fn($a) => ['niveau' => $a[0], 'titre' => $a[1], 'conduite' => $a[2], 'motif' => $a[3]], consultBetaAlertes());
 // Repères cochés ou décochés à la main (les autres sont recalculés d'après les notes)
 $manuels = [];
@@ -286,6 +287,8 @@ const MODES=<?= json_encode($modes, $jsonOpts) ?>;
 const PHASES=<?= json_encode($phases, $jsonOpts) ?>;
 const REPERES=<?= json_encode($reperesJs, $jsonOpts) ?>;
 const ALERTES=<?= json_encode($alertesJs, $jsonOpts) ?>;
+const INTERACTIONS=<?= json_encode($interactionsJs, $jsonOpts) ?>;
+const URL_INTERACTIONS=<?= json_encode(url('interactions'), $jsonOpts) ?>;
 const CONTEXTE=<?= json_encode($contexte, $jsonOpts) ?>;
 const MOTIF_CONNU=<?= trim((string)$consultation['motif']) !== '' ? 'true' : 'false' ?>;
 const IA=<?= $iaDispo ? 'true' : 'false' ?>, PHV_EXISTE=<?= $phvExiste ? 'true' : 'false' ?>;
@@ -299,6 +302,7 @@ const heure=t=>String(t||'').slice(11,16);
 const dateFr=t=>t?`le ${t.slice(8,10)}/${t.slice(5,7)}/${t.slice(0,4)} à ${t.slice(11,16)}`:'';
 REPERES.forEach(r=>r.re=new RegExp('(^|[^a-z0-9])('+r.mots.map(m=>reEsc(m)).join('|')+')'));
 ALERTES.forEach(a=>a.re=new RegExp(a.motif));
+INTERACTIONS.forEach(i=>{i.reP=new RegExp(i.mp);i.reM=new RegExp(i.mm)});
 
 /* ---- état ---- */
 let state={
@@ -557,6 +561,11 @@ function rendreAlertes(){
   ALERTES.forEach(a=>{
     const src=[a.re.test(tNotes)&&'séance',a.re.test(tCtx)&&'fiche client'].filter(Boolean);
     if(src.length)html.push(`<div class="cb-alerte ${a.niveau}"><strong>${a.niveau==='medecin'?'Orienter vers un médecin — ':'Vigilance — '}${esc(a.titre)}</strong>${esc(a.conduite)}<small>Repéré dans : ${src.join(', ')}</small></div>`);
+  });
+  // Interactions : le produit naturel et le médicament cités (séance ou fiche client)
+  const tout=tNotes+'\n'+tCtx;
+  INTERACTIONS.forEach(i=>{
+    if(i.reP.test(tout)&&i.reM.test(tout))html.push(`<div class="cb-alerte vigilance interaction"><strong>Interaction — ${esc(i.produit)} et ${esc(i.medic)}</strong>${esc(i.risque)} <b>${esc(i.conduite)}</b><small>Source : ${esc(i.source)} · <a href="${esc(URL_INTERACTIONS)}" target="_blank" rel="noopener">voir la base</a></small></div>`);
   });
   html.sort((a,b)=>(b.includes('medecin')?1:0)-(a.includes('medecin')?1:0));
   $('#cbAlertesCard').hidden=!html.length;

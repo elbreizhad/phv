@@ -78,6 +78,7 @@ $validPages = [
     'consultation-v2',
     'consultation-view',
     'consultation-beta',
+    'interactions',
     // Agenda
     'agenda',
     'agenda-api',
