@@ -228,17 +228,47 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-note .cb-acts button.etoile{color:#c4704b}
 /* Colonnes réduites (placé en dernier pour l'emporter) */
 @container cb (max-width:900px){.cb-grid,.cb-grid.visio{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"notes droite" "notes gauche"}}
-@container cb (max-width:640px){.cb-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:none}
-  .cb-gauche,.cb-side{display:contents}.cb-notes-card{grid-area:auto}#cbAlertesCard{order:-1}.cb-side>.card{order:1}.cb-gauche>.card{order:2}
-  .cb-reperes{grid-template-columns:1fr 1fr}}
+.cb-onglets{display:none}
+/* Téléphone : une seule colonne, dans l'ordre d'usage pendant la séance */
+@container cb (max-width:640px){
+  .cb-grid,.cb-grid.visio{grid-template-columns:minmax(0,1fr);grid-template-areas:none;gap:.8rem}
+  .cb-gauche,.cb-side{display:contents}.cb-notes-card{grid-area:auto;order:0}
+  #cbAlertesCard{order:-3}#cbVisio{order:-2}#cbOublis{order:-1}
+  #cbReperesCard{order:1}#cbIaCard{order:2}#cbFichesCard{order:3}#cbCtxCard{order:4}.cb-prec{order:5}.cb-gauche>.cb-q{order:6}
+  .cb-onglets{display:flex;position:sticky;top:0;z-index:20;gap:.3rem;margin:0 -.25rem .7rem;padding:.4rem .25rem;background:var(--cream-100,#faf8f3);overflow-x:auto}
+  .cb-onglets a{flex:1 0 auto;text-align:center;font-size:.85rem;font-weight:600;padding:.45rem .7rem;border-radius:999px;border:1px solid #cfd8cc;background:#fff;color:inherit;text-decoration:none}
+  .cb-zone .card{scroll-margin-top:3.4rem}
+  .cb-fil{min-height:120px;max-height:45vh;padding:.75rem}
+  .cb-vide{font-size:.88rem}
+  .cb-composer{padding:.6rem .7rem}
+  .cb-saisie textarea{font-size:16px}
+  .cb-reperes{grid-template-columns:1fr 1fr}
+  .cb-reperes label{font-size:.85rem;padding:.3rem .4rem;min-height:36px}
+  .cb-reperes-aide{display:none}
+  .cb-ecran{aspect-ratio:4/3}
+}
+@media(max-width:640px){
+  .cb-page-header{gap:.6rem}
+  .cb-page-header h1{font-size:1.5rem}
+  .cb-actions{width:100%}
+  .cb-actions .btn{flex:1 1 auto;padding:.5rem .7rem;font-size:.85rem}
+  .cb-top{gap:.6rem;margin-bottom:.7rem}
+  .cb-modes{width:100%}.cb-modes button{flex:1;padding-left:.4rem;padding-right:.4rem}
+  .cb-accord{font-size:.85rem}
+  .cb-statut{margin-left:0}
+  .cb-phases{min-width:0;flex:1 1 100%}
+  .cb-phases button{font-size:.72rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .cb-phases button i{margin-bottom:5px}
+  .cb-chrono{font-size:.82rem}
+}
 </style>
 
-<div class="page-header">
+<div class="page-header cb-page-header">
     <div>
         <h1>Séance en cours <span class="cb-beta">BÊTA</span></h1>
         <p class="subtitle"><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?><?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
     </div>
-    <div class="d-flex gap-1" style="flex-wrap:wrap">
+    <div class="d-flex gap-1 cb-actions" style="flex-wrap:wrap">
         <button type="button" class="btn btn-secondary" id="cbFocus">Plein écran</button>
         <?php if ($visioDispo): ?><button type="button" class="btn btn-secondary" id="cbVisioBtn">📹 Visio</button><?php endif; ?>
         <?php if ($iaDispo): ?>
@@ -271,7 +301,9 @@ body.cb-focus .main-content{margin-left:0!important}
         <strong id="cbSansAccord" hidden>Sans l'accord de la cliente, ne transcrivez pas la séance.</strong>
     </div>
 
-    <div class="cb-zone"><div class="cb-grid">
+    <div class="cb-zone">
+        <nav class="cb-onglets" aria-label="Aller à"><a href="#cbNotesCard">Notes</a><a href="#cbReperesCard">Repères</a><a href="#cbFichesCard">Fiches</a><a href="#cbCtxCard">Cliente</a></nav>
+        <div class="cb-grid">
         <aside class="cb-gauche">
             <?php if ($visioDispo): ?>
             <div class="card cb-visio" id="cbVisio" hidden><div class="card-header"><h3>Visio</h3><span class="cb-pastille" id="vPastille">Pas de transcription</span></div>
@@ -294,7 +326,7 @@ body.cb-focus .main-content{margin-left:0!important}
                     <p class="cb-vinfo" id="vInfo"></p>
                 </div></div>
             <?php endif; ?>
-            <div class="card"><div class="card-header"><h3>Repères client</h3></div>
+            <div class="card" id="cbCtxCard"><div class="card-header"><h3>Repères client</h3></div>
                 <div class="card-body"><dl class="cb-ctx" style="margin:0">
                     <dt>Motif</dt><dd><?= e($consultation['motif'] ?: '—') ?></dd>
                     <?php if (!empty($consultation['client_profession'])): ?><dt>Profession</dt><dd><?= e($consultation['client_profession']) ?></dd><?php endif; ?>
@@ -305,13 +337,13 @@ body.cb-focus .main-content{margin-left:0!important}
             <div class="card cb-q"><div class="card-header"><h3>Questionnaires cliente</h3></div>
                 <div class="card-body" id="cbQuest"></div></div>
             <?php endif; ?>
-            <div class="card"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
+            <div class="card" id="cbReperesCard"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
                 <div class="card-body"><div class="cb-jauge" aria-hidden="true"><i id="cbJauge"></i></div><ul class="cb-reperes" id="cbReperes"></ul>
-                    <p class="text-sm text-muted" style="margin:.6rem 0 0">Cochés d'après vos notes tapées ; à l'oral, ils sont seulement signalés « entendu ? ». Touchez un repère pour le cocher ou le décocher.</p></div></div>
+                    <p class="text-sm text-muted cb-reperes-aide" style="margin:.6rem 0 0">Cochés d'après vos notes tapées ; à l'oral, ils sont seulement signalés « entendu ? ». Touchez un repère pour le cocher ou le décocher.</p></div></div>
 
         </aside>
 
-        <div class="card cb-notes-card">
+        <div class="card cb-notes-card" id="cbNotesCard">
             <div class="card-header"><h3>Notes de séance <span class="cb-avancement" id="cbNb"></span></h3>
                 <span class="d-flex gap-1"><?php if ($iaDispo): ?><button type="button" class="btn btn-secondary btn-sm" id="cbRelire" hidden title="L'IA relit la transcription et propose de corriger les mots mal reconnus">✨ Relire</button><?php endif; ?>
                 <button type="button" class="btn btn-secondary btn-sm cb-micro" id="cbMicro" hidden>🎙 Transcrire</button></span></div>
@@ -358,7 +390,7 @@ body.cb-focus .main-content{margin-left:0!important}
                 </div></div>
             <?php endif; ?>
 
-            <div class="card"><div class="card-header"><h3>Fiches suggérées</h3></div>
+            <div class="card" id="cbFichesCard"><div class="card-header"><h3>Fiches suggérées</h3></div>
                 <div class="card-body">
                     <div id="cbFiches"></div>
                     <div class="d-flex gap-1" style="margin-top:.5rem">
