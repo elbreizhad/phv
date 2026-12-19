@@ -78,7 +78,9 @@ function iaReglagesDefaut(): array
     return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'taux_eur' => 0.92,
             // Mix conseillé : Haiku (rapide, quasi gratuit) en séance, Sonnet pour rédiger
             'modele_questions' => 'claude-haiku-5-5', 'modele_brouillon' => 'claude-sonnet-5-5',
-            'modele_corrections' => 'claude-haiku-5-5'];
+            'modele_corrections' => 'claude-haiku-5-5',
+            // Transcription : navigateur (gratuit) ou Mistral Voxtral (serveur)
+            'transcription' => 'navigateur', 'cle_mistral' => '', 'modele_transcription' => 'voxtral-mini-transcribe-3', 'plafond_minutes' => 0];
 }
 
 /**
@@ -109,6 +111,12 @@ function iaConfig(bool $relire = false): array
     $cfg['active'] = (bool)$cfg['active'];
     $cfg['plafond_brouillons'] = max(0, (int)$cfg['plafond_brouillons']);
     $cfg['plafond_questions'] = max(0, (int)$cfg['plafond_questions']);
+    $cfg['plafond_minutes'] = max(0, (int)$cfg['plafond_minutes']);
+    $cfg['cle_mistral'] = trim((string)$cfg['cle_mistral']);
+    $cfg['transcription'] = $cfg['transcription'] === 'voxtral' ? 'voxtral' : 'navigateur';
+    if (!preg_match('/^voxtral-[a-z0-9-]{3,60}$/', (string)$cfg['modele_transcription'])) {
+        $cfg['modele_transcription'] = iaReglagesDefaut()['modele_transcription'];
+    }
     $cfg['taux_eur'] = (float)$cfg['taux_eur'] > 0 ? (float)$cfg['taux_eur'] : 0.92;
     foreach (['modele_questions', 'modele_brouillon', 'modele_corrections'] as $k) {
         if (!isset(iaModeles()[$cfg[$k]])) {
@@ -154,6 +162,12 @@ function iaAcces(int $userId): bool
     if (iaCle() === null || !iaConfig()['active'] || PHP_VERSION_ID < 80100) {
         return false;
     }
+    return iaPremium($userId);
+}
+
+/** Administrateur, ou praticien avec l'accès IA Premium. */
+function iaPremium(int $userId): bool
+{
     if (isAdmin()) {
         return true;
     }
@@ -194,6 +208,11 @@ function iaVerifierPlafond(int $userId, string $usage): void
 /** Coût estimé en dollars. */
 function iaCout(int $entree, int $sortie, string $modele): float
 {
+    // transcription : $entree = secondes d'audio
+    if (strpos($modele, 'voxtral') === 0) {
+        $prix = function_exists('voxModeles') ? (voxModeles()[$modele][1] ?? 0.004) : 0.004;
+        return $entree / 60 * $prix;
+    }
     // modèle inconnu (ancien, ou repli d'Anthropic) : tarif Opus, le plus prudent
     [, $prixEntree, $prixSortie] = iaModeles()[$modele] ?? iaModeles()['claude-opus-5-5'];
     return $entree / 1e6 * $prixEntree + $sortie / 1e6 * $prixSortie;

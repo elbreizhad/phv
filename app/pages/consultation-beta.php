@@ -5,7 +5,7 @@
  * fiches suggérées ; enregistrement automatique (AJAX) avec copie de secours
  * sur l'appareil tant que le serveur n'a pas confirmé.
  */
-require_once __DIR__ . '/../data/ia.php';
+require_once __DIR__ . '/../data/transcription.php';
 require_once __DIR__ . '/../data/visio.php';
 
 $db = getDB();
@@ -38,6 +38,7 @@ try {
     $salle = null;
     $visioDispo = false; // tables créées au prochain déploiement
 }
+$voxDispo = voxAcces($userId);
 $precedente = consultBetaPrecedente($db, $userId, $consultation);
 $visioInit = $salle && $salle['statut'] === 'ouverte' && $salle['expire_at'] > date('Y-m-d H:i:s');
 $stc = $db->prepare("SELECT email, telephone FROM clients WHERE id = ? AND user_id = ?");
@@ -53,6 +54,9 @@ try {
 } catch (PDOException $e) {
 }
 $modes = consultBetaModes();
+if (voxAcces($userId)) {
+    $modes['transcription'][1] = "La cliente accepte que la séance soit transcrite par un service de transcription sécurisé (Mistral AI, société française ; l'audio n'est pas conservé par le cabinet) et que le texte soit traité, pseudonymisé, par l'IA.";
+}
 $phases = consultBetaPhases();
 $reperes = consultBetaReperes();
 $jsonOpts = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
@@ -419,10 +423,13 @@ body.cb-focus .main-content{margin-left:0!important}
 </div>
 
 <script src="<?= APP_URL ?>/assets/js/trans-debug.js?v=<?= @filemtime(__DIR__ . '/../assets/js/trans-debug.js') ?: time() ?>"></script>
+<?php if ($voxDispo): ?><script src="<?= APP_URL ?>/assets/js/voxtral-capture.js?v=<?= @filemtime(__DIR__ . '/../assets/js/voxtral-capture.js') ?: time() ?>"></script><?php endif; ?>
 <script src="<?= APP_URL ?>/assets/js/visio-lien.js?v=<?= @filemtime(__DIR__ . '/../assets/js/visio-lien.js') ?: time() ?>"></script>
 <script>
 (function(){
 const CID=<?= $consultId ?>;
+const VOX=<?= $voxDispo ? 'true' : 'false' ?>, TRANS_API=<?= json_encode(url('transcription-api'), $jsonOpts) ?>;
+let voxCaps={}, voxMicroFlux=null, voxFile=[], voxEnvois=0, voxEchecs=0, vDistantFlux=null;
 const API=<?= json_encode(url('consultation-beta-api'), $jsonOpts) ?>;
 const CLE='phv-cb-'+<?= (int)$userId ?>+'-'+CID;
 const MODES=<?= json_encode($modes, $jsonOpts) ?>;
@@ -526,10 +533,10 @@ function rendreMicro(){
   b.hidden=!visible;
   if(!visible||!state.consentement){if(ecoute)arreterMicro();}
   let msg='';
-  if(visible&&!Reco)msg="Ce navigateur ne fait pas la reconnaissance vocale : utilisez Safari (iPad) ou Chrome, ou le micro du clavier.";
+  if(visible&&!Reco&&!VOX)msg="Ce navigateur ne fait pas la reconnaissance vocale : utilisez Safari (iPad) ou Chrome, ou le micro du clavier.";
   else if(visible&&!state.consentement)msg="Cochez l'accord de la cliente pour lancer la transcription.";
   if(msg||!info.dataset.erreur){info.hidden=!msg;info.textContent=msg}
-  b.disabled=!Reco||!state.consentement;
+  b.disabled=(!Reco&&!VOX)||!state.consentement;
   b.classList.toggle('on',ecoute);b.textContent=ecoute?'Arrêter':'🎙 Transcrire';
   if(typeof rendreVisioTrans==='function')rendreVisioTrans();
   $('#cbDirect').hidden=!ecoute;
@@ -606,20 +613,91 @@ let dernierGeste=0;
 document.addEventListener('pointerdown',()=>{dernierGeste=Date.now()},true);
 function recoGesteRecent(){return Date.now()-dernierGeste<4000}
 function demarrerMicro(){
-  dbg('demarrerMicro : reco '+(Reco?'ok':'ABSENTE')+', mode '+state.mode+', accord '+(state.consentement?'oui':'non')+', pause '+visioPause);
-  if(!Reco||!state.consentement||state.mode!=='transcription'||visioPause){dbg('  → transcription non lancée','err');return}
+  dbg('demarrerMicro : '+(VOX?'Voxtral':'reco '+(Reco?'ok':'ABSENTE'))+', mode '+state.mode+', accord '+(state.consentement?'oui':'non')+', pause '+visioPause);
+  if((!Reco&&!VOX)||!state.consentement||state.mode!=='transcription'||visioPause){dbg('  → transcription non lancée','err');return}
   const i=$('#cbMicroInfo');delete i.dataset.erreur;i.hidden=true;
+  if(VOX){ecoute=true;voxId=null;voxDemarrer();garderEcran();rendreMicro();return}
   ecoute=true;recoEchecs=0;voixId=null;$('#cbDirect').textContent='🎙 J\'écoute…';lancerReco();garderEcran();rendreMicro();
 }
 function arreterMicro(sansRelecture){
   ecoute=false;clearTimeout(relanceMicro);clearTimeout(recoGarde);
+  if(VOX)voxArreter();
   if(reco){reco.onresult=reco.onerror=reco.onend=null;try{reco.stop()}catch(e){}reco=null}
   if(provisoire){const p=provisoire;provisoire='';ajouterOral(p)}
   if(verrou){verrou.release().catch(()=>{});verrou=null}
   rendreMicro();
   if(IA&&!depart&&!sansRelecture)setTimeout(()=>relireOral(false),1500); // dernière relecture de ce qui vient d'être dit
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ecoute){garderEcran();if(!reco)lancerReco()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ecoute){garderEcran();if(!reco&&!VOX)lancerReco()}});
+
+/* ---- transcription par le serveur (Mistral Voxtral) ----
+   Deux pistes en visio (votre micro / le son reçu de la cliente), le micro de la salle en cabinet.
+   Seuls les passages parlés partent, en WAV ; le texte revient horodaté et se range dans l'ordre. */
+function voxCapter(piste,flux){
+  if(voxCaps[piste]){voxCaps[piste].arreter();delete voxCaps[piste]}
+  try{voxCaps[piste]=new VoxCapture({piste,flux,onMorceau:(blob,debut,duree)=>voxEnvoyer({piste,blob,debut,duree})});dbg('voxtral : écoute de la piste '+piste,'ok')}
+  catch(e){dbg('voxtral : piste '+piste+' impossible : '+e.message,'err');erreurMicro('Transcription impossible : '+e.message)}
+  voxStatut();
+}
+function voxDemarrer(){
+  VoxCapture.reveiller();
+  if(visioEnSeance()&&vFlux){voxCapter('naturo',vFlux);if(vDistantFlux)voxCapter('cliente',vDistantFlux);return}
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+    .then(f=>{if(!ecoute){f.getTracks().forEach(t=>t.stop());return}voxMicroFlux=f;voxCapter('salle',f)})
+    .catch(()=>{erreurMicro("Micro inaccessible : autorisez le micro pour ce site, puis réessayez.");arreterMicro(true)});
+}
+function voxArreter(){
+  Object.values(voxCaps).forEach(c=>c.arreter());voxCaps={};   // la dernière phrase part encore
+  if(voxMicroFlux){voxMicroFlux.getTracks().forEach(t=>t.stop());voxMicroFlux=null}
+}
+function voxStatut(){
+  if(!VOX||!ecoute)return;
+  const p=Object.keys(voxCaps).map(k=>({naturo:'votre voix',cliente:'la cliente',salle:'la salle'}[k]));
+  $('#cbDirect').textContent='🎙 Transcription Mistral : '+(p.length?p.join(' + '):'démarrage…')+(voxEnvois+voxFile.length?' · '+(voxEnvois+voxFile.length)+' passage(s) en cours…':'');
+}
+function voxEnvoyer(m){if(voxFile.length<60)voxFile.push(m);voxPomper()}
+function voxPomper(){
+  while(voxEnvois<3&&voxFile.length){const m=voxFile.shift();voxEnvois++;voxPoster(m).finally(()=>{voxEnvois--;voxStatut();voxPomper()})}
+  voxStatut();
+}
+async function voxPoster(m){
+  const fd=new FormData();
+  fd.append('consultation_id',CID);fd.append('piste',m.piste);fd.append('debut',String(m.debut));fd.append('audio',m.blob,'morceau.wav');
+  dbg('voxtral → '+m.piste+' '+m.duree.toFixed(1)+' s');
+  try{
+    const r=await fetch(TRANS_API,{method:'POST',credentials:'same-origin',headers:{'X-Requested-With':'phv-consultation-beta'},body:fd});
+    const d=await r.json().catch(()=>null);
+    if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:'erreur '+r.status);
+    voxEchecs=0;
+    dbg('voxtral ← '+m.piste+' : '+d.segments.length+' segment(s)','ok');
+    d.segments.forEach(sg=>voxAjouter(sg.texte,m.piste,m.debut+Math.round((sg.debut||0)*1000)));
+  }catch(e){
+    voxEchecs++;dbg('voxtral ERREUR '+e.message,'err');
+    erreurMicro('Transcription : '+e.message);
+    if(voxEchecs>=4&&ecoute){arreterMicro(true);erreurMicro('Transcription arrêtée après plusieurs erreurs : '+e.message)}
+  }
+}
+const horodatage=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
+const motsDe=t=>new Set(norm(t).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2));
+function ressemble(a,b){const A=motsDe(a),B=motsDe(b);if(!A.size||!B.size)return false;let c=0;A.forEach(w=>{if(B.has(w))c++});return c/Math.min(A.size,B.size)>=0.6}
+/* Sans casque, votre micro capte un peu la cliente : la même phrase au même moment sur les deux pistes → on garde la sienne. */
+function voxEcho(texte,qui,ts){
+  const proches=state.notes.filter(n=>n.source==='voix'&&n.vox&&Math.abs(n.vox-ts)<8000&&n.qui!==qui&&ressemble(n.texte,texte));
+  if(!proches.length)return false;
+  if(qui==='naturo')return true;                                  // c'était l'écho de la cliente
+  proches.filter(n=>n.qui==='naturo').forEach(n=>{state.notes=state.notes.filter(x=>x!==n);state.supprimees.push(n.id)});
+  return false;
+}
+function voxAjouter(texte,piste,ts){
+  texte=String(texte||'').trim();if(!texte)return;
+  const qui=piste==='salle'?quiParle(texte):piste;
+  if(piste!=='salle'&&voxEcho(texte,qui,ts)){dbg('voxtral : écho ignoré');return}
+  demarrerSeance();
+  const t=horodatage(ts), i=state.notes.findIndex(n=>n.t>t), pos=i<0?state.notes.length:i, prec=state.notes[pos-1];
+  if(prec&&prec.source==='voix'&&prec.qui===qui&&prec.vox&&ts-prec.vox<20000&&prec.texte.length<1200){prec.texte+=' '+texte;prec.vox=ts}
+  else state.notes.splice(pos,0,{id:'x'+ts.toString(36)+Math.random().toString(36).slice(2,6),t,texte:texte.charAt(0).toUpperCase()+texte.slice(1),theme:'',source:'voix',qui,phase:phaseCourante(),vox:ts});
+  rendreNotes();rendreReperes();rendreAlertes();modifie(false);
+}
 
 /* ---- relecture de la transcription par l'IA (mots mal reconnus : médicaments, plantes…) ---- */
 let corrEnCours=false, propositions=[];
@@ -832,10 +910,10 @@ async function visioOuvrir(){
     catch(e){vInfo("Caméra ou micro indisponibles : autorisez-les pour ce site, puis rouvrez la visio.")}
     visio=new VisioLien({api:VISIO_API,cote:'p',ident:{consultation_id:CID},ice:d.ice,depuis:d.dernier,flux:vFlux,
       onEtat:visioEtat,
-      onFlux:f=>{$('#vDistant').srcObject=f},
+      onFlux:f=>{$('#vDistant').srcObject=f;vDistantFlux=f;if(VOX&&ecoute&&visioEnSeance())voxCapter('cliente',f)},
       onConnexion:visioConnexion,
       onMessage:visioMessage,
-      onCanal:ouvert=>{if(ouvert){visio.envoyer({t:'pause',on:visioPause});visio.envoyer({t:'trans',on:visioTransPermise()});if(vFicheMontree)visioMontrerFiche(vFicheMontree)}},
+      onCanal:ouvert=>{if(ouvert){visio.envoyer({t:'serveur',on:VOX});visio.envoyer({t:'pause',on:visioPause});visio.envoyer({t:'trans',on:visioTransPermise()});if(vFicheMontree)visioMontrerFiche(vFicheMontree)}},
       onErreur:e=>vInfo('Visio : '+(e.message||'erreur'))});
     visioEtat(d.etat);
     if(d.etat.admise&&d.etat.client_present)visio.appeler();
@@ -861,7 +939,9 @@ function visioEtat(e){
 function visioConnexion(s){
   dbg('visio : connexion '+s+(s==='connected'?' · trans permise '+visioTransPermise()+', accord cliente '+(vEtat&&vEtat.accord_transcription)+', écoute '+ecoute+', micro '+vMicro:''),s==='connected'?'ok':(s==='failed'?'err':''));
   const co=$('#vCo');
-  if(s==='connected'){co.hidden=true;if(visioTransPermise()&&!ecoute&&!visioPause&&vMicro&&vEtat.accord_transcription)demarrerMicro()}
+  if(s==='connected'){co.hidden=true;
+    if(VOX&&ecoute&&voxCaps.salle){voxArreter();voxDemarrer()}   // passage du micro de la salle aux deux pistes de la visio
+    else if(visioTransPermise()&&!ecoute&&!visioPause&&vMicro&&vEtat.accord_transcription)demarrerMicro()}
   else if(s==='reprise'){co.hidden=false;co.textContent='Connexion coupée : reprise automatique…'}
   else if(s==='disconnected'||s==='failed'){co.hidden=false;co.textContent='Connexion instable…'}
   else if(s==='fin'&&visio){co.hidden=false;co.textContent='La cliente a quitté la séance.'}
@@ -870,6 +950,7 @@ function visioMessage(m){
   if(m.t==='txt'&&m.texte){if(visioTransPermise()&&!visioPause){ajouterOral(String(m.texte).slice(0,2000),'cliente');dbg('texte cliente ajouté aux notes','ok')}else dbg('texte cliente IGNORÉ : mode '+state.mode+', accord '+state.consentement+', pause '+visioPause,'err');$('#vCap').hidden=true}
   else if(m.t==='int'){const c=$('#vCap');c.hidden=!m.texte;c.textContent=String(m.texte||'').slice(-220);clearTimeout(c._t);c._t=setTimeout(()=>c.hidden=true,6000)}
   else if(m.t==='pause'){visioPause=!!m.on;appliquerPause();vInfo(m.on?'La cliente a mis la transcription en pause.':'')}
+  else if(m.t==='reco'&&VOX){/* transcription faite ici : le navigateur de la cliente n'intervient pas */}
   else if(m.t==='reco'){
     vClientReco=!!m.dispo;
     if(m.actif)vInfo('');

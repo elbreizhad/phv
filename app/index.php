@@ -37,12 +37,14 @@ if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscripti
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['visio-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
+$apiPages = ['visio-api', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
     } elseif ($page === 'visio-api') {
         $apiFile = '/pages/actions/visio-api.php';
+    } elseif ($page === 'transcription-api') {
+        $apiFile = '/pages/actions/transcription-api.php';
     } elseif ($page === 'consultation-beta-api') {
         $apiFile = '/pages/actions/consultation-beta-api.php';
     } elseif ($page === 'rdv-notes-save') {

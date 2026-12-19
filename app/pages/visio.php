@@ -6,6 +6,7 @@
  * directement chez la praticienne par la visio. Rien n'est enregistré.
  */
 require_once __DIR__ . '/../data/visio.php';
+require_once __DIR__ . '/../data/transcription.php';
 
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: no-referrer');
@@ -17,6 +18,17 @@ try {
 } catch (PDOException $e) {
 }
 $praticienne = $salle ? trim($salle['praticien_prenom'] . ' ' . $salle['praticien_nom']) : '';
+// Transcription par le serveur (Voxtral) : la cliente n'a rien à régler, son navigateur ne transcrit pas
+$voxSalle = false;
+if ($salle && voxActif()) {
+    try {
+        $stu = getDB()->prepare("SELECT role, ia_premium FROM users WHERE id = ?");
+        $stu->execute([(int)$salle['user_id']]);
+        $u = $stu->fetch();
+        $voxSalle = $u && ($u['role'] === 'admin' || (int)$u['ia_premium'] === 1);
+    } catch (PDOException $e) {
+    }
+}
 $jsonOpts = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 ?>
 <!DOCTYPE html>
@@ -99,7 +111,11 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
     </div>
     <div class="carte">
         <p style="font-weight:600;margin-bottom:4px">Transcription de la séance (facultatif)</p>
+        <?php if ($voxSalle): ?>
+        <small>Pour que <?= e($praticienne) ?> garde des notes fidèles, la séance peut être transcrite en texte par un service de transcription sécurisé (Mistral AI, société française). Seuls les passages parlés lui sont envoyés, l'audio n'est pas conservé par le cabinet ; seul le texte, relu par votre naturopathe, rejoint votre dossier. Vous n'avez rien à régler, et vous pouvez mettre la transcription en pause à tout moment.</small>
+        <?php else: ?>
         <small>Pour que <?= e($praticienne) ?> garde des notes fidèles, ce que vous dites peut être transcrit en texte par votre navigateur. Seul le texte, relu par votre naturopathe, est conservé dans votre dossier. Vous pouvez mettre la transcription en pause à tout moment.</small>
+        <?php endif; ?>
         <label><input type="radio" name="transcription" value="1"> <span>J'accepte la transcription</span></label>
         <label><input type="radio" name="transcription" value="0"> <span>Je préfère sans transcription</span></label>
         <small id="sansReco" hidden>Votre navigateur ne sait pas transcrire la voix : seule la voix de votre naturopathe serait transcrite. Pour la transcription, utilisez Safari, Chrome ou Edge.</small>
@@ -140,6 +156,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
 const API=<?= json_encode(url('visio-api'), $jsonOpts) ?>, T=<?= json_encode($token) ?>, NOM_NATURO=<?= json_encode((string)$salle['praticien_prenom'], $jsonOpts) ?>;
 const $=s=>document.querySelector(s);
 const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;
+let serveurTrans=<?= $voxSalle ? 'true' : 'false' ?>;   // transcription faite chez la naturopathe (Voxtral)
 let recoBloquee='', recoGeste=false, recoDemarre=false, recoEchecs=0, recoErreur='', recoGarde=null;
 let flux=null, lien=null, accordTrans=false, pause=false, transGlobale=true, micro=true, cam=true, reco=null, ecoute=false, interimEnvoye=0, quitte=false;
 
@@ -163,7 +180,7 @@ function vumetre(){
   }catch(e){}
 }
 function verifier(){$('#entrer').disabled=!($('#accordVisio').checked&&document.querySelector('input[name=transcription]:checked'))}
-if(!Reco)$('#sansReco').hidden=false;
+if(!Reco&&!serveurTrans)$('#sansReco').hidden=false;
 document.addEventListener('change',verifier);
 $('#entrer').addEventListener('click',async()=>{
   accordTrans=document.querySelector('input[name=transcription]:checked').value==='1';
@@ -191,6 +208,7 @@ function demarrerLien(d){
     onCanal:ouvert=>{if(ouvert){lien.envoyer({t:'reco',dispo:!!Reco&&(!recoBloquee||recoBloquee==='geste'),accord:accordTrans,bloquee:recoBloquee,actif:recoDemarre});lien.envoyer({t:'pause',on:pause});majTrans()}},
     onMessage:m=>{
       if(m.t==='st'){afficherSt('#stNaturo',m.texte,m.final)}
+      else if(m.t==='serveur'){serveurTrans=!!m.on;if(serveurTrans&&ecoute)arreterReco();majTrans()}
       else if(m.t==='pause'){pause=!!m.on;majTrans()}
       else if(m.t==='trans'){transGlobale=!!m.on;majTrans()}
       else if(m.t==='fiche'&&m.fiche){montrerFiche(m.fiche)}
@@ -214,15 +232,17 @@ function montrerFiche(f){
 }
 
 /* ---- transcription de MA voix, par mon navigateur ---- */
-function transActive(){return accordTrans&&transGlobale&&!pause&&micro&&!!Reco&&!$('#seance').hidden}
+function transActive(){return accordTrans&&transGlobale&&!pause&&micro&&!!Reco&&!serveurTrans&&!$('#seance').hidden}
+function transServeurActive(){return serveurTrans&&accordTrans&&transGlobale&&!pause&&micro&&!$('#seance').hidden}
 function majTrans(){
   const p=$('#pTrans'), b=$('#bPause');
-  b.hidden=!accordTrans||!Reco;b.setAttribute('aria-pressed',pause);b.textContent=pause?'Reprendre la transcription':'Pause transcription';
+  b.hidden=!accordTrans||(!Reco&&!serveurTrans);b.setAttribute('aria-pressed',pause);b.textContent=pause?'Reprendre la transcription':'Pause transcription';
   const on=transActive();
   p.classList.toggle('rec',on);
   $('#bActiver').hidden=!(on&&recoBloquee==='geste');
-  p.classList.toggle('rec',on&&!recoBloquee);
-  p.querySelector('span').textContent=!accordTrans?'Transcription désactivée':pause?'Transcription en pause':!transGlobale?'Transcription arrêtée':!micro?'Micro coupé':
+  p.classList.toggle('rec',(on&&!recoBloquee)||transServeurActive());
+  if(serveurTrans){p.querySelector('span').textContent=!accordTrans?'Transcription désactivée':pause?'Transcription en pause':!transGlobale?'Transcription arrêtée':!micro?'Micro coupé':'Transcription active'}
+  else p.querySelector('span').textContent=!accordTrans?'Transcription désactivée':pause?'Transcription en pause':!transGlobale?'Transcription arrêtée':!micro?'Micro coupé':
     recoBloquee==='geste'?'Transcription à activer':recoBloquee?'Transcription impossible sur cet appareil':on?'Transcription active':'Transcription désactivée';
   dbg('état : accord '+accordTrans+', globale '+transGlobale+', pause '+pause+', micro '+micro+', reco '+!!Reco+', séance '+!$('#seance').hidden+', bloquée '+(recoBloquee||'non')+' → '+(on?'ACTIVE':'inactive'));
   if(on&&!ecoute&&!recoBloquee)lancerReco();else if(!on&&ecoute)arreterReco();

@@ -3,7 +3,7 @@
  * Administration - IA (Claude, pack Premium) : réglages, accès des
  * praticiens et consommation.
  */
-require_once __DIR__ . '/../data/ia.php';
+require_once __DIR__ . '/../data/transcription.php';
 
 $db = getDB();
 $cfg = iaConfig();
@@ -73,6 +73,13 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
             <p style="margin:0"><span class="badge <?= $etat[0] ?>"><?= e($etat[1]) ?></span>
                 <?php if ($cleOk): ?><span class="text-sm text-muted" style="margin-left:.5rem">Clé : <code><?= e(iaCleMasquee()) ?></code></span><?php endif; ?>
                 <span class="text-sm text-muted" style="margin-left:.5rem">Questions : <?= e(iaModeleNom($cfg['modele_questions'])) ?> · Relecture : <?= e(iaModeleNom($cfg['modele_corrections'])) ?> · Brouillon : <?= e(iaModeleNom($cfg['modele_brouillon'])) ?></span></p>
+            <p style="margin:.5rem 0 0">Transcription :
+                <?php if ($cfg['transcription'] === 'voxtral'): ?>
+                    <span class="badge <?= voxActif() ? 'badge-success' : 'badge-warning' ?>"><?= voxActif() ? 'Mistral Voxtral' : (voxCle() === null ? 'Voxtral choisi, mais aucune clé Mistral' : (!function_exists('curl_init') ? 'Voxtral : extension PHP curl absente' : 'Voxtral : IA désactivée')) ?></span>
+                    <span class="text-sm text-muted" style="margin-left:.5rem"><?= e(voxModeles()[$cfg['modele_transcription']][0] ?? $cfg['modele_transcription']) ?></span>
+                <?php else: ?>
+                    <span class="badge badge-secondary">Navigateur (gratuit)</span>
+                <?php endif; ?></p>
         </div>
     </div>
 
@@ -176,6 +183,64 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                     <input type="hidden" name="action" value="admin-ia-save">
                     <input type="hidden" name="quoi" value="supprimer-cle">
                     <button type="submit" class="btn btn-outline btn-sm">Supprimer la clé</button>
+                </form>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <div class="card mb-2" id="transcription">
+        <div class="card-header"><h3>Transcription de la séance</h3></div>
+        <div class="card-body">
+            <form method="POST" action="<?= url('admin-ia') ?>" autocomplete="off">
+                <input type="hidden" name="action" value="admin-ia-save">
+                <input type="hidden" name="quoi" value="transcription">
+
+                <div class="form-group">
+                    <label class="form-label">Qui transcrit la voix ?</label>
+                    <?php foreach (voxFournisseurs() as $k => $lib): ?>
+                        <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.35rem 0;cursor:pointer">
+                            <input type="radio" name="transcription" value="<?= e($k) ?>" <?= $cfg['transcription'] === $k ? 'checked' : '' ?> style="width:20px;height:20px;margin-top:.15rem">
+                            <span><?= e($lib) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                    <p class="form-hint">Avec Voxtral, c'est l'écran de la praticienne qui envoie le son : sa voix et celle de la cliente (reçue par la visio) sur deux pistes séparées, ou le micro de la salle en cabinet. Seuls les passages parlés sont envoyés ; rien n'est conservé sur notre serveur. L'accord de la cliente reste obligatoire.</p>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Clé API Mistral</label>
+                    <input type="password" name="cle_mistral" class="form-control" style="max-width:520px" autocomplete="new-password"
+                           placeholder="<?= voxCle() ? 'Clé enregistrée (' . e(voxCleMasquee()) . ') — laisser vide pour la conserver' : 'Clé créée sur console.mistral.ai' ?>">
+                    <p class="form-hint">À créer sur console.mistral.ai (rubrique API Keys). Enregistrée dans config/ia.php sur le serveur, jamais dans Git.</p>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Modèle de transcription</label>
+                        <select name="modele_transcription" class="form-control">
+                            <?php foreach (voxModeles() as $id => [$nom, $prix, $desc]): ?>
+                                <option value="<?= e($id) ?>" <?= $cfg['modele_transcription'] === $id ? 'selected' : '' ?>><?= e($nom) ?> — <?= e(number_format($prix * 60 * $cfg['taux_eur'], 2, ',', ' ')) ?> € / heure d'audio</option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="form-hint"><?php foreach (voxModeles() as [$nom, , $desc]): ?><?= e($nom) ?> : <?= e($desc) ?><br><?php endforeach; ?>
+                            Une séance d'une heure en visio ≈ 1 à 2 h d'audio (deux voix, silences retirés), soit environ <?= e(number_format(0.0035 * 90 * $cfg['taux_eur'], 2, ',', ' ')) ?> € avec Mini.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Minutes d'audio par praticien et par mois</label>
+                        <input type="number" name="plafond_minutes" class="form-control" min="0" value="<?= (int)$cfg['plafond_minutes'] ?>">
+                        <p class="form-hint">0 = illimité. Repère : 30 séances d'une heure ≈ 2 700 min.</p>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-1" style="flex-wrap:wrap">
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                    <button type="submit" class="btn btn-secondary" name="tester" value="1">Enregistrer et tester la clé Mistral</button>
+                </div>
+            </form>
+            <?php if (voxCle()): ?>
+                <form method="POST" action="<?= url('admin-ia') ?>" style="margin-top:1rem" onsubmit="return confirm('Supprimer la clé Mistral ? La transcription repassera par le navigateur.');">
+                    <input type="hidden" name="action" value="admin-ia-save">
+                    <input type="hidden" name="quoi" value="supprimer-cle-mistral">
+                    <button type="submit" class="btn btn-outline btn-sm">Supprimer la clé Mistral</button>
                 </form>
             <?php endif; ?>
         </div>
