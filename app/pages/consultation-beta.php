@@ -25,6 +25,14 @@ try {
     return;
 }
 
+try {
+    $questionnaires = questPourSeance($db, $userId, (int)$consultation['client_id'], $consultId);
+} catch (PDOException $e) {
+    $questionnaires = null; // table créée au prochain déploiement
+}
+$stc = $db->prepare("SELECT email, telephone FROM clients WHERE id = ? AND user_id = ?");
+$stc->execute([(int)$consultation['client_id'], $userId]);
+$coord = $stc->fetch() ?: ['email' => '', 'telephone' => ''];
 $age = phvBetaAge($consultation['client_dob'] ?? null);
 $iaDispo = iaAcces($userId);
 $phvExiste = false;
@@ -159,6 +167,27 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-oublis{background:#fdf5f0;border:1px solid #f3ccb0;border-radius:10px;padding:.65rem .8rem;font-size:.88rem;line-height:1.45}
 .cb-oublis[hidden]{display:none}
 .cb-oublis strong{display:block;color:#8a4830}
+/* questionnaires */
+.cb-q h4{font-size:.85rem;margin:.2rem 0 .45rem;color:#4a5240}
+.cb-q h4+h4,.cb-q div+h4{margin-top:.9rem}
+.cb-q .cb-lien{display:flex;gap:.35rem;margin:.35rem 0}
+.cb-q .cb-lien input{flex:1;min-width:0;font-size:.8rem}
+.cb-q .cb-envoi{display:flex;flex-wrap:wrap;gap:.35rem;font-size:.85rem}
+.cb-q .cb-envoi a{color:#4a6741;font-weight:600}
+.cb-q .cb-etat{font-size:.82rem;color:#6b7280}
+.cb-q .cb-etat.ok{color:#4a6741;font-weight:600}
+.cb-ech{display:grid;grid-template-columns:5.2rem minmax(0,1fr) 2rem;gap:.15rem .4rem;align-items:center;font-size:.82rem;margin:.3rem 0}
+.cb-ech u{text-decoration:none;height:7px;border-radius:4px;background:#e4ebe0;overflow:hidden}
+.cb-ech u i{display:block;height:100%;background:#7d9b6f}
+.cb-ech u i.bas{background:#c4704b}
+.cb-qrep{font-size:.85rem;margin:.35rem 0;white-space:pre-wrap}
+.cb-qrep b{display:block;font-size:.78rem;color:#6b7280;font-weight:600}
+.cb-courbes{display:grid;grid-template-columns:5.2rem minmax(0,1fr);gap:.3rem .4rem;align-items:end;font-size:.8rem}
+.cb-courbes .pts{display:flex;gap:3px;align-items:flex-end;height:34px}
+.cb-courbes .pts i{flex:1;max-width:34px;background:#a6bc9b;border-radius:3px 3px 0 0;position:relative}
+.cb-courbes .pts i:last-child{background:#4a6741}
+.cb-courbes .dates{grid-column:2;display:flex;gap:3px;font-size:.68rem;color:#6b7280}
+.cb-courbes .dates span{flex:1;max-width:34px;text-align:center;white-space:nowrap;overflow:hidden}
 /* moments clés */
 .cb-note.cle{background:#fdf5f0;box-shadow:inset 3px 0 0 #c4704b}
 .cb-note .cb-acts button.etoile{color:#c4704b}
@@ -215,6 +244,10 @@ body.cb-focus .main-content{margin-left:0!important}
                     <dt>Traitements (fiche client)</dt><dd><?= e(($consultation['client_traitements'] ?? '') ?: '—') ?></dd>
                     <dt>Antécédents (fiche client)</dt><dd><?= e(($consultation['client_antecedents'] ?? '') ?: '—') ?></dd>
                 </dl></div></div>
+            <?php if ($questionnaires !== null): ?>
+            <div class="card cb-q"><div class="card-header"><h3>Questionnaires cliente</h3></div>
+                <div class="card-body" id="cbQuest"></div></div>
+            <?php endif; ?>
             <div class="card"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
                 <div class="card-body"><div class="cb-jauge" aria-hidden="true"><i id="cbJauge"></i></div><ul class="cb-reperes" id="cbReperes"></ul>
                     <p class="text-sm text-muted" style="margin:.6rem 0 0">Cochés d'après vos notes tapées ; à l'oral, ils sont seulement signalés « entendu ? ». Touchez un repère pour le cocher ou le décocher.</p></div></div>
@@ -288,6 +321,12 @@ const PHASES=<?= json_encode($phases, $jsonOpts) ?>;
 const REPERES=<?= json_encode($reperesJs, $jsonOpts) ?>;
 const ALERTES=<?= json_encode($alertesJs, $jsonOpts) ?>;
 const INTERACTIONS=<?= json_encode($interactionsJs, $jsonOpts) ?>;
+const QUEST_DISPO=<?= $questionnaires !== null ? 'true' : 'false' ?>;
+let QUEST=<?= json_encode($questionnaires, $jsonOpts) ?>;
+const QECH=<?= json_encode(array_map(fn($x) => $x[1], questEchelles()), $jsonOpts) ?>;
+const QTXT=<?= json_encode(array_map(fn($x) => $x, questTextes('avant')) + ['commentaire' => questTextes('suivi')['commentaire']], $jsonOpts) ?>;
+const QCONSEILS=<?= json_encode(questSuivi(), $jsonOpts) ?>;
+const CLIENT={prenom:<?= json_encode((string)$consultation['client_prenom'], $jsonOpts) ?>,email:<?= json_encode((string)($coord['email'] ?? ''), $jsonOpts) ?>,tel:<?= json_encode(preg_replace('/[^0-9+]/', '', (string)($coord['telephone'] ?? '')), $jsonOpts) ?>};
 const URL_INTERACTIONS=<?= json_encode(url('interactions'), $jsonOpts) ?>;
 const CONTEXTE=<?= json_encode($contexte, $jsonOpts) ?>;
 const MOTIF_CONNU=<?= trim((string)$consultation['motif']) !== '' ? 'true' : 'false' ?>;
@@ -583,7 +622,69 @@ function rendreFiches(){
 function rendreChips(){
   $('#cbChips').innerHTML=REPERES.filter(r=>r.raccourci).map(r=>`<button type="button" class="cb-chip${theme===r.cle?' on':''}" data-theme="${r.cle}">${esc(r.raccourci)}</button>`).join('');
 }
-function toutRendre(){rendrePhases();rendreMode();rendreNotes();rendreReperes();rendreAlertes();rendreFiches();rendreChips()}
+/* ---- questionnaires de la cliente ---- */
+const dateCourte=d=>d?`${d.slice(8,10)}/${d.slice(5,7)}`:'';
+function blocLien(q,message){
+  const sujet=encodeURIComponent('Questionnaire de votre naturopathe'), corps=encodeURIComponent(message+'\n'+q.url);
+  return `<div class="cb-lien"><input class="form-control" readonly value="${esc(q.url)}" aria-label="Lien du questionnaire"><button type="button" class="btn btn-secondary btn-sm" data-copier="${esc(message+'\n'+q.url)}">Copier</button></div>
+    <div class="cb-envoi">${CLIENT.email?`<a href="mailto:${esc(CLIENT.email)}?subject=${sujet}&body=${corps}">Envoyer par e-mail</a>`:''}${CLIENT.tel?`<a href="sms:${esc(CLIENT.tel)}?&body=${corps}">Envoyer par SMS</a>`:''}</div>`;
+}
+function barresEchelles(e){
+  return Object.entries(QECH).map(([k,l])=>e[k]?`<div class="cb-ech"><span>${esc(l)}</span><u><i class="${e[k]<=4?'bas':''}" style="width:${e[k]*10}%"></i></u><span>${e[k]}/10</span></div>`:'').join('');
+}
+function rendreQuest(){
+  const z=$('#cbQuest');if(!z||!QUEST)return;
+  const a=QUEST.avant, h=[];
+  h.push('<h4>Avant la séance</h4>');
+  if(!a||a.expire)h.push(`<p class="cb-etat">Quelques questions à envoyer à la cliente avant le rendez-vous : ses réponses arrivent ici.</p><button type="button" class="btn btn-secondary btn-sm" data-qcreer="avant">Créer le lien</button>`);
+  else if(!a.reponses)h.push(`<p class="cb-etat">En attente de réponse.</p>`+blocLien(a,`Bonjour ${CLIENT.prenom}, voici un court questionnaire à remplir avant notre séance (2 minutes) :`));
+  else{
+    const r=a.reponses, dejaAjoute=state.notes.some(n=>n.id.startsWith('qavant-'));
+    h.push(`<p class="cb-etat ok">Rempli le ${esc(dateCourte(a.rempli_at))}</p>`+barresEchelles(r)
+      +Object.keys(QTXT).filter(k=>r[k]).map(k=>`<p class="cb-qrep"><b>${esc(QTXT[k][0])}</b>${esc(r[k])}</p>`).join('')
+      +`<button type="button" class="btn btn-secondary btn-sm" data-qnotes ${dejaAjoute?'disabled':''}>${dejaAjoute?'Ajouté aux notes ✓':'Ajouter aux notes'}</button>`);
+  }
+  // historique des réponses (avant + suivis) : une colonne par questionnaire
+  const hist=QUEST.historique||[];
+  if(hist.length>1){
+    h.push('<h4>Évolution</h4><div class="cb-courbes">'+Object.entries(QECH).map(([k,l])=>`<span>${esc(l)}</span><div class="pts">${hist.map(x=>x.echelles[k]?`<i style="height:${x.echelles[k]*10}%" title="${esc(dateCourte(x.date))} : ${x.echelles[k]}/10"></i>`:'<i style="height:2px;background:#e4ebe0"></i>').join('')}</div>`).join('')
+      +`<div class="dates">${hist.map(x=>`<span>${esc(x.type==='suivi'?'J+'+x.jour:dateCourte(x.date))}</span>`).join('')}</div></div>`);
+  }
+  h.push('<h4>Suivi après la séance</h4>');
+  if(!QUEST.suivis.length)h.push(`<p class="cb-etat">Deux liens à envoyer à J+7 et J+21 : énergie, sommeil, digestion, sérénité et conseils suivis.</p><button type="button" class="btn btn-secondary btn-sm" data-qcreer="suivi">Créer les liens J+7 et J+21</button>`);
+  else QUEST.suivis.forEach(s=>{
+    h.push(`<div><b style="font-size:.85rem">J+${s.jour}</b> <span class="cb-etat${s.reponses?' ok':''}">${s.reponses?'rempli le '+esc(dateCourte(s.rempli_at))+(s.reponses.conseils?' · conseils suivis : '+esc((QCONSEILS[s.reponses.conseils]||'').toLowerCase()):''):'à envoyer le '+esc(dateCourte(s.echeance))}</span>`
+      +(s.reponses?barresEchelles(s.reponses)+(s.reponses.commentaire?`<p class="cb-qrep">${esc(s.reponses.commentaire)}</p>`:''):blocLien(s,`Bonjour ${CLIENT.prenom}, comment allez-vous depuis notre séance ? Quelques questions rapides :`))+'</div>');
+  });
+  z.innerHTML=h.join('');
+}
+async function creerQuest(type){
+  try{
+    const r=await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-consultation-beta'},body:JSON.stringify({...charge(),action:'questionnaire_creer',type})});
+    const d=await r.json().catch(()=>null);
+    if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:'erreur '+r.status);
+    QUEST=d.questionnaires;rendreQuest();
+  }catch(e){alert('Lien impossible à créer : '+(e.message||'erreur'))}
+}
+function questVersNotes(){
+  const r=QUEST.avant&&QUEST.avant.reponses;if(!r)return;
+  const t=maintenant(), ech=Object.entries(QECH).filter(([k])=>r[k]).map(([k,l])=>`${l.toLowerCase()} ${r[k]}/10`).join(', ');
+  const ajout=[];
+  if(ech)ajout.push({id:'qavant-echelles',texte:'Questionnaire avant séance : '+ech,theme:''});
+  if(r.changements)ajout.push({id:'qavant-changements',texte:'Questionnaire : '+r.changements,theme:''});
+  if(r.traitements)ajout.push({id:'qavant-traitements',texte:r.traitements,theme:'traitements'});
+  if(r.attentes)ajout.push({id:'qavant-attentes',texte:'Attentes : '+r.attentes,theme:'motif'});
+  ajout.forEach(n=>{if(!state.notes.some(x=>x.id===n.id))state.notes.push({...n,t,phase:phaseCourante()})});
+  state.notes.sort((a,b)=>(a.t+a.id).localeCompare(b.t+b.id));
+  rendreNotes();rendreReperes();rendreAlertes();rendreQuest();modifie(true);
+}
+if(QUEST_DISPO)$('#cbQuest').addEventListener('click',async e=>{
+  const c=e.target.closest('[data-qcreer]');if(c){c.disabled=true;await creerQuest(c.dataset.qcreer);return}
+  if(e.target.closest('[data-qnotes]')){questVersNotes();return}
+  const cp=e.target.closest('[data-copier]');
+  if(cp){try{await navigator.clipboard.writeText(cp.dataset.copier);cp.textContent='Copié ✓'}catch(_){const i=cp.previousElementSibling;i.select();document.execCommand('copy');cp.textContent='Copié ✓'}setTimeout(()=>cp.textContent='Copier',2000)}
+});
+function toutRendre(){rendreQuest();rendrePhases();rendreMode();rendreNotes();rendreReperes();rendreAlertes();rendreFiches();rendreChips()}
 
 /* ---- enregistrement ---- */
 function statut(txt,classe){const s=$('#cbStatut');s.textContent=txt;s.className='cb-statut '+(classe||'')}
@@ -612,6 +713,7 @@ async function enregistrer(){
       state.supprimees=state.supprimees.filter(id=>!supprEnvoyees.includes(id));
       state.consentementAt=d.consentement_at;
       suggestions=d.suggestions||suggestions;
+      if(d.questionnaires){QUEST=d.questionnaires;rendreQuest()}
       if(rev===revEnregistree){try{localStorage.removeItem(CLE)}catch(e){}statut('✓ Enregistré à '+d.enregistre_a)}
       else copieLocale();
       rendreMode();rendreFiches();

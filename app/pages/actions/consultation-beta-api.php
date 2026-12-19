@@ -48,6 +48,22 @@ try {
         'suggestions' => consultBetaSuggestions($db, $consultation),
     ];
 
+    // Questionnaires de la cliente (avant séance, suivi J+7 / J+21)
+    $action = $in['action'] ?? '';
+    if ($action === 'questionnaire_creer') {
+        $type = ($in['type'] ?? '') === 'suivi' ? 'suivi' : 'avant';
+        $existants = questPourSeance($db, $userId, (int)$consultation['client_id'], $consultId);
+        if ($type === 'avant' && (!$existants['avant'] || $existants['avant']['expire'])) {
+            questCreer($db, $userId, (int)$consultation['client_id'], $consultId, 'avant');
+        } elseif ($type === 'suivi' && !$existants['suivis']) {
+            $date = substr((string)$consultation['date_consultation'], 0, 10);
+            foreach ([7, 21] as $j) {
+                questCreer($db, $userId, (int)$consultation['client_id'], $consultId, 'suivi', $j, date('Y-m-d', strtotime("$date +$j days")));
+            }
+        }
+    }
+    $base['questionnaires'] = questPourSeance($db, $userId, (int)$consultation['client_id'], $consultId);
+
     // Questions suggérées par l'IA (Premium), sur demande
     if (($in['action'] ?? '') === 'questions') {
         $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (pack Premium)." : iaRefusSeance($etat);

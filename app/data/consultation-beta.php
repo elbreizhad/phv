@@ -8,6 +8,7 @@
  */
 require_once __DIR__ . '/phv-beta.php';
 require_once __DIR__ . '/interactions.php';
+require_once __DIR__ . '/questionnaires.php';
 
 function syncConsultationBetaSchema(PDO $db): array
 {
