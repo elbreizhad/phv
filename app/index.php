@@ -14,14 +14,14 @@ initSession();
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api', 'programme', 'transcription-test'];
+$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api', 'programme', 'transcription-test', 'stripe-webhook'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'pdf-test'];
+$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'pdf-test'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -37,12 +37,14 @@ if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscripti
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['visio-api', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
+$apiPages = ['visio-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
     } elseif ($page === 'visio-api') {
         $apiFile = '/pages/actions/visio-api.php';
+    } elseif ($page === 'stripe-webhook') {
+        $apiFile = '/pages/actions/stripe-webhook.php';
     } elseif ($page === 'transcription-api') {
         $apiFile = '/pages/actions/transcription-api.php';
     } elseif ($page === 'consultation-beta-api') {
@@ -132,6 +134,8 @@ $validPages = [
     'admin-systeme',
     'admin-codes',
     'admin-ia',
+    'admin-paiements',
+    'paiements',
     // Téléconsultation
     'teleconsultation',
     'visio-client',
@@ -305,6 +309,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'admin-ia-save':
             requireAdmin();
             require __DIR__ . '/pages/actions/admin-ia-save.php';
+            break;
+
+        case 'admin-paiements-save':
+            requireAdmin();
+            require __DIR__ . '/pages/actions/admin-paiements-save.php';
+            break;
+
+        // Moyens de paiement du praticien (+ inscription Stripe Connect)
+        case 'paiements-save':
+        case 'stripe-connect':
+        case 'stripe-actualiser':
+            require __DIR__ . '/pages/actions/paiements-save.php';
             break;
 
         case 'admin-code-toggle':

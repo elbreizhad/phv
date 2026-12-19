@@ -168,6 +168,8 @@ function deployRun(string $targetDir): array {
         $log = array_merge($log, syncVisioSchema(getDB()));
         require_once $targetDir . '/data/ia.php';
         $log = array_merge($log, syncIaSchema(getDB()));
+        require_once $targetDir . '/data/paiements.php';
+        $log = array_merge($log, syncPaiementsSchema(getDB()));
     } catch (Throwable $e) {
         $log[] = "Attention : la vérification du schéma du site public a échoué (" . $e->getMessage() . ").";
     }

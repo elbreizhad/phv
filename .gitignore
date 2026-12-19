@@ -11,3 +11,6 @@ app/config/ia.php
 
 # Réglages visio (relais TURN : identifiants)
 app/config/visio.php
+
+# Clés Stripe (serveur uniquement, jamais dans Git)
+app/config/paiements.php
