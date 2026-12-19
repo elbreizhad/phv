@@ -35,6 +35,7 @@ try {
 } catch (PDOException $e) {
 }
 $modes = consultBetaModes();
+$phases = consultBetaPhases();
 $reperes = consultBetaReperes();
 $jsonOpts = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 
@@ -141,6 +142,25 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-info{padding:.8rem 1.1rem;border-radius:var(--radius-sm,8px);font-size:.88rem;line-height:1.5;background:#e8f0f5;color:#2a5a7a;border:1px solid #c8dce8}
 .cb-info[hidden]{display:none}
 .cb-avancement{font-size:.8rem;color:#6b7280;font-weight:400}
+/* déroulé de la séance */
+.cb-deroule{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:-.25rem 0 1rem}
+.cb-phases{display:flex;gap:4px;flex:1;min-width:280px}
+.cb-phases button{flex:1;border:0;background:none;padding:0;cursor:pointer;color:#6b7280;font-size:.8rem;text-align:left;min-height:40px;display:flex;flex-direction:column;gap:5px;justify-content:center}
+.cb-phases button i{display:block;height:7px;border-radius:4px;background:#e4ebe0}
+.cb-phases button.fait i{background:#7d9b6f}
+.cb-phases button.on{color:#a85a3a;font-weight:700}
+.cb-phases button.on i{background:#c4704b}
+.cb-phases button:focus-visible{outline:2px solid #c4704b;outline-offset:2px;border-radius:4px}
+.cb-chrono{font-variant-numeric:tabular-nums;font-size:.9rem;color:#4a5240;white-space:nowrap}
+.cb-chrono.depasse{color:#a85a3a;font-weight:600}
+.cb-jauge{height:6px;border-radius:3px;background:#e4ebe0;overflow:hidden;margin:-.2rem 0 .6rem}
+.cb-jauge i{display:block;height:100%;background:#7d9b6f;transition:width .3s}
+.cb-oublis{background:#fdf5f0;border:1px solid #f3ccb0;border-radius:10px;padding:.65rem .8rem;font-size:.88rem;line-height:1.45}
+.cb-oublis[hidden]{display:none}
+.cb-oublis strong{display:block;color:#8a4830}
+/* moments clés */
+.cb-note.cle{background:#fdf5f0;box-shadow:inset 3px 0 0 #c4704b}
+.cb-note .cb-acts button.etoile{color:#c4704b}
 /* Colonnes réduites (placé en dernier pour l'emporter) */
 @container cb (max-width:900px){.cb-grid{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"notes droite" "notes gauche"}}
 @container cb (max-width:640px){.cb-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:none}
@@ -175,6 +195,10 @@ body.cb-focus .main-content{margin-left:0!important}
         </label>
         <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span>
     </div>
+    <div class="cb-deroule">
+        <div class="cb-phases" id="cbPhases" role="group" aria-label="Déroulé de la séance"></div>
+        <span class="cb-chrono" id="cbChrono" title="Temps écoulé depuis le début de la séance (temps passé dans l'étape en cours)"></span>
+    </div>
     <div class="cb-info mb-2" id="cbInfoTranscription" hidden>
         Touchez « 🎙 Transcrire » au-dessus des notes : le texte s'ajoute au fil pendant que vous parlez, et vous pouvez toujours taper vos propres notes à côté.
         La reconnaissance vocale est faite par le navigateur (Apple sous Safari, Google sous Chrome) : l'audio part chez eux pour être converti, rien n'est enregistré sur notre serveur à part le texte.
@@ -191,7 +215,7 @@ body.cb-focus .main-content{margin-left:0!important}
                     <dt>Antécédents (fiche client)</dt><dd><?= e(($consultation['client_antecedents'] ?? '') ?: '—') ?></dd>
                 </dl></div></div>
             <div class="card"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
-                <div class="card-body"><ul class="cb-reperes" id="cbReperes"></ul>
+                <div class="card-body"><div class="cb-jauge" aria-hidden="true"><i id="cbJauge"></i></div><ul class="cb-reperes" id="cbReperes"></ul>
                     <p class="text-sm text-muted" style="margin:.6rem 0 0">Cochés d'après vos notes tapées ; à l'oral, ils sont seulement signalés « entendu ? ». Touchez un repère pour le cocher ou le décocher.</p></div></div>
 
         </aside>
@@ -214,6 +238,7 @@ body.cb-focus .main-content{margin-left:0!important}
         </div>
 
         <aside class="cb-side">
+            <div class="cb-oublis" id="cbOublis" hidden></div>
             <div class="card" id="cbAlertesCard" hidden><div class="card-header"><h3>Alertes de sécurité</h3></div>
                 <div class="card-body" id="cbAlertes"></div></div>
 
@@ -258,9 +283,11 @@ const CID=<?= $consultId ?>;
 const API=<?= json_encode(url('consultation-beta-api'), $jsonOpts) ?>;
 const CLE='phv-cb-'+<?= (int)$userId ?>+'-'+CID;
 const MODES=<?= json_encode($modes, $jsonOpts) ?>;
+const PHASES=<?= json_encode($phases, $jsonOpts) ?>;
 const REPERES=<?= json_encode($reperesJs, $jsonOpts) ?>;
 const ALERTES=<?= json_encode($alertesJs, $jsonOpts) ?>;
 const CONTEXTE=<?= json_encode($contexte, $jsonOpts) ?>;
+const MOTIF_CONNU=<?= trim((string)$consultation['motif']) !== '' ? 'true' : 'false' ?>;
 const IA=<?= $iaDispo ? 'true' : 'false' ?>, PHV_EXISTE=<?= $phvExiste ? 'true' : 'false' ?>;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -282,6 +309,9 @@ let state={
   supprimees:[],
   manuels:<?= json_encode((object)$manuels, $jsonOpts) ?>,
   fiches:<?= json_encode(array_values($seance['fiches_retenues']), $jsonOpts) ?>,
+  phase:<?= json_encode($seance['phase']) ?>,
+  debut:<?= json_encode($seance['debut_at']) ?>,
+  debutPhase:null,
 };
 let suggestions=<?= json_encode($suggestions, $jsonOpts) ?>;
 let theme='';          // thème choisi par un raccourci pour la prochaine note
@@ -296,7 +326,7 @@ try{
     (local.supprimees||[]).forEach(id=>parId.delete(id));
     state.notes=[...parId.values()].sort((a,b)=>(a.t+a.id).localeCompare(b.t+b.id));
     state.supprimees=local.supprimees||[];
-    ['mode','consentement','consentementAt','manuels','fiches'].forEach(k=>{if(k in local)state[k]=local[k]});
+    ['mode','consentement','consentementAt','manuels','fiches','phase','debut'].forEach(k=>{if(k in local)state[k]=local[k]});
     rev=1;
   }
 }catch(e){}
@@ -310,7 +340,7 @@ function reperesEtat(){
   // Cochés tout seuls : seulement d'après les notes tapées. L'oral ne fait que signaler « entendu ? ».
   const t=texteTape(), o=texteOral(), themes=new Set(state.notes.map(n=>n.theme).filter(Boolean)), out={};
   REPERES.forEach(r=>{
-    const auto=themes.has(r.cle)||r.re.test(t);
+    const auto=themes.has(r.cle)||r.re.test(t)||(r.cle==='motif'&&MOTIF_CONNU);
     const manuel=Object.prototype.hasOwnProperty.call(state.manuels,r.cle);
     out[r.cle]={coche:manuel?!!state.manuels[r.cle]:auto,source:manuel?'manuel':'auto',auto,entendu:!auto&&r.re.test(o)};
   });
@@ -373,7 +403,8 @@ function ajouterOral(texte){
   if(der&&der.id===voixId&&der.qui===qui&&der.texte.length<1200&&Date.now()-voixDebut<120000){der.texte+=' '+texte}
   else{
     voixId='v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);voixDebut=Date.now();
-    state.notes.push({id:voixId,t:maintenant(),texte:texte.charAt(0).toUpperCase()+texte.slice(1),theme:'',source:'voix',qui});
+    demarrerSeance();
+    state.notes.push({id:voixId,t:maintenant(),texte:texte.charAt(0).toUpperCase()+texte.slice(1),theme:'',source:'voix',qui,phase:phaseCourante()});
   }
   rendreNotes();rendreReperes();rendreAlertes();modifie(false);
 }
@@ -477,10 +508,10 @@ function iaRaison(){
 function rendreNotes(){
   const fil=$('#cbFil'), bas=fil.scrollHeight-fil.scrollTop-fil.clientHeight<60;
   const libelle=Object.fromEntries(REPERES.map(r=>[r.cle,r.raccourci||r.label]));
-  fil.innerHTML=state.notes.length?state.notes.map(n=>`<div class="cb-note${n.source==='voix'?' voix'+(n.qui==='naturo'?' naturo':''):''}" data-id="${esc(n.id)}">
+  fil.innerHTML=state.notes.length?state.notes.map(n=>`<div class="cb-note${n.source==='voix'?' voix'+(n.qui==='naturo'?' naturo':''):''}${n.cle?' cle':''}" data-id="${esc(n.id)}">
       <time>${esc(heure(n.t))}</time>${n.source==='voix'?`<button type="button" class="cb-qui" data-qui title="Toucher pour changer qui parle">${n.qui==='naturo'?'Vous':'Cliente'}</button>`:''}
       <div class="cb-txt">${n.theme?`<span class="cb-tag">${esc(libelle[n.theme]||n.theme)}</span>`:''}${esc(n.texte)}</div>
-      <div class="cb-acts"><button type="button" title="Modifier" data-modif>✎</button><button type="button" title="Supprimer" data-suppr>✕</button></div>
+      <div class="cb-acts"><button type="button" class="${n.cle?'etoile':''}" title="${n.cle?'Moment clé (toucher pour retirer)':'Marquer comme moment clé'}" aria-pressed="${n.cle?'true':'false'}" data-cle>${n.cle?'★':'☆'}</button><button type="button" title="Modifier" data-modif>✎</button><button type="button" title="Supprimer" data-suppr>✕</button></div>
     </div>`).join(''):'<p class="cb-vide">Notez ici, en quelques mots, ce que la cliente vous confie. Les repères et les alertes se mettent à jour tout seuls.</p>';
   $('#cbNb').textContent=state.notes.length?`· ${state.notes.length} note${state.notes.length>1?'s':''}`:'';
   if(bas)fil.scrollTop=fil.scrollHeight;
@@ -491,7 +522,36 @@ function rendreReperes(){
     const entendu=e.entendu&&!e.coche;
     return `<li><label class="${e.coche?'coche':''}${entendu?' entendu':''}"${entendu?' title="Mot entendu à l\'oral : cochez si le sujet a vraiment été abordé"':''}><input type="checkbox" data-repere="${r.cle}" ${e.coche?'checked':''}> ${esc(r.label)}${e.source==='manuel'?'<small>à la main</small>':entendu?'<small class="cb-entendu">entendu ?</small>':''}</label></li>`}).join('');
   $('#cbReperesNb').textContent=`· ${n}/${REPERES.length}`;
+  $('#cbJauge').style.width=Math.round(100*n/REPERES.length)+'%';
+  // En fin de séance : rappel des repères jamais abordés
+  const oublis=REPERES.filter(r=>!etat[r.cle].coche), fin=['conseils','cloture'].includes(state.phase);
+  $('#cbOublis').hidden=!(fin&&oublis.length);
+  $('#cbOublis').innerHTML=`<strong>Pas encore abordés</strong>${esc(oublis.map(r=>r.label).join(' · '))}`;
 }
+/* ---- déroulé de la séance ---- */
+const clesPhases=Object.keys(PHASES);
+function phaseCourante(){return state.phase||''}
+function demarrerSeance(){if(!state.debut){state.debut=maintenant()}if(!state.phase){state.phase=clesPhases[0];state.debutPhase=Date.now();rendrePhases()}}
+function rendrePhases(){
+  const i=clesPhases.indexOf(state.phase);
+  $('#cbPhases').innerHTML=clesPhases.map((k,j)=>`<button type="button" data-phase="${k}" class="${j<i?'fait':j===i?'on':''}" aria-pressed="${j===i}" title="Environ ${PHASES[k][1]} min"><i></i>${esc(PHASES[k][0])}</button>`).join('');
+  rendreChrono();rendreReperes();
+}
+function duree(ms){const m=Math.floor(ms/60000);return m>=60?`${Math.floor(m/60)} h ${pad(m%60)}`:`${m} min`}
+function rendreChrono(){
+  const c=$('#cbChrono');
+  if(!state.debut){c.textContent='Séance pas encore commencée';c.classList.remove('depasse');return}
+  const d=new Date(state.debut.replace(' ','T'));
+  let txt=duree(Date.now()-d), depasse=false;
+  if(state.phase&&state.debutPhase){const ms=Date.now()-state.debutPhase;depasse=ms>PHASES[state.phase][1]*60000;txt+=` · ${PHASES[state.phase][0].toLowerCase()} ${duree(ms)}`}
+  c.textContent=txt;c.classList.toggle('depasse',depasse);
+}
+setInterval(rendreChrono,30000);
+$('#cbPhases').addEventListener('click',e=>{
+  const b=e.target.closest('[data-phase]');if(!b||b.dataset.phase===state.phase)return;
+  if(!state.debut)state.debut=maintenant();
+  state.phase=b.dataset.phase;state.debutPhase=Date.now();rendrePhases();modifie(true);
+});
 function rendreAlertes(){
   const tNotes=texteNotes(), tCtx=norm(CONTEXTE), html=[];
   ALERTES.forEach(a=>{
@@ -514,7 +574,7 @@ function rendreFiches(){
 function rendreChips(){
   $('#cbChips').innerHTML=REPERES.filter(r=>r.raccourci).map(r=>`<button type="button" class="cb-chip${theme===r.cle?' on':''}" data-theme="${r.cle}">${esc(r.raccourci)}</button>`).join('');
 }
-function toutRendre(){rendreMode();rendreNotes();rendreReperes();rendreAlertes();rendreFiches();rendreChips()}
+function toutRendre(){rendrePhases();rendreMode();rendreNotes();rendreReperes();rendreAlertes();rendreFiches();rendreChips()}
 
 /* ---- enregistrement ---- */
 function statut(txt,classe){const s=$('#cbStatut');s.textContent=txt;s.className='cb-statut '+(classe||'')}
@@ -522,7 +582,7 @@ function copieLocale(){try{localStorage.setItem(CLE,JSON.stringify({...state,pen
 function charge(){
   const etat=reperesEtat(), reperes={};
   Object.entries(etat).forEach(([k,v])=>reperes[k]={coche:v.coche,source:v.source});
-  return {consultation_id:CID,mode:state.mode,consentement:state.consentement,notes:state.notes,supprimees:state.supprimees,reperes,fiches:state.fiches};
+  return {consultation_id:CID,mode:state.mode,consentement:state.consentement,notes:state.notes,supprimees:state.supprimees,reperes,fiches:state.fiches,phase:state.phase,debut:state.debut};
 }
 function modifie(immediat){
   rev++;copieLocale();statut('Modifications non enregistrées…','attente');
@@ -571,7 +631,8 @@ function ajouterNote(){
   const ta=$('#cbSaisie'), texte=ta.value.trim();
   if(!texte)return;
   voixId=null;
-  state.notes.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:maintenant(),texte,theme});
+  demarrerSeance();
+  state.notes.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:maintenant(),texte,theme,phase:phaseCourante()});
   ta.value='';theme='';ajusterSaisie();
   const fil=$('#cbFil');rendreNotes();fil.scrollTop=fil.scrollHeight;rendreReperes();rendreAlertes();rendreChips();
   ta.focus();
@@ -586,6 +647,7 @@ $('#cbChips').addEventListener('click',e=>{const b=e.target.closest('[data-theme
 $('#cbFil').addEventListener('click',e=>{
   const div=e.target.closest('.cb-note');if(!div)return;
   const note=state.notes.find(n=>n.id===div.dataset.id);if(!note)return;
+  if(e.target.closest('[data-cle]')){note.cle=!note.cle;rendreNotes();modifie(true);return}
   if(e.target.closest('[data-qui]')){
     note.qui=note.qui==='naturo'?'cliente':'naturo';
     if(note.id===voixId)voixId=null; // la suite repart dans une nouvelle note
@@ -668,6 +730,7 @@ function appliquerFocus(on){document.body.classList.toggle('cb-focus',on);$('#cb
 $('#cbFocus').addEventListener('click',()=>appliquerFocus(!document.body.classList.contains('cb-focus')));
 appliquerFocus((()=>{try{return localStorage.getItem('phv-cb-focus')!=='0'}catch(e){return true}})());
 
+{const n=state.notes.find(x=>x.phase&&x.phase===state.phase);state.debutPhase=n?new Date(n.t.replace(' ','T')).getTime():null}
 toutRendre();
 $('#cbFil').scrollTop=$('#cbFil').scrollHeight;
 if(rev!==revEnregistree){statut('Reprise des notes gardées sur cet appareil…','attente');enregistrer()}

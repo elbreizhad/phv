@@ -261,10 +261,13 @@ function iaContexteSeance(array $consultation, array $seance, ?int $limiteOral =
     if ($oral) {
         $lignes[] = '(Les lignes « oral » sont la transcription automatique de la séance. Qui parle (naturopathe ou cliente) est deviné automatiquement et peut être faux ; des mots peuvent être mal reconnus. Une question de la naturopathe n\'est pas une information sur la cliente : ne retiens que ce que la cliente dit ou confirme. Les autres lignes sont les notes tapées par la naturopathe.)';
     }
+    if (array_filter(array_column($notes, 'cle'))) {
+        $lignes[] = '(Les lignes marquées ★ sont des moments clés signalés par la naturopathe : elles sont prioritaires.)';
+    }
     $themes = consultBetaReperes();
     foreach ($notes as $n) {
         $theme = isset($themes[$n['theme'] ?? '']) ? '[' . $themes[$n['theme']][0] . '] ' : '';
-        $lignes[] = '- ' . substr((string)$n['t'], 11, 5) . ' ' . (($n['source'] ?? '') === 'voix' ? (($n['qui'] ?? '') === 'naturo' ? '(oral, naturopathe) ' : '(oral, cliente) ') : '') . $theme . $n['texte'];
+        $lignes[] = '- ' . (!empty($n['cle']) ? '★ ' : '') . substr((string)$n['t'], 11, 5) . ' ' . (($n['source'] ?? '') === 'voix' ? (($n['qui'] ?? '') === 'naturo' ? '(oral, naturopathe) ' : '(oral, cliente) ') : '') . $theme . $n['texte'];
     }
     if (!$notes) {
         $lignes[] = '(aucune note pour l\'instant)';
@@ -494,7 +497,7 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
         . "Fiches pathologies retenues par la naturopathe (base de travail) :\n" . ($fichesTxt ? implode("\n\n", $fichesTxt) : '(aucune)') . "\n\n"
         . "Catalogue de produits de la naturopathe (les SEULS produits que tu peux proposer, par leur id) :\n" . ($catTxt ? implode("\n", $catTxt) : '(catalogue vide : ne propose aucun produit)') . "\n\n"
         . "Sections du programme d'hygiène de vie (PHV) :\n" . implode("\n", $descSections) . "\n\n"
-        . "Rédige le brouillon du PHV de cette cliente, à partir des notes de séance et des fiches retenues, adapté à sa situation (pas une copie des fiches). "
+        . "Rédige le brouillon du PHV de cette cliente, à partir des notes de séance et des fiches retenues, adapté à sa situation (pas une copie des fiches), en partant d'abord des moments clés ★ s'il y en a. "
         . "Chaque section est une liste de lignes courtes (une ligne = une puce), adressées à la cliente en la vouvoyant, concrètes et réalistes ; une section peut rester vide. "
         . "Les menus types sont des exemples de repas. "
         . "Produits : 0 à 5 produits du catalogue, choisis pour le motif et compatibles avec les alertes ; reprends ou adapte la posologie habituelle ; si rien ne convient, aucun produit. "

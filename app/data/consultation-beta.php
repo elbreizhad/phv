@@ -25,7 +25,30 @@ function syncConsultationBetaSchema(PDO $db): array
         FOREIGN KEY (consultation_id) REFERENCES consultations(id) ON DELETE CASCADE,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    return ['Table de la consultation bêta vérifiée (consultation_beta).'];
+    $log = ['Table de la consultation bêta vérifiée (consultation_beta).'];
+    $colonnes = [
+        'phase'    => "VARCHAR(20) NULL AFTER fiches_retenues",
+        'debut_at' => "DATETIME NULL AFTER phase",
+    ];
+    foreach ($colonnes as $col => $def) {
+        if (!$db->query("SHOW COLUMNS FROM consultation_beta LIKE " . $db->quote($col))->fetch()) {
+            $db->exec("ALTER TABLE consultation_beta ADD COLUMN $col $def");
+            $log[] = "Colonne consultation_beta.$col ajoutée.";
+        }
+    }
+    return $log;
+}
+
+/** Déroulé de la séance : clé => [libellé, durée indicative en minutes]. */
+function consultBetaPhases(): array
+{
+    return [
+        'accueil'  => ['Accueil', 5],
+        'anamnese' => ['Anamnèse', 35],
+        'bilan'    => ['Bilan', 10],
+        'conseils' => ['Conseils', 20],
+        'cloture'  => ['Clôture', 5],
+    ];
 }
 
 /** Modes de prise de notes : clé => [libellé, texte de l'accord demandé à la cliente (null = aucun)]. */
@@ -116,7 +139,7 @@ function consultBetaCharger(PDO $db, int $consultId, int $userId): array
     $row = $st->fetch();
     if (!$row) {
         return ['existe' => false, 'mode' => 'notes', 'consentement_at' => null, 'consentement_detail' => null,
-                'notes' => [], 'reperes' => [], 'fiches_retenues' => [], 'updated_at' => null];
+                'notes' => [], 'reperes' => [], 'fiches_retenues' => [], 'phase' => null, 'debut_at' => null, 'updated_at' => null];
     }
     return [
         'existe' => true,
@@ -126,6 +149,8 @@ function consultBetaCharger(PDO $db, int $consultId, int $userId): array
         'notes' => json_decode((string)$row['notes'], true) ?: [],
         'reperes' => json_decode((string)$row['reperes'], true) ?: [],
         'fiches_retenues' => json_decode((string)$row['fiches_retenues'], true) ?: [],
+        'phase' => $row['phase'] ?? null,
+        'debut_at' => $row['debut_at'] ?? null,
         'updated_at' => $row['updated_at'],
     ];
 }
@@ -150,6 +175,12 @@ function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in)
     $modes = consultBetaModes();
     $mode = isset($modes[$in['mode'] ?? '']) ? $in['mode'] : $actuel['mode'];
     $themes = consultBetaReperes();
+    $phases = consultBetaPhases();
+    $phase = isset($phases[$in['phase'] ?? '']) ? $in['phase'] : $actuel['phase'];
+    $debut = $actuel['debut_at'];
+    if ($debut === null && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string)($in['debut'] ?? ''))) {
+        $debut = $in['debut'];
+    }
 
     // --- notes : fusion par identifiant ---
     $notes = [];
@@ -175,7 +206,10 @@ function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in)
         $notes[mb_substr($id, 0, 40)] = ['id' => mb_substr($id, 0, 40), 't' => $t, 'texte' => $texte, 'theme' => isset($themes[$theme]) ? $theme : '',
             'source' => ($n['source'] ?? '') === 'voix' ? 'voix' : '',
             // oral : qui parle (deviné par la page, corrigeable) ; « naturo » = vos questions
-            'qui' => ($n['source'] ?? '') === 'voix' && in_array($n['qui'] ?? '', ['naturo', 'cliente'], true) ? $n['qui'] : ''];
+            'qui' => ($n['source'] ?? '') === 'voix' && in_array($n['qui'] ?? '', ['naturo', 'cliente'], true) ? $n['qui'] : '',
+            // moment clé (étoile) et temps de la séance où la note a été prise
+            'cle' => !empty($n['cle']),
+            'phase' => isset($phases[$n['phase'] ?? '']) ? $n['phase'] : ''];
     }
     foreach ((array)($in['supprimees'] ?? []) as $id) {
         unset($notes[(string)$id]);
@@ -217,19 +251,19 @@ function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in)
     $reperesJson = $json((object)$reperes);
     $fichesJson = $json($fiches);
     if ($actuel['existe']) {
-        $db->prepare("UPDATE consultation_beta SET mode = ?, consentement_at = ?, consentement_detail = ?, notes = ?, reperes = ?, fiches_retenues = ?
+        $db->prepare("UPDATE consultation_beta SET mode = ?, consentement_at = ?, consentement_detail = ?, notes = ?, reperes = ?, fiches_retenues = ?, phase = ?, debut_at = ?
                       WHERE consultation_id = ? AND user_id = ?")
-            ->execute([$mode, $consentAt, $consentDetail, $notesJson, $reperesJson, $fichesJson, $consultId, $userId]);
+            ->execute([$mode, $consentAt, $consentDetail, $notesJson, $reperesJson, $fichesJson, $phase, $debut, $consultId, $userId]);
     } else {
-        $db->prepare("INSERT INTO consultation_beta (consultation_id, user_id, mode, consentement_at, consentement_detail, notes, reperes, fiches_retenues)
-                      VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-            ->execute([$consultId, $userId, $mode, $consentAt, $consentDetail, $notesJson, $reperesJson, $fichesJson]);
+        $db->prepare("INSERT INTO consultation_beta (consultation_id, user_id, mode, consentement_at, consentement_detail, notes, reperes, fiches_retenues, phase, debut_at)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            ->execute([$consultId, $userId, $mode, $consentAt, $consentDetail, $notesJson, $reperesJson, $fichesJson, $phase, $debut]);
     }
     // La consultation remonte en tête des listes (« mis à jour »).
     $db->prepare("UPDATE consultations SET updated_at = NOW() WHERE id = ? AND user_id = ?")->execute([$consultId, $userId]);
 
     return ['mode' => $mode, 'consentement_at' => $consentAt, 'consentement_detail' => $consentDetail,
-            'notes' => $notes, 'reperes' => $reperes, 'fiches_retenues' => $fiches];
+            'phase' => $phase, 'debut_at' => $debut, 'notes' => $notes, 'reperes' => $reperes, 'fiches_retenues' => $fiches];
 }
 
 /** Fiches suggérées d'après la consultation (motif, fiche client) et les notes de séance. */
