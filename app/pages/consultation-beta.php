@@ -325,6 +325,7 @@ body.cb-focus .main-content{margin-left:0!important}
                     <div class="cb-vfiche"><select id="vFicheSel" class="form-control" aria-label="Fiche à montrer"><option value="">Montrer une fiche…</option></select>
                         <button type="button" class="btn btn-secondary btn-sm" id="vFicheBtn">Montrer</button></div>
                     <p class="cb-vinfo" id="vInfo"></p>
+                    <p class="cb-vinfo" style="font-size:.8rem"><a href="<?= e(url('transcription-test')) ?>" target="_blank" rel="noopener">Tester la transcription sur cet appareil</a> · <a href="<?= e(url('consultation-beta', ['id' => $consultId, 'debug' => 1])) ?>">Mode diagnostic</a></p>
                 </div></div>
             <?php endif; ?>
             <div class="card" id="cbCtxCard"><div class="card-header"><h3>Repères client</h3></div>
@@ -417,6 +418,7 @@ body.cb-focus .main-content{margin-left:0!important}
     <p class="text-muted">Cela prend en général moins d'une minute. Ne fermez pas la page.</p></div>
 </div>
 
+<script src="<?= APP_URL ?>/assets/js/trans-debug.js?v=<?= @filemtime(__DIR__ . '/../assets/js/trans-debug.js') ?: time() ?>"></script>
 <script src="<?= APP_URL ?>/assets/js/visio-lien.js?v=<?= @filemtime(__DIR__ . '/../assets/js/visio-lien.js') ?: time() ?>"></script>
 <script>
 (function(){
@@ -604,7 +606,8 @@ let dernierGeste=0;
 document.addEventListener('pointerdown',()=>{dernierGeste=Date.now()},true);
 function recoGesteRecent(){return Date.now()-dernierGeste<4000}
 function demarrerMicro(){
-  if(!Reco||!state.consentement||state.mode!=='transcription'||visioPause)return;
+  dbg('demarrerMicro : reco '+(Reco?'ok':'ABSENTE')+', mode '+state.mode+', accord '+(state.consentement?'oui':'non')+', pause '+visioPause);
+  if(!Reco||!state.consentement||state.mode!=='transcription'||visioPause){dbg('  → transcription non lancée','err');return}
   const i=$('#cbMicroInfo');delete i.dataset.erreur;i.hidden=true;
   ecoute=true;recoEchecs=0;voixId=null;$('#cbDirect').textContent='🎙 J\'écoute…';lancerReco();garderEcran();rendreMicro();
 }
@@ -823,6 +826,7 @@ async function visioOuvrir(){
   try{
     const r=await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({consultation_id:CID,action:'ouvrir'})});
     const d=await r.json().catch(()=>null);if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:'erreur '+r.status);
+    if(window.transDebugActif)d.url+='&debug=1';
     $('#vLien').innerHTML=blocLien({url:d.url},`Bonjour ${CLIENT.prenom}, voici le lien de notre séance en visio. Ouvrez-le quelques minutes avant l'heure avec Safari, Chrome ou Edge :`);
     try{vFlux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{width:{ideal:640},height:{ideal:480}}});$('#vLocal').srcObject=vFlux}
     catch(e){vInfo("Caméra ou micro indisponibles : autorisez-les pour ce site, puis rouvrez la visio.")}
@@ -855,6 +859,7 @@ function visioEtat(e){
   rendreVisioTrans();
 }
 function visioConnexion(s){
+  dbg('visio : connexion '+s+(s==='connected'?' · trans permise '+visioTransPermise()+', accord cliente '+(vEtat&&vEtat.accord_transcription)+', écoute '+ecoute+', micro '+vMicro:''),s==='connected'?'ok':(s==='failed'?'err':''));
   const co=$('#vCo');
   if(s==='connected'){co.hidden=true;if(visioTransPermise()&&!ecoute&&!visioPause&&vMicro&&vEtat.accord_transcription)demarrerMicro()}
   else if(s==='reprise'){co.hidden=false;co.textContent='Connexion coupée : reprise automatique…'}
@@ -862,7 +867,7 @@ function visioConnexion(s){
   else if(s==='fin'&&visio){co.hidden=false;co.textContent='La cliente a quitté la séance.'}
 }
 function visioMessage(m){
-  if(m.t==='txt'&&m.texte){if(visioTransPermise()&&!visioPause){ajouterOral(String(m.texte).slice(0,2000),'cliente')}$('#vCap').hidden=true}
+  if(m.t==='txt'&&m.texte){if(visioTransPermise()&&!visioPause){ajouterOral(String(m.texte).slice(0,2000),'cliente');dbg('texte cliente ajouté aux notes','ok')}else dbg('texte cliente IGNORÉ : mode '+state.mode+', accord '+state.consentement+', pause '+visioPause,'err');$('#vCap').hidden=true}
   else if(m.t==='int'){const c=$('#vCap');c.hidden=!m.texte;c.textContent=String(m.texte||'').slice(-220);clearTimeout(c._t);c._t=setTimeout(()=>c.hidden=true,6000)}
   else if(m.t==='pause'){visioPause=!!m.on;appliquerPause();vInfo(m.on?'La cliente a mis la transcription en pause.':'')}
   else if(m.t==='reco'){

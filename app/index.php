@@ -14,7 +14,7 @@ initSession();
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api', 'programme'];
+$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api', 'programme', 'transcription-test'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
@@ -83,6 +83,7 @@ $validPages = [
     'interactions',
     'questionnaire',
     'visio',
+    'transcription-test',
     'programme',
     // Agenda
     'agenda',
@@ -402,7 +403,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['transcription-test', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

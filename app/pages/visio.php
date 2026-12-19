@@ -133,6 +133,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
 
 <section class="etape" id="fin" hidden><div class="boite"><h1>Séance terminée</h1><p class="sous">Merci, et à bientôt. Vous pouvez fermer cette page.</p></div></section>
 
+<script src="<?= APP_URL ?>/assets/js/trans-debug.js?v=<?= @filemtime(__DIR__ . '/../assets/js/trans-debug.js') ?: time() ?>"></script>
 <script src="<?= APP_URL ?>/assets/js/visio-lien.js?v=<?= @filemtime(__DIR__ . '/../assets/js/visio-lien.js') ?: time() ?>"></script>
 <script>
 (function(){
@@ -223,6 +224,7 @@ function majTrans(){
   p.classList.toggle('rec',on&&!recoBloquee);
   p.querySelector('span').textContent=!accordTrans?'Transcription désactivée':pause?'Transcription en pause':!transGlobale?'Transcription arrêtée':!micro?'Micro coupé':
     recoBloquee==='geste'?'Transcription à activer':recoBloquee?'Transcription impossible sur cet appareil':on?'Transcription active':'Transcription désactivée';
+  dbg('état : accord '+accordTrans+', globale '+transGlobale+', pause '+pause+', micro '+micro+', reco '+!!Reco+', séance '+!$('#seance').hidden+', bloquée '+(recoBloquee||'non')+' → '+(on?'ACTIVE':'inactive'));
   if(on&&!ecoute&&!recoBloquee)lancerReco();else if(!on&&ecoute)arreterReco();
 }
 /* La transcription n'a pas pu démarrer : on le dit, ici et chez la naturopathe.
