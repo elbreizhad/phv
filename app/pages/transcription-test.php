@@ -67,6 +67,13 @@ ul{margin:0;padding-left:18px}
 const $=s=>document.querySelector(s);
 const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;
 const res={};
+const AIDE_IOS='<ol style="margin:8px 0 0;padding-left:20px;font-size:15px">'
+ +'<li><b>Réglages › Général › Clavier</b> : « Activer la dictée » <b>ON</b></li>'
+ +'<li><b>Réglages › Siri</b> (ou Siri et recherche) : Siri peut être nécessaire, activez-le si la dictée seule ne suffit pas</li>'
+ +'<li><b>Réglages › Safari › Micro</b> : « Demander » ou « Autoriser »</li>'
+ +'<li>Dans Safari, touchez <b>aA</b> (ou ☰) à gauche de l\'adresse › <b>Réglages du site web</b> › Micro : « Autoriser »</li>'
+ +'<li><b>Réglages › Temps d\'écran › Restrictions</b> : vérifiez que « Siri et dictée » n\'est pas bloqué</li>'
+ +'<li>Fermez complètement Safari (balayez-le vers le haut), rouvrez la page et refaites le test. À la demande « autoriser la reconnaissance vocale », répondez <b>Autoriser</b>.</li></ol>';
 const ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&'ontouchend' in document);
 const android=/Android/.test(ua), mobile=ios||android||/Mobi/.test(ua);
 const nav=/Edg\//.test(ua)?'Edge':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'autre';
@@ -86,7 +93,8 @@ function test(n,avecVisio){
     if(fini)return;fini=true;clearTimeout(minu);try{rec.abort()}catch(e){}
     if(flux)flux.getTracks().forEach(t=>t.stop());
     if(texte.trim()){r.innerHTML='<span class="ok">✓ Ça marche.</span>';res[n]='ok'}
-    else if(erreur==='not-allowed'||erreur==='service-not-allowed'){r.innerHTML='<span class="ko">✗ Micro ou reconnaissance refusés.</span> Autorisez le micro pour ce site dans les réglages du navigateur, puis réessayez.';res[n]='refus'}
+    else if(erreur==='service-not-allowed'){r.innerHTML='<span class="ko">✗ Reconnaissance vocale désactivée sur l\'appareil</span> (code : service-not-allowed).'+(ios?AIDE_IOS:' Vérifiez que la saisie vocale est autorisée.');res[n]='service'}
+    else if(erreur==='not-allowed'){r.innerHTML='<span class="ko">✗ Micro ou reconnaissance refusés pour ce site</span> (code : not-allowed).'+(ios?AIDE_IOS:' Autorisez le micro pour ce site dans les réglages du navigateur, puis réessayez.');res[n]='refus'}
     else if(erreur==='audio-capture'){r.innerHTML='<span class="ko">✗ Le micro n\'est pas accessible'+(avecVisio?' : il est déjà pris par la visio sur cet appareil.':'.')+'</span>';res[n]='micro'}
     else if(erreur==='network'){r.innerHTML='<span class="ko">✗ Le service de reconnaissance vocale est injoignable</span> (connexion, VPN ou pare-feu ?).';res[n]='reseau'}
     else if(!demarre){r.innerHTML='<span class="ko">✗ La reconnaissance n\'a jamais démarré.</span>';res[n]='bloque'}
@@ -115,7 +123,7 @@ function bilan(){
   if(a==='ok'&&v==='ok')m='<span class="ok">✓ Cet appareil peut transcrire pendant la visio.</span> Si ça ne marche pas en séance, ouvrez la séance avec « &debug=1 » à la fin de l\'adresse et envoyez le rapport.';
   else if(a==='ok')m='<span class="ko">Cet appareil transcrit, mais pas pendant une visio</span> (le micro ne peut pas servir aux deux à la fois). Pour la séance, utilisez un ordinateur avec Chrome ou Edge ; sinon, seule l\'autre voix sera transcrite.';
   else if(a==='absente')m='<span class="ko">Ce navigateur ne sait pas transcrire.</span> Utilisez Chrome ou Edge (ordinateur, Android) ou Safari (iPhone, iPad).';
-  else if(a==='refus')m='<span class="ko">Le micro est refusé pour ce site.</span> Autorisez-le dans les réglages du navigateur (sur iPhone : Réglages › Safari › Micro, et Réglages › Général › Clavier › Dictée activée).';
+  else if(a==='refus'||a==='service')m='<span class="ko">La reconnaissance vocale est bloquée par les réglages de l\'appareil.</span> Suivez les étapes affichées au test 2, puis refaites les tests.';
   else if(a==='reseau')m='<span class="ko">Le service vocal du navigateur est injoignable.</span> La reconnaissance passe par les serveurs de Google (Chrome) ou d\'Apple (Safari) : vérifiez la connexion, le VPN ou le pare-feu.';
   else m='<span class="ko">La transcription ne fonctionne pas sur cet appareil.</span> Envoyez le rapport pour diagnostic.';
   z.innerHTML='<p>'+m+'</p>';

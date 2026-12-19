@@ -586,7 +586,7 @@ function lancerReco(){
   reco.onerror=e=>{
     recoErreur=e.error||'';
     if((e.error==='not-allowed'||e.error==='service-not-allowed')&&visioEnSeance()&&!recoGesteRecent()){recoBloquee("Touchez « 🎙 Transcrire » pour lancer la transcription (le navigateur demande un toucher).");return}
-    if(e.error==='not-allowed'||e.error==='service-not-allowed'){erreurMicro("Micro refusé : autorisez le micro pour ce site (Réglages > Safari > Micro sur iPad), puis réessayez.");arreterMicro()}
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){erreurMicro(e.error==='service-not-allowed'?"Reconnaissance vocale désactivée sur l'appareil : sur iPad/iPhone, activez Réglages › Général › Clavier › Dictée (et Siri si besoin), puis réessayez.":"Micro refusé : autorisez le micro pour ce site (Réglages › Safari › Micro sur iPad), puis réessayez.");arreterMicro()}
     else if(e.error==='network')erreurMicro("Reconnaissance vocale indisponible (pas de connexion ?) : nouvel essai automatique…");
     else if(e.error==='audio-capture'){erreurMicro(visioEnSeance()?"Le micro est déjà pris par la visio sur cet appareil : la transcription n'y est pas possible. Utilisez Chrome ou Edge sur ordinateur.":"Aucun micro détecté.");arreterMicro(true)}
   };
