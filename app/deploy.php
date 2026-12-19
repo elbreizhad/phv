@@ -184,7 +184,11 @@ function deployRun(string $targetDir): array {
         if (!is_dir($siteTarget)) {
             @mkdir($siteTarget, 0755, true);
         }
-        if (!is_file($siteSource . '/includes/bootstrap.php')) {
+        if (realpath($siteTarget) !== false && realpath($siteTarget) === realpath($targetDir)) {
+            // Site et appli dans le même dossier : le site écraserait index.php et .htaccess de l'appli
+            $log[] = "Attention : site public NON installé, son dossier ($siteTarget) est celui de l'appli. "
+                . "L'appli doit être dans un sous-dossier app/ (public_html/app) et le déploiement lancé depuis app.naturovisio.fr/deploy.php.";
+        } elseif (!is_file($siteSource . '/includes/bootstrap.php')) {
             $log[] = "Site public : absent de l'archive, ignoré.";
         } elseif (!is_dir($siteTarget) || !is_writable($siteTarget)) {
             $log[] = "Attention : site public non installé, le dossier $siteTarget n'existe pas ou n'est pas accessible en écriture.";
