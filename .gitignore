@@ -1,6 +1,10 @@
 
-# Config serveur du site public (identifiants base de données)
-site/config/site-config.php
+# Config serveur du site public (créée au 1er déploiement)
+/config/site-config.php
+
+# Sauvegarde de la base déposée à la main pour un transfert (données de santé)
+app/config/import.sql
+*.sql.gz
 
 # Clé API de l'IA (serveur uniquement, jamais dans Git)
 app/config/ia.php
