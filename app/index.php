@@ -14,7 +14,7 @@ initSession();
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'install', 'visio-client', 'questionnaire'];
+$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
@@ -37,10 +37,12 @@ if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscripti
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
+$apiPages = ['visio-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
+    } elseif ($page === 'visio-api') {
+        $apiFile = '/pages/actions/visio-api.php';
     } elseif ($page === 'consultation-beta-api') {
         $apiFile = '/pages/actions/consultation-beta-api.php';
     } elseif ($page === 'rdv-notes-save') {
@@ -80,6 +82,7 @@ $validPages = [
     'consultation-beta',
     'interactions',
     'questionnaire',
+    'visio',
     // Agenda
     'agenda',
     'agenda-api',
@@ -394,7 +397,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire'];
+$noLayout = ['phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

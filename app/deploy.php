@@ -164,6 +164,8 @@ function deployRun(string $targetDir): array {
         $log = array_merge($log, syncConsultationBetaSchema(getDB()));
         require_once $targetDir . '/data/questionnaires.php';
         $log = array_merge($log, syncQuestionnairesSchema(getDB()));
+        require_once $targetDir . '/data/visio.php';
+        $log = array_merge($log, syncVisioSchema(getDB()));
         require_once $targetDir . '/data/ia.php';
         $log = array_merge($log, syncIaSchema(getDB()));
     } catch (Throwable $e) {

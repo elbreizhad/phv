@@ -1,0 +1,256 @@
+<?php
+/**
+ * Page de la cliente pour la visio de la consultation bêta (lien à jeton,
+ * sans compte) : test caméra et micro, accords, salle d'attente, séance.
+ * La transcription de sa voix est faite par SON navigateur ; le texte part
+ * directement chez la praticienne par la visio. Rien n'est enregistré.
+ */
+require_once __DIR__ . '/../data/visio.php';
+
+header('X-Robots-Tag: noindex, nofollow');
+header('Referrer-Policy: no-referrer');
+
+$token = (string)getGet('t', '');
+$salle = null;
+try {
+    $salle = visioSalleParToken(getDB(), $token);
+} catch (PDOException $e) {
+}
+$praticienne = $salle ? trim($salle['praticien_prenom'] . ' ' . $salle['praticien_nom']) : '';
+$jsonOpts = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+?>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Séance en visio<?= $praticienne ? ' · ' . e($praticienne) : '' ?></title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#1e2b1b;color:#eef2ea;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+.etape{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}
+.etape[hidden]{display:none}
+.boite{width:100%;max-width:560px}
+h1{font-family:"Playfair Display",Georgia,serif;font-size:28px;line-height:1.15;margin:0 0 6px}
+p{margin:0 0 12px}
+.sous{color:#c9d7c1}
+.apercu{position:relative;width:100%;aspect-ratio:4/3;background:#2f4129;border-radius:14px;overflow:hidden;margin:14px 0}
+.apercu video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.apercu .vide{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;color:#c9d7c1}
+.niveau{height:6px;border-radius:3px;background:#3b5234;overflow:hidden;margin:-4px 0 14px}
+.niveau i{display:block;height:100%;width:0;background:#a6bc9b;transition:width .1s}
+.carte{background:#fcf9f3;color:#1a1f16;border-radius:14px;padding:16px;margin-bottom:12px}
+.carte label{display:flex;gap:10px;align-items:flex-start;margin:8px 0;cursor:pointer}
+.carte input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:#4a6741}
+.carte small{color:#4a5240;display:block}
+button{min-height:48px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;padding:0 18px}
+button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
+.principal{width:100%;background:#c4704b;color:#fff}
+.principal:disabled{opacity:.5;cursor:not-allowed}
+.err{background:#fae8dc;color:#6d3a28;border-radius:10px;padding:10px 12px;margin:10px 0}
+.err[hidden]{display:none}
+/* séance */
+#seance{position:fixed;inset:0;background:#111}
+#seance[hidden]{display:none}
+#distant{width:100%;height:100%;object-fit:cover;background:#1e2b1b}
+#local{position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));width:28vw;max-width:180px;aspect-ratio:3/4;object-fit:cover;border-radius:10px;border:2px solid #fff;transform:scaleX(-1);background:#2f4129}
+.bandeau{position:absolute;left:12px;top:max(12px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:calc(100% - 40vw)}
+.pastille{display:inline-flex;align-items:center;gap:6px;background:#000a;color:#fff;font-size:14px;font-weight:600;padding:5px 10px;border-radius:99px}
+.pastille i{width:8px;height:8px;border-radius:50%;background:#e5a87a}
+.pastille.rec i{background:#ff5c4d;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.pastille.rec i{animation:none}}
+.st{position:absolute;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+.st p{margin:0;background:#000c;color:#fff;padding:6px 12px;border-radius:8px;font-size:17px;max-width:760px;text-align:center}
+.st p[hidden]{display:none}
+.st b{color:#e5a87a;font-weight:600}
+.cmd{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#000b)}
+.cmd button{background:#fcf9f3;color:#1a1f16;font-size:15px}
+.cmd button[aria-pressed=true]{background:#e5a87a}
+.cmd .quitter{background:#c4704b;color:#fff}
+.etat-co{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:#c9d7c1;pointer-events:none}
+.etat-co[hidden]{display:none}
+#fiche{position:absolute;inset:max(12px,env(safe-area-inset-top)) 12px calc(84px + env(safe-area-inset-bottom));background:#fcf9f3;color:#1a1f16;border-radius:14px;padding:18px;overflow:auto;max-width:720px;margin:0 auto}
+#fiche[hidden]{display:none}
+@media(max-width:600px){#fiche{bottom:calc(150px + env(safe-area-inset-bottom))}.st{bottom:calc(150px + env(safe-area-inset-bottom))}}
+#fiche h2{font-family:"Playfair Display",Georgia,serif;margin:0 0 10px;font-size:24px}
+#fiche h3{font-size:16px;margin:14px 0 4px;color:#4a6741}
+#fiche p{white-space:pre-wrap;font-size:16px}
+#fiche button{background:#4a6741;color:#fff;margin-top:8px}
+</style>
+</head>
+<body>
+<?php if (!$salle): ?>
+<div class="etape"><div class="boite"><h1>Lien expiré ou inconnu</h1><p class="sous">Demandez un nouveau lien à votre naturopathe.</p></div></div>
+<?php elseif ($salle['statut'] === 'terminee'): ?>
+<div class="etape"><div class="boite"><h1>Séance terminée</h1><p class="sous">Merci, et à bientôt.</p></div></div>
+<?php else: ?>
+
+<section class="etape" id="prepa"><div class="boite">
+    <h1>Bonjour <?= e($salle['client_prenom']) ?></h1>
+    <p class="sous">Séance en visio avec <?= e($praticienne) ?>, naturopathe. Vérifions votre caméra et votre micro.</p>
+    <div class="apercu"><video id="apercu" autoplay playsinline muted></video><div class="vide" id="apercuVide">Autorisez l'accès à la caméra et au micro quand votre navigateur le demande.</div></div>
+    <div class="niveau" aria-hidden="true"><i id="niveau"></i></div>
+    <p class="err" id="errMedia" hidden></p>
+    <div class="carte">
+        <label><input type="checkbox" id="accordVisio"> <span>J'accepte de faire ma séance en visio. <small>L'image et le son passent directement entre nos deux appareils et ne sont pas enregistrés.</small></span></label>
+    </div>
+    <div class="carte">
+        <p style="font-weight:600;margin-bottom:4px">Transcription de la séance (facultatif)</p>
+        <small>Pour que <?= e($praticienne) ?> garde des notes fidèles, ce que vous dites peut être transcrit en texte par votre navigateur. Seul le texte, relu par votre naturopathe, est conservé dans votre dossier. Vous pouvez mettre la transcription en pause à tout moment.</small>
+        <label><input type="radio" name="transcription" value="1"> <span>J'accepte la transcription</span></label>
+        <label><input type="radio" name="transcription" value="0"> <span>Je préfère sans transcription</span></label>
+        <small id="sansReco" hidden>Votre navigateur ne sait pas transcrire la voix : seule la voix de votre naturopathe serait transcrite. Pour la transcription, utilisez Safari, Chrome ou Edge.</small>
+    </div>
+    <button type="button" class="principal" id="entrer" disabled>Entrer dans la salle d'attente</button>
+</div></section>
+
+<section class="etape" id="attente" hidden><div class="boite">
+    <h1>Salle d'attente</h1>
+    <p class="sous" id="attenteTxt"><?= e($praticienne) ?> va vous faire entrer dans un instant. Gardez cette page ouverte.</p>
+    <div class="apercu"><video id="apercu2" autoplay playsinline muted></video></div>
+</div></section>
+
+<section id="seance" hidden>
+    <video id="distant" autoplay playsinline></video>
+    <video id="local" autoplay playsinline muted></video>
+    <div class="etat-co" id="etatCo">Connexion en cours…</div>
+    <div class="bandeau">
+        <span class="pastille" id="pTrans"><i></i><span>Transcription désactivée</span></span>
+    </div>
+    <div class="st" aria-live="polite"><p id="stNaturo" hidden></p><p id="stMoi" hidden></p></div>
+    <div id="fiche" hidden role="dialog" aria-label="Fiche partagée"></div>
+    <div class="cmd">
+        <button type="button" id="bMicro" aria-pressed="false">Couper le micro</button>
+        <button type="button" id="bCam" aria-pressed="false">Couper la caméra</button>
+        <button type="button" id="bPause" aria-pressed="false" hidden>Pause transcription</button>
+        <button type="button" class="quitter" id="bQuitter">Quitter</button>
+    </div>
+</section>
+
+<section class="etape" id="fin" hidden><div class="boite"><h1>Séance terminée</h1><p class="sous">Merci, et à bientôt. Vous pouvez fermer cette page.</p></div></section>
+
+<script src="<?= APP_URL ?>/assets/js/visio-lien.js?v=<?= @filemtime(__DIR__ . '/../assets/js/visio-lien.js') ?: time() ?>"></script>
+<script>
+(function(){
+const API=<?= json_encode(url('visio-api'), $jsonOpts) ?>, T=<?= json_encode($token) ?>, NOM_NATURO=<?= json_encode((string)$salle['praticien_prenom'], $jsonOpts) ?>;
+const $=s=>document.querySelector(s);
+const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;
+let flux=null, lien=null, accordTrans=false, pause=false, transGlobale=true, micro=true, cam=true, reco=null, ecoute=false, interimEnvoye=0, quitte=false;
+
+/* ---- préparation : caméra, micro, accords ---- */
+async function ouvrirMedia(){
+  try{
+    flux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});
+    $('#apercu').srcObject=flux;$('#apercu2').srcObject=flux;$('#apercuVide').hidden=true;
+    vumetre();
+  }catch(e){
+    const m=$('#errMedia');m.hidden=false;
+    m.textContent=e&&e.name==='NotAllowedError'?"Caméra ou micro refusés : autorisez-les pour ce site dans les réglages du navigateur, puis rechargez la page.":"Caméra ou micro introuvables. Vous pouvez tout de même entrer : votre naturopathe ne vous verra ou ne vous entendra peut-être pas.";
+  }
+  verifier();
+}
+function vumetre(){
+  try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)(), an=ctx.createAnalyser(), d=new Uint8Array(256);
+    ctx.createMediaStreamSource(flux).connect(an);
+    (function boucle(){if(quitte)return;an.getByteTimeDomainData(d);let m=0;for(const v of d)m=Math.max(m,Math.abs(v-128));$('#niveau').style.width=Math.min(100,m*1.6)+'%';requestAnimationFrame(boucle)})();
+  }catch(e){}
+}
+function verifier(){$('#entrer').disabled=!($('#accordVisio').checked&&document.querySelector('input[name=transcription]:checked'))}
+if(!Reco)$('#sansReco').hidden=false;
+document.addEventListener('change',verifier);
+$('#entrer').addEventListener('click',async()=>{
+  accordTrans=document.querySelector('input[name=transcription]:checked').value==='1';
+  $('#entrer').disabled=true;
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({t:T,action:'arrivee',accord_transcription:accordTrans})});
+    const d=await r.json();if(!d.ok)throw new Error(d.erreur||'erreur');
+    $('#prepa').hidden=true;$('#attente').hidden=false;
+    demarrerLien(d);
+  }catch(e){const m=$('#errMedia');m.hidden=false;m.textContent='Impossible de rejoindre la salle : '+(e.message||'erreur')+'. Réessayez.';$('#entrer').disabled=false}
+});
+
+/* ---- séance ---- */
+function demarrerLien(d){
+  lien=new VisioLien({api:API,cote:'c',ident:{t:T},ice:d.ice,depuis:d.dernier,flux,
+    onEtat:e=>{if(e.admise&&!$('#attente').hidden){$('#attente').hidden=true;$('#seance').hidden=false;$('#local').srcObject=flux}},
+    onFlux:s=>{$('#distant').srcObject=s},
+    onConnexion:s=>{
+      const co=$('#etatCo');
+      if(s==='connected'){co.hidden=true}
+      else if(s==='fin'){terminer()}
+      else if(s==='disconnected'||s==='failed'){co.hidden=false;co.textContent='Connexion interrompue, reprise en cours…'}
+      else if(s==='connecting'){co.hidden=false;co.textContent='Connexion en cours…'}
+    },
+    onCanal:ouvert=>{if(ouvert){lien.envoyer({t:'reco',dispo:!!Reco,accord:accordTrans});lien.envoyer({t:'pause',on:pause});majTrans()}},
+    onMessage:m=>{
+      if(m.t==='st'){afficherSt('#stNaturo',m.texte,m.final)}
+      else if(m.t==='pause'){pause=!!m.on;majTrans()}
+      else if(m.t==='trans'){transGlobale=!!m.on;majTrans()}
+      else if(m.t==='fiche'&&m.fiche){montrerFiche(m.fiche)}
+      else if(m.t==='fiche_off'){$('#fiche').hidden=true}
+    },
+    onErreur:()=>{}
+  });
+}
+const minuteursSt={};
+function afficherSt(sel,texte,final){
+  const p=$(sel);if(!texte){p.hidden=true;return}
+  const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  p.hidden=false;p.innerHTML='<b>'+esc(sel==='#stNaturo'?NOM_NATURO:'Vous')+' :</b> '+esc(texte);
+  clearTimeout(minuteursSt[sel]);minuteursSt[sel]=setTimeout(()=>p.hidden=true,final?5000:8000);
+}
+function montrerFiche(f){
+  const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  const z=$('#fiche');z.hidden=false;
+  z.innerHTML=`<h2>${esc(f.titre)}</h2>${(f.sections||[]).map(s=>`<h3>${esc(s.titre)}</h3><p>${esc(s.texte)}</p>`).join('')}<button type="button" id="ficheFermer">Fermer</button>`;
+  $('#ficheFermer').onclick=()=>{z.hidden=true};
+}
+
+/* ---- transcription de MA voix, par mon navigateur ---- */
+function transActive(){return accordTrans&&transGlobale&&!pause&&micro&&!!Reco&&!$('#seance').hidden}
+function majTrans(){
+  const p=$('#pTrans'), b=$('#bPause');
+  b.hidden=!accordTrans||!Reco;b.setAttribute('aria-pressed',pause);b.textContent=pause?'Reprendre la transcription':'Pause transcription';
+  const on=transActive();
+  p.classList.toggle('rec',on);
+  p.querySelector('span').textContent=!accordTrans?'Transcription désactivée':pause?'Transcription en pause':!transGlobale?'Transcription arrêtée':!micro?'Micro coupé':on?'Transcription active':'Transcription désactivée';
+  if(on&&!ecoute)lancerReco();else if(!on&&ecoute)arreterReco();
+}
+function lancerReco(){
+  ecoute=true;let vus=0;
+  reco=new Reco();reco.lang='fr-FR';reco.continuous=true;reco.interimResults=true;
+  reco.onresult=e=>{
+    let fin='',interim='';
+    for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal){if(i>=vus){fin+=' '+t;vus=i+1}}else interim+=t}
+    if(fin.trim()){lien.envoyer({t:'txt',texte:fin.trim(),final:true});afficherSt('#stMoi',fin.trim(),true)}
+    if(interim&&Date.now()-interimEnvoye>700){interimEnvoye=Date.now();lien.envoyer({t:'int',texte:interim});afficherSt('#stMoi',interim,false)}
+  };
+  reco.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){accordTrans=false;lien.envoyer({t:'reco',dispo:false,accord:false});majTrans()}};
+  reco.onend=()=>{reco=null;if(ecoute&&transActive())setTimeout(()=>{if(ecoute&&transActive()&&!reco){ecoute=false;lancerReco()}},300);else ecoute=false};
+  try{reco.start()}catch(e){}
+}
+function arreterReco(){ecoute=false;if(reco){reco.onend=null;try{reco.stop()}catch(e){}reco=null}}
+
+/* ---- commandes ---- */
+$('#bMicro').addEventListener('click',()=>{micro=!micro;if(flux)flux.getAudioTracks().forEach(t=>t.enabled=micro);$('#bMicro').setAttribute('aria-pressed',!micro);$('#bMicro').textContent=micro?'Couper le micro':'Réactiver le micro';majTrans()});
+$('#bCam').addEventListener('click',()=>{cam=!cam;if(flux)flux.getVideoTracks().forEach(t=>t.enabled=cam);$('#bCam').setAttribute('aria-pressed',!cam);$('#bCam').textContent=cam?'Couper la caméra':'Réactiver la caméra'});
+$('#bPause').addEventListener('click',()=>{pause=!pause;lien.envoyer({t:'pause',on:pause});majTrans()});
+$('#bQuitter').addEventListener('click',()=>{lien&&lien.signal('bye');terminer()});
+function terminer(){
+  if(quitte)return;quitte=true;arreterReco();
+  if(lien)lien.fermer();if(flux)flux.getTracks().forEach(t=>t.stop());
+  ['#prepa','#attente','#seance'].forEach(s=>$(s).hidden=true);$('#fin').hidden=false;
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&transActive()&&!reco){ecoute=false;lancerReco()}});
+new MutationObserver(majTrans).observe($('#seance'),{attributes:true,attributeFilter:['hidden']});
+
+ouvrirMedia();
+})();
+</script>
+<?php endif; ?>
+</body>
+</html>

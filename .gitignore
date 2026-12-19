@@ -8,3 +8,6 @@ app/config/import.sql
 
 # Clé API de l'IA (serveur uniquement, jamais dans Git)
 app/config/ia.php
+
+# Réglages visio (relais TURN : identifiants)
+app/config/visio.php

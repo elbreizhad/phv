@@ -6,6 +6,7 @@
  * sur l'appareil tant que le serveur n'a pas confirmé.
  */
 require_once __DIR__ . '/../data/ia.php';
+require_once __DIR__ . '/../data/visio.php';
 
 $db = getDB();
 $userId = currentUserId();
@@ -30,6 +31,14 @@ try {
 } catch (PDOException $e) {
     $questionnaires = null; // table créée au prochain déploiement
 }
+try {
+    $salle = visioSalle($db, $consultId, $userId);
+    $visioDispo = true;
+} catch (PDOException $e) {
+    $salle = null;
+    $visioDispo = false; // tables créées au prochain déploiement
+}
+$visioInit = $salle && $salle['statut'] === 'ouverte' && $salle['expire_at'] > date('Y-m-d H:i:s');
 $stc = $db->prepare("SELECT email, telephone FROM clients WHERE id = ? AND user_id = ?");
 $stc->execute([(int)$consultation['client_id'], $userId]);
 $coord = $stc->fetch() ?: ['email' => '', 'telephone' => ''];
@@ -188,11 +197,32 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-courbes .pts i:last-child{background:#4a6741}
 .cb-courbes .dates{grid-column:2;display:flex;gap:3px;font-size:.68rem;color:#6b7280}
 .cb-courbes .dates span{flex:1;max-width:34px;text-align:center;white-space:nowrap;overflow:hidden}
+/* visio */
+.cb-grid.visio{grid-template-columns:minmax(280px,1.1fr) minmax(0,1.2fr) minmax(240px,.9fr)}
+.cb-visio[hidden]{display:none}
+.cb-visio .card-body{padding:.75rem}
+.cb-ecran{position:relative;border-radius:12px;overflow:hidden;background:#2f4129;aspect-ratio:4/3.3}
+.cb-ecran video{width:100%;height:100%;object-fit:cover;display:block}
+.cb-ecran #vLocal{position:absolute;right:8px;bottom:8px;width:30%;height:auto;aspect-ratio:4/3;border-radius:8px;border:2px solid #fff;transform:scaleX(-1);background:#4a6741}
+.cb-ecran .cb-vtag{position:absolute;left:8px;top:8px;background:#0008;color:#fff;font-size:.75rem;padding:.15rem .5rem;border-radius:6px}
+.cb-ecran .cb-cap{position:absolute;left:8px;right:34%;bottom:8px;background:#000b;color:#fff;font-size:.85rem;padding:.35rem .55rem;border-radius:8px;line-height:1.35}
+.cb-ecran .cb-cap[hidden],.cb-ecran .cb-co[hidden]{display:none}
+.cb-ecran .cb-co{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#e4ebe0;padding:1rem;font-size:.9rem}
+.cb-vcmd{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem}
+.cb-vcmd .btn{min-height:40px}
+.cb-vcmd .btn[aria-pressed=true]{background:#fae8dc;border-color:#e5a87a}
+.cb-vinfo{font-size:.85rem;margin:.4rem 0 0;color:#4a5240}
+.cb-vinfo.ok{color:#4a6741;font-weight:600}
+.cb-vfiche{display:flex;gap:.35rem;margin-top:.45rem}
+.cb-vfiche select{flex:1;min-width:0}
+.cb-pastille{display:inline-flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:600;padding:.2rem .6rem;border-radius:99px;background:#e4ebe0;color:#3b5234}
+.cb-pastille.rec{background:#fae8dc;color:#8a4830}
+.cb-pastille.rec::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:cbPulse 1.6s infinite}
 /* moments clés */
 .cb-note.cle{background:#fdf5f0;box-shadow:inset 3px 0 0 #c4704b}
 .cb-note .cb-acts button.etoile{color:#c4704b}
 /* Colonnes réduites (placé en dernier pour l'emporter) */
-@container cb (max-width:900px){.cb-grid{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"notes droite" "notes gauche"}}
+@container cb (max-width:900px){.cb-grid,.cb-grid.visio{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"notes droite" "notes gauche"}}
 @container cb (max-width:640px){.cb-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:none}
   .cb-gauche,.cb-side{display:contents}.cb-notes-card{grid-area:auto}#cbAlertesCard{order:-1}.cb-side>.card{order:1}.cb-gauche>.card{order:2}
   .cb-reperes{grid-template-columns:1fr 1fr}}
@@ -205,6 +235,7 @@ body.cb-focus .main-content{margin-left:0!important}
     </div>
     <div class="d-flex gap-1" style="flex-wrap:wrap">
         <button type="button" class="btn btn-secondary" id="cbFocus">Plein écran</button>
+        <?php if ($visioDispo): ?><button type="button" class="btn btn-secondary" id="cbVisioBtn">📹 Visio</button><?php endif; ?>
         <?php if ($iaDispo): ?>
             <button type="button" class="btn btn-secondary" id="cbFinirIa" title="Brouillon du PHV rédigé par l'IA, à relire et valider">✨ Brouillon IA du PHV</button>
         <?php endif; ?>
@@ -237,6 +268,27 @@ body.cb-focus .main-content{margin-left:0!important}
 
     <div class="cb-zone"><div class="cb-grid">
         <aside class="cb-gauche">
+            <?php if ($visioDispo): ?>
+            <div class="card cb-visio" id="cbVisio" hidden><div class="card-header"><h3>Visio</h3><span class="cb-pastille" id="vPastille">Pas de transcription</span></div>
+                <div class="card-body">
+                    <div id="vAttente">
+                        <p class="cb-vinfo" id="vStatut">Envoyez ce lien à la cliente : elle teste sa caméra, donne ses accords et attend dans la salle d'attente.</p>
+                        <div class="cb-q"><div id="vLien"></div></div>
+                        <button type="button" class="btn btn-primary" id="vAdmettre" hidden style="margin-top:.5rem;width:100%">Faire entrer la cliente</button>
+                    </div>
+                    <div class="cb-ecran"><video id="vDistant" autoplay playsinline></video><video id="vLocal" autoplay playsinline muted></video>
+                        <span class="cb-vtag">Cliente</span><div class="cb-cap" id="vCap" hidden></div><div class="cb-co" id="vCo">En attente de la cliente</div></div>
+                    <div class="cb-vcmd">
+                        <button type="button" class="btn btn-secondary btn-sm" id="vMicro" aria-pressed="false">Micro</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="vCam" aria-pressed="false">Caméra</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="vPause" aria-pressed="false" hidden>Pause transcription</button>
+                        <button type="button" class="btn btn-terra btn-sm" id="vFin">Terminer</button>
+                    </div>
+                    <div class="cb-vfiche"><select id="vFicheSel" class="form-control" aria-label="Fiche à montrer"><option value="">Montrer une fiche…</option></select>
+                        <button type="button" class="btn btn-secondary btn-sm" id="vFicheBtn">Montrer</button></div>
+                    <p class="cb-vinfo" id="vInfo"></p>
+                </div></div>
+            <?php endif; ?>
             <div class="card"><div class="card-header"><h3>Repères client</h3></div>
                 <div class="card-body"><dl class="cb-ctx" style="margin:0">
                     <dt>Motif</dt><dd><?= e($consultation['motif'] ?: '—') ?></dd>
@@ -311,6 +363,7 @@ body.cb-focus .main-content{margin-left:0!important}
     <p class="text-muted">Cela prend en général moins d'une minute. Ne fermez pas la page.</p></div>
 </div>
 
+<script src="<?= APP_URL ?>/assets/js/visio-lien.js?v=<?= @filemtime(__DIR__ . '/../assets/js/visio-lien.js') ?: time() ?>"></script>
 <script>
 (function(){
 const CID=<?= $consultId ?>;
@@ -421,6 +474,7 @@ function rendreMicro(){
   if(msg||!info.dataset.erreur){info.hidden=!msg;info.textContent=msg}
   b.disabled=!Reco||!state.consentement;
   b.classList.toggle('on',ecoute);b.textContent=ecoute?'Arrêter':'🎙 Transcrire';
+  if(typeof rendreVisioTrans==='function')rendreVisioTrans();
   $('#cbDirect').hidden=!ecoute;
   if(IA){const r=$('#cbRelire');r.hidden=!visible||!state.notes.some(n=>n.source==='voix');r.disabled=!!iaRaison()||corrEnCours}
 }
@@ -439,9 +493,10 @@ function quiParle(texte){
   if(je)return 'cliente';
   return Date.now()-dernierFinal<2500?dernierQui:'cliente'; // fragment sans indice : suite de la même phrase
 }
-function ajouterOral(texte){
+function ajouterOral(texte,quiForce){
   texte=texte.trim();if(!texte)return;
-  const qui=quiParle(texte);dernierQui=qui;dernierFinal=Date.now();
+  // En visio chaque voix arrive séparément : pas besoin de deviner qui parle.
+  const qui=quiForce||(visioEnSeance()?'naturo':quiParle(texte));dernierQui=qui;dernierFinal=Date.now();
   const der=state.notes[state.notes.length-1];
   if(der&&der.id===voixId&&der.qui===qui&&der.texte.length<1200&&Date.now()-voixDebut<120000){der.texte+=' '+texte}
   else{
@@ -461,7 +516,8 @@ function lancerReco(){
       const t=e.results[i][0].transcript;
       if(e.results[i].isFinal){if(i>=finalsVus){fin+=' '+t;finalsVus=i+1}}else interim+=t;
     }
-    if(fin)ajouterOral(fin);
+    if(fin){ajouterOral(fin);visioSousTitre(fin,true)}
+    else if(interim)visioSousTitre(interim,false);
     provisoire=interim;$('#cbDirect').textContent=interim?'🎙 '+interim:'🎙 J\'écoute…';
   };
   reco.onerror=e=>{
@@ -477,7 +533,7 @@ function lancerReco(){
   try{reco.start()}catch(e){}
 }
 function demarrerMicro(){
-  if(!Reco||!state.consentement||state.mode!=='transcription')return;
+  if(!Reco||!state.consentement||state.mode!=='transcription'||visioPause)return;
   const i=$('#cbMicroInfo');delete i.dataset.erreur;i.hidden=true;
   ecoute=true;voixId=null;$('#cbDirect').textContent='🎙 J\'écoute…';lancerReco();garderEcran();rendreMicro();
 }
@@ -684,6 +740,118 @@ if(QUEST_DISPO)$('#cbQuest').addEventListener('click',async e=>{
   const cp=e.target.closest('[data-copier]');
   if(cp){try{await navigator.clipboard.writeText(cp.dataset.copier);cp.textContent='Copié ✓'}catch(_){const i=cp.previousElementSibling;i.select();document.execCommand('copy');cp.textContent='Copié ✓'}setTimeout(()=>cp.textContent='Copier',2000)}
 });
+/* ---- visio : liaison directe, transcription « chacun sa voix » ---- */
+const VISIO_API=<?= json_encode(url('visio-api'), $jsonOpts) ?>, VISIO_INIT=<?= $visioInit ? 'true' : 'false' ?>;
+let visio=null, vFlux=null, vEtat=null, visioPause=false, vMicro=true, vCam=true, vClientReco=null, vSousTitreT=0, vFicheMontree='';
+function visioEnSeance(){return !!(visio&&vEtat&&vEtat.admise)}
+function visioSousTitre(texte,final){if(visio&&(final||Date.now()-vSousTitreT>700)){vSousTitreT=Date.now();visio.envoyer({t:'st',texte,final})}}
+function vInfo(t){$('#vInfo').textContent=t||''}
+async function visioOuvrir(){
+  $('#cbVisio').hidden=false;$('.cb-grid').classList.add('visio');
+  if(visio)return;
+  try{
+    const r=await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({consultation_id:CID,action:'ouvrir'})});
+    const d=await r.json().catch(()=>null);if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:'erreur '+r.status);
+    $('#vLien').innerHTML=blocLien({url:d.url},`Bonjour ${CLIENT.prenom}, voici le lien de notre séance en visio. Ouvrez-le quelques minutes avant l'heure avec Safari, Chrome ou Edge :`);
+    try{vFlux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{width:{ideal:640},height:{ideal:480}}});$('#vLocal').srcObject=vFlux}
+    catch(e){vInfo("Caméra ou micro indisponibles : autorisez-les pour ce site, puis rouvrez la visio.")}
+    visio=new VisioLien({api:VISIO_API,cote:'p',ident:{consultation_id:CID},ice:d.ice,depuis:d.dernier,flux:vFlux,
+      onEtat:visioEtat,
+      onFlux:f=>{$('#vDistant').srcObject=f},
+      onConnexion:visioConnexion,
+      onMessage:visioMessage,
+      onCanal:ouvert=>{if(ouvert){visio.envoyer({t:'pause',on:visioPause});visio.envoyer({t:'trans',on:visioTransPermise()});if(vFicheMontree)visioMontrerFiche(vFicheMontree)}},
+      onErreur:e=>vInfo('Visio : '+(e.message||'erreur'))});
+    visioEtat(d.etat);
+    if(d.etat.admise&&d.etat.client_present)visio.appeler();
+    remplirFichesVisio();
+  }catch(e){vInfo('Visio impossible : '+(e.message||'erreur'))}
+}
+function visioTransPermise(){return state.mode==='transcription'&&!!state.consentement}
+function visioEtat(e){
+  const avant=vEtat;vEtat=e;
+  const st=$('#vStatut'), acc=e.accord_transcription;
+  $('#vAttente').hidden=!!e.admise;
+  $('#vAdmettre').hidden=!(e.client_present&&!e.admise);
+  st.className='cb-vinfo'+(e.client_present?' ok':'');
+  st.textContent=e.client_present?`La cliente est dans la salle d'attente · transcription ${acc?'acceptée':'refusée'}.`:"Envoyez ce lien à la cliente : elle teste sa caméra, donne ses accords et attend dans la salle d'attente.";
+  // Accord donné par la cliente elle-même dans la salle d'attente
+  if(e.client_present&&acc!==null&&(!avant||avant.accord_transcription!==acc||!avant.client_present)){
+    if(acc&&state.mode!=='sans_ia'&&!(state.mode==='transcription'&&state.consentement)){state.mode='transcription';state.consentement=true;state.consentementAt=maintenant();rendreMode();modifie(true)}
+    if(!acc&&ecoute)arreterMicro();
+  }
+  if(e.admise&&!e.client_present)$('#vCo').hidden=false,$('#vCo').textContent='La cliente a quitté la visio ou sa connexion est coupée.';
+  rendreVisioTrans();
+}
+function visioConnexion(s){
+  const co=$('#vCo');
+  if(s==='connected'){co.hidden=true;if(visioTransPermise()&&!ecoute&&!visioPause&&vMicro&&vEtat.accord_transcription)demarrerMicro()}
+  else if(s==='reprise'){co.hidden=false;co.textContent='Connexion coupée : reprise automatique…'}
+  else if(s==='disconnected'||s==='failed'){co.hidden=false;co.textContent='Connexion instable…'}
+  else if(s==='fin'&&visio){co.hidden=false;co.textContent='La cliente a quitté la séance.'}
+}
+function visioMessage(m){
+  if(m.t==='txt'&&m.texte){if(visioTransPermise()&&!visioPause){ajouterOral(String(m.texte).slice(0,2000),'cliente')}$('#vCap').hidden=true}
+  else if(m.t==='int'){const c=$('#vCap');c.hidden=!m.texte;c.textContent=String(m.texte||'').slice(-220);clearTimeout(c._t);c._t=setTimeout(()=>c.hidden=true,6000)}
+  else if(m.t==='pause'){visioPause=!!m.on;appliquerPause();vInfo(m.on?'La cliente a mis la transcription en pause.':'')}
+  else if(m.t==='reco'){vClientReco=!!m.dispo;if(!m.dispo&&m.accord)vInfo("Le navigateur de la cliente ne transcrit pas la voix : seule la vôtre est transcrite.")}
+  rendreVisioTrans();
+}
+function appliquerPause(){
+  if(visioPause&&ecoute)arreterMicro();
+  else if(!visioPause&&!ecoute&&visioTransPermise()&&vMicro&&visioEnSeance())demarrerMicro();
+  rendreVisioTrans();
+}
+function rendreVisioTrans(){
+  if(!$('#cbVisio'))return;
+  const permise=visioTransPermise()&&vEtat&&vEtat.accord_transcription, p=$('#vPastille');
+  $('#vPause').hidden=!permise;$('#vPause').setAttribute('aria-pressed',visioPause);$('#vPause').textContent=visioPause?'Reprendre la transcription':'Pause transcription';
+  p.classList.toggle('rec',!!(permise&&!visioPause&&ecoute));
+  p.textContent=!permise?'Pas de transcription':visioPause?'Transcription en pause':ecoute?'Transcription active':'Transcription prête';
+}
+function remplirFichesVisio(){
+  const noms=[...new Set([...state.fiches,...suggestions.map(x=>x.nom)])];
+  $('#vFicheSel').innerHTML='<option value="">Montrer une fiche…</option>'+noms.map(n=>`<option>${esc(n)}</option>`).join('');
+}
+async function visioMontrerFiche(nom){
+  try{
+    const r=await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({consultation_id:CID,action:'fiche',nom})});
+    const d=await r.json();if(!d.ok)throw new Error(d.erreur||'erreur');
+    visio.envoyer({t:'fiche',fiche:d.fiche});vFicheMontree=nom;
+    $('#vFicheBtn').textContent='Retirer';vInfo('La cliente voit les conseils de la fiche « '+nom+' ».');
+  }catch(e){vInfo('Fiche : '+(e.message||'erreur'))}
+}
+async function visioTerminer(){
+  if(!visio)return;
+  if(!confirm('Terminer la visio pour vous deux ?'))return;
+  visio.signal('bye');
+  try{await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({consultation_id:CID,action:'terminer'})})}catch(e){}
+  visio.fermer();visio=null;vEtat=null;
+  if(ecoute)arreterMicro();
+  if(vFlux)vFlux.getTracks().forEach(t=>t.stop());vFlux=null;
+  $('#cbVisio').hidden=true;$('.cb-grid').classList.remove('visio');
+}
+if($('#cbVisio')){
+  $('#cbVisioBtn').addEventListener('click',visioOuvrir);
+  $('#vAdmettre').addEventListener('click',async()=>{
+    const b=$('#vAdmettre');b.disabled=true;
+    try{
+      const r=await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({consultation_id:CID,action:'admettre'})});
+      const d=await r.json();if(!d.ok)throw new Error(d.erreur||'erreur');
+      visioEtat(d.etat);$('#vCo').textContent='Connexion…';visio.appeler();demarrerSeance();rendrePhases();modifie(false);
+    }catch(e){vInfo('Impossible de faire entrer la cliente : '+(e.message||'erreur'))}
+    b.disabled=false;
+  });
+  $('#vMicro').addEventListener('click',()=>{vMicro=!vMicro;if(vFlux)vFlux.getAudioTracks().forEach(t=>t.enabled=vMicro);$('#vMicro').setAttribute('aria-pressed',!vMicro);$('#vMicro').textContent=vMicro?'Micro':'Micro coupé';if(!vMicro&&ecoute)arreterMicro();else appliquerPause()});
+  $('#vCam').addEventListener('click',()=>{vCam=!vCam;if(vFlux)vFlux.getVideoTracks().forEach(t=>t.enabled=vCam);$('#vCam').setAttribute('aria-pressed',!vCam);$('#vCam').textContent=vCam?'Caméra':'Caméra coupée'});
+  $('#vPause').addEventListener('click',()=>{visioPause=!visioPause;visio&&visio.envoyer({t:'pause',on:visioPause});appliquerPause()});
+  $('#vFin').addEventListener('click',visioTerminer);
+  $('#vFicheBtn').addEventListener('click',()=>{
+    if(vFicheMontree){visio&&visio.envoyer({t:'fiche_off'});vFicheMontree='';$('#vFicheBtn').textContent='Montrer';vInfo('');return}
+    const n=$('#vFicheSel').value;if(n&&visio)visioMontrerFiche(n);
+  });
+  if(VISIO_INIT)visioOuvrir();
+}
 function toutRendre(){rendreQuest();rendrePhases();rendreMode();rendreNotes();rendreReperes();rendreAlertes();rendreFiches();rendreChips()}
 
 /* ---- enregistrement ---- */
@@ -716,7 +884,7 @@ async function enregistrer(){
       if(d.questionnaires){QUEST=d.questionnaires;rendreQuest()}
       if(rev===revEnregistree){try{localStorage.removeItem(CLE)}catch(e){}statut('✓ Enregistré à '+d.enregistre_a)}
       else copieLocale();
-      rendreMode();rendreFiches();
+      rendreMode();rendreFiches();if(typeof remplirFichesVisio==='function'&&$('#cbVisio')&&!vFicheMontree)remplirFichesVisio();
       return true;
     }catch(e){
       statut('⚠ Non enregistré — notes gardées sur cet appareil. '+(e instanceof TypeError?'Pas de connexion.':(e.message||'')),'erreur');
