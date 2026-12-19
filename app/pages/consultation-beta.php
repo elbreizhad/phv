@@ -318,6 +318,7 @@ body.cb-focus .main-content{margin-left:0!important}
                     <div class="cb-vcmd">
                         <button type="button" class="btn btn-secondary btn-sm" id="vMicro" aria-pressed="false">Micro</button>
                         <button type="button" class="btn btn-secondary btn-sm" id="vCam" aria-pressed="false">Caméra</button>
+                        <button type="button" class="btn btn-primary btn-sm" id="vTrans" hidden>🎙 Lancer la transcription</button>
                         <button type="button" class="btn btn-secondary btn-sm" id="vPause" aria-pressed="false" hidden>Pause transcription</button>
                         <button type="button" class="btn btn-terra btn-sm" id="vFin">Terminer</button>
                     </div>
@@ -516,6 +517,7 @@ function rendreMode(){
 }
 /* ---- transcription vocale (reconnaissance du navigateur : aucun token Claude) ---- */
 const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recoDemarre=false, recoEchecs=0, recoErreur='', recoGarde=null;
 let reco=null, ecoute=false, voixId=null, voixDebut=0, finalsVus=0, provisoire='', verrou=null, relanceMicro=null;
 function rendreMicro(){
   const b=$('#cbMicro'), info=$('#cbMicroInfo'), visible=state.mode==='transcription';
@@ -560,8 +562,14 @@ function ajouterOral(texte,quiForce){
   rendreNotes();rendreReperes();rendreAlertes();modifie(false);
 }
 async function garderEcran(){try{if(ecoute&&navigator.wakeLock&&!verrou){verrou=await navigator.wakeLock.request('screen');verrou.addEventListener('release',()=>verrou=null)}}catch(e){}}
+/* La reconnaissance n'a pas démarré (navigateur qui exige un toucher, micro pris, service injoignable) :
+   on arrête d'insister et on dit quoi faire. */
+function recoBloquee(msg){arreterMicro(true);erreurMicro(msg)}
 function lancerReco(){
-  reco=new Reco();reco.lang='fr-FR';reco.continuous=true;reco.interimResults=true;
+  recoDemarre=false;recoErreur='';
+  try{reco=new Reco()}catch(e){reco=null;recoBloquee("La transcription n'a pas pu démarrer : touchez « 🎙 Transcrire ».");return}
+  reco.lang='fr-FR';reco.continuous=true;reco.interimResults=true;
+  reco.onstart=()=>{recoDemarre=true;recoEchecs=0;clearTimeout(recoGarde);const i=$('#cbMicroInfo');if(i.dataset.erreur){delete i.dataset.erreur;i.hidden=true}};
   finalsVus=0;provisoire='';
   reco.onresult=e=>{
     let fin='',interim='';
@@ -574,29 +582,39 @@ function lancerReco(){
     provisoire=interim;$('#cbDirect').textContent=interim?'🎙 '+interim:'🎙 J\'écoute…';
   };
   reco.onerror=e=>{
+    recoErreur=e.error||'';
+    if((e.error==='not-allowed'||e.error==='service-not-allowed')&&visioEnSeance()&&!recoGesteRecent()){recoBloquee("Touchez « 🎙 Transcrire » pour lancer la transcription (le navigateur demande un toucher).");return}
     if(e.error==='not-allowed'||e.error==='service-not-allowed'){erreurMicro("Micro refusé : autorisez le micro pour ce site (Réglages > Safari > Micro sur iPad), puis réessayez.");arreterMicro()}
     else if(e.error==='network')erreurMicro("Reconnaissance vocale indisponible (pas de connexion ?) : nouvel essai automatique…");
-    else if(e.error==='audio-capture'){erreurMicro("Aucun micro détecté.");arreterMicro()}
+    else if(e.error==='audio-capture'){erreurMicro(visioEnSeance()?"Le micro est déjà pris par la visio sur cet appareil : la transcription n'y est pas possible. Utilisez Chrome ou Edge sur ordinateur.":"Aucun micro détecté.");arreterMicro(true)}
   };
   reco.onend=()=>{ // Safari et Chrome s'arrêtent seuls au bout d'un moment : on relance tant que c'est actif
     if(provisoire){ajouterOral(provisoire);provisoire=''}
     reco=null;
-    if(ecoute){clearTimeout(relanceMicro);relanceMicro=setTimeout(()=>{if(ecoute&&document.visibilityState==='visible')lancerReco()},300)}
+    if(!ecoute)return;
+    if(!recoDemarre||recoErreur==='network')recoEchecs++;
+    if(recoEchecs>=3){recoBloquee(recoErreur==='network'?"Reconnaissance vocale injoignable (connexion ?) : touchez « 🎙 Transcrire » pour réessayer.":"La transcription ne démarre pas sur ce navigateur : touchez « 🎙 Transcrire », ou utilisez Chrome ou Edge sur ordinateur.");return}
+    clearTimeout(relanceMicro);relanceMicro=setTimeout(()=>{if(ecoute&&document.visibilityState==='visible')lancerReco()},300);
   };
-  try{reco.start()}catch(e){}
+  try{reco.start()}catch(e){reco=null;recoBloquee("Touchez « 🎙 Transcrire » pour lancer la transcription.");return}
+  clearTimeout(recoGarde);
+  recoGarde=setTimeout(()=>{if(ecoute&&reco&&!recoDemarre)recoBloquee("Touchez « 🎙 Transcrire » pour lancer la transcription (le navigateur demande un toucher).")},3000);
 }
+let dernierGeste=0;
+document.addEventListener('pointerdown',()=>{dernierGeste=Date.now()},true);
+function recoGesteRecent(){return Date.now()-dernierGeste<4000}
 function demarrerMicro(){
   if(!Reco||!state.consentement||state.mode!=='transcription'||visioPause)return;
   const i=$('#cbMicroInfo');delete i.dataset.erreur;i.hidden=true;
-  ecoute=true;voixId=null;$('#cbDirect').textContent='🎙 J\'écoute…';lancerReco();garderEcran();rendreMicro();
+  ecoute=true;recoEchecs=0;voixId=null;$('#cbDirect').textContent='🎙 J\'écoute…';lancerReco();garderEcran();rendreMicro();
 }
-function arreterMicro(){
-  ecoute=false;clearTimeout(relanceMicro);
+function arreterMicro(sansRelecture){
+  ecoute=false;clearTimeout(relanceMicro);clearTimeout(recoGarde);
   if(reco){reco.onresult=reco.onerror=reco.onend=null;try{reco.stop()}catch(e){}reco=null}
   if(provisoire){const p=provisoire;provisoire='';ajouterOral(p)}
   if(verrou){verrou.release().catch(()=>{});verrou=null}
   rendreMicro();
-  if(IA&&!depart)setTimeout(()=>relireOral(false),1500); // dernière relecture de ce qui vient d'être dit
+  if(IA&&!depart&&!sansRelecture)setTimeout(()=>relireOral(false),1500); // dernière relecture de ce qui vient d'être dit
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ecoute){garderEcran();if(!reco)lancerReco()}});
 
@@ -847,7 +865,14 @@ function visioMessage(m){
   if(m.t==='txt'&&m.texte){if(visioTransPermise()&&!visioPause){ajouterOral(String(m.texte).slice(0,2000),'cliente')}$('#vCap').hidden=true}
   else if(m.t==='int'){const c=$('#vCap');c.hidden=!m.texte;c.textContent=String(m.texte||'').slice(-220);clearTimeout(c._t);c._t=setTimeout(()=>c.hidden=true,6000)}
   else if(m.t==='pause'){visioPause=!!m.on;appliquerPause();vInfo(m.on?'La cliente a mis la transcription en pause.':'')}
-  else if(m.t==='reco'){vClientReco=!!m.dispo;if(!m.dispo&&m.accord)vInfo("Le navigateur de la cliente ne transcrit pas la voix : seule la vôtre est transcrite.")}
+  else if(m.t==='reco'){
+    vClientReco=!!m.dispo;
+    if(m.actif)vInfo('');
+    else if(m.bloquee==='geste')vInfo("La transcription de la cliente attend qu'elle touche « Activer la transcription » sur son écran.");
+    else if(m.bloquee==='micro')vInfo("Sur l'appareil de la cliente, le micro est pris par la visio : sa voix ne peut pas être transcrite. Seule la vôtre l'est.");
+    else if(m.bloquee)vInfo("La transcription ne fonctionne pas sur l'appareil de la cliente : seule votre voix est transcrite.");
+    else if(!m.dispo&&m.accord)vInfo("Le navigateur de la cliente ne transcrit pas la voix : seule la vôtre est transcrite.");
+  }
   rendreVisioTrans();
 }
 function appliquerPause(){
@@ -858,7 +883,7 @@ function appliquerPause(){
 function rendreVisioTrans(){
   if(!$('#cbVisio'))return;
   const permise=visioTransPermise()&&vEtat&&vEtat.accord_transcription, p=$('#vPastille');
-  $('#vPause').hidden=!permise;$('#vPause').setAttribute('aria-pressed',visioPause);$('#vPause').textContent=visioPause?'Reprendre la transcription':'Pause transcription';
+  $('#vPause').hidden=!permise;$('#vTrans').hidden=!(permise&&!visioPause&&!ecoute&&vMicro&&visioEnSeance());$('#vPause').setAttribute('aria-pressed',visioPause);$('#vPause').textContent=visioPause?'Reprendre la transcription':'Pause transcription';
   p.classList.toggle('rec',!!(permise&&!visioPause&&ecoute));
   p.textContent=!permise?'Pas de transcription':visioPause?'Transcription en pause':ecoute?'Transcription active':'Transcription prête';
 }
@@ -897,6 +922,7 @@ if($('#cbVisio')){
   });
   $('#vMicro').addEventListener('click',()=>{vMicro=!vMicro;if(vFlux)vFlux.getAudioTracks().forEach(t=>t.enabled=vMicro);$('#vMicro').setAttribute('aria-pressed',!vMicro);$('#vMicro').textContent=vMicro?'Micro':'Micro coupé';if(!vMicro&&ecoute)arreterMicro();else appliquerPause()});
   $('#vCam').addEventListener('click',()=>{vCam=!vCam;if(vFlux)vFlux.getVideoTracks().forEach(t=>t.enabled=vCam);$('#vCam').setAttribute('aria-pressed',!vCam);$('#vCam').textContent=vCam?'Caméra':'Caméra coupée'});
+  $('#vTrans').addEventListener('click',()=>{recoEchecs=0;demarrerMicro()});
   $('#vPause').addEventListener('click',()=>{visioPause=!visioPause;visio&&visio.envoyer({t:'pause',on:visioPause});appliquerPause()});
   $('#vFin').addEventListener('click',visioTerminer);
   $('#vFicheBtn').addEventListener('click',()=>{

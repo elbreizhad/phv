@@ -125,6 +125,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
     <div class="cmd">
         <button type="button" id="bMicro" aria-pressed="false">Couper le micro</button>
         <button type="button" id="bCam" aria-pressed="false">Couper la caméra</button>
+        <button type="button" id="bActiver" hidden>🎙 Activer la transcription</button>
         <button type="button" id="bPause" aria-pressed="false" hidden>Pause transcription</button>
         <button type="button" class="quitter" id="bQuitter">Quitter</button>
     </div>
@@ -138,6 +139,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
 const API=<?= json_encode(url('visio-api'), $jsonOpts) ?>, T=<?= json_encode($token) ?>, NOM_NATURO=<?= json_encode((string)$salle['praticien_prenom'], $jsonOpts) ?>;
 const $=s=>document.querySelector(s);
 const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;
+let recoBloquee='', recoGeste=false, recoDemarre=false, recoEchecs=0, recoErreur='', recoGarde=null;
 let flux=null, lien=null, accordTrans=false, pause=false, transGlobale=true, micro=true, cam=true, reco=null, ecoute=false, interimEnvoye=0, quitte=false;
 
 /* ---- préparation : caméra, micro, accords ---- */
@@ -185,7 +187,7 @@ function demarrerLien(d){
       else if(s==='disconnected'||s==='failed'){co.hidden=false;co.textContent='Connexion interrompue, reprise en cours…'}
       else if(s==='connecting'){co.hidden=false;co.textContent='Connexion en cours…'}
     },
-    onCanal:ouvert=>{if(ouvert){lien.envoyer({t:'reco',dispo:!!Reco,accord:accordTrans});lien.envoyer({t:'pause',on:pause});majTrans()}},
+    onCanal:ouvert=>{if(ouvert){lien.envoyer({t:'reco',dispo:!!Reco&&(!recoBloquee||recoBloquee==='geste'),accord:accordTrans,bloquee:recoBloquee,actif:recoDemarre});lien.envoyer({t:'pause',on:pause});majTrans()}},
     onMessage:m=>{
       if(m.t==='st'){afficherSt('#stNaturo',m.texte,m.final)}
       else if(m.t==='pause'){pause=!!m.on;majTrans()}
@@ -217,23 +219,54 @@ function majTrans(){
   b.hidden=!accordTrans||!Reco;b.setAttribute('aria-pressed',pause);b.textContent=pause?'Reprendre la transcription':'Pause transcription';
   const on=transActive();
   p.classList.toggle('rec',on);
-  p.querySelector('span').textContent=!accordTrans?'Transcription désactivée':pause?'Transcription en pause':!transGlobale?'Transcription arrêtée':!micro?'Micro coupé':on?'Transcription active':'Transcription désactivée';
-  if(on&&!ecoute)lancerReco();else if(!on&&ecoute)arreterReco();
+  $('#bActiver').hidden=!(on&&recoBloquee==='geste');
+  p.classList.toggle('rec',on&&!recoBloquee);
+  p.querySelector('span').textContent=!accordTrans?'Transcription désactivée':pause?'Transcription en pause':!transGlobale?'Transcription arrêtée':!micro?'Micro coupé':
+    recoBloquee==='geste'?'Transcription à activer':recoBloquee?'Transcription impossible sur cet appareil':on?'Transcription active':'Transcription désactivée';
+  if(on&&!ecoute&&!recoBloquee)lancerReco();else if(!on&&ecoute)arreterReco();
+}
+/* La transcription n'a pas pu démarrer : on le dit, ici et chez la naturopathe.
+   « geste » : le navigateur veut un toucher (iPhone…) → bouton Activer.
+   Sinon (micro déjà pris par la visio, service vocal injoignable) : on arrête d'insister. */
+function transBloquee(raison){
+  arreterReco();recoBloquee=raison;
+  if(lien)lien.envoyer({t:'reco',dispo:raison==='geste',accord:true,bloquee:raison,erreur:recoErreur});
+  majTrans();
 }
 function lancerReco(){
-  ecoute=true;let vus=0;
-  reco=new Reco();reco.lang='fr-FR';reco.continuous=true;reco.interimResults=true;
+  ecoute=true;let vus=0;recoDemarre=false;recoErreur='';
+  try{reco=new Reco()}catch(e){reco=null;transBloquee('indispo');return}
+  reco.lang='fr-FR';reco.continuous=true;reco.interimResults=true;
+  reco.onstart=()=>{recoDemarre=true;recoEchecs=0;clearTimeout(recoGarde);if(lien)lien.envoyer({t:'reco',dispo:true,accord:true,actif:true})};
   reco.onresult=e=>{
     let fin='',interim='';
     for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal){if(i>=vus){fin+=' '+t;vus=i+1}}else interim+=t}
     if(fin.trim()){lien.envoyer({t:'txt',texte:fin.trim(),final:true});afficherSt('#stMoi',fin.trim(),true)}
     if(interim&&Date.now()-interimEnvoye>700){interimEnvoye=Date.now();lien.envoyer({t:'int',texte:interim});afficherSt('#stMoi',interim,false)}
   };
-  reco.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){accordTrans=false;lien.envoyer({t:'reco',dispo:false,accord:false});majTrans()}};
-  reco.onend=()=>{reco=null;if(ecoute&&transActive())setTimeout(()=>{if(ecoute&&transActive()&&!reco){ecoute=false;lancerReco()}},300);else ecoute=false};
-  try{reco.start()}catch(e){}
+  reco.onerror=e=>{
+    recoErreur=e.error||'';
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+      // refus sans toucher préalable (Safari) : on propose le bouton ; refus après un toucher : vraiment refusé
+      if(!recoGeste){transBloquee('geste');return}
+      accordTrans=false;lien.envoyer({t:'reco',dispo:false,accord:false});majTrans();
+    }
+  };
+  reco.onend=()=>{
+    reco=null;
+    if(!ecoute)return;
+    if(!recoDemarre||recoErreur==='audio-capture'||recoErreur==='network')recoEchecs++;
+    recoErreur=recoErreur==='no-speech'||recoErreur==='aborted'?'':recoErreur;
+    if(recoEchecs>=3){transBloquee(recoErreur==='audio-capture'?'micro':recoErreur==='network'?'reseau':'geste');return}
+    if(transActive())setTimeout(()=>{if(ecoute&&transActive()&&!reco){ecoute=false;lancerReco()}},300);else ecoute=false;
+  };
+  try{reco.start()}catch(e){reco=null;ecoute=false;transBloquee('geste');return}
+  clearTimeout(recoGarde);
+  recoGarde=setTimeout(()=>{if(ecoute&&!recoDemarre&&reco)transBloquee('geste')},3000);
 }
-function arreterReco(){ecoute=false;if(reco){reco.onend=null;try{reco.stop()}catch(e){}reco=null}}
+function arreterReco(){ecoute=false;clearTimeout(recoGarde);if(reco){reco.onend=reco.onerror=reco.onstart=null;try{reco.abort()}catch(e){}reco=null}}
+// Toucher de la cliente : autorise la reconnaissance vocale sur les navigateurs qui l'exigent
+$('#bActiver').addEventListener('click',()=>{recoGeste=true;recoBloquee='';recoEchecs=0;arreterReco();lancerReco();majTrans()});
 
 /* ---- commandes ---- */
 $('#bMicro').addEventListener('click',()=>{micro=!micro;if(flux)flux.getAudioTracks().forEach(t=>t.enabled=micro);$('#bMicro').setAttribute('aria-pressed',!micro);$('#bMicro').textContent=micro?'Couper le micro':'Réactiver le micro';majTrans()});
