@@ -329,7 +329,7 @@ body.cb-focus .main-content{margin-left:0!important}
                     <div class="cb-vfiche"><select id="vFicheSel" class="form-control" aria-label="Fiche à montrer"><option value="">Montrer une fiche…</option></select>
                         <button type="button" class="btn btn-secondary btn-sm" id="vFicheBtn">Montrer</button></div>
                     <p class="cb-vinfo" id="vInfo"></p>
-                    <p class="cb-vinfo" style="font-size:.8rem"><a href="<?= e(url('transcription-test')) ?>" target="_blank" rel="noopener">Tester la transcription sur cet appareil</a> · <a href="<?= e(url('consultation-beta', ['id' => $consultId, 'debug' => 1])) ?>">Mode diagnostic</a></p>
+                    <p class="cb-vinfo" style="font-size:.8rem"><?php if ($voxDispo): ?><a href="<?= e(url('transcription-voxtral')) ?>" target="_blank" rel="noopener">Tester Voxtral</a><?php else: ?><a href="<?= e(url('transcription-test')) ?>" target="_blank" rel="noopener">Tester la transcription sur cet appareil</a><?php endif; ?> · <a href="<?= e(url('consultation-beta', ['id' => $consultId, 'debug' => 1])) ?>">Mode diagnostic</a></p>
                 </div></div>
             <?php endif; ?>
             <div class="card" id="cbCtxCard"><div class="card-header"><h3>Repères client</h3></div>

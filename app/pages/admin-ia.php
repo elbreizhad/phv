@@ -236,6 +236,7 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                     <button type="submit" class="btn btn-secondary" name="tester" value="1">Enregistrer et tester la clé Mistral</button>
                 </div>
             </form>
+            <p class="form-hint" style="margin-top:.75rem"><a href="<?= e(url('transcription-voxtral')) ?>" target="_blank" rel="noopener">🎙 Tester Voxtral avec votre micro</a> : vous parlez, le texte revient (fonctionne aussi sur téléphone, une fois connecté).</p>
             <?php if (voxCle()): ?>
                 <form method="POST" action="<?= url('admin-ia') ?>" style="margin-top:1rem" onsubmit="return confirm('Supprimer la clé Mistral ? La transcription repassera par le navigateur.');">
                     <input type="hidden" name="action" value="admin-ia-save">

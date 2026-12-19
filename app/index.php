@@ -86,6 +86,7 @@ $validPages = [
     'questionnaire',
     'visio',
     'transcription-test',
+    'transcription-voxtral',
     'programme',
     // Agenda
     'agenda',
@@ -405,7 +406,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['transcription-test', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

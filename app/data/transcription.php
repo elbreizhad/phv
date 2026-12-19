@@ -123,7 +123,7 @@ function voxDureeWav(string $chemin): float
  * Transcrit un morceau. @return array ['segments' => [['texte','debut','fin'], …], 'modele' => …]
  * @throws RuntimeException message lisible par la praticienne
  */
-function voxTranscrire(PDO $db, int $userId, int $consultId, string $chemin, float $duree): array
+function voxTranscrire(PDO $db, int $userId, ?int $consultId, string $chemin, float $duree): array
 {
     $cfg = iaConfig();
     $plafond = (int)($cfg['plafond_minutes'] ?? 0);

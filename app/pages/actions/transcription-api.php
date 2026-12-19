@@ -45,6 +45,17 @@ if ($f['size'] > 4 * 1024 * 1024) {
 }
 
 try {
+    // Page « Tester Voxtral » : un morceau dicté par la praticienne elle-même, hors séance
+    if (($_POST['test'] ?? '') === '1') {
+        $duree = voxDureeWav($f['tmp_name']);
+        if ($duree < 0.3 || $duree > 60) {
+            transFin(400, ['ok' => false, 'erreur' => 'Durée du morceau invalide.']);
+        }
+        $t0 = microtime(true);
+        $res = voxTranscrire($db, $userId, null, $f['tmp_name'], $duree);
+        transFin(200, ['ok' => true, 'piste' => $piste, 'debut' => $debutMs, 'segments' => $res['segments'], 'modele' => $res['modele'],
+            'duree' => round($duree, 1), 'mistral_ms' => (int)round((microtime(true) - $t0) * 1000)]);
+    }
     $consultation = phvBetaConsultation($db, $consultId, $userId);
     if (!$consultation) {
         transFin(404, ['ok' => false, 'erreur' => 'Consultation introuvable.']);
