@@ -6,8 +6,14 @@
 require_once __DIR__ . '/../data/phv-beta.php';
 
 $db = getDB();
-$userId = currentUserId();
-$consultId = (int)getGet('id');
+if (isset($programmePartage)) {
+    // Programme ouvert par la cliente depuis son lien (pages/programme.php)
+    $userId = (int)$programmePartage['user_id'];
+    $consultId = (int)$programmePartage['consultation_id'];
+} else {
+    $userId = currentUserId();
+    $consultId = (int)getGet('id');
+}
 $consultation = phvBetaConsultation($db, $consultId, $userId);
 if (!$consultation) {
     redirect('consultations');
@@ -106,7 +112,7 @@ a{color:#2d5a3d}
 </head>
 <body>
 <div class="barre">
-    <a href="<?= url('phv-beta', ['id' => $consultId]) ?>">Modifier</a>
+    <?php if (!isset($programmePartage)): ?><a href="<?= url('phv-beta', ['id' => $consultId]) ?>">Modifier</a><?php endif; ?>
     <button type="button" onclick="window.print()">Imprimer / enregistrer en PDF</button>
 </div>
 <?php if (!empty($contenu['ia']['a_verifier'])): ?>

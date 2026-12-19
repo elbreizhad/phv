@@ -37,7 +37,8 @@ function iaModeles(): array
 /** Modèle réglé pour un usage ('questions' ou 'brouillon_phv'). */
 function iaModele(string $usage): string
 {
-    return iaConfig()[['questions' => 'modele_questions', 'correction' => 'modele_corrections'][$usage] ?? 'modele_brouillon'];
+    // la synthèse d'ouverture est une petite tâche : même modèle (économique) que les questions
+    return iaConfig()[['questions' => 'modele_questions', 'synthese' => 'modele_questions', 'correction' => 'modele_corrections'][$usage] ?? 'modele_brouillon'];
 }
 
 /** Libellé lisible d'un identifiant de modèle. */
@@ -451,6 +452,39 @@ function iaQuestions(int $userId, array $consultation, array $seance): array
         }
     }
     return $out;
+}
+
+/**
+ * Synthèse d'ouverture : la séance précédente et le suivi, en 5 lignes au plus,
+ * pour démarrer la séance sans relire tout le dossier. Pseudonymisé, sans diagnostic.
+ * @return string[] lignes
+ */
+function iaSynthese(int $userId, array $consultation, array $prec): array
+{
+    $echelles = questEchelles();
+    $txt = ["Séance précédente du " . $prec['date'] . " — motif : " . ($prec['motif'] ?: 'non renseigné')];
+    if ($prec['objectifs']) { $txt[] = 'Objectifs fixés : ' . implode(' ; ', $prec['objectifs']); }
+    if ($prec['conseils']) { $txt[] = 'Principaux conseils donnés : ' . implode(' ; ', $prec['conseils']); }
+    if ($prec['fiches']) { $txt[] = 'Fiches utilisées : ' . implode(', ', $prec['fiches']); }
+    if ($prec['cles']) { $txt[] = 'Moments clés notés : ' . implode(' ; ', $prec['cles']); }
+    foreach ($prec['suivis'] as $q) {
+        $r = $q['reponses'];
+        $notes = [];
+        foreach ($echelles as $k => [, $l]) {
+            if (!empty($r[$k])) { $notes[] = "$l {$r[$k]}/10"; }
+        }
+        $txt[] = "Suivi J+{$q['jour']} : " . implode(', ', $notes) . (!empty($r['conseils']) ? ' ; conseils suivis : ' . (questSuivi()[$r['conseils']] ?? '') : '')
+            . (!empty($r['commentaire']) ? ' ; commentaire : « ' . $r['commentaire'] . ' »' : '');
+    }
+    $age = phvBetaAge($consultation['client_dob'] ?? null);
+    $consigne = 'Cliente : ' . ($age !== null ? "$age ans" : 'âge non renseigné') . (!empty($consultation['client_profession']) ? ', ' . $consultation['client_profession'] : '') . "\n"
+        . "Motif de la séance d'aujourd'hui : " . ($consultation['motif'] ?: 'non renseigné') . "\n\n"
+        . implode("\n", $txt) . "\n\n"
+        . "Écris pour la naturopathe une synthèse d'ouverture de 3 à 5 lignes courtes : ce qui avait été conseillé, ce que la cliente a pu suivre, ce qui a évolué d'après le suivi, et un ou deux points à explorer aujourd'hui. "
+        . "N'invente rien : si une information manque, ne la mentionne pas.";
+    $schema = ['type' => 'object', 'properties' => ['lignes' => ['type' => 'array', 'items' => ['type' => 'string']]], 'required' => ['lignes'], 'additionalProperties' => false];
+    $res = iaAppeler($userId, (int)$consultation['id'], 'synthese', iaPseudonymiser($consigne, $consultation), $schema, 'low', 3000);
+    return array_slice(array_values(array_filter(array_map('strval', (array)($res['lignes'] ?? [])), 'strlen')), 0, 5);
 }
 
 /**

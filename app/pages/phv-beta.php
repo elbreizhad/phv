@@ -15,6 +15,14 @@ try {
         redirect('consultations');
     }
     $contenu = phvBetaContenu($db, $consultId);
+    $partage = null;
+    try {
+        $st = $db->prepare("SELECT partage_token, partage_at FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
+        $st->execute([$consultId, $userId]);
+        $partage = $st->fetch() ?: null;
+    } catch (PDOException $e) {
+        $partage = false; // colonnes créées au prochain déploiement
+    }
 } catch (PDOException $e) {
     echo '<div class="page-body"><div class="card"><div class="card-body">Le PHV bêta sera disponible après le prochain déploiement (tables à créer).</div></div></div>';
     return;
@@ -103,6 +111,35 @@ try {
 </div>
 
 <div class="page-body animate-in">
+    <?php if (!$contenu['nouveau'] && $partage !== false):
+        require_once __DIR__ . '/../data/questionnaires.php'; // appUrlAbsolue()
+        $stc = $db->prepare("SELECT email, telephone FROM clients WHERE id = ? AND user_id = ?");
+        $stc->execute([(int)$consultation['client_id'], $userId]);
+        $coord = $stc->fetch() ?: [];
+        $lienProg = !empty($partage['partage_token']) ? appUrlAbsolue() . '/index.php?page=programme&t=' . $partage['partage_token'] : '';
+        $message = 'Bonjour ' . $consultation['client_prenom'] . ", voici votre programme d'hygiène de vie, à garder sous la main :\n" . $lienProg;
+        $aVerifier = !empty($contenu['ia']['a_verifier']); ?>
+        <div class="card mb-2" style="border:2px solid <?= $lienProg ? '#7d9b6f' : '#e5a87a' ?>"><div class="card-body" style="display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center">
+            <?php if ($lienProg): ?>
+                <div style="flex:1;min-width:240px"><strong>Programme envoyable à la cliente</strong>
+                    <span class="text-sm text-muted"> · validé le <?= e(date('d/m/Y à H:i', strtotime($partage['partage_at']))) ?> · elle voit toujours la dernière version enregistrée</span>
+                    <div class="d-flex gap-1" style="margin-top:.45rem"><input class="form-control" readonly value="<?= e($lienProg) ?>" id="pbLienProg" style="flex:1;min-width:0;font-size:.85rem">
+                        <button type="button" class="btn btn-secondary btn-sm" id="pbCopierProg" data-message="<?= e($message) ?>">Copier</button></div>
+                    <div class="text-sm" style="margin-top:.35rem;display:flex;gap:1rem;flex-wrap:wrap">
+                        <?php if (!empty($coord['email'])): ?><a href="mailto:<?= e($coord['email']) ?>?subject=<?= rawurlencode("Votre programme d'hygiène de vie") ?>&body=<?= rawurlencode($message) ?>">Envoyer par e-mail</a><?php endif; ?>
+                        <?php if (!empty($coord['telephone'])): ?><a href="sms:<?= e(preg_replace('/[^0-9+]/', '', $coord['telephone'])) ?>?&body=<?= rawurlencode($message) ?>">Envoyer par SMS</a><?php endif; ?>
+                    </div></div>
+                <form method="POST" action="<?= url('phv-beta', ['id' => $consultId]) ?>"><input type="hidden" name="action" value="phv-beta-partager"><input type="hidden" name="consultation_id" value="<?= $consultId ?>"><input type="hidden" name="op" value="retirer">
+                    <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Le lien ne fonctionnera plus. Continuer ?')">Retirer le partage</button></form>
+            <?php else: ?>
+                <div style="flex:1;min-width:240px"><strong>Envoyer le programme à la cliente</strong>
+                    <span class="text-sm text-muted"> · un lien vers ce document, lisible sur téléphone<?= $aVerifier ? ". Validez d'abord le brouillon de l'IA ci-dessous." : '' ?></span></div>
+                <form method="POST" action="<?= url('phv-beta', ['id' => $consultId]) ?>"><input type="hidden" name="action" value="phv-beta-partager"><input type="hidden" name="consultation_id" value="<?= $consultId ?>"><input type="hidden" name="op" value="partager">
+                    <button type="submit" class="btn btn-terra" <?= $aVerifier ? 'disabled' : '' ?>>J'ai relu : valider et partager</button></form>
+            <?php endif; ?>
+        </div></div>
+        <script>document.getElementById('pbCopierProg')?.addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(b.dataset.message)}catch(_){const i=document.getElementById('pbLienProg');i.select();document.execCommand('copy')}b.textContent='Copié ✓';setTimeout(()=>b.textContent='Copier',2000)});</script>
+    <?php endif; ?>
     <?php if (!empty($contenu['ia'])): $ia = $contenu['ia']; ?>
         <div class="card mb-2" style="border:2px solid <?= !empty($ia['a_verifier']) ? '#e08a00' : '#2d5a3d' ?>"><div class="card-body">
             <strong><?= !empty($ia['a_verifier']) ? "✨ Brouillon rédigé par l'IA — à vérifier" : "✨ Brouillon IA relu et validé" ?></strong>

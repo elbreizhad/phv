@@ -69,3 +69,21 @@ dans le dossier `site/` de l'appli (ex. `naturo.pertec.fr/site`, avec
 
 Les questions sont dans `data/questions.php`. Règles : pas de promesse de
 guérison, toujours rappeler que la naturopathie complète le suivi médical.
+
+## Consultation bêta : visio, questionnaires, programme partagé
+
+Tout se crée au déploiement (lancer `deploy.php` **deux fois**) : tables
+`questionnaires_cliente`, `visio_salles`, `visio_signaux`, colonnes de
+`consultation_beta` et `phv_beta`.
+
+- **Visio** : liaison directe entre les deux navigateurs (WebRTC) ; le serveur
+  ne fait que les mettre en relation, rien n'est enregistré. Fonctionne en
+  HTTPS uniquement. Si certaines clientes n'arrivent pas à se connecter
+  (réseau d'entreprise, 4G), ajouter un relais TURN : copier
+  `app/config/visio.sample.php` en `app/config/visio.php` sur le serveur
+  (jamais dans Git) et y mettre les identifiants du relais.
+- **Liens envoyés à la cliente** (questionnaire avant séance, suivi J+7 / J+21,
+  visio, programme) : sans compte, à jeton, non référencés par Google.
+- **Interactions plantes / médicaments** : règles fixes et sourcées dans
+  `app/data/interactions.php`, consultables dans l'appli (page
+  « interactions ») ; à faire relire par une professionnelle de santé.

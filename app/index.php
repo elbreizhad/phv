@@ -14,7 +14,7 @@ initSession();
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api'];
+$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api', 'programme'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
@@ -83,6 +83,7 @@ $validPages = [
     'interactions',
     'questionnaire',
     'visio',
+    'programme',
     // Agenda
     'agenda',
     'agenda-api',
@@ -329,6 +330,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/phv-beta-save.php';
             break;
 
+        case 'phv-beta-partager':
+            require __DIR__ . '/pages/actions/phv-beta-partager.php';
+            break;
+
         case 'produit-save':
             require __DIR__ . '/pages/actions/produit-save.php';
             break;
@@ -397,7 +402,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio'];
+$noLayout = ['phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

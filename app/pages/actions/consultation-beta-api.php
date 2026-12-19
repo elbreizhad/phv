@@ -79,6 +79,24 @@ try {
         }
     }
 
+    // Synthèse d'ouverture (séance précédente et suivi), sur demande
+    if ($action === 'synthese') {
+        $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (pack Premium)." : iaRefusSeance($etat);
+        $prec = consultBetaPrecedente($db, $userId, $consultation);
+        if ($refus === null && !$prec) {
+            $refus = 'Pas de séance précédente pour cette cliente.';
+        }
+        if ($refus !== null) {
+            consultBetaApiFin(200, $base + ['erreur_ia' => $refus]);
+        }
+        session_write_close();
+        try {
+            consultBetaApiFin(200, $base + ['synthese' => iaSynthese($userId, $consultation, $prec)]);
+        } catch (RuntimeException $e) {
+            consultBetaApiFin(200, $base + ['erreur_ia' => $e->getMessage()]);
+        }
+    }
+
     // Relecture de la transcription par l'IA : corrections de mots mal reconnus
     if (($in['action'] ?? '') === 'corrections') {
         $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (pack Premium)." : iaRefusSeance($etat);

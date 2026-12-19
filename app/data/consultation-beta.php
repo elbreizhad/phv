@@ -339,3 +339,52 @@ function consultBetaPreremplirPhv(PDO $db, int $consultId, int $userId, array $f
     }
     return $ajoutees;
 }
+
+/**
+ * Synthèse d'ouverture : ce qui s'est passé depuis la séance précédente de la
+ * cliente (motif, objectifs et conseils du PHV, moments clés, réponses de suivi).
+ * Sans IA : simple rassemblement des données déjà saisies. null si première séance.
+ */
+function consultBetaPrecedente(PDO $db, int $userId, array $consultation): ?array
+{
+    $st = $db->prepare("SELECT id, date_consultation, motif FROM consultations
+        WHERE user_id = ? AND client_id = ? AND id <> ? AND (date_consultation < ? OR (date_consultation = ? AND id < ?))
+        ORDER BY date_consultation DESC, id DESC LIMIT 1");
+    $d = $consultation['date_consultation'];
+    $st->execute([$userId, (int)$consultation['client_id'], (int)$consultation['id'], $d, $d, (int)$consultation['id']]);
+    $prec = $st->fetch();
+    if (!$prec) {
+        return null;
+    }
+    $pid = (int)$prec['id'];
+    $out = ['date' => substr((string)$prec['date_consultation'], 0, 10), 'motif' => (string)$prec['motif'],
+            'objectifs' => [], 'conseils' => [], 'cles' => [], 'fiches' => [], 'suivis' => []];
+    try {
+        $st = $db->prepare("SELECT contenu FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
+        $st->execute([$pid, $userId]);
+        if ($c = json_decode((string)$st->fetchColumn(), true)) {
+            $lignes = fn($t) => array_values(array_filter(array_map(fn($l) => mb_strimwidth(ltrim(trim($l), "-•* \t"), 0, 160, '…'), preg_split('/\R/u', (string)$t)), 'strlen'));
+            $out['objectifs'] = array_slice($lignes($c['sections']['objectifs'] ?? ''), 0, 6);
+            foreach (['rappels', 'activite', 'stress', 'routine_soir', 'autres'] as $k) {
+                $out['conseils'] = array_merge($out['conseils'], array_slice($lignes($c['sections'][$k] ?? ''), 0, 2));
+            }
+            $out['conseils'] = array_slice($out['conseils'], 0, 8);
+            $out['fiches'] = array_values((array)($c['fiches'] ?? []));
+        }
+        $s = consultBetaCharger($db, $pid, $userId);
+        foreach ($s['notes'] as $n) {
+            if (!empty($n['cle'])) {
+                $out['cles'][] = mb_strimwidth($n['texte'], 0, 160, '…');
+            }
+        }
+        $out['cles'] = array_slice($out['cles'], 0, 6);
+        $st = $db->prepare("SELECT jour, reponses, rempli_at FROM questionnaires_cliente WHERE consultation_id = ? AND user_id = ? AND type = 'suivi' AND reponses IS NOT NULL ORDER BY jour");
+        $st->execute([$pid, $userId]);
+        foreach ($st->fetchAll() as $q) {
+            $out['suivis'][] = ['jour' => (int)$q['jour'], 'reponses' => json_decode($q['reponses'], true) ?: []];
+        }
+    } catch (PDOException $e) {
+        // tables pas encore créées : on garde ce qu'on a
+    }
+    return $out;
+}

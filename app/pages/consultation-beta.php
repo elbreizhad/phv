@@ -38,6 +38,7 @@ try {
     $salle = null;
     $visioDispo = false; // tables créées au prochain déploiement
 }
+$precedente = consultBetaPrecedente($db, $userId, $consultation);
 $visioInit = $salle && $salle['statut'] === 'ouverte' && $salle['expire_at'] > date('Y-m-d H:i:s');
 $stc = $db->prepare("SELECT email, telephone FROM clients WHERE id = ? AND user_id = ?");
 $stc->execute([(int)$consultation['client_id'], $userId]);
@@ -218,6 +219,10 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-pastille{display:inline-flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:600;padding:.2rem .6rem;border-radius:99px;background:#e4ebe0;color:#3b5234}
 .cb-pastille.rec{background:#fae8dc;color:#8a4830}
 .cb-pastille.rec::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:cbPulse 1.6s infinite}
+/* synthèse d'ouverture */
+.cb-prec #cbSynthese{background:#f4f7f2;border-radius:10px;padding:.55rem .7rem;margin-bottom:.6rem}
+.cb-prec #cbSynthese ul{margin:0;padding-left:1.1rem}
+.cb-prec #cbSynthese small{display:block;color:#6b7280;margin-top:.3rem}
 /* moments clés */
 .cb-note.cle{background:#fdf5f0;box-shadow:inset 3px 0 0 #c4704b}
 .cb-note .cb-acts button.etoile{color:#c4704b}
@@ -325,6 +330,22 @@ body.cb-focus .main-content{margin-left:0!important}
 
         <aside class="cb-side">
             <div class="cb-oublis" id="cbOublis" hidden></div>
+            <?php if ($precedente): $p = $precedente; ?>
+            <div class="card cb-prec"><div class="card-header"><h3>Depuis la séance du <?= e(date('d/m', strtotime($p['date']))) ?></h3></div>
+                <div class="card-body cb-ctx">
+                    <div id="cbSynthese" hidden></div>
+                    <dl style="margin:0">
+                        <dt>Motif</dt><dd><?= e($p['motif'] ?: '—') ?></dd>
+                        <?php if ($p['objectifs']): ?><dt>Objectifs fixés</dt><dd><?= e(implode("\n", $p['objectifs'])) ?></dd><?php endif; ?>
+                        <?php if ($p['conseils']): ?><dt>Conseils donnés</dt><dd><?= e(implode("\n", $p['conseils'])) ?></dd><?php endif; ?>
+                        <?php if ($p['cles']): ?><dt>Moments clés</dt><dd><?= e(implode("\n", $p['cles'])) ?></dd><?php endif; ?>
+                        <?php foreach ($p['suivis'] as $q): $rq = $q['reponses']; ?>
+                            <dt>Suivi J+<?= (int)$q['jour'] ?></dt><dd><?= e(implode(' · ', array_filter(array_map(fn($k, $l) => !empty($rq[$k]) ? $l[1] . ' ' . $rq[$k] . '/10' : '', array_keys(questEchelles()), questEchelles())))) ?><?= !empty($rq['conseils']) ? "\nConseils suivis : " . e(mb_strtolower(questSuivi()[$rq['conseils']] ?? '')) : '' ?><?= !empty($rq['commentaire']) ? "\n« " . e($rq['commentaire']) . ' »' : '' ?></dd>
+                        <?php endforeach; ?>
+                    </dl>
+                    <?php if ($iaDispo): ?><button type="button" class="btn btn-secondary btn-sm" id="cbSyntheseBtn" style="margin-top:.6rem">✨ Synthèse en 5 lignes</button><?php endif; ?>
+                </div></div>
+            <?php endif; ?>
             <div class="card" id="cbAlertesCard" hidden><div class="card-header"><h3>Alertes de sécurité</h3></div>
                 <div class="card-body" id="cbAlertes"></div></div>
 
@@ -852,6 +873,21 @@ if($('#cbVisio')){
   });
   if(VISIO_INIT)visioOuvrir();
 }
+/* ---- synthèse d'ouverture par l'IA ---- */
+if($('#cbSyntheseBtn'))$('#cbSyntheseBtn').addEventListener('click',async()=>{
+  const b=$('#cbSyntheseBtn'), z=$('#cbSynthese');b.disabled=true;b.textContent='Rédaction…';
+  try{
+    if(iaRaison())throw new Error(iaRaison());
+    if(!(await enregistrer()))throw new Error('notes pas encore enregistrées (connexion ?).');
+    const r=await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-consultation-beta'},body:JSON.stringify({...charge(),action:'synthese'})});
+    const d=await r.json().catch(()=>null);
+    if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:'erreur '+r.status);
+    if(d.erreur_ia)throw new Error(d.erreur_ia);
+    z.hidden=false;z.innerHTML='<ul>'+(d.synthese||[]).map(l=>`<li>${esc(l)}</li>`).join('')+"</ul><small>Rédigé par l'IA d'après le dossier : à vérifier.</small>";
+    b.textContent='✨ Refaire la synthèse';
+  }catch(e){z.hidden=false;z.innerHTML=`<p class="text-sm" style="color:#9b1c1c;margin:0">${esc(e.message||'Erreur')}</p>`;b.textContent='✨ Synthèse en 5 lignes'}
+  b.disabled=false;
+});
 function toutRendre(){rendreQuest();rendrePhases();rendreMode();rendreNotes();rendreReperes();rendreAlertes();rendreFiches();rendreChips()}
 
 /* ---- enregistrement ---- */

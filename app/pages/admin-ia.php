@@ -45,7 +45,7 @@ try {
 } catch (PDOException $e) {
     $schemaOk = false;
 }
-$libUsage = ['brouillon_phv' => 'Brouillon PHV', 'questions' => 'Questions', 'correction' => 'Relecture transcription'];
+$libUsage = ['brouillon_phv' => 'Brouillon PHV', 'questions' => 'Questions', 'correction' => 'Relecture transcription', 'synthese' => "Synthèse d'ouverture"];
 $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badge-danger'], 'refus' => ['Refusé', 'badge-warning'],
               'tronque' => ['Coupé', 'badge-warning'], 'limite' => ['Limite atteinte', 'badge-warning']];
 ?>

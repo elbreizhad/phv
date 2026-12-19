@@ -20,7 +20,15 @@ function syncPhvBetaSchema(PDO $db): array
         FOREIGN KEY (consultation_id) REFERENCES consultations(id) ON DELETE CASCADE,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    return ['Table du PHV bêta vérifiée (phv_beta).'];
+    $log = ['Table du PHV bêta vérifiée (phv_beta).'];
+    // Programme partagé avec la cliente (lien à jeton, après validation)
+    foreach (['partage_token' => 'CHAR(32) NULL UNIQUE', 'partage_at' => 'DATETIME NULL'] as $col => $def) {
+        if (!$db->query("SHOW COLUMNS FROM phv_beta LIKE " . $db->quote($col))->fetch()) {
+            $db->exec("ALTER TABLE phv_beta ADD COLUMN $col $def");
+            $log[] = "Colonne phv_beta.$col ajoutée.";
+        }
+    }
+    return $log;
 }
 
 /** Sections texte du PHV bêta : clé => [titre, sous-titre éventuel, aide]. Une ligne = une puce. */
