@@ -11,6 +11,7 @@ Le dépôt a la même arborescence que le serveur :
 
 ```
 public_html/  (= racine du dépôt)   ← naturovisio.fr : site public
+├── deploy.php                      ← déploiement général (appli + site)
 ├── index.php, .htaccess, assets/, pages/, includes/, data/
 ├── config/site-config.php          (créé au 1er déploiement, jamais écrasé)
 └── app/                            ← app.naturovisio.fr : l'appli PHV
@@ -21,25 +22,30 @@ public_html/  (= racine du dépôt)   ← naturovisio.fr : site public
 - Le site lit automatiquement les identifiants de base de l'appli
   (`app/config/database.php`) : rien à recopier.
 - `naturovisio.fr/app/...` redirige vers `app.naturovisio.fr`.
-- Un seul déploiement (`app.naturovisio.fr/deploy.php`) met à jour l'appli et
-  le site, grâce à cette ligne dans `app/config/deploy-config.php` :
-  `define('SITE_TARGET_DIR', dirname(__DIR__, 2));`
+- **Déploiement général** : `https://naturovisio.fr/deploy.php?key=…` met à
+  jour l'appli (`public_html/app`) et le site (`public_html`) et enchaîne tout
+  seul le deuxième passage. Il utilise les réglages de
+  `app/config/deploy-config.php` (même clé).
+- `app.naturovisio.fr/deploy.php?key=…` fonctionne toujours (un passage, à
+  lancer deux fois) ; pour qu'il installe aussi le site, décommenter dans
+  `app/config/deploy-config.php` : `define('SITE_TARGET_DIR', dirname(__DIR__, 2));`
 
 ### Première installation
 
 1. Sous-domaine `app.naturovisio.fr` → dossier `public_html/app` ;
    `naturovisio.fr` → `public_html` ; HTTPS sur les deux ; PHP 8.1 ou plus.
 2. Copier le contenu du dossier `app/` du dépôt dans `public_html/app/`
-   (pas à la racine de `public_html`).
+   (pas à la racine de `public_html`), et le fichier `deploy.php` de la racine
+   du dépôt dans `public_html/`.
 3. Sur le serveur : renseigner `app/config/database.php` (base MySQL) et
-   `app/config/deploy-config.php` (clé de déploiement, jeton GitHub, branche,
-   et décommenter `SITE_TARGET_DIR`).
+   `app/config/deploy-config.php` (clé de déploiement, jeton GitHub, branche).
 4. Reprise des données : déposer l'export phpMyAdmin de l'ancienne base dans
    `public_html/app/config/import.sql` (il est importé au déploiement si la
    base est vide, puis supprimé). Copier aussi `app/uploads/` et
-   `app/config/ia.php` de l'ancien serveur.
-5. Lancer `app.naturovisio.fr/deploy.php` **deux fois** : la base est mise à
-   jour et le site public est installé dans `public_html`.
+   `app/config/ia.php` de l'ancien serveur. Sans cette reprise, la base reste
+   vide : le déploiement ne crée pas les tables de base (utilisateurs…).
+5. Ouvrir `https://naturovisio.fr/deploy.php?key=…` : les deux passages
+   s'enchaînent, la base est mise à jour et le site public est installé.
 
 ## Variante : site dans le dossier de l'appli
 
