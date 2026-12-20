@@ -26,7 +26,7 @@ $prestations = $prestationsStmt->fetchAll();
         <h1>Paramètres</h1>
         <p class="subtitle">Configuration de votre cabinet</p>
     </div>
-    <a href="<?= url('phv-style') ?>" class="btn btn-outline">Mise en page du PHV (logo, modèle)</a>
+    <a href="<?= url('phv-style') ?>" class="btn btn-outline">Modèles de PHV (logo, mise en page)</a>
 </div>
 
 <div class="page-body animate-in">

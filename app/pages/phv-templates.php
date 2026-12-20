@@ -12,8 +12,8 @@ $templates = $templatesStmt->fetchAll();
 
 <div class="page-header">
     <div>
-        <h1>Templates PHV</h1>
-        <p class="subtitle">Modèles réutilisables pour vos programmes d'hygiène de vie</p>
+        <h1>Modèles de contenu</h1>
+        <p class="subtitle">Textes réutilisables, à insérer depuis la recherche du PHV final. Le logo et la présentation se règlent dans <a href="<?= url('phv-style') ?>">Modèles de PHV</a>.</p>
     </div>
     <a href="<?= url('phv-template-edit') ?>" class="btn btn-primary">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>

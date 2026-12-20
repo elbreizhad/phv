@@ -13,6 +13,15 @@ $polices = phvStylePolices();
 $praticien = phvStylePraticien($db, $userId, $s);
 $logoUrl = phvStyleLogoUrl($s['logo']);
 $retour = (int)getGet('retour');
+// Anciens modèles de contenu (textes réutilisables) : toujours utilisables
+// dans la recherche du PHV final, gérés à part s'il y en a.
+$nbAnciens = 0;
+try {
+    $st = $db->prepare("SELECT COUNT(*) FROM phv_templates WHERE user_id = ?");
+    $st->execute([$userId]);
+    $nbAnciens = (int)$st->fetchColumn();
+} catch (PDOException $e) {
+}
 ?>
 <style>
 .ps-grille{display:grid;grid-template-columns:minmax(320px,440px) 1fr;gap:1.25rem;align-items:start}
@@ -49,7 +58,7 @@ details.card:not([open])>summary::after{content:"▸"}
 
 <div class="page-header">
     <div>
-        <h1>Mise en page du PHV</h1>
+        <h1>Modèles de PHV</h1>
         <p class="subtitle">Choisissez un modèle, ajoutez votre logo et vos couleurs : vos programmes prennent l'identité de votre cabinet.</p>
     </div>
     <?php if ($retour): ?>
@@ -58,6 +67,12 @@ details.card:not([open])>summary::after{content:"▸"}
 </div>
 
 <div class="page-body animate-in">
+<?php if ($nbAnciens): ?>
+    <div class="alert alert-info mb-2"><div>
+        Vos <?= $nbAnciens ?> anciens modèles de contenu (textes réutilisables) sont conservés : vous les retrouvez dans la recherche du PHV final.
+        <a href="<?= url('phv-templates') ?>">Les gérer</a>
+    </div></div>
+<?php endif; ?>
 <div class="ps-grille">
 <form method="POST" enctype="multipart/form-data" id="psForm">
     <input type="hidden" name="action" value="phv-style-save">

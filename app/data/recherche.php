@@ -19,7 +19,7 @@ const RECH_TYPES = [
     'fiche' => 'Fiche pathologie',
     'protocole' => 'Protocole',
     'recette' => 'Recette',
-    'modele' => 'Modèle de PHV',
+    'modele' => 'Modèle de contenu',
     'produit' => 'Produit',
 ];
 
