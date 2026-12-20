@@ -24,6 +24,7 @@ try {
         $cfg['plafond_brouillons'] = max(0, (int)getPost('plafond_brouillons'));
         $cfg['plafond_questions'] = max(0, (int)getPost('plafond_questions'));
         $cfg['seances_mois'] = max(0, (int)getPost('seances_mois'));
+        $cfg['seances_mois_pro'] = max(0, (int)getPost('seances_mois_pro'));
         $taux = (float)str_replace(',', '.', getPost('taux_eur'));
         $cfg['taux_eur'] = ($taux >= 0.1 && $taux <= 5) ? $taux : 0.92;
         $cfg['import_seuil_pages'] = max(1, min(FI_PAGES_MAX, (int)getPost('import_seuil_pages')));

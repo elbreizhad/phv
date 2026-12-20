@@ -22,10 +22,11 @@ $praticienne = $salle ? trim($salle['praticien_prenom'] . ' ' . $salle['praticie
 $voxSalle = false;
 if ($salle && voxActif()) {
     try {
-        $stu = getDB()->prepare("SELECT role, ia_premium FROM users WHERE id = ?");
+        $stu = getDB()->prepare("SELECT role, ia_premium, formule FROM users WHERE id = ?");
         $stu->execute([(int)$salle['user_id']]);
         $u = $stu->fetch();
-        $voxSalle = $u && ($u['role'] === 'admin' || (int)$u['ia_premium'] === 1);
+        // Pro et Premium (formule vide = Pro, voir data/formules.php)
+        $voxSalle = $u && ($u['role'] === 'admin' || (int)$u['ia_premium'] === 1 || ($u['formule'] ?? null) !== 'essentiel');
     } catch (PDOException $e) {
     }
 }

@@ -108,7 +108,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
                 <span class="badge badge-danger">Expiré</span>
                 <p class="mt-2">Votre accès a expiré<?= $sub['date_fin'] ? ' le <strong>' . formatDate($sub['date_fin']) . '</strong>' : '' ?>. Choisissez une formule pour continuer : vos dossiers sont conservés.</p>
             <?php endif; ?>
-            <?php if (!isAdmin() && iaPremium($uid)): $iaQuota = iaQuotaSeances(); ?>
+            <?php if (!isAdmin() && formuleAuMoins($uid, 'pro') && iaAccesBrouillon($uid)): $iaQuota = iaQuotaSeances($uid); ?>
                 <p class="text-sm text-muted" style="margin-bottom:0">Assistant IA : <strong><?= iaSeancesMois(getDB(), $uid) ?></strong> séance(s) ce mois-ci<?= $iaQuota ? ' sur ' . $iaQuota : '' ?> (le compteur repart le 1er du mois).</p>
             <?php endif; ?>
         </div>

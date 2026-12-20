@@ -7,6 +7,7 @@
  */
 
 const IA_SEANCES_MOIS_DEFAUT = 30;
+const IA_SEANCES_MOIS_PRO_DEFAUT = 10;
 
 function syncIaQuotaSchema(PDO $db): array
 {
@@ -30,10 +31,16 @@ function syncIaQuotaSchema(PDO $db): array
     return ['Quotas IA vérifiés (séances, imports).'];
 }
 
-/** Quota mensuel réglé (0 = illimité). */
-function iaQuotaSeances(): int
+/** Quota mensuel réglé (0 = illimité) : celui de Premium, ou celui de Pro si $userId est en Pro. */
+function iaQuotaSeances(?int $userId = null): int
 {
     $cfg = function_exists('iaConfig') ? iaConfig() : [];
+    if ($userId !== null) {
+        require_once __DIR__ . '/formules.php';
+        if (formuleDe($userId) === 'pro') {
+            return max(0, (int)($cfg['seances_mois_pro'] ?? IA_SEANCES_MOIS_PRO_DEFAUT));
+        }
+    }
     return max(0, (int)($cfg['seances_mois'] ?? IA_SEANCES_MOIS_DEFAUT));
 }
 
@@ -58,7 +65,7 @@ function iaQuotaSeance(PDO $db, int $userId, ?int $consultId): void
     if (!$consultId || isAdmin()) {
         return;
     }
-    $quota = iaQuotaSeances();
+    $quota = iaQuotaSeances($userId);
     $mois = date('Y-m');
     try {
         $st = $db->prepare("SELECT 1 FROM ia_seances WHERE user_id = ? AND consultation_id = ? AND mois = ?");

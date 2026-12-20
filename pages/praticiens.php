@@ -13,24 +13,26 @@ $formules = [
         ],
     ],
     [
-        'nom' => 'Pro', 'prix' => 35, 'annuel' => 350, 'pour' => 'Pour consulter à distance et être trouvée', 'feat' => true,
+        'nom' => 'Pro', 'prix' => 35, 'annuel' => 350, 'pour' => 'Pour consulter à distance et gagner du temps', 'feat' => true,
         'inclus' => [
             'Tout Essentiel',
             'Visio intégrée, illimitée, sans compte pour la cliente',
             'Votre page praticien sur naturovisio.fr',
             'Demandes de rendez-vous depuis le site',
-            'Transcription de la séance par le navigateur (selon l\'appareil)',
+            'Transcription de la séance par un service français (Mistral), avec l\'accord de la cliente',
+            'Brouillon du PHV rédigé par l\'IA, que vous corrigez et validez',
+            '10 séances avec IA incluses par mois',
             'Idées de produits pour la cliente, d\'après la séance',
         ],
     ],
     [
-        'nom' => 'Premium', 'prix' => 59, 'annuel' => 590, 'pour' => 'Pour gagner du temps de rédaction',
+        'nom' => 'Premium', 'prix' => 59, 'annuel' => 590, 'pour' => 'L\'assistant complet, pendant toute la séance',
         'inclus' => [
             'Tout Pro',
-            'Transcription fiable par le serveur : les deux voix séparées, rien à régler chez la cliente',
             'Questions suggérées pendant la séance',
-            'Brouillon du PHV rédigé par l\'IA, que vous corrigez et validez',
+            'Relecture de la transcription et synthèse de la séance précédente',
             'Produits suggérés par l\'IA, avec la raison de chaque choix',
+            'Import de vos fiches depuis un PDF',
             '30 séances avec IA incluses par mois',
         ],
     ],
@@ -43,7 +45,7 @@ $faq = [
         "Non. L'IA propose des questions et un brouillon de PHV à partir de vos notes. Elle ne pose aucun diagnostic. Vous relisez, corrigez et validez tout ce qui part chez la cliente."],
     ['Que deviennent l\'audio et les données de santé ?',
         "La transcription n'a lieu qu'avec l'accord de la cliente. L'audio n'est pas conservé : seul le texte rejoint vos notes. Les textes envoyés à l'IA sont pseudonymisés (sans nom ni coordonnées)."],
-    ['Que se passe-t-il au-delà des 30 séances avec IA ?',
+    ['Que se passe-t-il au-delà des séances avec IA de ma formule ?',
         "Une séance commencée va toujours jusqu'au bout. Au-delà du quota, vous pouvez ajouter des séances à l'unité ou par pack, ou continuer sans IA."],
     ['Puis-je changer de formule ou arrêter ?',
         "Oui, à tout moment depuis votre espace. Sans engagement en mensuel ; l'annuel vous offre deux mois."],
@@ -158,7 +160,7 @@ require __DIR__ . '/../includes/header.php';
       </div>
       <?php endforeach; ?>
     </div>
-    <p class="note">Premium : une « séance avec IA » est une consultation où vous utilisez la transcription par le serveur, les questions suggérées ou le brouillon du PHV, quel que soit le nombre d'appels. Une séance commencée va toujours jusqu'au bout. Au-delà de 30 par mois : séances supplémentaires à l'unité ou par pack.</p>
+    <p class="note">Pro et Premium : une « séance avec IA » est une consultation où vous utilisez la transcription, le brouillon du PHV ou (Premium) les questions suggérées, quel que soit le nombre d'appels. Une séance commencée va toujours jusqu'au bout. Au-delà du quota (10 en Pro, 30 en Premium) : séances supplémentaires à l'unité ou par pack.</p>
 
     <div class="table-scroll">
       <table class="compare">
@@ -175,15 +177,16 @@ require __DIR__ . '/../includes/header.php';
               ['Agenda, factures, statistiques', 1, 1, 1],
               ['Visio intégrée illimitée', 0, 1, 1],
               ['Page praticien et demandes de rendez-vous', 0, 1, 1],
-              ['Transcription par le navigateur', 0, 1, 1],
               ['Idées de produits pour la cliente', 0, 1, 1],
-              ['Transcription par le serveur (deux voix)', 0, 0, 1],
-              ['Questions suggérées et brouillon du PHV', 0, 0, 1],
+              ['Transcription de la séance (Mistral, en France)', 0, 1, 1],
+              ['Brouillon du PHV par l\'IA', 0, '10 séances / mois', '30 séances / mois'],
+              ['Questions suggérées pendant la séance', 0, 0, 1],
+              ['Relecture, synthèse, import de fiches PDF', 0, 0, 1],
               ['Produits suggérés par l\'IA', 0, 0, 1],
           ];
           foreach ($lignes as $l): ?>
           <tr><th scope="row"><?= h($l[0]) ?></th>
-            <?php for ($i = 1; $i <= 3; $i++): ?><td><?= $l[$i] ? '<span class="oui" aria-label="inclus">✓</span>' : '<span class="non" aria-label="non inclus">–</span>' ?></td><?php endfor; ?>
+            <?php for ($i = 1; $i <= 3; $i++): ?><td><?= is_string($l[$i]) ? h($l[$i]) : ($l[$i] ? '<span class="oui" aria-label="inclus">✓</span>' : '<span class="non" aria-label="non inclus">–</span>') ?></td><?php endfor; ?>
           </tr>
           <?php endforeach; ?>
         </tbody>

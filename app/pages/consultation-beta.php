@@ -57,7 +57,8 @@ $stc = $db->prepare("SELECT email, telephone FROM clients WHERE id = ? AND user_
 $stc->execute([(int)$consultation['client_id'], $userId]);
 $coord = $stc->fetch() ?: ['email' => '', 'telephone' => ''];
 $age = phvBetaAge($consultation['client_dob'] ?? null);
-$iaDispo = iaAcces($userId);
+$iaDispo = iaAcces($userId);               // outils IA complets (Premium)
+$iaBrouillon = iaAccesBrouillon($userId);  // brouillon du PHV par l'IA (Pro et Premium)
 $phvExiste = false;
 try {
     $st = $db->prepare("SELECT 1 FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
@@ -70,11 +71,17 @@ if (voxAcces($userId)) {
     $modes['transcription'][1] = "La cliente accepte que la séance soit transcrite par un service de transcription sécurisé (Mistral AI, société française ; l'audio n'est pas conservé par le cabinet) et que le texte soit traité, pseudonymisé, par l'IA.";
 }
 // Transcription : formules Pro et Premium (Essentiel : notes rapides ou sans IA)
-if (!formuleAuMoins($userId, 'pro')) {
+// Transcription : par le serveur (Mistral) en Pro ; Premium garde le repli sur le navigateur
+if (!formuleAuMoins($userId, 'pro') || (!$voxDispo && !formuleAuMoins($userId, 'premium'))) {
     unset($modes['transcription']);
-    if ($seance['mode'] === 'transcription') {
-        $seance['mode'] = 'notes';
-    }
+}
+// Sans aucun outil IA (Essentiel, ou IA non réglée) : pas de choix de mode ni d'accord
+$sansIa = !$iaBrouillon && !isset($modes['transcription']);
+if ($sansIa) {
+    $modes = ['sans_ia' => $modes['sans_ia']];
+}
+if (!isset($modes[$seance['mode']])) {
+    $seance['mode'] = isset($modes['notes']) ? 'notes' : 'sans_ia';
 }
 $phases = consultBetaPhases();
 $reperes = consultBetaReperes();
@@ -115,6 +122,7 @@ body.cb-focus .main-content{margin-left:0!important}
 /* onglets (écran large) : hors de ce mode, les cartes restent empilées */
 .cb-tabs{display:contents}
 .cb-tablist{display:none}
+.cb-modes[hidden],.cb-mode-expl[hidden]{display:none!important}
 .cb-modes{display:inline-flex;border:1px solid #cfd8cc;border-radius:12px;overflow:hidden;background:#fff}
 .cb-modes button{border:0;background:none;padding:.65rem 1rem;font-size:.95rem;cursor:pointer;min-height:44px;color:inherit}
 .cb-modes button+button{border-left:1px solid #cfd8cc}
@@ -417,7 +425,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
     <div class="d-flex gap-1 cb-actions" style="flex-wrap:wrap">
         <button type="button" class="btn btn-secondary" id="cbFocus">Plein écran</button>
         <?php if ($visioDispo): ?><button type="button" class="btn btn-secondary" id="cbVisioBtn" title="Démarrer l'appel vidéo avec la cliente">📹 Appel vidéo</button><?php endif; ?>
-        <?php if ($iaDispo): ?>
+        <?php if ($iaBrouillon): ?>
             <button type="button" class="btn btn-secondary" id="cbFinirIa" title="Brouillon du PHV rédigé par l'IA, à relire et valider">✨ Brouillon IA du PHV</button>
         <?php endif; ?>
         <button type="button" class="btn btn-terra" id="cbFinir">Rédiger le PHV →</button>
@@ -430,7 +438,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
             <div class="cb-phases" id="cbPhases" role="group" aria-label="Déroulé de la séance"></div>
             <span class="cb-chrono" id="cbChrono" title="Temps écoulé depuis le début de la séance (temps passé dans l'étape en cours)"></span>
         </div>
-        <div class="cb-modes" role="radiogroup" aria-label="Mode de prise de notes" id="cbModes">
+        <div class="cb-modes" role="radiogroup" aria-label="Mode de prise de notes" id="cbModes"<?= $sansIa ? ' hidden' : '' ?>>
             <?php foreach ($modes as $k => [$label]): ?>
                 <button type="button" role="radio" data-mode="<?= $k ?>"><?= e($label) ?></button>
             <?php endforeach; ?>
@@ -455,7 +463,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
         <button type="button" class="cb-outils" id="cbOutils" aria-pressed="false">Plus d'outils</button>
         <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span>
     </div>
-    <p class="cb-mode-expl" id="cbModeExpl"></p>
+    <p class="cb-mode-expl" id="cbModeExpl"<?= $sansIa ? ' hidden' : '' ?>></p>
     <p class="cb-etape" id="cbEtape" hidden></p>
 
     <div class="cb-zone">
@@ -638,7 +646,7 @@ const CLIENT={prenom:<?= json_encode((string)$consultation['client_prenom'], $js
 const URL_INTERACTIONS=<?= json_encode(url('interactions'), $jsonOpts) ?>;
 const CONTEXTE=<?= json_encode($contexte, $jsonOpts) ?>;
 const MOTIF_CONNU=<?= trim((string)$consultation['motif']) !== '' ? 'true' : 'false' ?>;
-const IA=<?= $iaDispo ? 'true' : 'false' ?>, PHV_EXISTE=<?= $phvExiste ? 'true' : 'false' ?>;
+const IA=<?= $iaDispo ? 'true' : 'false' ?>, IA_BROUILLON=<?= $iaBrouillon ? 'true' : 'false' ?>, SANS_IA=<?= $sansIa ? 'true' : 'false' ?>, PHV_EXISTE=<?= $phvExiste ? 'true' : 'false' ?>;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -679,7 +687,7 @@ try{
     state.notes=[...parId.values()].sort((a,b)=>(a.t+a.id).localeCompare(b.t+b.id));
     state.supprimees=local.supprimees||[];
     ['mode','consentement','consentementAt','manuels','fiches','ressources','phase','debut'].forEach(k=>{if(k in local)state[k]=local[k]});
-    if(!document.querySelector('#cbModes [data-mode="'+state.mode+'"]')){state.mode='notes';state.consentement=false;state.consentementAt=null}
+    if(!document.querySelector('#cbModes [data-mode="'+state.mode+'"]')){state.mode=MODES.notes?'notes':'sans_ia';state.consentement=false;state.consentementAt=null}
     rev=1;
   }
 }catch(e){}
@@ -712,11 +720,14 @@ function rendreMode(){
   $('#cbInfoTranscription').hidden=state.mode!=='transcription';
   $('#cbSansAccord').hidden=!!state.consentement;
   rendreMicro();
-  if(IA){
-    const raison=iaRaison();
-    $('#cbIaRaison').hidden=!raison;$('#cbIaRaison').textContent=raison?'Indisponible : '+raison:'';
-    $('#cbQuestionsBtn').disabled=!!raison;$('#cbFinirIa').disabled=!!raison;
+  const raison=iaRaison();
+  if(IA_BROUILLON){
+    $('#cbFinirIa').disabled=!!raison;
     $('#cbFinirIa').title=raison||"Brouillon du PHV rédigé par l'IA, à relire et valider";
+  }
+  if(IA){
+    $('#cbIaRaison').hidden=!raison;$('#cbIaRaison').textContent=raison?'Indisponible : '+raison:'';
+    $('#cbQuestionsBtn').disabled=!!raison;
   }
 }
 /* ---- transcription vocale (reconnaissance du navigateur : aucun token Claude) ---- */
@@ -980,8 +991,8 @@ function phaseCourante(){return state.phase||''}
 function demarrerSeance(){if(!state.debut){state.debut=maintenant()}if(!state.phase){state.phase=clesPhases[0];state.debutPhase=Date.now();rendrePhases()}}
 // Ce que montre l'écran à chaque étape : onglet de gauche, onglet de droite, conseil, élément à signaler
 const ETAPES={
-  accueil:{g:['cbPrecCard','cbCtxCard'],d:['cbAlertesCard'],txt:"Accueillez la cliente, recueillez son accord si vous prenez des notes avec l'IA, et faites le point depuis la dernière séance.",cible:'#cbAccordBox'},
-  anamnese:{g:['cbReperesCard','cbQuestCard'],d:['cbIaCard','cbFichesCard'],txt:"Laissez-la raconter : les repères se cochent au fil des notes. L'onglet « Questions IA » propose des questions sur ce qui n'a pas été abordé."},
+  accueil:{g:['cbPrecCard','cbCtxCard'],d:['cbAlertesCard'],txt:SANS_IA?"Accueillez la cliente et faites le point depuis la dernière séance.":"Accueillez la cliente, recueillez son accord si vous prenez des notes avec l'IA ou la transcription, et faites le point depuis la dernière séance.",cible:SANS_IA?null:'#cbAccordBox'},
+  anamnese:{g:['cbReperesCard','cbQuestCard'],d:['cbIaCard','cbFichesCard'],txt:"Laissez-la raconter : les repères se cochent au fil des notes."+(IA?" L'onglet « Questions IA » propose des questions sur ce qui n'a pas été abordé.":"")},
   bilan:{g:['cbReperesCard','cbCtxCard'],d:['cbFichesCard'],txt:"Reformulez ce que vous avez compris et retenez les fiches qui correspondent. Vérifiez les sujets « pas encore abordés »."},
   conseils:{g:['cbCtxCard'],d:['mmCarte','cbFichesCard'],txt:"Construisez vos conseils : l'onglet « Ressources » vérifie les contre-indications avec ses traitements et ses allergies."},
   cloture:{g:['cbCtxCard'],d:['cbFichesCard'],txt:"Fixez le prochain rendez-vous, puis cliquez sur « Rédiger le PHV » pour préparer le programme.",cible:'#cbFinir'}
@@ -1489,8 +1500,8 @@ async function finir(avecIa){
   },15000);
 }
 $('#cbFinir').addEventListener('click',()=>finir(false));
+if(IA_BROUILLON)$('#cbFinirIa').addEventListener('click',()=>finir(true));
 if(IA){
-  $('#cbFinirIa').addEventListener('click',()=>finir(true));
   $('#cbQuestionsBtn').addEventListener('click',async()=>{
     const b=$('#cbQuestionsBtn');b.disabled=true;b.textContent='Réflexion…';
     const zone=$('#cbQuestions');

@@ -14,10 +14,10 @@ const FI_TAILLE_MAX = 15 * 1024 * 1024;
 const FI_PAGES_MAX = 40;
 const FI_DUREE_ATTENTE = 1800; // un PDF analysé attend la confirmation 30 minutes au plus
 
-/** Accès : IA configurée, et formule Pro ou plus (ou administration). */
+/** Accès : IA configurée, et formule Premium (ou administration). */
 function fiAcces(int $userId): bool
 {
-    return iaCle() !== null && iaConfig()['active'] && PHP_VERSION_ID >= 80100 && (isAdmin() || formuleAuMoins($userId, 'pro'));
+    return iaCle() !== null && iaConfig()['active'] && PHP_VERSION_ID >= 80100 && iaPremium($userId);
 }
 
 /** Quota mensuel d'import en pages (0 = illimité ; administration : illimité). */

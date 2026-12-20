@@ -19,7 +19,7 @@ if (!phvBetaConsultation($db, $consultId, $userId)) {
 if (getPost('ia') === '1') {
     $consultation = phvBetaConsultation($db, $consultId, $userId);
     $seance = consultBetaCharger($db, $consultId, $userId);
-    $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (pack Premium)." : iaRefusSeance($seance);
+    $refus = !iaAccesBrouillon($userId) ? "Le brouillon par l'IA est compris dans les formules Pro et Premium." : iaRefusSeance($seance);
     if ($refus !== null) {
         flashSet('error', $refus);
         redirect('consultation-beta', ['id' => $consultId]);

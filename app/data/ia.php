@@ -76,7 +76,7 @@ function syncIaSchema(PDO $db): array
 /** Réglages par défaut (modifiables dans Administration > IA). */
 function iaReglagesDefaut(): array
 {
-    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'seances_mois' => IA_SEANCES_MOIS_DEFAUT, 'taux_eur' => 0.92,
+    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'seances_mois' => IA_SEANCES_MOIS_DEFAUT, 'seances_mois_pro' => IA_SEANCES_MOIS_PRO_DEFAUT, 'taux_eur' => 0.92,
             // Mix conseillé : Haiku (rapide, quasi gratuit) en séance, Sonnet pour rédiger
             'modele_questions' => 'claude-haiku-5-5', 'modele_brouillon' => 'claude-sonnet-5-5',
             'modele_corrections' => 'claude-haiku-5-5',
@@ -116,6 +116,7 @@ function iaConfig(bool $relire = false): array
     $cfg['plafond_questions'] = max(0, (int)$cfg['plafond_questions']);
     $cfg['plafond_minutes'] = max(0, (int)$cfg['plafond_minutes']);
     $cfg['seances_mois'] = max(0, (int)$cfg['seances_mois']);
+    $cfg['seances_mois_pro'] = max(0, (int)$cfg['seances_mois_pro']);
     $cfg['cle_mistral'] = trim((string)$cfg['cle_mistral']);
     $cfg['transcription'] = $cfg['transcription'] === 'voxtral' ? 'voxtral' : 'navigateur';
     if (!preg_match('/^voxtral-[a-z0-9-]{3,60}$/', (string)$cfg['modele_transcription'])) {
@@ -169,6 +170,19 @@ function iaAcces(int $userId): bool
         return false;
     }
     return iaPremium($userId);
+}
+
+/**
+ * Brouillon du PHV par l'IA : formules Pro (petit quota) et Premium.
+ * Les autres outils IA (questions, relecture, synthèse, import PDF) restent Premium.
+ */
+function iaAccesBrouillon(int $userId): bool
+{
+    if (iaCle() === null || !iaConfig()['active'] || PHP_VERSION_ID < 80100) {
+        return false;
+    }
+    require_once __DIR__ . '/formules.php';
+    return formuleAuMoins($userId, 'pro');
 }
 
 /** Administrateur, ou praticien avec l'accès IA Premium. */

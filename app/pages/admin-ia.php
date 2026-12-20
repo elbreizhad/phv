@@ -183,9 +183,14 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Séances avec IA par praticien et par mois</label>
+                        <label class="form-label">Séances avec IA par mois : Premium</label>
                         <input type="number" name="seances_mois" class="form-control" min="0" value="<?= (int)($cfg['seances_mois'] ?? 30) ?>">
-                        <p class="form-hint">Quota de la formule Premium (questions, brouillon, transcription comptent pour une séance). 0 = illimité.</p>
+                        <p class="form-hint">Questions, brouillon, transcription comptent pour une séance. 0 = illimité.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Séances avec IA par mois : Pro</label>
+                        <input type="number" name="seances_mois_pro" class="form-control" min="0" value="<?= (int)($cfg['seances_mois_pro'] ?? 10) ?>">
+                        <p class="form-hint">Pro : transcription Mistral et brouillon du PHV seulement. 0 = illimité.</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Brouillons de PHV par praticien et par mois</label>

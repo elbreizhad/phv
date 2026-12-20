@@ -1,6 +1,6 @@
 <?php
 /**
- * Transcription de la séance par le serveur (Mistral Voxtral, pack Premium).
+ * Transcription de la séance par le serveur (Mistral Voxtral, formules Pro et Premium).
  *
  * L'écran de la praticienne envoie de courts morceaux audio (WAV 16 kHz,
  * passages de parole seulement), un par piste : « naturo » (son micro),
@@ -54,10 +54,11 @@ function voxActif(): bool
     return $cfg['active'] && $cfg['transcription'] === 'voxtral' && voxCle() !== null && function_exists('curl_init');
 }
 
-/** Le praticien peut-il utiliser Voxtral ? (réglé, et Premium ou administrateur) */
+/** Le praticien peut-il utiliser Voxtral ? (réglé, et Pro, Premium ou administrateur) */
 function voxAcces(int $userId): bool
 {
-    return voxActif() && iaPremium($userId);
+    require_once __DIR__ . '/formules.php';
+    return voxActif() && formuleAuMoins($userId, 'pro');
 }
 
 /** Minutes d'audio transcrites ce mois-ci (secondes stockées dans tokens_entree). */

@@ -7,6 +7,7 @@
  * consommation (quelques centimes au plus).
  */
 require_once __DIR__ . '/../data/transcription.php';
+require_once __DIR__ . '/../data/formules.php';
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
 
@@ -24,7 +25,7 @@ $verifs = [
     ['IA activée', (bool)$cfg['active'], 'Administration > IA : cochez « IA activée ».'],
     ['Transcription réglée sur Mistral Voxtral', $cfg['transcription'] === 'voxtral', 'Administration > IA > Transcription : choisissez « Mistral Voxtral ».'],
     ['Clé Mistral enregistrée' . (voxCle() ? ' (' . voxCleMasquee() . ')' : ''), voxCle() !== null, 'Administration > IA > Transcription : collez la clé, puis « Enregistrer et tester ».'],
-    ['Votre compte a accès à l\'IA (Premium ou administrateur)', iaPremium($userId), "Un administrateur doit cocher l'accès IA de votre compte."],
+    ['Votre formule comprend la transcription (Pro, Premium ou administrateur)', formuleAuMoins($userId, 'pro'), "La transcription est comprise dans les formules Pro et Premium."],
 ];
 $pret = voxAcces($userId);
 ?>
