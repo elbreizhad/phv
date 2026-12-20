@@ -95,14 +95,25 @@ $contexte = trim(implode("\n", array_filter([
 body.cb-focus .sidebar, body.cb-focus .mobile-topbar, body.cb-focus .sidebar-overlay{display:none!important}
 body.cb-focus .main-content{margin-left:0!important}
 .cb-beta{display:inline-block;font-size:.72rem;font-weight:700;background:#fff1e3;color:#8a3a0f;border-radius:999px;padding:.1rem .55rem;vertical-align:middle;margin-left:.4rem}
-.cb-top{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;align-items:center;margin-bottom:1rem}
+.cb-barre{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;align-items:center;margin-bottom:1rem}
+.cb-motif{display:inline-block;max-width:28rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;background:#f4f7f2;color:#3b5234;border-radius:999px;padding:0 .6rem;margin-left:.3rem}
+.cb-accord-zone{display:flex;align-items:center;gap:.5rem;position:relative}
+.cb-accord-zone[hidden]{display:none}
+.cb-aide summary{list-style:none;cursor:pointer;font-size:.8rem;color:#4a6741;text-decoration:underline;padding:.3rem .2rem}
+.cb-aide summary::-webkit-details-marker{display:none}
+.cb-aide-pop{position:absolute;z-index:60;top:calc(100% + .4rem);left:0;width:min(440px,88vw);background:#fff;border:1px solid #d9e2d4;border-radius:12px;box-shadow:0 10px 30px rgba(30,43,27,.16);padding:.8rem .9rem;font-size:.88rem;line-height:1.5}
+.cb-aide-pop p{margin:0}
+.cb-aide-pop .cb-info{margin-top:.6rem}
+/* onglets (écran large) : hors de ce mode, les cartes restent empilées */
+.cb-tabs{display:contents}
+.cb-tablist{display:none}
 .cb-modes{display:inline-flex;border:1px solid #cfd8cc;border-radius:12px;overflow:hidden;background:#fff}
 .cb-modes button{border:0;background:none;padding:.65rem 1rem;font-size:.95rem;cursor:pointer;min-height:44px;color:inherit}
 .cb-modes button+button{border-left:1px solid #cfd8cc}
 .cb-modes button.on{background:var(--primary,#2d5a3d);color:#fff;font-weight:600}
-.cb-accord{display:flex;gap:.5rem;align-items:flex-start;font-size:.9rem;max-width:560px;cursor:pointer}
+.cb-accord{display:flex;gap:.5rem;align-items:center;font-size:.9rem;cursor:pointer;white-space:nowrap}
 .cb-accord input{width:22px;height:22px;flex:none;margin-top:.1rem}
-.cb-accord small{display:block;color:#2d5a3d;font-weight:600}
+.cb-accord small{display:block;color:#2d5a3d;font-weight:600;font-size:.75rem}
 .cb-statut{margin-left:auto;font-size:.85rem;padding:.3rem .7rem;border-radius:999px;background:#eef4ec;color:#2d5a3d;white-space:nowrap}
 .cb-statut.attente{background:#f3f4f6;color:#4b5563}
 .cb-statut.erreur{background:#fdecea;color:#9b1c1c}
@@ -177,7 +188,7 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-info[hidden]{display:none}
 .cb-avancement{font-size:.8rem;color:#6b7280;font-weight:400}
 /* déroulé de la séance */
-.cb-deroule{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:-.25rem 0 1rem}
+.cb-deroule{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;flex:1 1 100%}
 .cb-phases{display:flex;gap:4px;flex:1;min-width:280px}
 .cb-phases button{flex:1;border:0;background:none;padding:0;cursor:pointer;color:#6b7280;font-size:.8rem;text-align:left;min-height:40px;display:flex;flex-direction:column;gap:5px;justify-content:center}
 .cb-phases button i{display:block;height:7px;border-radius:4px;background:#e4ebe0}
@@ -242,6 +253,66 @@ body.cb-focus .main-content{margin-left:0!important}
 /* moments clés */
 .cb-note.cle{background:#fdf5f0;box-shadow:inset 3px 0 0 #c4704b}
 .cb-note .cb-acts button.etoile{color:#c4704b}
+/* Écran large (classe posée par le script) : toute la séance sur une hauteur d'écran,
+   seules les colonnes défilent à l'intérieur */
+body.cb-large .main-content{min-height:0}
+.cb-large .cb-app{height:calc(100dvh - var(--cb-haut,0px));display:flex;flex-direction:column;overflow:hidden}
+.cb-large .cb-page-header{padding:.55rem 1rem .45rem;gap:.6rem;flex-wrap:nowrap}
+.cb-large .cb-ident{min-width:0}
+.cb-large .cb-page-header h1{font-size:1.4rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-large .cb-page-header .subtitle{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-large .cb-actions{flex-wrap:nowrap!important;flex:none}
+.cb-large .cb-actions .btn{padding:.4rem .8rem;font-size:.85rem;white-space:nowrap}
+.cb-large .cb-corps{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 1rem .75rem}
+.cb-large .cb-barre{flex-wrap:nowrap;gap:1rem;margin:0 0 .6rem;padding:.35rem 0 .45rem;border-bottom:1px solid #e4ebe0}
+.cb-large .cb-deroule{flex:1 1 auto;flex-wrap:nowrap;min-width:0}
+.cb-large .cb-phases{min-width:0}
+.cb-large .cb-phases button{font-size:.75rem;min-height:32px;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.cb-large .cb-phases button i{height:6px;margin-bottom:3px}
+.cb-large .cb-chrono{font-size:.82rem}
+.cb-large .cb-modes{flex:none;border-radius:9px}
+.cb-large .cb-modes button{min-height:32px;padding:.25rem .7rem;font-size:.82rem}
+.cb-large .cb-accord{font-size:.85rem}
+.cb-large .cb-accord input{width:18px;height:18px;margin:0}
+.cb-large .cb-aide-pop{left:auto;right:0}
+.cb-large .cb-statut{margin-left:0;font-size:.8rem}
+.cb-large .cb-zone{flex:1;min-height:0}
+.cb-large .cb-onglets{display:none}
+.cb-large .cb-grid{height:100%;align-items:stretch;gap:.75rem;grid-template-columns:minmax(230px,290px) minmax(0,1fr) minmax(260px,340px);grid-template-areas:"gauche notes droite"}
+.cb-large .cb-grid.visio{grid-template-columns:minmax(290px,370px) minmax(0,1fr) minmax(250px,310px)}
+.cb-large .cb-gauche,.cb-large .cb-side{position:static;min-height:0;gap:.75rem;overflow-y:auto;overscroll-behavior:contain}
+.cb-large .cb-notes-card{min-height:0;height:100%}
+.cb-large .cb-notes-card .card-header{padding:.55rem .9rem}
+.cb-large .cb-fil{max-height:none;min-height:0;padding:.75rem}
+.cb-large .cb-composer{padding:.55rem .8rem}
+.cb-large .cb-chip{min-height:30px;padding:.2rem .7rem;font-size:.82rem}
+.cb-large .cb-saisie textarea,.cb-large .cb-saisie .btn{min-height:42px}
+.cb-large .cb-zone .card-header{padding:.55rem .9rem}
+.cb-large .cb-zone .card-header h3{font-size:.95rem}
+.cb-large .cb-zone .card-body{padding:.7rem .9rem}
+.cb-large .cb-zone .card{flex:none}
+.cb-large .cb-tabs{display:flex;flex-direction:column;flex:1 1 0;min-height:170px;background:#fff;border:1px solid var(--cream-300,#ebe3d5);border-radius:var(--radius-lg,16px);box-shadow:var(--shadow-sm);overflow:hidden}
+.cb-large .cb-tablist{display:flex;border-bottom:1px solid #e4ebe0;padding:0 .4rem;flex:none;overflow-x:auto}
+.cb-tablist button{border:0;background:none;padding:.6rem .55rem .5rem;font-size:.82rem;font-weight:500;color:#6b7280;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;min-height:40px}
+.cb-tablist button[aria-selected=true]{color:#2f4129;font-weight:600;border-bottom-color:#c4704b}
+.cb-tablist button:focus-visible{outline:2px solid #c4704b;outline-offset:-2px}
+.cb-tablist b{display:inline-block;background:#c45b4b;color:#fff;border-radius:999px;font-size:.68rem;padding:0 .4rem;margin-left:.3rem;line-height:1.5}
+.cb-large .cb-tabs>.card{border:0;border-radius:0;box-shadow:none;flex:1 1 auto;min-height:0;overflow-y:auto}
+.cb-large .cb-tabs>.card:not(.actif){display:none}
+.cb-large .cb-tabs>.card>.card-header{display:none}
+.cb-large #cbReperesCard{flex:0 1 auto;min-height:0;display:flex;flex-direction:column}
+.cb-large #cbReperesCard .card-body{overflow-y:auto;min-height:0}
+.cb-large .cb-tabs>#cbReperesCard .card-body{overflow:visible}
+.cb-large .cb-reperes{grid-template-columns:1fr 1fr;gap:.25rem}
+.cb-large .cb-reperes label{font-size:.8rem;padding:.2rem .35rem;min-height:30px;gap:.3rem;border:1px solid #e4ebe0;white-space:nowrap;overflow:hidden}
+.cb-large .cb-reperes label.coche{border-color:#c9d7c1}
+.cb-large .cb-reperes input{width:15px;height:15px}
+.cb-large .cb-reperes small{font-size:.62rem}
+.cb-large .cb-reperes-aide{display:none}
+.cb-large .cb-oublis{flex:none;padding:.5rem .7rem;font-size:.82rem}
+.cb-large .cb-oublis strong{display:inline;margin-right:.3rem}
+.cb-large .cb-visio .card-body{padding:.6rem}
+.cb-large .cb-ecran{aspect-ratio:16/11}
 /* Colonnes réduites (placé en dernier pour l'emporter) */
 @container cb (max-width:900px){.cb-grid,.cb-grid.visio{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"notes droite" "notes gauche"}}
 .cb-onglets{display:none}
@@ -268,10 +339,13 @@ body.cb-focus .main-content{margin-left:0!important}
   .cb-page-header h1{font-size:1.5rem}
   .cb-actions{width:100%}
   .cb-actions .btn{flex:1 1 auto;padding:.5rem .7rem;font-size:.85rem}
-  .cb-top{gap:.6rem;margin-bottom:.7rem}
+  .cb-barre{gap:.6rem;margin-bottom:.7rem}
   .cb-modes{width:100%}.cb-modes button{flex:1;padding-left:.4rem;padding-right:.4rem}
   .cb-accord{font-size:.85rem}
   .cb-statut{margin-left:0}
+  .cb-motif{display:block;max-width:100%;margin:.3rem 0 0;width:fit-content}
+  .cb-accord-zone{flex-wrap:wrap}.cb-aide[open]{flex:1 1 100%}
+  .cb-aide-pop{position:static;width:auto;margin-top:.4rem}
   .cb-phases{min-width:0;flex:1 1 100%}
   .cb-phases button{font-size:.72rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
   .cb-phases button i{margin-bottom:5px}
@@ -279,10 +353,11 @@ body.cb-focus .main-content{margin-left:0!important}
 }
 </style>
 
+<div class="cb-app">
 <div class="page-header cb-page-header">
-    <div>
-        <h1>Séance en cours <span class="cb-beta">BÊTA</span></h1>
-        <p class="subtitle"><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?><?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
+    <div class="cb-ident">
+        <h1><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?> <span class="cb-beta">BÊTA</span></h1>
+        <p class="subtitle">Séance en cours<?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?><?php if (!empty($consultation['motif'])): ?> <span class="cb-motif" title="<?= e($consultation['motif']) ?>"><?= e($consultation['motif']) ?></span><?php endif; ?></p>
     </div>
     <div class="d-flex gap-1 cb-actions" style="flex-wrap:wrap">
         <button type="button" class="btn btn-secondary" id="cbFocus">Plein écran</button>
@@ -294,27 +369,35 @@ body.cb-focus .main-content{margin-left:0!important}
     </div>
 </div>
 
-<div class="page-body animate-in">
-    <div class="cb-top">
+<div class="page-body animate-in cb-corps">
+    <div class="cb-barre">
+        <div class="cb-deroule">
+            <div class="cb-phases" id="cbPhases" role="group" aria-label="Déroulé de la séance"></div>
+            <span class="cb-chrono" id="cbChrono" title="Temps écoulé depuis le début de la séance (temps passé dans l'étape en cours)"></span>
+        </div>
         <div class="cb-modes" role="radiogroup" aria-label="Mode de prise de notes" id="cbModes">
             <?php foreach ($modes as $k => [$label]): ?>
                 <button type="button" role="radio" data-mode="<?= $k ?>"><?= e($label) ?></button>
             <?php endforeach; ?>
         </div>
-        <label class="cb-accord" id="cbAccordBox">
-            <input type="checkbox" id="cbAccord">
-            <span><span id="cbAccordTxt"></span><small id="cbAccordDate"></small></span>
-        </label>
+        <div class="cb-accord-zone" id="cbAccordBox">
+            <label class="cb-accord">
+                <input type="checkbox" id="cbAccord">
+                <span>Accord de la cliente<small id="cbAccordDate"></small></span>
+            </label>
+            <details class="cb-aide" id="cbAide">
+                <summary title="Texte de l'accord à lire à la cliente">Texte</summary>
+                <div class="cb-aide-pop">
+                    <p id="cbAccordTxt"></p>
+                    <div class="cb-info" id="cbInfoTranscription" hidden>
+                        Touchez « 🎙 Transcrire » au-dessus des notes : le texte s'ajoute au fil pendant que vous parlez, et vous pouvez toujours taper vos propres notes à côté.
+                        La reconnaissance vocale est faite par le navigateur (Apple sous Safari, Google sous Chrome) : l'audio part chez eux pour être converti, rien n'est enregistré sur notre serveur à part le texte.
+                        <strong id="cbSansAccord" hidden>Sans l'accord de la cliente, ne transcrivez pas la séance.</strong>
+                    </div>
+                </div>
+            </details>
+        </div>
         <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span>
-    </div>
-    <div class="cb-deroule">
-        <div class="cb-phases" id="cbPhases" role="group" aria-label="Déroulé de la séance"></div>
-        <span class="cb-chrono" id="cbChrono" title="Temps écoulé depuis le début de la séance (temps passé dans l'étape en cours)"></span>
-    </div>
-    <div class="cb-info mb-2" id="cbInfoTranscription" hidden>
-        Touchez « 🎙 Transcrire » au-dessus des notes : le texte s'ajoute au fil pendant que vous parlez, et vous pouvez toujours taper vos propres notes à côté.
-        La reconnaissance vocale est faite par le navigateur (Apple sous Safari, Google sous Chrome) : l'audio part chez eux pour être converti, rien n'est enregistré sur notre serveur à part le texte.
-        <strong id="cbSansAccord" hidden>Sans l'accord de la cliente, ne transcrivez pas la séance.</strong>
     </div>
 
     <div class="cb-zone">
@@ -359,7 +442,8 @@ body.cb-focus .main-content{margin-left:0!important}
                     <p class="cb-vinfo" style="font-size:.8rem"><?php if ($voxDispo): ?><a href="<?= e(url('transcription-voxtral')) ?>" target="_blank" rel="noopener">Tester Voxtral</a><?php else: ?><a href="<?= e(url('transcription-test')) ?>" target="_blank" rel="noopener">Tester la transcription sur cet appareil</a><?php endif; ?> · <a href="<?= e(url('consultation-beta', ['id' => $consultId, 'debug' => 1])) ?>">Mode diagnostic</a></p>
                 </div></div>
             <?php endif; ?>
-            <div class="card" id="cbCtxCard"><div class="card-header"><h3>Repères client</h3></div>
+            <div class="cb-tabs" data-tabs="gauche">
+            <div class="card" id="cbCtxCard" data-onglet="Fiche"><div class="card-header"><h3>Repères client</h3></div>
                 <div class="card-body"><dl class="cb-ctx" style="margin:0">
                     <dt>Motif</dt><dd><?= e($consultation['motif'] ?: '—') ?></dd>
                     <?php if (!empty($consultation['client_profession'])): ?><dt>Profession</dt><dd><?= e($consultation['client_profession']) ?></dd><?php endif; ?>
@@ -367,10 +451,27 @@ body.cb-focus .main-content{margin-left:0!important}
                     <dt>Antécédents (fiche client)</dt><dd><?= e(($consultation['client_antecedents'] ?? '') ?: '—') ?></dd>
                 </dl></div></div>
             <?php if ($questionnaires !== null): ?>
-            <div class="card cb-q"><div class="card-header"><h3>Questionnaires cliente</h3></div>
+            <div class="card cb-q" id="cbQuestCard" data-onglet="Questionnaire"><div class="card-header"><h3>Questionnaires cliente</h3></div>
                 <div class="card-body" id="cbQuest"></div></div>
             <?php endif; ?>
-            <div class="card" id="cbReperesCard"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
+            <?php if ($precedente): $p = $precedente; ?>
+            <div class="card cb-prec" id="cbPrecCard" data-onglet="Séance du <?= e(date('d/m', strtotime($p['date']))) ?>"><div class="card-header"><h3>Depuis la séance du <?= e(date('d/m', strtotime($p['date']))) ?></h3></div>
+                <div class="card-body cb-ctx">
+                    <div id="cbSynthese" hidden></div>
+                    <dl style="margin:0">
+                        <dt>Motif</dt><dd><?= e($p['motif'] ?: '—') ?></dd>
+                        <?php if ($p['objectifs']): ?><dt>Objectifs fixés</dt><dd><?= e(implode("\n", $p['objectifs'])) ?></dd><?php endif; ?>
+                        <?php if ($p['conseils']): ?><dt>Conseils donnés</dt><dd><?= e(implode("\n", $p['conseils'])) ?></dd><?php endif; ?>
+                        <?php if ($p['cles']): ?><dt>Moments clés</dt><dd><?= e(implode("\n", $p['cles'])) ?></dd><?php endif; ?>
+                        <?php foreach ($p['suivis'] as $q): $rq = $q['reponses']; ?>
+                            <dt>Suivi J+<?= (int)$q['jour'] ?></dt><dd><?= e(implode(' · ', array_filter(array_map(fn($k, $l) => !empty($rq[$k]) ? $l[1] . ' ' . $rq[$k] . '/10' : '', array_keys(questEchelles()), questEchelles())))) ?><?= !empty($rq['conseils']) ? "\nConseils suivis : " . e(mb_strtolower(questSuivi()[$rq['conseils']] ?? '')) : '' ?><?= !empty($rq['commentaire']) ? "\n« " . e($rq['commentaire']) . ' »' : '' ?></dd>
+                        <?php endforeach; ?>
+                    </dl>
+                    <?php if ($iaDispo): ?><button type="button" class="btn btn-secondary btn-sm" id="cbSyntheseBtn" style="margin-top:.6rem">✨ Synthèse en 5 lignes</button><?php endif; ?>
+                </div></div>
+            <?php endif; ?>
+            </div>
+            <div class="card" id="cbReperesCard" data-onglet="Repères"><div class="card-header"><h3>Repères de l'anamnèse <span class="cb-avancement" id="cbReperesNb"></span></h3></div>
                 <div class="card-body"><div class="cb-jauge" aria-hidden="true"><i id="cbJauge"></i></div><ul class="cb-reperes" id="cbReperes"></ul>
                     <p class="text-sm text-muted cb-reperes-aide" style="margin:.6rem 0 0">Cochés d'après vos notes tapées ; à l'oral, ils sont seulement signalés « entendu ? ». Touchez un repère pour le cocher ou le décocher.</p></div></div>
 
@@ -395,27 +496,12 @@ body.cb-focus .main-content{margin-left:0!important}
 
         <aside class="cb-side">
             <div class="cb-oublis" id="cbOublis" hidden></div>
-            <?php if ($precedente): $p = $precedente; ?>
-            <div class="card cb-prec"><div class="card-header"><h3>Depuis la séance du <?= e(date('d/m', strtotime($p['date']))) ?></h3></div>
-                <div class="card-body cb-ctx">
-                    <div id="cbSynthese" hidden></div>
-                    <dl style="margin:0">
-                        <dt>Motif</dt><dd><?= e($p['motif'] ?: '—') ?></dd>
-                        <?php if ($p['objectifs']): ?><dt>Objectifs fixés</dt><dd><?= e(implode("\n", $p['objectifs'])) ?></dd><?php endif; ?>
-                        <?php if ($p['conseils']): ?><dt>Conseils donnés</dt><dd><?= e(implode("\n", $p['conseils'])) ?></dd><?php endif; ?>
-                        <?php if ($p['cles']): ?><dt>Moments clés</dt><dd><?= e(implode("\n", $p['cles'])) ?></dd><?php endif; ?>
-                        <?php foreach ($p['suivis'] as $q): $rq = $q['reponses']; ?>
-                            <dt>Suivi J+<?= (int)$q['jour'] ?></dt><dd><?= e(implode(' · ', array_filter(array_map(fn($k, $l) => !empty($rq[$k]) ? $l[1] . ' ' . $rq[$k] . '/10' : '', array_keys(questEchelles()), questEchelles())))) ?><?= !empty($rq['conseils']) ? "\nConseils suivis : " . e(mb_strtolower(questSuivi()[$rq['conseils']] ?? '')) : '' ?><?= !empty($rq['commentaire']) ? "\n« " . e($rq['commentaire']) . ' »' : '' ?></dd>
-                        <?php endforeach; ?>
-                    </dl>
-                    <?php if ($iaDispo): ?><button type="button" class="btn btn-secondary btn-sm" id="cbSyntheseBtn" style="margin-top:.6rem">✨ Synthèse en 5 lignes</button><?php endif; ?>
-                </div></div>
-            <?php endif; ?>
-            <div class="card" id="cbAlertesCard" hidden><div class="card-header"><h3>Alertes de sécurité</h3></div>
+            <div class="cb-tabs" data-tabs="droite">
+            <div class="card" id="cbAlertesCard" data-onglet="Alertes" hidden><div class="card-header"><h3>Alertes de sécurité</h3></div>
                 <div class="card-body" id="cbAlertes"></div></div>
 
             <?php if ($iaDispo): ?>
-            <div class="card" id="cbIaCard"><div class="card-header"><h3>Questions à poser <span class="cb-beta" style="background:#efe9fb;color:#5b3c9b">IA</span></h3></div>
+            <div class="card" id="cbIaCard" data-onglet="Questions IA"><div class="card-header"><h3>Questions à poser <span class="cb-beta" style="background:#efe9fb;color:#5b3c9b">IA</span></h3></div>
                 <div class="card-body">
                     <div id="cbQuestions"><p class="text-sm text-muted" style="margin:0">L'IA propose 2 ou 3 questions d'après vos notes et les repères pas encore abordés.</p></div>
                     <button type="button" class="btn btn-secondary btn-sm" id="cbQuestionsBtn" style="margin-top:.6rem">Suggérer des questions</button>
@@ -423,7 +509,7 @@ body.cb-focus .main-content{margin-left:0!important}
                 </div></div>
             <?php endif; ?>
 
-            <div class="card" id="cbFichesCard"><div class="card-header"><h3>Fiches suggérées</h3></div>
+            <div class="card" id="cbFichesCard" data-onglet="Fiches"><div class="card-header"><h3>Fiches suggérées</h3></div>
                 <div class="card-body">
                     <div id="cbFiches"></div>
                     <div class="d-flex gap-1" style="margin-top:.5rem">
@@ -434,9 +520,11 @@ body.cb-focus .main-content{margin-left:0!important}
                         <button type="button" class="btn btn-secondary btn-sm" id="cbFicheAdd">Retenir</button>
                     </div>
                 </div></div>
+            </div>
 
         </aside>
     </div></div>
+</div>
 </div>
 
 <form method="POST" action="<?= url('consultation-beta', ['id' => $consultId]) ?>" id="cbFinForm" hidden>
@@ -1232,7 +1320,40 @@ if(IA){
     const ta=$('#cbSaisie');ta.value=b.dataset.q+' → ';ajusterSaisie();ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
   });
 }
-function appliquerFocus(on){document.body.classList.toggle('cb-focus',on);$('#cbFocus').textContent=on?'Afficher le menu':'Plein écran';try{localStorage.setItem('phv-cb-focus',on?'1':'0')}catch(e){}}
+/* ---- écran large : une seule hauteur d'écran, cartes regroupées en onglets ---- */
+const appEl=$('.cb-app'),grille=$('.cb-grid'),ongletsG=$('[data-tabs="gauche"]'),reperesCard=$('#cbReperesCard');
+function majEcran(){
+  document.body.classList.remove('cb-large');
+  const on=innerWidth>=900&&innerHeight>=560&&appEl.clientWidth>=960;
+  if(on){document.body.classList.add('cb-large');appEl.style.setProperty('--cb-haut',Math.max(0,appEl.getBoundingClientRect().top+scrollY)+'px')}
+  // en visio, les repères passent dans les onglets de gauche pour laisser la place à la vidéo
+  const dedans=on&&grille.classList.contains('visio');
+  if(dedans&&reperesCard.parentNode!==ongletsG)ongletsG.prepend(reperesCard);
+  if(!dedans&&reperesCard.parentNode===ongletsG)ongletsG.after(reperesCard);
+  document.querySelectorAll('[data-tabs]').forEach(rendreOnglets);
+}
+function rendreOnglets(bloc){
+  let liste=bloc.querySelector(':scope>.cb-tablist');
+  if(!liste){liste=document.createElement('div');liste.className='cb-tablist';liste.setAttribute('role','tablist');bloc.prepend(liste)}
+  const panneaux=[...bloc.querySelectorAll(':scope>.card[data-onglet]')],visibles=panneaux.filter(p=>!p.hidden);
+  const nbAlertes=document.querySelectorAll('#cbAlertes .cb-alerte').length;
+  if(bloc.dataset.tabs==='droite'&&nbAlertes>(+bloc.dataset.nbAlertes||0))bloc.dataset.actif='cbAlertesCard';
+  if(bloc.dataset.tabs==='droite')bloc.dataset.nbAlertes=nbAlertes;
+  let actif=visibles.find(p=>p.id===bloc.dataset.actif)||visibles[0];
+  panneaux.forEach(p=>{p.classList.toggle('actif',p===actif);p.setAttribute('role','tabpanel')});
+  const html=visibles.map(p=>`<button type="button" role="tab" data-onglet-de="${p.id}" aria-controls="${p.id}" aria-selected="${p===actif}">${esc(p.dataset.onglet)}${p.id==='cbAlertesCard'&&nbAlertes?`<b>${nbAlertes}</b>`:''}</button>`).join('');
+  if(liste.innerHTML!==html)liste.innerHTML=html;
+}
+document.querySelectorAll('[data-tabs]').forEach(bloc=>{
+  bloc.addEventListener('click',e=>{const b=e.target.closest('.cb-tablist button');if(!b)return;bloc.dataset.actif=b.dataset.ongletDe;rendreOnglets(bloc)});
+  new MutationObserver(ms=>{if(ms.some(m=>!m.target.closest('.cb-tablist')))rendreOnglets(bloc)}).observe(bloc,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden']});
+});
+new MutationObserver(majEcran).observe(grille,{attributes:true,attributeFilter:['class']});
+addEventListener('resize',majEcran);
+// le texte de l'accord s'ouvre tant que la transcription est choisie sans accord ; il se referme en touchant ailleurs
+if(state.mode==='transcription'&&!state.consentement)$('#cbAide').open=true;
+document.addEventListener('click',e=>{if(!e.target.closest('#cbAide'))$('#cbAide').open=false});
+function appliquerFocus(on){document.body.classList.toggle('cb-focus',on);$('#cbFocus').textContent=on?'Afficher le menu':'Plein écran';try{localStorage.setItem('phv-cb-focus',on?'1':'0')}catch(e){}majEcran()}
 $('#cbFocus').addEventListener('click',()=>appliquerFocus(!document.body.classList.contains('cb-focus')));
 appliquerFocus((()=>{try{return localStorage.getItem('phv-cb-focus')!=='0'}catch(e){return true}})());
 
