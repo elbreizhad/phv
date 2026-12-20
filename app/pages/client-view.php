@@ -45,16 +45,11 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
     </div>
     <div class="d-flex gap-1">
         <a href="<?= url('client-edit', ['id' => $clientId]) ?>" class="btn btn-outline">Modifier</a>
-        <a href="<?= url('client-export', ['id' => $clientId]) ?>" class="btn btn-outline" target="_blank" rel="noopener" title="Toutes ses données, à lui remettre sur demande (RGPD)">Exporter le dossier</a>
+        <a href="<?= url('client-export', ['id' => $clientId]) ?>" class="btn btn-outline" target="_blank" rel="noopener" title="Toutes ses données dans un fichier, à lui remettre sur demande (RGPD)">Télécharger le dossier</a>
         <a href="<?= url('consultation-new', ['client_id' => $clientId]) ?>" class="btn btn-terra">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Nouvelle consultation
         </a>
-        <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="display:inline;" onsubmit="return confirm('Effacer définitivement le dossier de <?= e(addslashes($client['prenom'] . ' ' . $client['nom'])) ?> (<?= count($consultations) ?> consultation<?= count($consultations) > 1 ? 's' : '' ?>, programmes, questionnaires, mesures, rendez-vous) ?\n\nLes factures émises sont conservées 10 ans (obligation légale), avec seulement le nom et l\'adresse.\nPensez à exporter le dossier avant si la cliente le demande.\n\nCette action est irréversible.');">
-            <input type="hidden" name="action" value="client-delete">
-            <input type="hidden" name="client_id" value="<?= $clientId ?>">
-            <button type="submit" class="btn" style="background:#fee;color:#d85a3d;border:1px solid #f5c5b8;">🗑 Effacer le dossier</button>
-        </form>
     </div>
 </div>
 
@@ -190,11 +185,11 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                                     <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm">
                                         <?= $c['statut'] === 'terminee' ? 'Voir' : 'Continuer' ?>
                                     </a>
-                                    <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="display:inline;" onsubmit="return confirm('Supprimer cette consultation du <?= formatDate($c['date_consultation']) ?> ?');">
+                                    <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="display:inline;margin-left:1.2rem;" onsubmit="return confirm('Supprimer cette consultation du <?= formatDate($c['date_consultation']) ?> ?');">
                                         <input type="hidden" name="action" value="consultation-delete">
                                         <input type="hidden" name="consultation_id" value="<?= $c['id'] ?>">
                                         <input type="hidden" name="return_to" value="client-view">
-                                        <button type="submit" class="btn btn-sm" style="background:#fee;color:#d85a3d;border:1px solid #f5c5b8;" title="Supprimer">🗑</button>
+                                        <button type="submit" class="btn btn-sm" style="background:#fee;color:#d85a3d;border:1px solid #f5c5b8;" title="Supprimer cette consultation">Supprimer</button>
                                     </form>
                                 </td>
                             </tr>
@@ -203,6 +198,19 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                     </table>
                 <?php endif; ?>
             </div>
+        </div>
+    </div>
+    <div class="card mt-3" style="border-color:#f5c5b8">
+        <div class="card-body" style="display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap">
+            <div>
+                <strong>Effacer ce dossier</strong>
+                <p class="text-sm text-muted" style="margin:.2rem 0 0">À faire seulement si la cliente le demande. Les factures sont conservées (obligation légale). Pensez à télécharger son dossier avant.</p>
+            </div>
+            <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="margin:0;" onsubmit="return confirm('Effacer définitivement le dossier de <?= e(addslashes($client['prenom'] . ' ' . $client['nom'])) ?> (<?= count($consultations) ?> consultation<?= count($consultations) > 1 ? 's' : '' ?>, programmes, questionnaires, mesures, rendez-vous) ?\n\nLes factures émises sont conservées 10 ans (obligation légale), avec seulement le nom et l\'adresse.\nPensez à télécharger son dossier avant si la cliente le demande.\n\nCette action est irréversible.');">
+                <input type="hidden" name="action" value="client-delete">
+                <input type="hidden" name="client_id" value="<?= $clientId ?>">
+                <button type="submit" class="btn btn-sm" style="background:#fee;color:#d85a3d;border:1px solid #f5c5b8;">🗑 Effacer le dossier</button>
+            </form>
         </div>
     </div>
 </div>

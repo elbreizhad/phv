@@ -167,10 +167,12 @@ $praticien = $userStmt->fetch();
             <!-- Totaux -->
             <div style="display: flex; justify-content: flex-end;">
                 <div style="width: 300px;">
+<?php if ($facture['montant_tva'] > 0): ?>
                     <div class="total-row" style="display: flex; justify-content: space-between; padding: 0.5rem 0;">
                         <span>Total HT</span>
                         <span><?= number_format($facture['montant_ht'], 2, ',', ' ') ?> €</span>
                     </div>
+<?php endif; ?>
                     <?php if ($facture['montant_tva'] > 0): ?>
                     <div class="total-row" style="display: flex; justify-content: space-between; padding: 0.5rem 0;">
                         <span>TVA (<?= $facture['taux_tva'] ?>%)</span>
@@ -178,7 +180,7 @@ $praticien = $userStmt->fetch();
                     </div>
                     <?php endif; ?>
                     <div class="total-row" style="display: flex; justify-content: space-between; padding: 1rem 0; border-top: 2px solid var(--sage-300); margin-top: 0.5rem; font-size: 1.3rem; font-weight: 700; color: var(--sage-700);">
-                        <span>Total TTC</span>
+                        <span><?= $facture['montant_tva'] > 0 ? 'Total TTC' : 'Total' ?></span>
                         <span><?= number_format($facture['montant_ttc'], 2, ',', ' ') ?> €</span>
                     </div>
                 </div>

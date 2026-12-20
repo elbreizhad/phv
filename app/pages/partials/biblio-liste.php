@@ -78,6 +78,9 @@ $resume = static function (array $f) use ($fbType): string {
 </div>
 
 <div class="page-body animate-in">
+    <?= $fbType === 'matiere'
+        ? aidePage('ressources', 'À quoi sert cette page ?', "<p>Vos <strong>ressources</strong> : plantes, huiles essentielles, compléments… avec leurs indications et précautions.</p><ul><li>Les fiches « communes » sont fournies avec l'appli ; vous pouvez ajouter les vôtres avec « Nouvelle fiche » ou en important un PDF.</li><li>Pendant la séance et dans le PHV, la recherche les retrouve pour vous et signale les contre-indications.</li></ul>")
+        : aidePage('fiches', 'À quoi sert cette page ?', "<p>Les <strong>fiches pathologies</strong> résument, pour un trouble (sommeil, digestion…), les conseils d'hygiène de vie habituels.</p><ul><li>En séance, retenez les fiches utiles : leurs conseils vous sont rappelés au moment de rédiger le PHV.</li><li>Vous pouvez créer vos propres fiches ou importer un PDF.</li></ul>") ?>
     <div class="card mb-3"><div class="card-body" style="padding:.8rem 1.5rem">
         <div class="d-flex gap-1 flex-wrap" style="align-items:center">
             <a href="<?= url($fbPage, array_filter(['mes' => $mes ? '1' : ''])) ?>" class="btn <?= $groupeFiltre === '' ? 'btn-primary' : 'btn-outline' ?> btn-sm">Toutes</a>

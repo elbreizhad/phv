@@ -70,10 +70,10 @@ try {
     <!-- Recherche / filtres -->
     <div class="card mb-3">
         <div class="card-body" style="padding: 0.8rem 1.5rem;">
-            <form method="GET" action="<?= APP_URL ?>/index.php" style="display:flex;gap:0.8rem;align-items:center;flex-wrap:wrap;">
+            <form id="consultFiltre" method="GET" action="<?= APP_URL ?>/index.php" style="display:flex;gap:0.8rem;align-items:center;flex-wrap:wrap;">
                 <input type="hidden" name="page" value="consultations">
-                <input type="text" name="search" class="form-control" placeholder="Rechercher un client ou un motif..." value="<?= e($search) ?>" style="max-width: 300px;">
-                <select name="statut" class="form-control" style="max-width: 200px;">
+                <input type="search" name="search" class="form-control" placeholder="Rechercher un client ou un motif…" aria-label="Rechercher un client ou un motif" autocomplete="off" value="<?= e($search) ?>" style="max-width: 300px;">
+                <select name="statut" class="form-control" style="max-width: 200px;" aria-label="Statut">
                     <option value="">Tous les statuts</option>
                     <option value="questionnaire" <?= $statutFiltre === 'questionnaire' ? 'selected' : '' ?>>Questionnaire</option>
                     <option value="en_cours" <?= $statutFiltre === 'en_cours' ? 'selected' : '' ?>>En cours</option>
@@ -81,7 +81,7 @@ try {
                     <option value="phv" <?= $statutFiltre === 'phv' ? 'selected' : '' ?>>PHV</option>
                     <option value="terminee" <?= $statutFiltre === 'terminee' ? 'selected' : '' ?>>Terminée</option>
                 </select>
-                <button type="submit" class="btn btn-outline btn-sm">Filtrer</button>
+                <noscript><button type="submit" class="btn btn-outline btn-sm">Filtrer</button></noscript>
                 <?php if ($search || $statutFiltre): ?>
                     <a href="<?= url('consultations') ?>" class="btn btn-secondary btn-sm">Effacer</a>
                 <?php endif; ?>
@@ -151,12 +151,6 @@ try {
                             <td class="text-sm text-muted"><?= timeAgo($c['updated_at']) ?></td>
                             <td class="actions">
                                 <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm">Continuer</a>
-                                <form method="POST" action="<?= url('consultations') ?>" style="display:inline;" onsubmit="return confirm('Supprimer cette consultation ?');">
-                                    <input type="hidden" name="action" value="consultation-delete">
-                                    <input type="hidden" name="consultation_id" value="<?= $c['id'] ?>">
-                                    <input type="hidden" name="return_to" value="consultations">
-                                    <button type="submit" class="btn btn-sm" style="background:#fee;color:#d85a3d;border:1px solid #f5c5b8;" title="Supprimer">🗑</button>
-                                </form>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -179,3 +173,14 @@ try {
         </div>
     </div>
 </div>
+<script>
+// La liste se met à jour toute seule pendant la frappe (comme les autres recherches de l'appli)
+(function () {
+    var f = document.getElementById('consultFiltre');
+    if (!f) return;
+    var q = f.elements.search, t;
+    f.elements.statut.addEventListener('change', function () { f.submit(); });
+    q.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { f.submit(); }, 600); });
+    if (q.value) { q.focus(); var n = q.value.length; try { q.setSelectionRange(n, n); } catch (e) {} }
+})();
+</script>

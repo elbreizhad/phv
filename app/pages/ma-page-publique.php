@@ -55,6 +55,7 @@ $aboOk = isAdmin() || hasActiveSubscription($userId);
 </div>
 
 <div class="page-body animate-in">
+    <?= aidePage('page-publique', 'À quoi sert cette page ?', "<p>Votre <strong>page publique</strong> est une petite page web à votre nom, que vous pouvez partager (réseaux sociaux, carte de visite, Google).</p><ul><li>Elle présente votre activité, vos tarifs et permet aux visiteurs de vous envoyer une demande de rendez-vous.</li><li>Les demandes arrivent dans « Demandes de RDV ». Rien n'est visible tant que vous ne l'avez pas activée.</li></ul>") ?>
     <?php if ($pp): ?>
     <div class="card mb-2">
         <div class="card-body">

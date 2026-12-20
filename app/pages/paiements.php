@@ -55,6 +55,7 @@ $euros = fn($v) => number_format((float)$v, 2, ',', ' ') . ' €';
 </div>
 
 <div class="page-body animate-in">
+    <?= aidePage('paiements', 'À quoi sert cette page ?', "<p>Choisissez comment vos clients peuvent vous <strong>régler</strong> : sur place, par virement, ou par carte bancaire en ligne.</p><ul><li>Pour la carte, l'appli vous guide pour ouvrir un compte Stripe (le service de paiement) : l'argent arrive directement sur votre compte bancaire.</li><li>Une fois activé, vous pouvez envoyer une demande de règlement à la fin d'une séance ou avec une facture.</li></ul>") ?>
 <?php if ($msgRetour): ?>
     <div class="alert alert-<?= e($msgRetour[0]) ?> mb-2"><?= e($msgRetour[1]) ?></div>
 <?php endif; ?>

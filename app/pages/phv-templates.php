@@ -22,6 +22,7 @@ $templates = $templatesStmt->fetchAll();
 </div>
 
 <div class="page-body animate-in">
+    <?= aidePage('modeles-contenu', 'À quoi sert cette page ?', "<p>Un <strong>modèle de contenu</strong> est un PHV « tout prêt » que vous réutilisez : conseils d'alimentation, activité, compléments… pour un cas fréquent (ex. : « Fatigue saisonnière »).</p><ul><li>Dans le PHV, « Rechercher et insérer » vous permet d'ajouter un modèle en un clic, puis de l'adapter.</li><li>Pour le <strong>logo, les couleurs et la présentation</strong>, c'est dans « Mon compte › Modèles de PHV ».</li></ul>") ?>
     <?php if (empty($templates)): ?>
         <div class="card">
             <div class="card-body">

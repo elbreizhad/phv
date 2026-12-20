@@ -104,7 +104,8 @@ $baseParams = array_filter(['search' => $search, 'tri' => $tri === 'nom' ? 'nom'
                                     <br><span class="text-sm text-muted"><?= e($cl['email']) ?></span>
                                 <?php endif; ?>
                             </td>
-                            <td><?= $cl['age'] ? $cl['age'] . ' ans' : '-' ?></td>
+                            <?php $ageCl = !empty($cl['date_naissance']) ? (function ($d) { try { return (new DateTime($d))->diff(new DateTime('today'))->y; } catch (Exception $e) { return null; } })($cl['date_naissance']) : null; ?>
+                            <td><?= $ageCl !== null ? $ageCl . ' ans' : '-' ?></td>
                             <td class="text-muted"><?= e($cl['profession'] ?: '-') ?></td>
                             <td class="text-muted"><?= e($cl['telephone'] ?: '-') ?></td>
                             <td>
@@ -113,11 +114,6 @@ $baseParams = array_filter(['search' => $search, 'tri' => $tri === 'nom' ? 'nom'
                             <td class="actions">
                                 <a href="<?= url('client-view', ['id' => $cl['id']]) ?>" class="btn btn-outline btn-sm">Voir</a>
                                 <a href="<?= url('consultation-new', ['client_id' => $cl['id']]) ?>" class="btn btn-terra btn-sm">Consultation</a>
-                                <form method="POST" action="<?= url('clients') ?>" style="display:inline;" onsubmit="return confirm('Supprimer définitivement <?= e(addslashes($cl['prenom'] . ' ' . $cl['nom'])) ?> et TOUTES ses données (<?= $nbConsult ?> consultation<?= $nbConsult > 1 ? 's' : '' ?>, factures, mesures) ?\n\nCette action est irréversible.');">
-                                    <input type="hidden" name="action" value="client-delete">
-                                    <input type="hidden" name="client_id" value="<?= $cl['id'] ?>">
-                                    <button type="submit" class="btn btn-sm" style="background:#fdecea;color:#c0392b;border:1px solid #f5b7b1;font-weight:500;" title="Supprimer le client">Supprimer</button>
-                                </form>
                             </td>
                         </tr>
                     <?php endforeach; ?>

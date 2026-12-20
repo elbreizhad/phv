@@ -49,8 +49,8 @@ $cabinetRenseigne = trim((string) $cabinetStmt->fetchColumn()) !== '';
 $premiersPas = [
     ['done' => $cabinetRenseigne, 'titre' => 'Renseigner votre cabinet', 'texte' => "Nom, adresse, SIRET : ils apparaissent sur vos PHV et vos factures.", 'lien' => url('parametres'), 'bouton' => 'Paramètres'],
     ['done' => $nbClients > 0, 'titre' => 'Ajouter votre premier client', 'texte' => "Sa fiche regroupe ensuite toutes ses consultations, mesures et factures.", 'lien' => url('client-new'), 'bouton' => 'Nouveau client'],
-    ['done' => $nbConsultations > 0, 'titre' => 'Démarrer une consultation', 'texte' => "Le questionnaire vous guide étape par étape, puis vous aide à rédiger la synthèse.", 'lien' => url('consultation-new'), 'bouton' => 'Nouvelle consultation'],
-    ['done' => $nbTerminees > 0, 'titre' => 'Finaliser le PHV et l\'exporter en PDF', 'texte' => "À la dernière étape, construisez le programme d'hygiène vital (conseils, menus, plantes…) et remettez-le au client en PDF.", 'lien' => null, 'bouton' => null],
+    ['done' => $nbConsultations > 0, 'titre' => 'Démarrer une séance', 'texte' => "Prenez vos notes pendant l'échange (à la main ou avec l'aide de l'IA), et retenez les fiches utiles.", 'lien' => url('consultation-new'), 'bouton' => 'Nouvelle séance'],
+    ['done' => $nbTerminees > 0, 'titre' => 'Rédiger et partager le PHV', 'texte' => "Cliquez sur « Rédiger le PHV » : le programme d'hygiène vitale est préparé à partir de vos notes. Relisez-le, puis « Valider et partager » pour l'envoyer à votre client.", 'lien' => null, 'bouton' => null],
 ];
 $afficherPremiersPas = (int) $nbTerminees === 0;
 
@@ -79,7 +79,7 @@ $dernClients = $recentClients->fetchAll();
             <span class="text-sm text-muted"><?= count(array_filter($premiersPas, fn($p) => $p['done'])) ?> / <?= count($premiersPas) ?> étapes</span>
         </div>
         <div class="card-body">
-            <p class="text-muted mb-2">Le parcours type : <strong>client → consultation (questionnaire) → synthèse → PHV → export PDF</strong>. Ce guide disparaît dès votre premier PHV finalisé.</p>
+            <p class="text-muted mb-2">Le parcours type : <strong>client → séance (vos notes) → Rédiger le PHV → Valider et partager</strong>. Ce guide disparaît dès votre premier PHV finalisé.</p>
             <ol style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.8rem;">
                 <?php foreach ($premiersPas as $i => $etape): ?>
                 <li style="display:flex;gap:.8rem;align-items:flex-start;<?= $etape['done'] ? 'opacity:.6;' : '' ?>">

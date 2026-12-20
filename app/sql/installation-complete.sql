@@ -5,6 +5,9 @@
 -- IMPORTANT: Sélectionnez votre base dans phpMyAdmin AVANT d'importer ce fichier
 -- ============================================
 
+-- Accents : le fichier est en UTF-8, on le dit à MySQL avant tout import
+SET NAMES utf8mb4;
+
 -- ============================================
 -- 1. STRUCTURE DES TABLES
 -- ============================================

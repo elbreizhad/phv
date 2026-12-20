@@ -556,7 +556,7 @@ function viewRdv(id) {
                         <button type="button" class="btn btn-outline" onclick="copierLienVisio(this)">Copier</button></div>
                         <p class="text-muted" style="font-size:.85em">Sans compte pour elle : elle ouvre le lien et attend que vous la fassiez entrer. Valable jusqu'au lendemain du rendez-vous.</p></div>`;
                 } else if (!cid) {
-                    html += `<p class="text-muted">Visio : choisissez la cliente du rendez-vous (Modifier) pour préparer son lien.</p>`;
+                    html += `<p class="text-muted">Appel vidéo : choisissez la cliente du rendez-vous (Modifier) pour préparer son lien.</p>`;
                 }
             }
             html += '</div>';

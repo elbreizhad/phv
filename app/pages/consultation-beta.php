@@ -102,7 +102,7 @@ $contexte = trim(implode("\n", array_filter([
 <style>
 body.cb-focus .sidebar, body.cb-focus .mobile-topbar, body.cb-focus .sidebar-overlay{display:none!important}
 body.cb-focus .main-content{margin-left:0!important}
-.cb-beta{display:inline-block;font-size:.72rem;font-weight:700;background:#fff1e3;color:#8a3a0f;border-radius:999px;padding:.1rem .55rem;vertical-align:middle;margin-left:.4rem}
+.cb-beta{display:inline-block;font-size:.8rem;font-weight:700;background:#fff1e3;color:#8a3a0f;border-radius:999px;padding:.1rem .55rem;vertical-align:middle;margin-left:.4rem}
 .cb-barre{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;align-items:center;margin-bottom:1rem}
 .cb-motif{display:inline-block;max-width:28rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;background:#f4f7f2;color:#3b5234;border-radius:999px;padding:0 .6rem;margin-left:.3rem}
 .cb-accord-zone{display:flex;align-items:center;gap:.5rem;position:relative}
@@ -121,7 +121,7 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-modes button.on{background:var(--primary,#2d5a3d);color:#fff;font-weight:600}
 .cb-accord{display:flex;gap:.5rem;align-items:center;font-size:.9rem;cursor:pointer;white-space:nowrap}
 .cb-accord input{width:22px;height:22px;flex:none;margin-top:.1rem}
-.cb-accord small{display:block;color:#2d5a3d;font-weight:600;font-size:.75rem}
+.cb-accord small{display:block;color:#2d5a3d;font-weight:600;font-size:.8rem}
 .cb-statut{margin-left:auto;font-size:.85rem;padding:.3rem .7rem;border-radius:999px;background:#eef4ec;color:#2d5a3d;white-space:nowrap}
 .cb-statut.attente{background:#f3f4f6;color:#4b5563}
 .cb-statut.erreur{background:#fdecea;color:#9b1c1c}
@@ -133,9 +133,9 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-fil{flex:1;overflow-y:auto;max-height:calc(100vh - 330px);min-height:240px;padding:1rem;display:flex;flex-direction:column;gap:.6rem}
 @media(max-width:900px){.cb-fil{max-height:55vh}}
 .cb-note{display:flex;gap:.6rem;align-items:flex-start;background:#f8faf7;border-radius:10px;padding:.55rem .7rem}
-.cb-note time{font-size:.78rem;color:#6b7280;font-variant-numeric:tabular-nums;padding-top:.15rem;flex:none}
+.cb-note time{font-size:.8rem;color:#6b7280;font-variant-numeric:tabular-nums;padding-top:.15rem;flex:none}
 .cb-note .cb-txt{flex:1;white-space:pre-wrap;line-height:1.45;word-break:break-word}
-.cb-note .cb-tag{display:inline-block;font-size:.72rem;font-weight:600;background:#e3ede0;color:#2d5a3d;border-radius:999px;padding:.05rem .5rem;margin-right:.35rem}
+.cb-note .cb-tag{display:inline-block;font-size:.8rem;font-weight:600;background:#e3ede0;color:#2d5a3d;border-radius:999px;padding:.05rem .5rem;margin-right:.35rem}
 .cb-note .cb-acts{display:flex;gap:.25rem;flex:none}
 .cb-note .cb-acts button{border:0;background:none;color:#6b7280;cursor:pointer;font-size:1rem;min-width:36px;min-height:36px;border-radius:8px}
 .cb-note .cb-acts button:hover{background:#e9eee7}
@@ -158,11 +158,11 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-reperes label{display:flex;gap:.45rem;align-items:center;padding:.4rem .5rem;border-radius:8px;cursor:pointer;font-size:.9rem;min-height:40px}
 .cb-reperes label.coche{background:#eef4ec}
 .cb-reperes input{width:20px;height:20px;flex:none}
-.cb-reperes small{color:#6b7280;font-size:.7rem;margin-left:auto}
+.cb-reperes small{color:#6b7280;font-size:.8rem;margin-left:auto}
 .cb-fiche{display:flex;gap:.5rem;align-items:center;justify-content:space-between;border:1px solid #e5e7eb;border-radius:10px;padding:.5rem .6rem;margin-bottom:.45rem}
 .cb-fiche.on{border-color:var(--primary,#2d5a3d);background:#f3f8f1}
 .cb-fiche span{font-size:.9rem;font-weight:600}
-.cb-fiche small{display:block;font-weight:400;color:#6b7280;font-size:.78rem}
+.cb-fiche small{display:block;font-weight:400;color:#6b7280;font-size:.8rem}
 .cb-fiche button{flex:none;min-height:38px}
 .cb-fautre{margin-top:.75rem;padding-top:.75rem;border-top:1px dashed #e5e7eb}
 .cb-fautre-lib{display:block;font-size:.85rem;font-weight:600;margin-bottom:.35rem;color:#374151}
@@ -185,7 +185,7 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-fd{display:flex;gap:.75rem;align-items:flex-start;justify-content:space-between;border:1px solid #e5e7eb;border-radius:12px;padding:.7rem .8rem;margin-bottom:.5rem}
 .cb-fd.on{border-color:var(--primary,#2d5a3d);background:#f3f8f1}
 .cb-fd b{display:block;font-size:.95rem}
-.cb-fd em{display:inline-block;font-style:normal;font-size:.72rem;background:#f3f4f6;border-radius:999px;padding:.05rem .5rem;margin:.15rem 0 .25rem;color:#4b5563}
+.cb-fd em{display:inline-block;font-style:normal;font-size:.8rem;background:#f3f4f6;border-radius:999px;padding:.05rem .5rem;margin:.15rem 0 .25rem;color:#4b5563}
 .cb-fd p{margin:0;font-size:.84rem;color:#4b5563;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cb-fd.ouvert p{display:block}
 .cb-fd .cb-fd-plus{background:none;border:0;padding:0;margin-top:.2rem;color:var(--primary,#2d5a3d);font-size:.8rem;cursor:pointer;text-decoration:underline}
@@ -199,7 +199,7 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-note.voix{background:#f4f1fb}
 .cb-note.voix.naturo{background:#f3f4f6;margin-left:2.2rem}
 .cb-note.voix.naturo .cb-txt{color:#4b5563}
-.cb-qui{flex:none;border:1px solid #cdbfe9;background:#fff;color:#5b3c9b;border-radius:999px;font-size:.74rem;font-weight:700;padding:.15rem .55rem;min-height:30px;cursor:pointer}
+.cb-qui{flex:none;border:1px solid #cdbfe9;background:#fff;color:#5b3c9b;border-radius:999px;font-size:.8rem;font-weight:700;padding:.15rem .55rem;min-height:30px;cursor:pointer}
 .cb-note.naturo .cb-qui{border-color:#d1d5db;color:#4b5563}
 .cb-reperes label.entendu{outline:1px dashed #b9a6e3}
 .cb-reperes small.cb-entendu{color:#5b3c9b}
@@ -217,7 +217,7 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-corr-item:first-of-type{border-top:0}
 .cb-corr-item .cb-corr-txt{flex:1;min-width:0}
 .cb-corr-item del{color:#9b1c1c}
-.cb-corr-item small{display:block;color:#6b7280;font-size:.76rem}
+.cb-corr-item small{display:block;color:#6b7280;font-size:.8rem}
 .cb-corr-item button{min-height:34px}
 .cb-micro-info{padding:.45rem 1rem;font-size:.82rem;color:#6b7280;border-top:1px solid #f0f0f0}
 /* pas de classe .alert : app.js efface les .alert au bout de 5 s */
@@ -259,12 +259,12 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-ech u i{display:block;height:100%;background:#7d9b6f}
 .cb-ech u i.bas{background:#c4704b}
 .cb-qrep{font-size:.85rem;margin:.35rem 0;white-space:pre-wrap}
-.cb-qrep b{display:block;font-size:.78rem;color:#6b7280;font-weight:600}
+.cb-qrep b{display:block;font-size:.8rem;color:#6b7280;font-weight:600}
 .cb-courbes{display:grid;grid-template-columns:5.2rem minmax(0,1fr);gap:.3rem .4rem;align-items:end;font-size:.8rem}
 .cb-courbes .pts{display:flex;gap:3px;align-items:flex-end;height:34px}
 .cb-courbes .pts i{flex:1;max-width:34px;background:#a6bc9b;border-radius:3px 3px 0 0;position:relative}
 .cb-courbes .pts i:last-child{background:#4a6741}
-.cb-courbes .dates{grid-column:2;display:flex;gap:3px;font-size:.68rem;color:#6b7280}
+.cb-courbes .dates{grid-column:2;display:flex;gap:3px;font-size:.8rem;color:#6b7280}
 .cb-courbes .dates span{flex:1;max-width:34px;text-align:center;white-space:nowrap;overflow:hidden}
 /* visio */
 .cb-grid.visio{grid-template-columns:minmax(280px,1.1fr) minmax(0,1.2fr) minmax(240px,.9fr)}
@@ -273,7 +273,7 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-ecran{position:relative;border-radius:12px;overflow:hidden;background:#2f4129;aspect-ratio:4/3.3}
 .cb-ecran video{width:100%;height:100%;object-fit:cover;display:block}
 .cb-ecran #vLocal{position:absolute;right:8px;bottom:8px;width:30%;height:auto;aspect-ratio:4/3;border-radius:8px;border:2px solid #fff;transform:scaleX(-1);background:#4a6741}
-.cb-ecran .cb-vtag{position:absolute;left:8px;top:8px;background:#0008;color:#fff;font-size:.75rem;padding:.15rem .5rem;border-radius:6px}
+.cb-ecran .cb-vtag{position:absolute;left:8px;top:8px;background:#0008;color:#fff;font-size:.8rem;padding:.15rem .5rem;border-radius:6px}
 .cb-ecran .cb-cap{position:absolute;left:8px;right:34%;bottom:8px;background:#000b;color:#fff;font-size:.85rem;padding:.35rem .55rem;border-radius:8px;line-height:1.35}
 .cb-ecran .cb-cap[hidden],.cb-ecran .cb-co[hidden]{display:none}
 .cb-ecran .cb-co{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#e4ebe0;padding:1rem;font-size:.9rem}
@@ -309,7 +309,7 @@ body.cb-large .main-content{min-height:0}
 .cb-large .cb-barre{flex-wrap:nowrap;gap:1rem;margin:0 0 .6rem;padding:.35rem 0 .45rem;border-bottom:1px solid #e4ebe0}
 .cb-large .cb-deroule{flex:1 1 auto;flex-wrap:nowrap;min-width:0}
 .cb-large .cb-phases{min-width:0}
-.cb-large .cb-phases button{font-size:.75rem;min-height:32px;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.cb-large .cb-phases button{font-size:.8rem;min-height:32px;gap:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .cb-large .cb-phases button i{height:6px;margin-bottom:3px}
 .cb-large .cb-chrono{font-size:.82rem}
 .cb-large .cb-modes{flex:none;border-radius:9px}
@@ -338,7 +338,7 @@ body.cb-large .main-content{min-height:0}
 .cb-tablist button{border:0;background:none;padding:.6rem .55rem .5rem;font-size:.82rem;font-weight:500;color:#6b7280;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;min-height:40px}
 .cb-tablist button[aria-selected=true]{color:#2f4129;font-weight:600;border-bottom-color:#c4704b}
 .cb-tablist button:focus-visible{outline:2px solid #c4704b;outline-offset:-2px}
-.cb-tablist b{display:inline-block;background:#c45b4b;color:#fff;border-radius:999px;font-size:.68rem;padding:0 .4rem;margin-left:.3rem;line-height:1.5}
+.cb-tablist b{display:inline-block;background:#c45b4b;color:#fff;border-radius:999px;font-size:.8rem;padding:0 .4rem;margin-left:.3rem;line-height:1.5}
 .cb-large .cb-tabs>.card{border:0;border-radius:0;box-shadow:none;flex:1 1 auto;min-height:0;overflow-y:auto}
 .cb-large .cb-tabs>.card:not(.actif){display:none}
 .cb-large .cb-tabs>.card>.card-header{display:none}
@@ -349,17 +349,30 @@ body.cb-large .main-content{min-height:0}
 .cb-large .cb-reperes label{font-size:.8rem;padding:.2rem .35rem;min-height:30px;gap:.3rem;border:1px solid #e4ebe0;white-space:nowrap;overflow:hidden}
 .cb-large .cb-reperes label.coche{border-color:#c9d7c1}
 .cb-large .cb-reperes input{width:15px;height:15px}
-.cb-large .cb-reperes small{font-size:.62rem}
+.cb-large .cb-reperes small{font-size:.8rem}
 .cb-large .cb-reperes-aide{display:none}
 .cb-large .cb-oublis{flex:none;padding:.5rem .7rem;font-size:.82rem}
 .cb-large .cb-oublis strong{display:inline;margin-right:.3rem}
 .cb-large .cb-visio .card-body{padding:.6rem}
 .cb-large .cb-ecran{aspect-ratio:16/11}
+/* Vue simple (par défaut) : notes au centre, fiches à droite ; le reste dans « Plus d'outils » */
+.cb-outils{border:1px solid #cfd8cc;background:#fff;color:#2d5a3d;font-weight:600;border-radius:999px;padding:.4rem .9rem;cursor:pointer;font-size:.88rem;white-space:nowrap;min-height:36px}
+.cb-outils[aria-pressed="true"]{background:#eef4ec}
+.cb-mode-expl{margin:-.4rem 0 .8rem;font-size:.9rem;color:#4b5563;line-height:1.45}
+.cb-mode-expl strong{color:#2d5a3d}
+.cb-large .cb-mode-expl{margin:-.3rem 0 .5rem;font-size:.85rem}
+.cb-note .cb-acts button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;padding:.2rem .3rem}
+.cb-note .cb-acts button small{font-size:.75rem;margin-top:2px;color:#6b7280}
 /* Colonnes réduites (placé en dernier pour l'emporter) */
 @container cb (max-width:900px){.cb-grid,.cb-grid.visio{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"notes droite" "notes gauche"}}
 .cb-onglets{display:none}
 /* Téléphone : une seule colonne, dans l'ordre d'usage pendant la séance */
+body.cb-simple .cb-grid:not(.visio){grid-template-columns:minmax(0,1fr) minmax(270px,360px)!important;grid-template-areas:"notes droite"!important}
+body.cb-simple .cb-grid:not(.visio) .cb-gauche{display:none!important}
+body.cb-simple .cb-grid.visio .cb-gauche>:not(#cbVisio){display:none!important}
+body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a[href="#cbCtxCard"]{display:none}
 @container cb (max-width:640px){
+  body.cb-simple .cb-grid:not(.visio){grid-template-columns:minmax(0,1fr)!important;grid-template-areas:none!important}
   .cb-grid,.cb-grid.visio{grid-template-columns:minmax(0,1fr);grid-template-areas:none;gap:.8rem}
   .cb-gauche,.cb-side{display:contents}.cb-notes-card{grid-area:auto;order:0}
   #cbAlertesCard{order:-3}#cbVisio{order:-2}#cbOublis{order:-1}
@@ -389,7 +402,7 @@ body.cb-large .main-content{min-height:0}
   .cb-accord-zone{flex-wrap:wrap}.cb-aide[open]{flex:1 1 100%}
   .cb-aide-pop{position:static;width:auto;margin-top:.4rem}
   .cb-phases{min-width:0;flex:1 1 100%}
-  .cb-phases button{font-size:.72rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .cb-phases button{font-size:.8rem;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
   .cb-phases button i{margin-bottom:5px}
   .cb-chrono{font-size:.82rem}
 }
@@ -403,7 +416,7 @@ body.cb-large .main-content{min-height:0}
     </div>
     <div class="d-flex gap-1 cb-actions" style="flex-wrap:wrap">
         <button type="button" class="btn btn-secondary" id="cbFocus">Plein écran</button>
-        <?php if ($visioDispo): ?><button type="button" class="btn btn-secondary" id="cbVisioBtn">📹 Visio</button><?php endif; ?>
+        <?php if ($visioDispo): ?><button type="button" class="btn btn-secondary" id="cbVisioBtn" title="Démarrer l'appel vidéo avec la cliente">📹 Appel vidéo</button><?php endif; ?>
         <?php if ($iaDispo): ?>
             <button type="button" class="btn btn-secondary" id="cbFinirIa" title="Brouillon du PHV rédigé par l'IA, à relire et valider">✨ Brouillon IA du PHV</button>
         <?php endif; ?>
@@ -439,8 +452,10 @@ body.cb-large .main-content{min-height:0}
                 </div>
             </details>
         </div>
+        <button type="button" class="cb-outils" id="cbOutils" aria-pressed="false">Plus d'outils</button>
         <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span>
     </div>
+    <p class="cb-mode-expl" id="cbModeExpl"></p>
     <p class="cb-etape" id="cbEtape" hidden></p>
 
     <div class="cb-zone">
@@ -448,7 +463,7 @@ body.cb-large .main-content{min-height:0}
         <div class="cb-grid">
         <aside class="cb-gauche">
             <?php if ($visioDispo): ?>
-            <div class="card cb-visio" id="cbVisio" hidden><div class="card-header"><h3>Visio</h3><span class="cb-pastille" id="vPastille">Pas de transcription</span></div>
+            <div class="card cb-visio" id="cbVisio" hidden><div class="card-header"><h3>Appel vidéo</h3><span class="cb-pastille" id="vPastille">Pas de transcription</span></div>
                 <div class="card-body">
                     <div id="vAttente">
                         <p class="cb-vinfo" id="vStatut">Envoyez ce lien à la cliente : elle teste sa caméra, donne ses accords et attend dans la salle d'attente.</p>
@@ -605,6 +620,11 @@ let voxCaps={}, voxMicroFlux=null, voxFile=[], voxEnvois=0, voxEchecs=0, vDistan
 const API=<?= json_encode(url('consultation-beta-api'), $jsonOpts) ?>;
 const CLE='phv-cb-'+<?= (int)$userId ?>+'-'+CID;
 const MODES=<?= json_encode($modes, $jsonOpts) ?>;
+const MODE_EXPL={
+  transcription:"<strong>Transcription :</strong> l'appli écrit ce qui se dit pendant la séance (bouton « 🎙 Transcrire » au-dessus des notes). Cochez d'abord l'accord de la cliente.",
+  notes:"<strong>Notes rapides :</strong> vous tapez vos notes pendant l'échange ; l'IA vous aide ensuite à préparer le PHV. Cochez l'accord de la cliente.",
+  sans_ia:"<strong>Sans IA :</strong> vous tapez vos notes, rien n'est envoyé à l'IA. Vous rédigez le PHV vous-même."
+};
 const PHASES=<?= json_encode($phases, $jsonOpts) ?>;
 const REPERES=<?= json_encode($reperesJs, $jsonOpts) ?>;
 const ALERTES=<?= json_encode($alertesJs, $jsonOpts) ?>;
@@ -685,6 +705,7 @@ function rendreMode(){
   document.querySelectorAll('#cbModes button').forEach(b=>{const on=b.dataset.mode===state.mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
   const txt=MODES[state.mode][1];
   $('#cbAccordBox').hidden=!txt;
+  $('#cbModeExpl').innerHTML=MODE_EXPL[state.mode]||'';
   $('#cbAccordTxt').textContent=txt||'';
   $('#cbAccord').checked=!!state.consentement;
   $('#cbAccordDate').textContent=state.consentement?'Accord recueilli '+dateFr(state.consentementAt||maintenant()):'';
@@ -936,7 +957,7 @@ function rendreNotes(){
   fil.innerHTML=state.notes.length?state.notes.map(n=>`<div class="cb-note${n.source==='voix'?' voix'+(n.qui==='naturo'?' naturo':''):''}${n.cle?' cle':''}" data-id="${esc(n.id)}">
       <time>${esc(heure(n.t))}</time>${n.source==='voix'?`<button type="button" class="cb-qui" data-qui title="Toucher pour changer qui parle">${n.qui==='naturo'?'Vous':'Cliente'}</button>`:''}
       <div class="cb-txt">${n.theme?`<span class="cb-tag">${esc(libelle[n.theme]||n.theme)}</span>`:''}${esc(n.texte)}</div>
-      <div class="cb-acts"><button type="button" class="${n.cle?'etoile':''}" title="${n.cle?'Moment clé (toucher pour retirer)':'Marquer comme moment clé'}" aria-pressed="${n.cle?'true':'false'}" data-cle>${n.cle?'★':'☆'}</button><button type="button" title="Modifier" data-modif>✎</button><button type="button" title="Supprimer" data-suppr>✕</button></div>
+      <div class="cb-acts"><button type="button" class="${n.cle?'etoile':''}" title="${n.cle?'Moment clé (toucher pour retirer)':'Marquer comme moment clé'}" aria-pressed="${n.cle?'true':'false'}" data-cle>${n.cle?'★':'☆'}<small>Clé</small></button><button type="button" title="Modifier" data-modif>✎<small>Modifier</small></button><button type="button" title="Supprimer" data-suppr>✕<small>Retirer</small></button></div>
     </div>`).join(''):'<p class="cb-vide">Notez ici, en quelques mots, ce que la cliente vous confie. Les repères et les alertes se mettent à jour tout seuls.</p>';
   $('#cbNb').textContent=state.notes.length?`· ${state.notes.length} note${state.notes.length>1?'s':''}`:'';
   if(bas)fil.scrollTop=fil.scrollHeight;
@@ -1528,6 +1549,9 @@ if(state.mode==='transcription'&&!state.consentement)$('#cbAide').open=true;
 document.addEventListener('click',e=>{if(!e.target.closest('#cbAide'))$('#cbAide').open=false});
 function appliquerFocus(on){document.body.classList.toggle('cb-focus',on);$('#cbFocus').textContent=on?'Afficher le menu':'Plein écran';try{localStorage.setItem('phv-cb-focus',on?'1':'0')}catch(e){}majEcran()}
 $('#cbFocus').addEventListener('click',()=>appliquerFocus(!document.body.classList.contains('cb-focus')));
+function appliquerSimple(on){document.body.classList.toggle('cb-simple',on);const b=$('#cbOutils');b.textContent=on?"Plus d'outils":'Vue simple';b.setAttribute('aria-pressed',on?'false':'true');b.title=on?'Afficher aussi les repères, le questionnaire et la séance précédente':'Revenir à l\'écran simple : notes et fiches';try{localStorage.setItem('phv-cb-simple',on?'1':'0')}catch(e){}majEcran()}
+$('#cbOutils').addEventListener('click',()=>appliquerSimple(!document.body.classList.contains('cb-simple')));
+appliquerSimple((()=>{try{return localStorage.getItem('phv-cb-simple')!=='0'}catch(e){return true}})());
 appliquerFocus((()=>{try{return localStorage.getItem('phv-cb-focus')!=='0'}catch(e){return true}})());
 
 {const n=state.notes.find(x=>x.phase&&x.phase===state.phase);state.debutPhase=n?new Date(n.t.replace(' ','T')).getTime():null}

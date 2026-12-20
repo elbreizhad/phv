@@ -118,3 +118,19 @@ function truncateText(?string $text, int $maxLength = 100): string {
     if (mb_strlen($text) <= $maxLength) return $text;
     return mb_substr($text, 0, $maxLength) . '...';
 }
+
+/**
+ * Petit encadré « À quoi sert cette page ? », refermable (le choix est
+ * retenu sur l'appareil). $cle identifie la page, $html est du HTML écrit
+ * dans le code (jamais de saisie utilisateur).
+ */
+function aidePage(string $cle, string $titre, string $html): string
+{
+    $id = 'aide-' . preg_replace('/[^a-z0-9-]/', '', strtolower($cle));
+    return '<details class="aide-page" id="' . $id . '" open>'
+        . '<summary><span class="aide-page-i" aria-hidden="true">?</span>' . e($titre) . '</summary>'
+        . '<div class="aide-page-corps">' . $html . '</div></details>'
+        . '<script>(function(){var d=document.getElementById(' . json_encode($id) . ');if(!d)return;'
+        . 'try{if(localStorage.getItem(d.id)==="0")d.open=false}catch(e){}'
+        . 'd.addEventListener("toggle",function(){try{localStorage.setItem(d.id,d.open?"1":"0")}catch(e){}})})();</script>';
+}

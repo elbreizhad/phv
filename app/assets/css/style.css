@@ -91,7 +91,7 @@ body, p, h1, h2, h3, h4, td, th, .subtitle, .badge, .form-control {
 }
 
 html {
-    font-size: 15px;
+    font-size: 16px; /* lisibilité : 16 px = taille de lecture standard */
     scroll-behavior: smooth;
     overflow-x: hidden;
     max-width: 100%;
@@ -2419,3 +2419,22 @@ table.table td .row-detail-label {
         flex-direction: column;
     }
 }
+
+
+/* ==== Lisibilité : aucun texte utile sous ~13 px ==== */
+.form-hint, .table th, .step-label, .search-result-path, .phv-history-box .phv-history-action,
+.recap-score .score-label, .badge, .block-editor-label, .auto-content-label,
+.search-result-section, .phv-history-box .phv-history-label,
+table.table:not(.table-editable) td .row-detail-label { font-size: 0.8rem; }
+.text-sm, .form-label, .organe-card li, .phv-history-box .phv-history-text { font-size: 0.86rem; }
+.form-hint { line-height: 1.45; }
+
+/* Encadré d'aide « À quoi sert cette page ? » */
+.aide-page{background:#f4f7f2;border:1px solid #d9e2d4;border-radius:12px;margin:0 0 1.2rem;font-size:.95rem;line-height:1.55}
+.aide-page summary{cursor:pointer;padding:.7rem 1rem;font-weight:600;color:#2d5a3d;display:flex;align-items:center;gap:.55rem;list-style:none}
+.aide-page summary::-webkit-details-marker{display:none}
+.aide-page summary::after{content:"Masquer";margin-left:auto;font-weight:400;font-size:.85rem;text-decoration:underline;color:#4b5563}
+.aide-page:not([open]) summary::after{content:"Afficher"}
+.aide-page-i{flex:none;width:24px;height:24px;border-radius:50%;background:#2d5a3d;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:.85rem}
+.aide-page-corps{padding:0 1rem .85rem 2.6rem;color:#374151}
+.aide-page-corps p{margin:0 0 .4rem}.aide-page-corps ul{margin:.2rem 0 .4rem;padding-left:1.1rem}

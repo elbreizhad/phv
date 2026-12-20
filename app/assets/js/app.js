@@ -572,3 +572,35 @@ function truncate(text, length) {
     if (!text) return '';
     return text.length > length ? text.substring(0, length) + '...' : text;
 }
+
+// Accessibilité : relie chaque libellé à son champ, pour qu'un clic sur
+// le texte place le curseur dans la case (et pour les lecteurs d'écran).
+(function () {
+    var n = 0;
+    function relier(racine) {
+        (racine || document).querySelectorAll('label:not([for])').forEach(function (lab) {
+            if (lab.querySelector('input,select,textarea')) return; // déjà englobant
+            var bloc = lab.parentElement;
+            if (!bloc) return;
+            var champ = null;
+            // 1) le champ qui suit directement le libellé
+            for (var el = lab.nextElementSibling; el; el = el.nextElementSibling) {
+                if (el.tagName === 'LABEL') break;
+                if (el.matches('input:not([type=hidden]),select,textarea')) { champ = el; break; }
+                var dedans = el.querySelector('input:not([type=hidden]),select,textarea');
+                if (dedans) { champ = dedans; break; }
+            }
+            // 2) sinon, le seul champ du même bloc
+            if (!champ) {
+                var tous = bloc.querySelectorAll('input:not([type=hidden]),select,textarea');
+                if (tous.length === 1) champ = tous[0];
+            }
+            if (!champ || champ.type === 'checkbox' || champ.type === 'radio') return;
+            if (!champ.id) champ.id = 'champ-auto-' + (++n);
+            lab.htmlFor = champ.id;
+        });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { relier(); });
+    else relier();
+    window.relierLibelles = relier;
+})();
