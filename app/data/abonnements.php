@@ -355,6 +355,10 @@ function aboAppliquerAbonnement(PDO $db, array $sub, ?int $userId = null): bool
     }
 
     $statutStripe = (string)($sub['status'] ?? '');
+    // pause depuis le portail client : l'abonnement reste « active » chez Stripe mais n'est plus facturé
+    if (!empty($sub['pause_collection']) && in_array($statutStripe, ['active', 'past_due', 'trialing'], true)) {
+        $statutStripe = 'paused';
+    }
     $statut = match ($statutStripe) {
         'trialing' => 'essai',
         'active', 'past_due' => 'actif',
