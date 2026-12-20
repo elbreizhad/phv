@@ -31,6 +31,16 @@ $settingsStmt = $db->prepare("SELECT * FROM user_settings WHERE user_id = ?");
 $settingsStmt->execute([$userId]);
 $settings = $settingsStmt->fetch() ?: [];
 
+// Règlement en ligne (lien envoyé à la cliente)
+require_once __DIR__ . '/../data/paiements.php';
+$payLien = null;
+$payActif = false;
+try {
+    $payLien = paySeanceLiee($db, $userId, 'facture_id', $factureId);
+    $payActif = payPraticienActif(payPraticien($db, $userId));
+} catch (PDOException $e) {
+}
+
 // Info praticien
 $userStmt = $db->prepare("SELECT * FROM users WHERE id = ?");
 $userStmt->execute([$userId]);
@@ -68,6 +78,24 @@ $praticien = $userStmt->fetch();
 </div>
 
 <div class="page-body animate-in">
+    <?php if ($payLien || ($payActif && in_array($facture['statut'], ['brouillon', 'envoyee', 'en_retard'], true))): ?>
+    <div class="card mb-2">
+        <div class="card-header"><h3>Règlement en ligne</h3></div>
+        <div class="card-body">
+            <?php if ($payLien && $payLien['statut'] !== 'annule'): ?>
+                <?= payBlocLien($payLien, $facture['client_email'] ?: null, ['retour' => 'facture-view', 'facture_id' => $factureId]) ?>
+            <?php elseif ($payActif && in_array($facture['statut'], ['brouillon', 'envoyee', 'en_retard'], true)): ?>
+                <form method="POST" class="d-flex gap-1" style="flex-wrap:wrap;align-items:center">
+                    <input type="hidden" name="action" value="paiement-demander">
+                    <input type="hidden" name="facture_id" value="<?= $factureId ?>">
+                    <input type="hidden" name="retour" value="facture-view">
+                    <span>Envoyez à la cliente un lien pour régler <?= e(payEuros((int)round((float)$facture['montant_ttc'] * 100))) ?> avec les moyens que vous proposez.</span>
+                    <button type="submit" class="btn btn-primary btn-sm">Créer le lien de règlement</button>
+                </form>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php endif; ?>
     <div class="card">
         <div class="card-body">
             <!-- En-tête facture -->

@@ -162,7 +162,36 @@ function syncPaiementsSchema(PDO $db): array
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    return ['Table des moyens de paiement vérifiée (praticien_paiements).'];
+    $db->exec("CREATE TABLE IF NOT EXISTS paiements_seance (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        token CHAR(32) NOT NULL,
+        libelle VARCHAR(200) NOT NULL,
+        montant_cents INT NOT NULL,
+        contexte VARCHAR(20) NOT NULL DEFAULT 'apres',
+        origine VARCHAR(20) NOT NULL DEFAULT 'praticien',
+        client_id INT NULL,
+        consultation_id INT NULL,
+        facture_id INT NULL,
+        demande_id INT NULL,
+        email VARCHAR(255) NULL,
+        statut VARCHAR(20) NOT NULL DEFAULT 'a_payer',
+        moyen VARCHAR(20) NULL,
+        mode_stripe VARCHAR(5) NULL,
+        stripe_compte VARCHAR(64) NULL,
+        stripe_session VARCHAR(120) NULL,
+        stripe_paiement VARCHAR(120) NULL,
+        commission_cents INT NOT NULL DEFAULT 0,
+        payee_at DATETIME NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_token (token),
+        INDEX idx_user (user_id, created_at),
+        INDEX idx_consult (consultation_id),
+        INDEX idx_facture (facture_id),
+        INDEX idx_session (stripe_session),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    return ['Tables des paiements vérifiées (praticien_paiements, paiements_seance).'];
 }
 
 /** Réglages de paiement d'un praticien (valeurs par défaut s'il n'a rien choisi). */
@@ -230,7 +259,7 @@ function payIbanValide(string $iban): ?string
  * Appel à l'API Stripe. $donnees : tableau imbriqué, encodé comme Stripe
  * l'attend (a[b]=c). @throws RuntimeException message lisible
  */
-function stripeAppel(string $methode, string $chemin, array $donnees = [], ?string $cle = null): array
+function stripeAppel(string $methode, string $chemin, array $donnees = [], ?string $cle = null, ?string $compteConnecte = null): array
 {
     $cle ??= payCle();
     if ($cle === null) {
@@ -246,7 +275,9 @@ function stripeAppel(string $methode, string $chemin, array $donnees = [], ?stri
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_TIMEOUT => 30,
-        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $cle, 'Stripe-Version: 2024-06-20'],
+        CURLOPT_HTTPHEADER => array_merge(['Authorization: Bearer ' . $cle, 'Stripe-Version: 2024-06-20'],
+            // appel « au nom » du compte du praticien (paiement direct sur son compte)
+            $compteConnecte ? ['Stripe-Account: ' . $compteConnecte] : []),
     ];
     if ($methode === 'GET') {
         $opts[CURLOPT_URL] = $url . ($corps !== '' ? '?' . $corps : '');
@@ -395,4 +426,230 @@ function stripeSignatureValide(string $corps, string $entete, string $secret, in
         }
     }
     return false;
+}
+
+/* ------------------------------------------------------------------ */
+/* Règlement d'une séance par la cliente                               */
+/* ------------------------------------------------------------------ */
+
+/** Statuts d'une demande de règlement : libellé, classe du badge. */
+function payStatuts(): array
+{
+    return ['a_payer' => ['À régler', 'badge-warning'], 'paye' => ['Réglé', 'badge-success'],
+            'annule' => ['Annulé', 'badge-secondary'], 'rembourse' => ['Remboursé', 'badge-info']];
+}
+
+function payEuros(int $cents): string
+{
+    return number_format($cents / 100, 2, ',', ' ') . ' €';
+}
+
+/** Le praticien propose-t-il au moins un moyen de paiement ? */
+function payPraticienActif(array $p): bool
+{
+    return (bool)array_intersect($p['modes'], payConfig()['modes_autorises']);
+}
+
+/** La carte est-elle proposée pour ce règlement (moyen coché, compte prêt, moment choisi) ? */
+function payCarteOfferte(array $p, string $contexte): bool
+{
+    return payStripeDispo() && in_array('stripe', $p['modes'], true) && $p['pret'] && $p['compte']
+        && in_array($contexte, $p['moments'], true);
+}
+
+/**
+ * Crée (ou réutilise) une demande de règlement. Une seule demande « à régler »
+ * par consultation, facture ou demande de RDV : on met à jour son montant.
+ * $o : libelle, montant_cents, contexte (reservation|avant_visio|apres), origine,
+ *      client_id, consultation_id, facture_id, demande_id, email
+ */
+function paySeanceCreer(PDO $db, int $userId, array $o): array
+{
+    $montant = (int)$o['montant_cents'];
+    if ($montant < 100 || $montant > 500000) {
+        throw new RuntimeException('Montant invalide (entre 1 € et 5 000 €).');
+    }
+    $contexte = isset(payMoments()[$o['contexte'] ?? '']) ? $o['contexte'] : 'apres';
+    $libelle = mb_substr(trim((string)($o['libelle'] ?? '')), 0, 200) ?: 'Séance de naturopathie';
+    foreach (['facture_id', 'consultation_id', 'demande_id'] as $lien) {
+        if (!empty($o[$lien])) {
+            $st = $db->prepare("SELECT * FROM paiements_seance WHERE user_id = ? AND $lien = ? AND statut = 'a_payer' ORDER BY id DESC LIMIT 1");
+            $st->execute([$userId, (int)$o[$lien]]);
+            if ($ex = $st->fetch()) {
+                // le prix a pu changer : on annule la session Stripe en cours
+                $db->prepare("UPDATE paiements_seance SET montant_cents = ?, libelle = ?, contexte = ?, stripe_session = NULL WHERE id = ?")
+                    ->execute([$montant, $libelle, $contexte, $ex['id']]);
+                return paySeanceParId($db, (int)$ex['id']);
+            }
+            break;
+        }
+    }
+    $db->prepare("INSERT INTO paiements_seance (user_id, token, libelle, montant_cents, contexte, origine, client_id, consultation_id, facture_id, demande_id, email)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")->execute([
+        $userId, bin2hex(random_bytes(16)), $libelle, $montant, $contexte, ($o['origine'] ?? '') === 'site' ? 'site' : 'praticien',
+        $o['client_id'] ?? null, $o['consultation_id'] ?? null, $o['facture_id'] ?? null, $o['demande_id'] ?? null,
+        filter_var($o['email'] ?? '', FILTER_VALIDATE_EMAIL) ?: null,
+    ]);
+    return paySeanceParId($db, (int)$db->lastInsertId());
+}
+
+function paySeanceParId(PDO $db, int $id): ?array
+{
+    $st = $db->prepare("SELECT * FROM paiements_seance WHERE id = ?");
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+/** Demande de règlement à partir du lien public (avec le nom du praticien). */
+function paySeanceParToken(PDO $db, string $token): ?array
+{
+    if (!preg_match('/^[a-f0-9]{32}$/', $token)) {
+        return null;
+    }
+    $st = $db->prepare("SELECT p.*, u.prenom AS praticien_prenom, u.nom AS praticien_nom
+        FROM paiements_seance p JOIN users u ON u.id = p.user_id WHERE p.token = ?");
+    $st->execute([$token]);
+    return $st->fetch() ?: null;
+}
+
+/** Dernière demande de règlement liée à une consultation (pour la visio). */
+function paySeanceConsultation(PDO $db, int $consultId): ?array
+{
+    $st = $db->prepare("SELECT * FROM paiements_seance WHERE consultation_id = ? AND statut <> 'annule' ORDER BY id DESC LIMIT 1");
+    $st->execute([$consultId]);
+    return $st->fetch() ?: null;
+}
+
+/** Commission NaturoVisio sur un règlement par carte, en centimes. */
+function payCommission(array $paiement): int
+{
+    $cfg = payConfig();
+    $pct = $paiement['origine'] === 'site' ? $cfg['commission_site'] : $cfg['commission_autres'];
+    return (int)min((int)$paiement['montant_cents'] - 50, max(0, round((int)$paiement['montant_cents'] * $pct / 100)));
+}
+
+/**
+ * Marque un règlement comme payé (et la facture liée comme encaissée).
+ * Sans effet s'il l'est déjà : Stripe peut prévenir deux fois.
+ */
+function paySeanceMarquerPaye(PDO $db, array $paiement, string $moyen, array $stripe = []): void
+{
+    $maj = $db->prepare("UPDATE paiements_seance SET statut = 'paye', moyen = ?, payee_at = NOW(),
+            stripe_paiement = COALESCE(?, stripe_paiement), commission_cents = ? WHERE id = ? AND statut = 'a_payer'");
+    $maj->execute([$moyen, $stripe['paiement'] ?? null, (int)($stripe['commission'] ?? 0), $paiement['id']]);
+    if ($maj->rowCount() && $paiement['facture_id']) {
+        $modeFacture = ['stripe' => 'cb', 'virement' => 'virement', 'especes' => 'especes', 'cheque' => 'cheque', 'carte' => 'cb'][$moyen] ?? 'autre';
+        $db->prepare("UPDATE factures SET statut = 'payee', mode_paiement = ?, date_paiement = CURDATE(),
+                reference_paiement = COALESCE(?, reference_paiement) WHERE id = ? AND user_id = ? AND statut <> 'payee'")
+            ->execute([$modeFacture, isset($stripe['paiement']) ? mb_substr($stripe['paiement'], 0, 100) : null, $paiement['facture_id'], $paiement['user_id']]);
+    }
+}
+
+/**
+ * Ouvre une page de paiement Stripe (Checkout) sur le compte du praticien.
+ * Paiement direct : l'argent va sur son compte, la commission sur celui de
+ * NaturoVisio. @return string adresse de la page Stripe @throws RuntimeException
+ */
+function stripeCheckout(PDO $db, array $paiement): string
+{
+    $p = payPraticien($db, (int)$paiement['user_id']);
+    if (!payCarteOfferte($p, $paiement['contexte'])) {
+        throw new RuntimeException("Le paiement par carte n'est pas disponible pour cette séance.");
+    }
+    $retour = payUrlAbsolue('payer', ['t' => $paiement['token']]);
+    $donnees = [
+        'mode' => 'payment',
+        'locale' => 'fr',
+        'client_reference_id' => (string)$paiement['id'],
+        'line_items' => [['quantity' => 1, 'price_data' => ['currency' => 'eur', 'unit_amount' => (int)$paiement['montant_cents'],
+            'product_data' => ['name' => mb_substr($paiement['libelle'], 0, 200)]]]],
+        'metadata' => ['paiement_id' => (string)$paiement['id'], 'token' => $paiement['token']],
+        'payment_intent_data' => ['metadata' => ['paiement_id' => (string)$paiement['id']]],
+        'success_url' => $retour . '&retour=ok&session={CHECKOUT_SESSION_ID}',
+        'cancel_url' => $retour . '&retour=annule',
+    ];
+    $commission = payCommission($paiement);
+    if ($commission > 0) {
+        $donnees['payment_intent_data']['application_fee_amount'] = $commission;
+    }
+    if (!empty($paiement['email'])) {
+        $donnees['customer_email'] = $paiement['email'];
+    }
+    $session = stripeAppel('POST', '/v1/checkout/sessions', $donnees, null, $p['compte']);
+    $url = (string)($session['url'] ?? '');
+    if (!preg_match('#^https?://#', $url) || empty($session['id'])) {
+        throw new RuntimeException("Stripe n'a pas ouvert la page de paiement.");
+    }
+    $db->prepare("UPDATE paiements_seance SET stripe_session = ?, stripe_compte = ?, mode_stripe = ?, commission_cents = ? WHERE id = ?")
+        ->execute([$session['id'], $p['compte'], payConfig()['mode'], $commission, $paiement['id']]);
+    return $url;
+}
+
+/**
+ * Applique une session Checkout terminée (retour de la cliente ou webhook) :
+ * payée, pour ce règlement, sur le bon compte et pour le bon montant.
+ */
+function stripeAppliquerSession(PDO $db, array $paiement, array $session): bool
+{
+    if (($session['payment_status'] ?? '') !== 'paid'
+        || (string)($session['metadata']['paiement_id'] ?? '') !== (string)$paiement['id']
+        || (int)($session['amount_total'] ?? -1) !== (int)$paiement['montant_cents']) {
+        return false;
+    }
+    $pi = $session['payment_intent'] ?? null;
+    paySeanceMarquerPaye($db, $paiement, 'stripe', ['paiement' => is_array($pi) ? ($pi['id'] ?? null) : $pi, 'commission' => $paiement['commission_cents']]);
+    return true;
+}
+
+/** Relit la session Stripe au retour de la cliente. @throws RuntimeException */
+function stripeVerifierSession(PDO $db, array $paiement, string $sessionId): bool
+{
+    if (!preg_match('/^cs_[A-Za-z0-9_]{8,200}$/', $sessionId) || $sessionId !== (string)$paiement['stripe_session'] || !$paiement['stripe_compte']) {
+        return false;
+    }
+    $session = stripeAppel('GET', '/v1/checkout/sessions/' . rawurlencode($sessionId), [], null, $paiement['stripe_compte']);
+    return stripeAppliquerSession($db, $paiement, $session);
+}
+
+/** Dernier règlement demandé pour une facture ou une demande de RDV. */
+function paySeanceLiee(PDO $db, int $userId, string $colonne, int $id): ?array
+{
+    if (!in_array($colonne, ['facture_id', 'demande_id', 'consultation_id'], true)) {
+        return null;
+    }
+    $st = $db->prepare("SELECT * FROM paiements_seance WHERE user_id = ? AND $colonne = ? ORDER BY statut = 'annule', id DESC LIMIT 1");
+    $st->execute([$userId, $id]);
+    return $st->fetch() ?: null;
+}
+
+/**
+ * Bloc « lien de règlement » pour le praticien : état, lien à copier,
+ * envoi par e-mail, « reçu » / « annuler ».
+ * $retour : champs cachés pour revenir sur la page d'origine.
+ */
+function payBlocLien(array $pay, ?string $email, array $retour): string
+{
+    $url = payUrlAbsolue('payer', ['t' => $pay['token']]);
+    [$lib, $badge] = payStatuts()[$pay['statut']] ?? [$pay['statut'], 'badge-info'];
+    $caches = '';
+    foreach ($retour + ['paiement_id' => $pay['id']] as $k => $v) {
+        $caches .= '<input type="hidden" name="' . e($k) . '" value="' . e((string)$v) . '">';
+    }
+    $h = '<div class="pay-bloc"><p style="margin:0 0 .5rem"><span class="badge ' . $badge . '">' . e($lib) . '</span> <strong>'
+        . e(payEuros((int)$pay['montant_cents'])) . '</strong> · ' . e($pay['libelle'])
+        . ($pay['statut'] === 'paye' && $pay['moyen'] ? ' <span class="text-muted text-sm">(' . e(['stripe' => 'carte en ligne', 'lien' => 'lien de paiement', 'carte' => 'carte au cabinet'][$pay['moyen']] ?? $pay['moyen']) . ')</span>' : '')
+        . '</p>';
+    if ($pay['statut'] === 'a_payer') {
+        $corps = "Bonjour,\n\nVoici le lien pour régler votre séance (" . payEuros((int)$pay['montant_cents']) . ") :\n" . $url . "\n\nBelle journée.";
+        $h .= '<div class="d-flex gap-1" style="flex-wrap:wrap;align-items:center">'
+            . '<input type="text" class="form-control" readonly value="' . e($url) . '" onclick="this.select()" style="flex:1;min-width:220px;font-size:.85rem">'
+            . '<button type="button" class="btn btn-secondary btn-sm" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.previousElementSibling.value).then(()=>{this.textContent=\'Copié ✓\'})">Copier</button>'
+            . ($email ? '<a class="btn btn-secondary btn-sm" href="mailto:' . e($email) . '?subject=' . rawurlencode('Règlement de votre séance') . '&body=' . rawurlencode($corps) . '">Envoyer par e-mail</a>' : '')
+            . '</div><form method="POST" class="d-flex gap-1" style="flex-wrap:wrap;margin-top:.5rem;align-items:center">'
+            . '<input type="hidden" name="action" value="paiement-maj">' . $caches
+            . '<select name="moyen" class="form-control" style="width:auto;font-size:.85rem" aria-label="Moyen utilisé"><option value="virement">Virement</option><option value="especes">Espèces</option><option value="cheque">Chèque</option><option value="carte">Carte au cabinet</option><option value="lien">Mon lien de paiement</option></select>'
+            . '<button type="submit" name="quoi" value="paye" class="btn btn-outline btn-sm">Noter comme reçu</button>'
+            . '<button type="submit" name="quoi" value="annuler" class="btn btn-outline btn-sm" onclick="return confirm(\'Annuler ce lien de règlement ?\')">Annuler le lien</button></form>';
+    }
+    return $h . '</div>';
 }

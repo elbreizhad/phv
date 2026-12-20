@@ -103,6 +103,30 @@ try {
             $db->prepare("UPDATE visio_salles SET statut = 'terminee' WHERE id = ?")->execute([$sid]);
             $db->prepare("DELETE FROM visio_signaux WHERE salle_id = ?")->execute([$sid]);
             visioFin(200, ['ok' => true]);
+        case 'paiement':
+            require_once __DIR__ . '/../../data/paiements.php';
+            if (!payPraticienActif(payPraticien($db, $userId))) {
+                visioFin(400, ['ok' => false, 'erreur' => 'Choisissez d\'abord vos moyens de paiement (Configuration › Paiements).']);
+            }
+            $montant = (int)round((float)str_replace(',', '.', (string)($in['montant'] ?? '0')) * 100);
+            $libelle = 'Séance de naturopathie';
+            if ($pid = (int)($in['prestation_id'] ?? 0)) {
+                $st = $db->prepare("SELECT nom, tarif FROM prestations WHERE id = ? AND user_id = ?");
+                $st->execute([$pid, $userId]);
+                if ($pr = $st->fetch()) {
+                    [$montant, $libelle] = [(int)round((float)$pr['tarif'] * 100), $pr['nom']];
+                }
+            }
+            $st = $db->prepare("SELECT c.id, c.email FROM consultations co JOIN clients c ON c.id = co.client_id WHERE co.id = ? AND co.user_id = ?");
+            $st->execute([$consultId, $userId]);
+            $cl = $st->fetch() ?: [];
+            try {
+                paySeanceCreer($db, $userId, ['libelle' => $libelle, 'montant_cents' => $montant, 'contexte' => 'avant_visio',
+                    'consultation_id' => $consultId, 'client_id' => $cl['id'] ?? null, 'email' => $cl['email'] ?? null]);
+            } catch (RuntimeException $e) {
+                visioFin(400, ['ok' => false, 'erreur' => $e->getMessage()]);
+            }
+            visioFin(200, ['ok' => true, 'etat' => visioEtat($s)]);
         case 'fiche':
             $f = visioFichePourCliente((string)($in['nom'] ?? ''));
             visioFin($f ? 200 : 404, $f ? ['ok' => true, 'fiche' => $f] : ['ok' => false, 'erreur' => 'Fiche introuvable.']);

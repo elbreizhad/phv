@@ -2,8 +2,8 @@
 /**
  * Webhook Stripe (page publique, appelée par Stripe uniquement).
  * La signature est vérifiée avec le secret du mode test ou réel : sans elle,
- * la requête est rejetée. Pour l'instant : suivi des comptes des praticiens
- * (account.updated). Les paiements des séances viendront s'y ajouter.
+ * la requête est rejetée. Suivi des comptes des praticiens (account.updated),
+ * règlements des séances (checkout.session.completed) et remboursements.
  */
 require_once __DIR__ . '/../../data/paiements.php';
 
@@ -58,6 +58,26 @@ try {
             webhookFin(200, 'Compte mis à jour');
         }
         webhookFin(200, 'Compte inconnu ou autre mode');
+    }
+    // Règlement d'une séance terminé (paiement direct sur le compte du praticien)
+    if (in_array($evt['type'], ['checkout.session.completed', 'checkout.session.async_payment_succeeded'], true)) {
+        $session = (array)($evt['data']['object'] ?? []);
+        $paiement = paySeanceParId($db, (int)($session['metadata']['paiement_id'] ?? 0));
+        if (!$paiement || (string)$paiement['stripe_session'] !== (string)($session['id'] ?? '')
+            || (string)$paiement['stripe_compte'] !== (string)($evt['account'] ?? '')) {
+            webhookFin(200, 'Session inconnue');
+        }
+        webhookFin(200, stripeAppliquerSession($db, $paiement, $session) ? 'Règlement enregistré' : 'Session non payée');
+    }
+    // Remboursement complet fait par le praticien depuis Stripe
+    if ($evt['type'] === 'charge.refunded') {
+        $charge = (array)($evt['data']['object'] ?? []);
+        $pi = (string)($charge['payment_intent'] ?? '');
+        if ($pi !== '' && !empty($charge['refunded'])) {
+            $db->prepare("UPDATE paiements_seance SET statut = 'rembourse' WHERE stripe_paiement = ? AND stripe_compte = ? AND statut = 'paye'")
+                ->execute([$pi, (string)($evt['account'] ?? '')]);
+        }
+        webhookFin(200, 'Remboursement noté');
     }
     webhookFin(200, 'Événement non traité');
 } catch (Throwable $e) {

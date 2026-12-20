@@ -117,7 +117,24 @@ function visioEtat(array $s): array
         'admise' => (bool)$s['admise'],
         'accord_transcription' => $s['accord_transcription'] === null ? null : (bool)$s['accord_transcription'],
         'accord_at' => $s['accord_at'],
+        'paiement' => visioPaiement((int)$s['consultation_id']),
     ];
+}
+
+/** Règlement demandé pour la séance (affiché dans la salle d'attente de la cliente). */
+function visioPaiement(int $consultId): ?array
+{
+    require_once __DIR__ . '/paiements.php';
+    try {
+        $pay = paySeanceConsultation(getDB(), $consultId);
+    } catch (PDOException $e) {
+        return null; // table créée au prochain déploiement
+    }
+    if (!$pay) {
+        return null;
+    }
+    return ['statut' => $pay['statut'], 'montant' => payEuros((int)$pay['montant_cents']), 'libelle' => $pay['libelle'],
+            'url' => url('payer', ['t' => $pay['token']])];
 }
 
 /** Conseils d'une fiche montrés à la cliente (pas de description ni de signes : aucun diagnostic). */

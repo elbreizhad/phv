@@ -29,6 +29,8 @@ if ($salle && voxActif()) {
     } catch (PDOException $e) {
     }
 }
+// Règlement demandé par la naturopathe (bouton dans la salle d'attente)
+$paieInit = $salle ? visioPaiement((int)$salle['consultation_id']) : null;
 $jsonOpts = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 ?>
 <!DOCTYPE html>
@@ -60,6 +62,11 @@ p{margin:0 0 12px}
 button{min-height:48px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;padding:0 18px}
 button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
 .principal{width:100%;background:#c4704b;color:#fff}
+.paie{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 14px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.paie[hidden]{display:none}
+.paie b{font-size:18px}
+.paie a{background:#c4704b;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:10px 14px}
+.paie .ok{color:#a8d5b0;font-weight:700}
 .principal:disabled{opacity:.5;cursor:not-allowed}
 .err{background:#fae8dc;color:#6d3a28;border-radius:10px;padding:10px 12px;margin:10px 0}
 .err[hidden]{display:none}
@@ -101,6 +108,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
 <?php else: ?>
 
 <section class="etape" id="prepa"><div class="boite">
+    <div class="paie" data-paie hidden><span><span data-paie-lib></span><br><b data-paie-montant></b></span><span data-paie-action></span></div>
     <h1>Bonjour <?= e($salle['client_prenom']) ?></h1>
     <p class="sous">Séance en visio avec <?= e($praticienne) ?>, naturopathe. Vérifions votre caméra et votre micro.</p>
     <div class="apercu"><video id="apercu" autoplay playsinline muted></video><div class="vide" id="apercuVide">Autorisez l'accès à la caméra et au micro quand votre navigateur le demande.</div></div>
@@ -126,6 +134,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
 <section class="etape" id="attente" hidden><div class="boite">
     <h1>Salle d'attente</h1>
     <p class="sous" id="attenteTxt"><?= e($praticienne) ?> va vous faire entrer dans un instant. Gardez cette page ouverte.</p>
+    <div class="paie" data-paie hidden><span><span data-paie-lib></span><br><b data-paie-montant></b></span><span data-paie-action></span></div>
     <div class="apercu"><video id="apercu2" autoplay playsinline muted></video></div>
 </div></section>
 
@@ -193,10 +202,23 @@ $('#entrer').addEventListener('click',async()=>{
   }catch(e){const m=$('#errMedia');m.hidden=false;m.textContent='Impossible de rejoindre la salle : '+(e.message||'erreur')+'. Réessayez.';$('#entrer').disabled=false}
 });
 
+/* ---- règlement demandé par la naturopathe ---- */
+function afficherPaiement(p){
+  document.querySelectorAll('[data-paie]').forEach(box=>{
+    box.hidden=!p||p.statut==='annule';if(box.hidden)return;
+    box.querySelector('[data-paie-lib]').textContent=p.libelle;
+    box.querySelector('[data-paie-montant]').textContent=p.montant;
+    const act=box.querySelector('[data-paie-action]');act.textContent='';
+    if(p.statut==='a_payer'){const a=document.createElement('a');a.href=p.url;a.target='_blank';a.rel='noopener';a.textContent='Régler ma séance';act.appendChild(a)}
+    else{const s=document.createElement('span');s.className='ok';s.textContent=p.statut==='paye'?'✓ Réglée, merci':(p.statut==='rembourse'?'Remboursée':'');act.appendChild(s)}
+  });
+}
+afficherPaiement(<?= json_encode($paieInit, $jsonOpts) ?>);
+
 /* ---- séance ---- */
 function demarrerLien(d){
   lien=new VisioLien({api:API,cote:'c',ident:{t:T},ice:d.ice,depuis:d.dernier,flux,
-    onEtat:e=>{if(e.admise&&!$('#attente').hidden){$('#attente').hidden=true;$('#seance').hidden=false;$('#local').srcObject=flux}},
+    onEtat:e=>{afficherPaiement(e.paiement);if(e.admise&&!$('#attente').hidden){$('#attente').hidden=true;$('#seance').hidden=false;$('#local').srcObject=flux}},
     onFlux:s=>{$('#distant').srcObject=s},
     onConnexion:s=>{
       const co=$('#etatCo');

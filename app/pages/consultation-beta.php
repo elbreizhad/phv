@@ -39,6 +39,17 @@ try {
     $visioDispo = false; // tables créées au prochain déploiement
 }
 $voxDispo = voxAcces($userId);
+// Règlement demandé depuis la visio (moyens choisis dans Configuration › Paiements)
+require_once __DIR__ . '/../data/paiements.php';
+$payActif = false;
+$payPrestations = [];
+try {
+    $payActif = payPraticienActif(payPraticien($db, $userId));
+    $ps = $db->prepare("SELECT id, nom, tarif FROM prestations WHERE user_id = ? AND actif = 1 ORDER BY nom");
+    $ps->execute([$userId]);
+    $payPrestations = $ps->fetchAll();
+} catch (PDOException $e) {
+}
 $precedente = consultBetaPrecedente($db, $userId, $consultation);
 $visioInit = $salle && $salle['statut'] === 'ouverte' && $salle['expire_at'] > date('Y-m-d H:i:s');
 $stc = $db->prepare("SELECT email, telephone FROM clients WHERE id = ? AND user_id = ?");
@@ -218,6 +229,7 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-vcmd .btn[aria-pressed=true]{background:#fae8dc;border-color:#e5a87a}
 .cb-vinfo{font-size:.85rem;margin:.4rem 0 0;color:#4a5240}
 .cb-vinfo.ok{color:#4a6741;font-weight:600}
+.cb-vpaie{border-top:1px solid #e4ebe0;margin-top:.6rem;padding-top:.4rem}
 .cb-vfiche{display:flex;gap:.35rem;margin-top:.45rem}
 .cb-vfiche select{flex:1;min-width:0}
 .cb-pastille{display:inline-flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:600;padding:.2rem .6rem;border-radius:99px;background:#e4ebe0;color:#3b5234}
@@ -317,6 +329,21 @@ body.cb-focus .main-content{margin-left:0!important}
                         <div class="cb-q"><div id="vLien"></div></div>
                         <button type="button" class="btn btn-primary" id="vAdmettre" hidden style="margin-top:.5rem;width:100%">Faire entrer la cliente</button>
                     </div>
+                        <?php if ($payActif): ?>
+                        <div class="cb-vpaie" id="vPaie">
+                            <p class="cb-vinfo" id="vPaieEtat">Règlement : la cliente peut payer dans la salle d'attente.</p>
+                            <div class="cb-vfiche">
+                                <?php if ($payPrestations): ?>
+                                    <select id="vPaieSel" class="form-control" aria-label="Prestation à régler">
+                                        <?php foreach ($payPrestations as $pr): ?><option value="<?= (int)$pr['id'] ?>"><?= e($pr['nom']) ?> — <?= e(payEuros((int)round((float)$pr['tarif'] * 100))) ?></option><?php endforeach; ?>
+                                    </select>
+                                <?php else: ?>
+                                    <input type="number" id="vPaieMontant" class="form-control" min="1" step="0.01" placeholder="Montant en €" aria-label="Montant en euros">
+                                <?php endif; ?>
+                                <button type="button" class="btn btn-secondary btn-sm" id="vPaieBtn">💳 Demander</button>
+                            </div>
+                        </div>
+                        <?php endif; ?>
                     <div class="cb-ecran"><video id="vDistant" autoplay playsinline></video><video id="vLocal" autoplay playsinline muted></video>
                         <span class="cb-vtag">Cliente</span><div class="cb-cap" id="vCap" hidden></div><div class="cb-co" id="vCo">En attente de la cliente</div></div>
                     <div class="cb-vcmd">
@@ -935,6 +962,15 @@ function visioEtat(e){
   }
   if(e.admise&&!e.client_present)$('#vCo').hidden=false,$('#vCo').textContent='La cliente a quitté la visio ou sa connexion est coupée.';
   rendreVisioTrans();
+  visioPaiementEtat(e.paiement);
+}
+const PAIE_LIB={a_payer:'en attente',paye:'✓ réglé',rembourse:'remboursé',annule:'annulé'};
+function visioPaiementEtat(p){
+  const el=$('#vPaieEtat');if(!el)return;
+  if(!p){el.className='cb-vinfo';el.textContent="Règlement : la cliente peut payer dans la salle d'attente.";$('#vPaieBtn').textContent='💳 Demander';return}
+  el.className='cb-vinfo'+(p.statut==='paye'?' ok':'');
+  el.textContent='Règlement '+p.montant+' ('+p.libelle+') : '+(PAIE_LIB[p.statut]||p.statut)+'.';
+  $('#vPaieBtn').textContent=p.statut==='a_payer'?'Modifier':'💳 Redemander';
 }
 function visioConnexion(s){
   dbg('visio : connexion '+s+(s==='connected'?' · trans permise '+visioTransPermise()+', accord cliente '+(vEtat&&vEtat.accord_transcription)+', écoute '+ecoute+', micro '+vMicro:''),s==='connected'?'ok':(s==='failed'?'err':''));
@@ -1004,6 +1040,17 @@ if($('#cbVisio')){
       const d=await r.json();if(!d.ok)throw new Error(d.erreur||'erreur');
       visioEtat(d.etat);$('#vCo').textContent='Connexion…';visio.appeler();demarrerSeance();rendrePhases();modifie(false);
     }catch(e){vInfo('Impossible de faire entrer la cliente : '+(e.message||'erreur'))}
+    b.disabled=false;
+  });
+  if($('#vPaieBtn'))$('#vPaieBtn').addEventListener('click',async()=>{
+    const b=$('#vPaieBtn');b.disabled=true;
+    const corps={consultation_id:CID,action:'paiement'};
+    if($('#vPaieSel'))corps.prestation_id=$('#vPaieSel').value;else corps.montant=$('#vPaieMontant').value;
+    try{
+      const r=await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify(corps)});
+      const d=await r.json();if(!d.ok)throw new Error(d.erreur||'erreur');
+      visioEtat(d.etat);vInfo('Demande de règlement envoyée : la cliente la voit dans sa salle d\'attente.');
+    }catch(e){vInfo('Règlement : '+(e.message||'erreur'))}
     b.disabled=false;
   });
   $('#vMicro').addEventListener('click',()=>{vMicro=!vMicro;if(vFlux)vFlux.getAudioTracks().forEach(t=>t.enabled=vMicro);$('#vMicro').setAttribute('aria-pressed',!vMicro);$('#vMicro').textContent=vMicro?'Micro':'Micro coupé';if(!vMicro&&ecoute)arreterMicro();else appliquerPause()});

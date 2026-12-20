@@ -30,6 +30,18 @@ $demandes = $stmt->fetchAll();
 $themes = siteThemes() + ['general' => 'Hygiène de vie générale', 'autre' => 'Autre'];
 $types = ['premiere' => 'Première séance', 'suivi' => 'Suivi'];
 
+// Règlement à la réservation (lien envoyé avec la confirmation du rendez-vous)
+require_once __DIR__ . '/../data/paiements.php';
+$payActif = false;
+$payPrestations = [];
+try {
+    $payActif = payPraticienActif(payPraticien($db, $userId));
+    $ps = $db->prepare("SELECT id, nom, tarif FROM prestations WHERE user_id = ? AND actif = 1 ORDER BY nom");
+    $ps->execute([$userId]);
+    $payPrestations = $ps->fetchAll();
+} catch (PDOException $e) {
+}
+
 $pageStmt = $db->prepare("SELECT publie FROM praticien_pages WHERE user_id = ?");
 $pageStmt->execute([$userId]);
 $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
@@ -77,6 +89,30 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
                 </p>
                 <?php if ($d['message']): ?>
                     <p style="white-space:pre-line;background:var(--cream-100,#f6f6f2);padding:.8rem;border-radius:8px"><?= e($d['message']) ?></p>
+                <?php endif; ?>
+                <?php if ($payActif):
+                    $payLien = paySeanceLiee($db, $userId, 'demande_id', (int)$d['id']); ?>
+                    <div style="border:1px solid var(--cream-200,#eee);border-radius:10px;padding:.75rem;margin-bottom:.75rem">
+                        <?php if ($payLien && $payLien['statut'] !== 'annule'): ?>
+                            <?= payBlocLien($payLien, $d['email'], ['retour' => 'demandes', 'statut_retour' => $filtre]) ?>
+                        <?php else: ?>
+                            <form method="POST" class="d-flex gap-1" style="flex-wrap:wrap;align-items:center">
+                                <input type="hidden" name="action" value="paiement-demander">
+                                <input type="hidden" name="demande_id" value="<?= (int)$d['id'] ?>">
+                                <input type="hidden" name="retour" value="demandes">
+                                <input type="hidden" name="statut_retour" value="<?= e($filtre) ?>">
+                                <span class="text-sm">Règlement à la réservation :</span>
+                                <?php if ($payPrestations): ?>
+                                    <select name="prestation_id" class="form-control" style="width:auto" aria-label="Prestation">
+                                        <?php foreach ($payPrestations as $pr): ?><option value="<?= (int)$pr['id'] ?>" <?= stripos($pr['nom'], $d['type_seance'] === 'suivi' ? 'suivi' : 'bilan') !== false ? 'selected' : '' ?>><?= e($pr['nom']) ?> — <?= e(payEuros((int)round((float)$pr['tarif'] * 100))) ?></option><?php endforeach; ?>
+                                    </select>
+                                <?php else: ?>
+                                    <input type="number" name="montant" class="form-control" style="width:7rem" min="1" step="0.01" placeholder="Montant €" required>
+                                <?php endif; ?>
+                                <button type="submit" class="btn btn-secondary btn-sm">Créer le lien de règlement</button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
                 <?php endif; ?>
                 <div class="d-flex" style="gap:.5rem;flex-wrap:wrap">
                     <a class="btn btn-primary btn-sm" href="<?= url('client-new', ['demande' => $d['id']]) ?>">Créer la fiche client</a>

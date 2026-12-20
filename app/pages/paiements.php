@@ -34,6 +34,11 @@ try {
     $st = $db->prepare("SELECT nom, tarif, duree_minutes FROM prestations WHERE user_id = ? AND actif = 1 ORDER BY nom");
     $st->execute([$userId]);
     $prestations = $st->fetchAll();
+    $st = $db->prepare("SELECT p.*, c.prenom AS c_prenom, c.nom AS c_nom, d.prenom AS d_prenom, d.nom AS d_nom, COALESCE(c.email, d.email, p.email) AS email_cliente
+        FROM paiements_seance p LEFT JOIN clients c ON c.id = p.client_id LEFT JOIN demandes_rdv d ON d.id = p.demande_id
+        WHERE p.user_id = ? ORDER BY p.id DESC LIMIT 50");
+    $st->execute([$userId]);
+    $reglements = $st->fetchAll();
 } catch (PDOException $e) {
     $schemaOk = false;
 }
@@ -190,5 +195,24 @@ $euros = fn($v) => number_format((float)$v, 2, ',', ' ') . ' €';
 
         <button type="submit" class="btn btn-primary">Enregistrer mes moyens de paiement</button>
     </form>
+
+    <div class="card mb-2" id="suivi" style="margin-top:1.5rem">
+        <div class="card-header"><h3>Suivi des règlements</h3></div>
+        <div class="card-body">
+            <?php if (empty($reglements)): ?>
+                <p class="text-muted" style="margin:0">Aucun règlement demandé pour l'instant. Vous pouvez en demander un depuis la visio (salle d'attente), une facture ou une demande de rendez-vous.</p>
+            <?php else: ?>
+                <?php foreach ($reglements as $r):
+                    $qui = trim(($r['c_prenom'] ?? $r['d_prenom'] ?? '') . ' ' . ($r['c_nom'] ?? $r['d_nom'] ?? '')); ?>
+                    <div style="border-top:1px solid var(--cream-200,#eee);padding:.75rem 0">
+                        <p class="text-sm text-muted" style="margin:0 0 .25rem"><?= e(date('d/m/Y', strtotime($r['created_at']))) ?><?= $qui !== '' ? ' · ' . e($qui) : '' ?>
+                            · <?= e(payMoments()[$r['contexte']][0] ?? $r['contexte']) ?><?= $r['origine'] === 'site' ? ' · venue par le site' : '' ?>
+                            <?= $r['commission_cents'] > 0 && $r['statut'] === 'paye' ? ' · commission ' . e(payEuros((int)$r['commission_cents'])) : '' ?></p>
+                        <?= payBlocLien($r, $r['email_cliente'] ?: null, ['retour' => 'paiements']) ?>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+    </div>
 <?php endif; ?>
 </div>

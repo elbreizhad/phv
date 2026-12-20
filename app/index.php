@@ -14,7 +14,7 @@ initSession();
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api', 'programme', 'transcription-test', 'stripe-webhook'];
+$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api', 'programme', 'transcription-test', 'stripe-webhook', 'payer'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
@@ -136,6 +136,7 @@ $validPages = [
     'admin-ia',
     'admin-paiements',
     'paiements',
+    'payer',
     // Téléconsultation
     'teleconsultation',
     'visio-client',
@@ -317,6 +318,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         // Moyens de paiement du praticien (+ inscription Stripe Connect)
+        // Demande de règlement (facture, demande de RDV) et suivi
+        case 'paiement-demander':
+        case 'paiement-maj':
+            require __DIR__ . '/pages/actions/paiement-demander.php';
+            break;
+
         case 'paiements-save':
         case 'stripe-connect':
         case 'stripe-actualiser':
@@ -422,7 +429,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['payer', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';
