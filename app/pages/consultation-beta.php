@@ -530,6 +530,7 @@ body.cb-large .main-content{min-height:0}
                         <button type="button" class="btn btn-secondary btn-sm" id="cbFicheAdd">Retenir</button>
                     </div>
                 </div></div>
+                <?php $mmConsultId = $consultId; $mmInsertion = false; $mmVerifier = false; include __DIR__ . '/partials/matiere-medicale.php'; ?>
             </div>
 
         </aside>

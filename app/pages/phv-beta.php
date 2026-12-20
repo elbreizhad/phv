@@ -344,6 +344,7 @@ try {
                     <p class="text-sm text-muted" style="margin:.5rem 0 0"><a href="<?= url('phv-templates') ?>">Gérer mes modèles</a> · <a href="<?= url('protocoles') ?>">Protocoles</a></p>
                 </div></div>
                 <?php endif; ?>
+                <?php $mmConsultId = $consultId; $mmInsertion = true; $mmVerifier = true; include __DIR__ . '/partials/matiere-medicale.php'; ?>
             </aside>
         </div>
     </form>
@@ -432,5 +433,8 @@ $('#pbFicheAdd').addEventListener('click',()=>{
    <div class="pb-idees" hidden></div><div class="pb-prodsugg"></div>`;
   $('#pbFiches').appendChild(div);initFiche(div);
 });
+/* ---- matière médicale : insertion et contrôle du programme ---- */
+window.mmInserer=t=>insererLignes('autres',t);
+window.mmTextePhv=()=>[...document.querySelectorAll('textarea[id^="sec-"]')].map(t=>t.value).join('\n')+'\n'+($('#pbProds')?.innerText||'');
 })();
 </script>

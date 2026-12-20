@@ -55,7 +55,7 @@ foreach ($ressources as $r) {
 
 <div class="page-header">
     <div>
-        <h1>Ressources</h1>
+        <h1>Matière médicale</h1>
         <p class="subtitle"><?= count($ressources) ?> fiche<?= count($ressources) > 1 ? 's' : '' ?> disponible<?= count($ressources) > 1 ? 's' : '' ?></p>
     </div>
 </div>

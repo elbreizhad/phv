@@ -547,6 +547,16 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
             . ($liees ? " ; fiches liées : $liees" : '');
     }
 
+    // Matière médicale : contre-indications et posologies de référence des
+    // plantes et compléments cités dans les fiches retenues et le catalogue
+    require_once __DIR__ . '/matiere-medicale.php';
+    $refTxt = [];
+    $citees = mmCiteesDans(implode("\n", $fichesTxt) . "\n" . implode("\n", array_column($catalogue, 'nom')), mmSectionsConseil());
+    foreach (array_slice($citees, 0, 25) as $r) {
+        $refTxt[] = '- ' . mmNomCourt($r['nom']) . ' : contre-indications / précautions : ' . str_replace("\n", ' ; ', trim((string)$r['contre_indications']) ?: 'aucune notée')
+            . ' | posologie de référence : ' . str_replace("\n", ' ; ', mb_substr(trim((string)$r['posologie']), 0, 300));
+    }
+
     $descSections = [];
     foreach ($sections as $k => [$titre, $sous, $aide]) {
         $descSections[] = "- $k : $titre" . ($sous ? " — $sous" : '') . ($aide ? " ($aide)" : '');
@@ -555,6 +565,7 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
     $consigne = iaContexteSeance($consultation, $seance) . "\n\n"
         . "Fiches pathologies retenues par la naturopathe (base de travail) :\n" . ($fichesTxt ? implode("\n\n", $fichesTxt) : '(aucune)') . "\n\n"
         . "Catalogue de produits de la naturopathe (les SEULS produits que tu peux proposer, par leur id) :\n" . ($catTxt ? implode("\n", $catTxt) : '(catalogue vide : ne propose aucun produit)') . "\n\n"
+        . ($refTxt ? "Matière médicale de la naturopathe (contre-indications et posologies de référence, à respecter) :\n" . implode("\n", $refTxt) . "\n\n" : '')
         . "Sections du programme d'hygiène de vie (PHV) :\n" . implode("\n", $descSections) . "\n\n"
         . "Rédige le brouillon du PHV de cette cliente, à partir des notes de séance et des fiches retenues, adapté à sa situation (pas une copie des fiches), en partant d'abord des moments clés ★ s'il y en a. "
         . "Chaque section est une liste de lignes courtes (une ligne = une puce), adressées à la cliente en la vouvoyant, concrètes et réalistes ; une section peut rester vide. "
@@ -606,6 +617,17 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
     $points = array_values(array_filter(array_map(fn($s) => mb_substr(trim((string)$s), 0, 500), (array)($res['points_a_verifier'] ?? [])), 'strlen'));
     if ($retires) {
         $points[] = "$retires produit(s) proposé(s) hors de votre catalogue ont été retirés.";
+    }
+    // Contrôle après coup : plantes et compléments du brouillon croisés avec la fiche de la cliente
+    $texteBrouillon = implode("\n", $out['sections']) . "\n" . implode("\n", array_map(fn($p) => $catalogue[$p['id']]['nom'] . ' ' . $p['remarques'], $out['produits']));
+    $profil = mmProfil($db, (int)$consultation['client_id'], $userId);
+    foreach (mmCiteesDans($texteBrouillon, mmSectionsConseil()) as $r) {
+        foreach (mmAlertes($r, $profil) as $a) {
+            if ($a['niveau'] === 'fort') {
+                $points[] = 'Matière médicale — ' . mmNomCourt($r['nom']) . ' : ' . $a['texte'];
+                $points = array_values(array_unique($points));
+            }
+        }
     }
     $out['ia'] = ['genere_at' => date('Y-m-d H:i:s'), 'modele' => $modeleUtilise, 'a_verifier' => true, 'points' => $points];
     return $out;

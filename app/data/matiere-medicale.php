@@ -1,0 +1,277 @@
+<?php
+/**
+ * Matière médicale (section « Ressources ») branchée sur le parcours :
+ * recherche, fiche et alertes de contre-indications croisées avec la fiche
+ * de la cliente (grossesse, allaitement, âge, traitements, antécédents,
+ * allergies). Utilisée dans le PHV, l'écran de séance et le brouillon IA.
+ *
+ * Les alertes sont des repères pour la naturopathe, jamais un avis médical :
+ * elles signalent qu'un mot de la fiche de la cliente rejoint une
+ * contre-indication ou une précaution de la plante / du complément.
+ */
+require_once __DIR__ . '/ressources.php';
+
+const MM_SECTIONS = [
+    'phytologie' => 'Phytologie',
+    'aromatologie' => 'Aromatologie',
+    'micronutrition' => 'Micronutrition',
+    'mycotherapie' => 'Mycothérapie',
+    'hydrologie' => 'Hydrologie',
+    'stress' => 'Gestion du stress',
+    'alimentation' => 'Alimentation',
+    'activite_physique' => 'Activité physique',
+];
+
+/** Toutes les fiches, indexées par clé stable « section:n° ». */
+function mmListe(): array
+{
+    static $liste = null;
+    if ($liste !== null) {
+        return $liste;
+    }
+    $sources = [
+        'phytologie' => 'getRessourcesPhytologie', 'aromatologie' => 'getRessourcesAromatologie',
+        'micronutrition' => 'getRessourcesMicronutrition', 'mycotherapie' => 'getRessourcesMycotherapie',
+        'hydrologie' => 'getRessourcesHydrologie', 'stress' => 'getRessourcesStress',
+        'alimentation' => 'getRessourcesAlimentation', 'activite_physique' => 'getRessourcesActivitePhysique',
+    ];
+    $liste = [];
+    foreach ($sources as $section => $fn) {
+        foreach ($fn() as $i => $r) {
+            $r['section'] = $section;
+            $r['cle'] = $section . ':' . $i;
+            $liste[$r['cle']] = $r;
+        }
+    }
+    return $liste;
+}
+
+/** Sections dont on peut insérer une fiche dans un PHV (le reste se consulte). */
+function mmSectionsConseil(): array
+{
+    return ['phytologie', 'aromatologie', 'micronutrition', 'mycotherapie'];
+}
+
+function mmSansAccents(string $t): string
+{
+    $t = mb_strtolower($t, 'UTF-8');
+    return strtr($t, ['à' => 'a', 'â' => 'a', 'ä' => 'a', 'á' => 'a', 'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+        'î' => 'i', 'ï' => 'i', 'í' => 'i', 'ô' => 'o', 'ö' => 'o', 'ó' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ú' => 'u',
+        'ÿ' => 'y', 'œ' => 'oe', 'æ' => 'ae', '’' => "'"]);
+}
+
+/** Nom usuel (avant la parenthèse du nom latin). */
+function mmNomCourt(string $nom): string
+{
+    return trim(preg_replace('/\s*\(.*$/u', '', $nom));
+}
+
+/** Recherche par nom, nom latin, catégorie et indications ; les noms d'abord. */
+function mmRechercher(string $q, int $max = 12): array
+{
+    $q = trim(mmSansAccents($q));
+    if (mb_strlen($q) < 2) {
+        return [];
+    }
+    $mots = array_filter(preg_split('/\s+/', $q));
+    $scores = [];
+    foreach (mmListe() as $cle => $r) {
+        $nom = mmSansAccents($r['nom']);
+        $reste = mmSansAccents($r['categorie'] . ' ' . ($r['indication'] ?? '') . ' ' . ($r['proprietes'] ?? ''));
+        $score = 0;
+        foreach ($mots as $m) {
+            if (str_starts_with($nom, $m)) {
+                $score += 10;
+            } elseif (str_contains($nom, $m)) {
+                $score += 6;
+            } elseif (str_contains($reste, $m)) {
+                $score += 2;
+            } else {
+                $score = 0;
+                break;
+            }
+        }
+        if ($score) {
+            $scores[$cle] = $score;
+        }
+    }
+    arsort($scores);
+    return array_slice(array_keys($scores), 0, $max);
+}
+
+/** Ce qui sert aux alertes, lu sur la fiche de la cliente. */
+function mmProfil(PDO $db, int $clientId, int $userId): array
+{
+    $st = $db->prepare("SELECT * FROM clients WHERE id = ? AND user_id = ?");
+    $st->execute([$clientId, $userId]);
+    $c = $st->fetch() ?: [];
+    $age = null;
+    if (!empty($c['date_naissance'])) {
+        $age = (int)(new DateTime($c['date_naissance']))->diff(new DateTime())->y;
+    } elseif (!empty($c['age'])) {
+        $age = (int)$c['age'];
+    }
+    return [
+        'grossesse' => !empty($c['grossesse']),
+        'allaitement' => !empty($c['allaitement']),
+        'age' => $age,
+        'traitements' => trim((string)($c['traitements_en_cours'] ?? '')),
+        'antecedents' => trim((string)($c['antecedents_medicaux'] ?? '')),
+        'allergies' => trim((string)($c['allergies'] ?? '')),
+    ];
+}
+
+/**
+ * Situations repérées : [libellé, motif côté cliente, motif côté fiche].
+ * Les motifs sont écrits sans accents (textes normalisés avant comparaison).
+ */
+function mmRegles(): array
+{
+    return [
+        ['anticoagulant ou antiagrégant', '/anticoag|\bavk\b|warfarin|coumadine|previscan|sintrom|kardegic|aspirine|xarelto|eliquis|pradaxa|apixaban|rivaroxaban|dabigatran|clopidogrel|plavix|heparine|lovenox/', '/anticoag|fluidifi|antiagreg|antiplaquet|hemorrag|saignement|chirurgi/'],
+        ['hypertension ou traitement de la tension', '/hypertension|\bhta\b|antihypertens|tension (arterielle )?elevee|amlodipine|ramipril|perindopril|bisoprolol|losartan|valsartan|irbesartan|diuretique|furosemide/', '/hypertension|\bhta\b|antihypertens/'],
+        ['hypotension', '/hypotension|tension basse/', '/hypotension/'],
+        ['antidépresseur ou anxiolytique', '/antidepress|\bisrs\b|sertraline|fluoxetine|prozac|paroxetine|deroxat|escitalopram|seroplex|citalopram|venlafaxine|effexor|duloxetine|lithium|benzodiazepine|anxiolytique|xanax|alprazolam|lexomil|bromazepam|zolpidem|somnifere/', '/antidepress|\bisrs\b|serotonin|\bimao\b|anxiolytique|benzodiazepine|sedatif|somnifere|psychotrope/'],
+        ['cancer ou antécédent hormono-dépendant', '/cancer|tumeur|hormono|mastose|endometriose|fibrome/', '/hormono|cancer|oestrog|estrog|phyto-?oestrog/'],
+        ['épilepsie', '/epilep|convuls/', '/epilep|convuls|neurotox|cetone/'],
+        ['thyroïde', '/thyro|levothyrox|euthyrox|hashimoto|basedow/', '/thyro|iode/'],
+        ['diabète', '/diabet|insuline|metformine|glucophage|hypoglycemiant/', '/diabet|hypoglyc|glycem/'],
+        ['contraception hormonale', '/pilule|contracept|sterilet hormonal|implant/', '/contracept|pilule/'],
+        ['greffe ou immunosuppresseur', '/greffe|immunosupp|ciclosporine|tacrolimus|corticoide|cortisone/', '/immunosupp|greffe|ciclosporine|cortico/'],
+        ['maladie auto-immune', '/auto-?immun|lupus|polyarthrite|sclerose en plaques|crohn|rch|psoriasis/', '/auto-?immun|immunostimul/'],
+        ['asthme', '/asthm/', '/asthm|bronchospasm/'],
+        ['calculs ou obstruction des voies biliaires', '/calcul|lithiase|vesicule|biliaire/', '/calcul|lithiase|obstruction|biliaire/'],
+        ['ulcère, gastrite ou reflux', '/ulcere|gastrite|reflux|rgo/', '/ulcere|gastrite|reflux/'],
+        ['insuffisance rénale ou hépatique', '/insuffisance (renale|hepatique)|renale|hepati|cirrhose|dialyse/', '/insuffisance|renal|hepat/'],
+        ['troubles cardiaques', '/cardiaque|arythmie|insuffisance cardiaque|digoxine|angor|infarctus|pacemaker/', '/cardiaque|digital|arythm|cardio/'],
+        ['statine', '/statine|atorvastatine|rosuvastatine|simvastatine|crestor|tahor/', '/statine/'],
+        ['chimiothérapie', '/chimio|radiotherap/', '/chimio|radiotherap|antioxyd/'],
+    ];
+}
+
+/** Lignes de la fiche (contre-indications, posologie, notes) qui contiennent le motif. */
+function mmLignesConcernees(array $r, string $motif, array $champs = ['contre_indications', 'notes', 'posologie']): array
+{
+    $lignes = [];
+    foreach ($champs as $champ) {
+        foreach (preg_split('/\R/u', (string)($r[$champ] ?? '')) as $l) {
+            if (trim($l) !== '' && preg_match($motif, mmSansAccents($l))) {
+                $lignes[] = trim($l);
+            }
+        }
+    }
+    return array_values(array_unique($lignes));
+}
+
+/**
+ * Alertes d'une fiche pour cette cliente.
+ * @return array liste de ['niveau' => 'fort'|'info', 'texte' => …]
+ */
+function mmAlertes(array $r, array $profil): array
+{
+    $al = [];
+    $ajouter = static function (string $niveau, string $situation, array $lignes) use (&$al) {
+        // « peut s'utiliser chez la femme enceinte de plus de 5 mois » : précaution, pas contre-indication
+        if ($niveau === 'fort' && !preg_match('/contre-?indiqu|eviter|evitez|interdit|deconseill|proscri|jamais|ne pas|pas pendant|prudence|precaution|abortif|uterotoni|toxique|risque|surveill|avis medical|interaction|potentialis|attention/', mmSansAccents(implode(' ', $lignes)))) {
+            $niveau = 'info';
+        }
+        $al[] = ['niveau' => $niveau, 'situation' => $situation, 'texte' => $situation . ' : « ' . implode(' / ', array_slice($lignes, 0, 2)) . ' »'];
+    };
+    if ($profil['grossesse'] && ($l = mmLignesConcernees($r, '/grossesse|enceinte|uterotoni|abortif|emmenagog/'))) {
+        $ajouter('fort', 'Grossesse notée sur sa fiche', $l);
+    }
+    if ($profil['allaitement'] && ($l = mmLignesConcernees($r, '/allaitement|allaitante/'))) {
+        $ajouter('fort', 'Allaitement noté sur sa fiche', $l);
+    }
+    if ($profil['age'] !== null && $profil['age'] < 16 && ($l = mmLignesConcernees($r, '/enfant|nourrisson|bebe|moins de \d+ ?ans|adolescent/'))) {
+        $ajouter('fort', 'Cliente de ' . $profil['age'] . ' ans', $l);
+    }
+    if ($profil['age'] !== null && $profil['age'] >= 70 && ($l = mmLignesConcernees($r, '/personne agee|sujet age|senior/'))) {
+        $ajouter('info', 'Cliente de ' . $profil['age'] . ' ans', $l);
+    }
+    $cliente = mmSansAccents($profil['traitements'] . "\n" . $profil['antecedents']);
+    $trouve = false;
+    foreach (mmRegles() as [$situation, $motifCliente, $motifFiche]) {
+        if ($cliente !== '' && preg_match($motifCliente, $cliente) && ($l = mmLignesConcernees($r, $motifFiche, ['contre_indications']))) {
+            $ajouter('fort', ucfirst($situation) . ' (fiche de la cliente)', $l);
+            $trouve = true;
+        }
+    }
+    if ($profil['allergies'] !== '' && ($l = mmLignesConcernees($r, '/(?<!anti)allerg|asteracee|composee|apiacee|lamiacee/', ['contre_indications']))) {
+        $ajouter('info', 'Allergies notées (' . mb_substr($profil['allergies'], 0, 60) . ')', $l);
+    }
+    if (!$trouve && $profil['traitements'] !== '' && ($l = mmLignesConcernees($r, '/medicament|traitement|interaction|avis medical/', ['contre_indications']))) {
+        $ajouter('info', 'Traitement en cours : vérifier les interactions', $l);
+    }
+    return $al;
+}
+
+/** Fiche prête pour l'écran (champs utiles + alertes). */
+function mmFiche(string $cle, ?array $profil): ?array
+{
+    $r = mmListe()[$cle] ?? null;
+    if (!$r) {
+        return null;
+    }
+    $champs = ['partie_utilisee' => 'Partie utilisée', 'description' => 'Description', 'indication' => 'Indications', 'proprietes' => 'Propriétés',
+        'contre_indications' => 'Contre-indications et précautions', 'posologie' => 'Posologie', 'synergies' => 'Synergies',
+        'sources_alimentaires' => 'Sources alimentaires', 'conseil_du_moment' => 'Conseil', 'notes' => 'Notes'];
+    $blocs = [];
+    foreach ($champs as $k => $lib) {
+        if (trim((string)($r[$k] ?? '')) !== '') {
+            $blocs[] = ['titre' => $lib, 'texte' => trim((string)$r[$k])];
+        }
+    }
+    return [
+        'cle' => $cle, 'nom' => $r['nom'], 'section' => MM_SECTIONS[$r['section']] ?? $r['section'], 'categorie' => $r['categorie'],
+        'blocs' => $blocs, 'alertes' => $profil ? mmAlertes($r, $profil) : [],
+        'insertion' => in_array($r['section'], mmSectionsConseil(), true) ? mmLignePhv($r) : null,
+    ];
+}
+
+/** Ligne proposée pour le PHV : nom usuel, forme et posologie de la première forme citée. */
+function mmLignePhv(array $r): string
+{
+    $poso = '';
+    foreach (preg_split('/\R/u', (string)($r['posologie'] ?? '')) as $l) {
+        if (trim($l) !== '') {
+            $poso = trim($l);
+            break;
+        }
+    }
+    $prefixe = ['aromatologie' => 'Huile essentielle', 'micronutrition' => 'Complément', 'mycotherapie' => 'Champignon'][$r['section']] ?? 'Plante';
+    return $prefixe . ' — ' . mmNomCourt($r['nom']) . ($poso !== '' ? ' : ' . $poso : '') . ' (durée et forme à préciser)';
+}
+
+/**
+ * Fiches citées dans un texte (par nom usuel ou nom latin), pour l'IA et
+ * les vérifications après coup.
+ */
+function mmCiteesDans(string $texte, ?array $sections = null): array
+{
+    $t = ' ' . mmSansAccents($texte) . ' ';
+    $res = [];
+    foreach (mmListe() as $cle => $r) {
+        if ($sections && !in_array($r['section'], $sections, true)) {
+            continue;
+        }
+        $court = preg_replace("/^(he|huile essentielle) d(e |')/", '', mmSansAccents(mmNomCourt($r['nom'])));
+        $noms = [$court];
+        if (preg_match('/\(([^)]+)\)/u', $r['nom'], $m)) {
+            $noms[] = mmSansAccents(trim(explode('/', $m[1])[0]));
+        }
+        // plantes et champignons : le premier mot suffit (« camomille » pour « Camomille matricaire »)
+        $premier = preg_split('/[\s\-—,]+/u', $court)[0] ?? '';
+        if (in_array($r['section'], ['phytologie', 'aromatologie', 'mycotherapie'], true) && mb_strlen($premier) >= 6
+            && !in_array($premier, ['extrait', 'racine', 'feuille', 'graine', 'ecorce', 'bourgeon'], true)) {
+            $noms[] = $premier;
+        }
+        foreach ($noms as $n) {
+            if (mb_strlen($n) >= 4 && preg_match('/(?<![a-z])' . preg_quote($n, '/') . '(?![a-z])/u', $t)) {
+                $res[$cle] = $r;
+                break;
+            }
+        }
+    }
+    return $res;
+}
