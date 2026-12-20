@@ -353,9 +353,9 @@ function stripeLienInscription(PDO $db, int $userId): string
     $p = payPraticien($db, $userId);
     $compte = $p['compte'];
     if (!$compte) {
-        $st = $db->prepare("SELECT email, prenom, nom FROM users WHERE id = ?");
-        $st->execute([$userId]);
-        $u = $st->fetch() ?: [];
+        // Plateforme basée en France : Stripe impose un « account token » (créé dans le
+        // navigateur) pour identity, display_name, contact_email et contact_phone.
+        // On n'envoie donc que le pays : le praticien saisit le reste sur la page Stripe.
         $donnees = [
             'dashboard' => 'full',
             'identity' => ['country' => 'fr'],
@@ -363,13 +363,6 @@ function stripeLienInscription(PDO $db, int $userId): string
             'configuration' => ['merchant' => ['capabilities' => ['card_payments' => ['requested' => true]]]],
             'metadata' => ['naturovisio_user_id' => (string)$userId],
         ];
-        if (!empty($u['email']) && filter_var($u['email'], FILTER_VALIDATE_EMAIL)) {
-            $donnees['contact_email'] = $u['email'];
-        }
-        $nomAffiche = trim(($u['prenom'] ?? '') . ' ' . ($u['nom'] ?? ''));
-        if ($nomAffiche !== '') {
-            $donnees['display_name'] = mb_substr($nomAffiche, 0, 100);
-        }
         $c = stripeAppel('POST', '/v2/core/accounts', $donnees);
         $compte = (string)($c['id'] ?? '');
         if (!preg_match('/^acct_[A-Za-z0-9]{8,60}$/', $compte)) {
