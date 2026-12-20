@@ -15,6 +15,7 @@
  */
 
 const STRIPE_API = 'https://api.stripe.com';
+const STRIPE_VERSION_V2 = '2026-12-16.endive'; // version imposée par l'API v2 (comptes des praticiens)
 
 /** Moyens de paiement qu'un praticien peut proposer. */
 function payModes(): array
@@ -269,13 +270,18 @@ function stripeAppel(string $methode, string $chemin, array $donnees = [], ?stri
         throw new RuntimeException("L'extension PHP cURL est absente du serveur.");
     }
     $url = STRIPE_API . $chemin;
-    $corps = http_build_query($donnees, '', '&', PHP_QUERY_RFC3986);
+    // API v2 (comptes des praticiens) : corps JSON et version datée obligatoire
+    $v2 = str_starts_with($chemin, '/v2/');
+    $corps = $v2 && $methode !== 'GET'
+        ? json_encode($donnees, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+        : http_build_query($donnees, '', '&', PHP_QUERY_RFC3986);
     $ch = curl_init();
     $opts = [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_TIMEOUT => 30,
-        CURLOPT_HTTPHEADER => array_merge(['Authorization: Bearer ' . $cle, 'Stripe-Version: 2024-06-20'],
+        CURLOPT_HTTPHEADER => array_merge(['Authorization: Bearer ' . $cle, 'Stripe-Version: ' . ($v2 ? STRIPE_VERSION_V2 : '2024-06-20')],
+            $v2 && $methode !== 'GET' ? ['Content-Type: application/json'] : [],
             // appel « au nom » du compte du praticien (paiement direct sur son compte)
             $compteConnecte ? ['Stripe-Account: ' . $compteConnecte] : []),
     ];
@@ -335,8 +341,10 @@ function payUrlAbsolue(string $page, array $params = []): string
 
 /**
  * Compte Stripe du praticien (créé au besoin) et lien d'inscription Stripe.
- * Compte « Standard » : il appartient au praticien, qui a son propre tableau
- * de bord Stripe et gère ses remboursements.
+ * Créé avec l'API Accounts v2 (Stripe n'accepte plus la v1 pour les nouvelles
+ * plateformes) : tableau de bord Stripe complet, frais Stripe et pertes à la
+ * charge de Stripe et du praticien, paiements par carte. Le compte reste lisible
+ * par l'API v1 (/v1/accounts/acct_…) et émet toujours account.updated.
  * @throws RuntimeException
  */
 function stripeLienInscription(PDO $db, int $userId): string
@@ -348,23 +356,37 @@ function stripeLienInscription(PDO $db, int $userId): string
         $st = $db->prepare("SELECT email, prenom, nom FROM users WHERE id = ?");
         $st->execute([$userId]);
         $u = $st->fetch() ?: [];
-        $donnees = ['type' => 'standard', 'country' => 'FR',
-            'metadata' => ['naturovisio_user_id' => (string)$userId]];
+        $donnees = [
+            'dashboard' => 'full',
+            'identity' => ['country' => 'fr'],
+            'defaults' => ['responsibilities' => ['fees_collector' => 'stripe', 'losses_collector' => 'stripe']],
+            'configuration' => ['merchant' => ['capabilities' => ['card_payments' => ['requested' => true]]]],
+            'metadata' => ['naturovisio_user_id' => (string)$userId],
+        ];
         if (!empty($u['email']) && filter_var($u['email'], FILTER_VALIDATE_EMAIL)) {
-            $donnees['email'] = $u['email'];
+            $donnees['contact_email'] = $u['email'];
         }
-        $c = stripeAppel('POST', '/v1/accounts', $donnees);
+        $nomAffiche = trim(($u['prenom'] ?? '') . ' ' . ($u['nom'] ?? ''));
+        if ($nomAffiche !== '') {
+            $donnees['display_name'] = mb_substr($nomAffiche, 0, 100);
+        }
+        $c = stripeAppel('POST', '/v2/core/accounts', $donnees);
         $compte = (string)($c['id'] ?? '');
         if (!preg_match('/^acct_[A-Za-z0-9]{8,60}$/', $compte)) {
             throw new RuntimeException('Stripe n\'a pas créé le compte.');
         }
         payPraticienMaj($db, $userId, ['stripe_compte_' . $cfg['mode'] => $compte, 'stripe_pret' => 0, 'stripe_infos_ok' => 0, 'stripe_etat_mode' => $cfg['mode']]);
     }
-    $lien = stripeAppel('POST', '/v1/account_links', [
+    $lien = stripeAppel('POST', '/v2/core/account_links', [
         'account' => $compte,
-        'type' => 'account_onboarding',
-        'refresh_url' => payUrlAbsolue('paiements', ['stripe' => 'relancer']),
-        'return_url' => payUrlAbsolue('paiements', ['stripe' => 'retour']),
+        'use_case' => [
+            'type' => 'account_onboarding',
+            'account_onboarding' => [
+                'configurations' => ['merchant'],
+                'refresh_url' => payUrlAbsolue('paiements', ['stripe' => 'relancer']),
+                'return_url' => payUrlAbsolue('paiements', ['stripe' => 'retour']),
+            ],
+        ],
     ]);
     $url = (string)($lien['url'] ?? '');
     if (!preg_match('#^https?://#', $url)) {
