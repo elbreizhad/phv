@@ -12,7 +12,7 @@ if ($templateId) {
     $stmt->execute([$templateId, $userId]);
     $template = $stmt->fetch();
     if (!$template) {
-        flashSet('error', 'Template non trouvé.');
+        flashSet('error', 'Modèle introuvable.');
         redirect('phv-templates');
     }
 }
@@ -22,7 +22,7 @@ $isEdit = $template !== null;
 
 <div class="page-header">
     <div>
-        <h1><?= $isEdit ? 'Modifier le template' : 'Nouveau template PHV' ?></h1>
+        <h1><?= $isEdit ? 'Modifier le modèle de contenu' : 'Nouveau modèle de contenu' ?></h1>
         <p class="subtitle"><?= $isEdit ? e($template['nom']) : 'Créez un modèle réutilisable' ?></p>
     </div>
     <a href="<?= url('phv-templates') ?>" class="btn btn-secondary">Retour</a>
@@ -40,7 +40,7 @@ $isEdit = $template !== null;
             <div class="card-body">
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Nom du template <span class="required">*</span></label>
+                        <label class="form-label">Nom du modèle <span class="required">*</span></label>
                         <input type="text" name="nom" class="form-control" required value="<?= e($template['nom'] ?? '') ?>" placeholder="Ex: Template troubles digestifs">
                     </div>
                     <div class="form-group">
@@ -55,7 +55,7 @@ $isEdit = $template !== null;
                 </div>
                 <div class="form-group">
                     <label class="form-label">Description</label>
-                    <textarea name="description" class="form-control" rows="2" placeholder="Description du template..."><?= e($template['description'] ?? '') ?></textarea>
+                    <textarea name="description" class="form-control" rows="2" placeholder="Description du modèle..."><?= e($template['description'] ?? '') ?></textarea>
                 </div>
             </div>
         </div>
@@ -137,7 +137,7 @@ $isEdit = $template !== null;
 
         <div class="form-actions d-flex justify-between">
             <a href="<?= url('phv-templates') ?>" class="btn btn-secondary">Annuler</a>
-            <button type="submit" class="btn btn-primary"><?= $isEdit ? 'Enregistrer les modifications' : 'Créer le template' ?></button>
+            <button type="submit" class="btn btn-primary"><?= $isEdit ? 'Enregistrer les modifications' : 'Créer le modèle' ?></button>
         </div>
     </form>
 </div>

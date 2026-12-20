@@ -26,7 +26,7 @@ if ($templateId) {
     $checkStmt = $db->prepare("SELECT id FROM phv_templates WHERE id = ? AND user_id = ?");
     $checkStmt->execute([$templateId, $userId]);
     if (!$checkStmt->fetch()) {
-        flashSet('error', 'Template non trouvé.');
+        flashSet('error', 'Modèle introuvable.');
         redirect('phv-templates');
     }
 
@@ -45,7 +45,7 @@ if ($templateId) {
         $complements, $soinsNaturels, $recommandations,
         $templateId, $userId
     ]);
-    flashSet('success', 'Template modifié avec succès.');
+    flashSet('success', 'Modèle de contenu enregistré.');
 } else {
     $stmt = $db->prepare("
         INSERT INTO phv_templates (user_id, nom, motif_categorie, description, alimentation, alimentation_eviter, alimentation_privilegier, menu_type, activite_physique, gestion_stress, routine_matin, routine_soir, complements, soins_naturels, recommandations_complementaires)
@@ -57,7 +57,7 @@ if ($templateId) {
         $activitePhysique, $gestionStress, $routineMatin, $routineSoir,
         $complements, $soinsNaturels, $recommandations
     ]);
-    flashSet('success', 'Template créé avec succès.');
+    flashSet('success', 'Modèle de contenu créé.');
 }
 
 redirect('phv-templates');

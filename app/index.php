@@ -538,7 +538,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $del = $db->prepare("DELETE FROM phv_templates WHERE id = ? AND user_id = ?");
             $del->execute([$templateId, currentUserId()]);
             if ($del->rowCount() > 0) {
-                flashSet('success', 'Template supprimé.');
+                flashSet('success', 'Modèle de contenu supprimé.');
             } else {
                 flashSet('error', "Élément introuvable, ou élément de la bibliothèque commune (non supprimable).");
             }
