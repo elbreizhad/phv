@@ -10,6 +10,7 @@ $mmVerifier = $mmVerifier ?? false;
 $mmRetenir = $mmRetenir ?? false; // bouton « Retenir pour le PHV » (écran de séance : window.mmRetenir)
 $mmRecherche = $mmRecherche ?? true; // false : seulement le contrôle du programme
 ?>
+<script src="<?= APP_URL ?>/assets/js/fiche-modal.js?v=<?= @filemtime(__DIR__ . '/../../assets/js/fiche-modal.js') ?: time() ?>"></script>
 <style>
 .mm-res{list-style:none;margin:.4rem 0 0;padding:0;max-height:240px;overflow:auto}
 .mm-res li{padding:.35rem .5rem;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:.5rem;font-size:.85rem}
@@ -18,7 +19,9 @@ $mmRecherche = $mmRecherche ?? true; // false : seulement le contrôle du progra
 .mm-pastille{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;margin-right:.35rem;vertical-align:middle}
 .mm-pastille.fort{background:#c2410c}.mm-pastille.info{background:#d4a017}
 .mm-fiche{margin-top:.5rem;border:1px solid #e5e0d8;border-radius:8px;padding:.6rem .7rem;font-size:.82rem;max-height:420px;overflow:auto}
-.mm-fiche h4{margin:0 0 .15rem;font-size:.95rem}
+.mm-fiche h4{margin:0 0 .15rem;font-size:.95rem;flex:1}
+.mm-tete{display:flex;gap:.5rem;align-items:flex-start}
+.mm-agrandir{flex:none;border:1px solid #e0dacd;background:#fff;border-radius:6px;font-size:.75rem;padding:.15rem .45rem;cursor:pointer;color:#4a5240}
 .mm-fiche .mm-bloc{margin-top:.45rem}.mm-fiche .mm-bloc b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;color:#4a6741}
 .mm-fiche .mm-bloc div{white-space:pre-wrap;color:#374151}
 .mm-source{margin-top:.6rem;padding-top:.45rem;border-top:1px solid #ece6dc;font-size:.78rem;color:#6b7280}
@@ -73,7 +76,14 @@ async function chercher(){
 async function ouvrir(cle){
   const d=await get({quoi:'fiche',cle}).catch(()=>null);if(!d?.ok)return;const f=d.fiche;
   box.replaceChildren();box.hidden=false;
-  box.append(el('h4','',f.nom),el('div','text-muted',f.section+' · '+f.categorie));
+  const tete=el('div','mm-tete'),agr=el('button','mm-agrandir','⤢ Agrandir');agr.type='button';agr.title='Lire la fiche en grand';
+  tete.append(el('h4','',f.nom),agr);box.append(tete,el('div','text-muted',f.section+' · '+f.categorie));
+  agr.addEventListener('click',()=>{
+    const actions=[];
+    if(RET&&window.mmRetenir){const lib=()=>window.mmEstRetenue(f.cle)?'Retenue pour le PHV ✓ (retirer)':'Retenir pour le PHV';
+      actions.push({label:lib(),run:()=>{window.mmRetenir(f.cle,f.nom);document.dispatchEvent(new Event('mm-retenues'));return lib()}})}
+    window.ficheModal({titre:f.nom,info:f.section+(f.categorie?' · '+f.categorie:''),alertes:f.alertes,blocs:f.blocs,source:f.source||'',actions});
+  });
   for(const a of f.alertes)box.append(el('div','mm-alerte '+a.niveau,(a.niveau==='fort'?'⚠ ':'ℹ ')+a.texte));
   if(INS&&f.insertion){
     const b=el('button','btn btn-secondary btn-sm','Insérer dans le PHV');b.type='button';b.style.marginTop='.5rem';

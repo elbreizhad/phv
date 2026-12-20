@@ -62,6 +62,21 @@ if ($st->fetchColumn()) {
     $db->prepare("INSERT INTO phv_beta (consultation_id, user_id, contenu) VALUES (?, ?, ?)")->execute([$consultId, $userId, $contenu]);
 }
 
+if (getPost('apres') === 'partager') {
+    // Enregistrer puis partager : impossible si le brouillon de l'IA n'est pas validé
+    if (!empty($donnees['ia']['a_verifier'])) {
+        flashSet('error', "PHV enregistré, mais pas partagé : cochez « J'ai relu et validé ce brouillon » avant de l'envoyer à la cliente.");
+    } else {
+        try {
+            $db->prepare("UPDATE phv_beta SET partage_token = COALESCE(partage_token, ?), partage_at = NOW() WHERE consultation_id = ? AND user_id = ?")
+                ->execute([bin2hex(random_bytes(16)), $consultId, $userId]);
+            flashSet('success', 'PHV enregistré et validé : envoyez le lien à la cliente.');
+        } catch (PDOException $e) {
+            flashSet('error', 'PHV enregistré, mais le partage sera disponible après le prochain déploiement.');
+        }
+    }
+    redirect('phv-beta', ['id' => $consultId]);
+}
 flashSet('success', 'PHV enregistré.');
 if (getPost('apres') === 'apercu') {
     redirect('phv-beta-print', ['id' => $consultId]);

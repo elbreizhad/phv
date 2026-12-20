@@ -158,12 +158,18 @@ if ($seance) {
                     <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Le lien ne fonctionnera plus. Continuer ?')">Retirer le partage</button></form>
             <?php else: ?>
                 <div style="flex:1;min-width:240px"><strong>Envoyer le programme à la cliente</strong>
-                    <span class="text-sm text-muted"> · un lien vers ce document, lisible sur téléphone<?= $aVerifier ? ". Validez d'abord le brouillon de l'IA ci-dessous." : '' ?></span></div>
-                <form method="POST" action="<?= url('phv-beta', ['id' => $consultId]) ?>"><input type="hidden" name="action" value="phv-beta-partager"><input type="hidden" name="consultation_id" value="<?= $consultId ?>"><input type="hidden" name="op" value="partager">
-                    <button type="submit" class="btn btn-terra" <?= $aVerifier ? 'disabled' : '' ?>>J'ai relu : valider et partager</button></form>
+                    <span class="text-sm text-muted"> · un lien vers ce document, lisible sur téléphone. Le bouton enregistre vos modifications<?= !empty($contenu['ia']) ? ', valide le brouillon de l\'IA' : '' ?> et crée le lien.</span></div>
+                <button type="button" class="btn btn-terra" id="pbPartager">J'ai relu : valider et partager</button>
             <?php endif; ?>
         </div></div>
-        <script>document.getElementById('pbCopierProg')?.addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(b.dataset.message)}catch(_){const i=document.getElementById('pbLienProg');i.select();document.execCommand('copy')}b.textContent='Copié ✓';setTimeout(()=>b.textContent='Copier',2000)});</script>
+        <script>
+        // « Valider et partager » : enregistre le PHV (brouillon IA validé) puis crée le lien, en une fois
+        document.getElementById('pbPartager')?.addEventListener('click',()=>{
+          const cb=document.querySelector('input[name=ia_valide]');
+          if(cb&&!cb.checked){if(!confirm("Confirmez-vous avoir relu et validé le brouillon rédigé par l'IA ?"))return;cb.checked=true}
+          document.getElementById('pbApres').value='partager';document.getElementById('pbForm').requestSubmit();
+        });
+        document.getElementById('pbCopierProg')?.addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(b.dataset.message)}catch(_){const i=document.getElementById('pbLienProg');i.select();document.execCommand('copy')}b.textContent='Copié ✓';setTimeout(()=>b.textContent='Copier',2000)});</script>
     <?php endif; ?>
     <?php if (!empty($contenu['ia'])): $ia = $contenu['ia']; ?>
         <div class="card mb-2" style="border:2px solid <?= !empty($ia['a_verifier']) ? '#e08a00' : '#2d5a3d' ?>"><div class="card-body">

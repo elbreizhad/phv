@@ -9,6 +9,7 @@
  * window.phvAjouterFiche(nom), window.phvAjouterProduit(id) -> bool.
  */
 ?>
+<script src="<?= APP_URL ?>/assets/js/fiche-modal.js?v=<?= @filemtime(__DIR__ . '/../../assets/js/fiche-modal.js') ?: time() ?>"></script>
 <style>
 .rq-rappels{background:#fdf8f4;border:1px solid #f0d9c8;border-radius:8px;padding:.5rem .6rem;margin-bottom:.6rem;font-size:.82rem}
 .rq-rappels strong{display:block;color:#a85a3a;font-size:.8rem;margin-bottom:.25rem}
@@ -31,7 +32,9 @@
 .rq-badge.fiche{background:#eef1fb;color:#3f4f8f}.rq-badge.protocole{background:#f6effa;color:#6b3f8f}
 .rq-badge.recette{background:#fdf3e7;color:#8a5a1c}.rq-badge.modele{background:#f1f1f1;color:#4b5563}.rq-badge.produit{background:#e9f5f6;color:#1f6470}
 .rq-detail{margin-top:.55rem;border:1px solid #e5e0d8;border-radius:8px;padding:.65rem .75rem;font-size:.82rem}
-.rq-detail h4{margin:0;font-size:.95rem}
+.rq-detail h4{margin:0;font-size:.95rem;flex:1}
+.rq-tete{display:flex;gap:.5rem;align-items:flex-start}
+.rq-agrandir{flex:none;border:1px solid #e0dacd;background:#fff;border-radius:6px;font-size:.75rem;padding:.15rem .45rem;cursor:pointer;color:#4a5240}
 .rq-detail .rq-info{color:#6b7280;font-size:.78rem;margin-bottom:.35rem}
 .rq-detail .rq-blocs{max-height:300px;overflow:auto;margin-top:.4rem}
 .rq-detail .rq-bloc{margin-top:.45rem}.rq-detail .rq-bloc b{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;color:#4a6741}
@@ -100,7 +103,8 @@ function selectSection(defaut){
 async function ouvrir(t,cle){
   const d=await get({quoi:'detail',type:t,cle}).catch(()=>null);if(!d?.ok)return;const f=d.detail;
   box.replaceChildren();box.hidden=false;
-  box.append(el('h4','',f.nom),el('div','rq-info',f.type_lib+(f.info?' · '+f.info:'')));
+  const tete=el('div','rq-tete'),agr=el('button','rq-agrandir','⤢ Agrandir');agr.type='button';agr.title='Lire la fiche en grand';
+  tete.append(el('h4','',f.nom),agr);box.append(tete,el('div','rq-info',f.type_lib+(f.info?' · '+f.info:'')));
   for(const a of f.alertes||[])box.append(el('div','mm-alerte '+a.niveau,(a.niveau==='fort'?'⚠ ':'ℹ ')+a.texte));
   const ins=el('div','rq-ins'),bouton=el('button','btn btn-primary btn-sm');bouton.type='button';
   const fort=(f.alertes||[]).filter(a=>a.niveau==='fort');
@@ -134,6 +138,9 @@ async function ouvrir(t,cle){
   for(const b of f.blocs||[]){const x=el('div','rq-bloc');x.append(el('b','',b.titre),el('div','',b.texte));blocs.append(x)}
   if(blocs.childNodes.length)box.append(blocs);
   if(t==='ressource'||t==='fiche'){const s=el('div','rq-source'+(f.source?'':' vide'));if(f.source){s.append(el('b','','Source : '),f.source)}else s.textContent='Source non indiquée : fiche à vérifier avant de vous en servir.';box.append(s)}
+  agr.addEventListener('click',()=>window.ficheModal({titre:f.nom,info:f.type_lib+(f.info?' · '+f.info:''),alertes:f.alertes,blocs:f.blocs,
+    source:(t==='ressource'||t==='fiche')?(f.source||''):undefined,apercu:secs.length===1&&t!=='produit'?secs[0][1]:'',
+    actions:ins.childNodes.length?[{label:bouton.textContent,run:()=>{bouton.click();return bouton.textContent}}]:[]}));
   box.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 /* ---- rappels : ce qui a été retenu en séance et n'est pas encore dans le PHV ---- */
