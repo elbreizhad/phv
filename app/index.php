@@ -11,6 +11,27 @@ require_once __DIR__ . '/includes/subscription.php';
 
 initSession();
 
+// Mise à niveau automatique de la base (colonnes et tables des dernières
+// versions) : un seul déploiement suffit ; vérifié une fois, puis repère
+// écrit dans config/ (fichier ignoré par Git).
+const SCHEMA_APPLI_VERSION = 4;
+$schemaRepere = __DIR__ . '/config/.schema-version';
+if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
+    $schemaOk = true;
+    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema'] as $f => $fn) {
+        try {
+            require_once __DIR__ . '/data/' . $f . '.php';
+            $fn(getDB());
+        } catch (Throwable $e) {
+            $schemaOk = false;
+            error_log('Mise à niveau de la base (' . $fn . ') : ' . $e->getMessage());
+        }
+    }
+    if ($schemaOk) {
+        @file_put_contents($schemaRepere, (string)SCHEMA_APPLI_VERSION);
+    }
+}
+
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification

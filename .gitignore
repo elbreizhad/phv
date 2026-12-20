@@ -21,3 +21,4 @@ app/config/email.php
 
 # Fichier officiel du catalogue téléchargé (import temporaire)
 app/storage/
+app/config/.schema-version

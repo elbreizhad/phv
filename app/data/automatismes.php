@@ -24,6 +24,8 @@ function syncAutomatismesSchema(PDO $db): array
         $db->exec("ALTER TABLE users ADD COLUMN auto_rappel TINYINT(1) NOT NULL DEFAULT 1, ADD COLUMN auto_suivi TINYINT(1) NOT NULL DEFAULT 1");
         $msgs[] = 'Colonnes users.auto_rappel / auto_suivi ajoutées (envois automatiques).';
     }
+    require_once __DIR__ . '/questionnaires.php';
+    syncQuestionnairesSchema($db);
     $cols = $db->query("SHOW COLUMNS FROM questionnaires_cliente")->fetchAll(PDO::FETCH_COLUMN);
     if (!in_array('envoye_at', $cols, true)) {
         $db->exec("ALTER TABLE questionnaires_cliente ADD COLUMN envoye_at DATETIME NULL");
