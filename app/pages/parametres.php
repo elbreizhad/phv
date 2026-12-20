@@ -118,19 +118,6 @@ $prestations = $prestationsStmt->fetchAll();
                 </div>
             </div>
 
-            <div class="card mb-2">
-                <div class="card-header">
-                    <h3>Trame de consultation</h3>
-                </div>
-                <div class="card-body">
-                    <div style="display:flex; align-items:center; gap:.6rem; padding:.4rem 0;">
-                        <input type="checkbox" id="trame_v2_enabled" name="trame_v2_enabled" value="1" <?= !empty($settings['trame_v2_enabled']) ? 'checked' : '' ?> style="width:20px; height:20px; cursor:pointer;">
-                        <label for="trame_v2_enabled" style="cursor:pointer; font-weight:500;">Utiliser le questionnaire détaillé (15 sections) pour les nouvelles consultations</label>
-                    </div>
-                    <p class="form-hint">Décoché (recommandé pour débuter) : questionnaire classique en 5 étapes, plus rapide. Coché : questionnaire approfondi en 15 sections (premières impressions, antécédents familiaux, habitat, journal alimentaire 24h, synthèse terrain…), pour des bilans plus complets. Les consultations déjà commencées gardent leur questionnaire d'origine.</p>
-                </div>
-            </div>
-
             <button type="submit" class="btn btn-primary">Enregistrer les paramètres</button>
         </form>
     </div>

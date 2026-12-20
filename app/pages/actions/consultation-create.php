@@ -1,12 +1,19 @@
 <?php
+/**
+ * Création d'une consultation : toujours l'écran de séance (notes, repères,
+ * alertes, fiches) puis le PHV. Les anciens questionnaires (classique et
+ * détaillé) restent ouverts pour les consultations déjà commencées, mais on
+ * n'en crée plus.
+ */
 $db = getDB();
 $userId = currentUserId();
 
 $clientId = (int) getPost('client_id');
 $motif = getPost('motif');
 $motifCategorie = getPost('motif_categorie');
-$typeSeance = getPost('type_seance');
-$dateConsultation = getPost('date_consultation');
+$typeSeance = getPost('type_seance') === 'suivi' ? 'suivi' : 'premiere';
+$dateConsultation = getPost('date_consultation') ?: date('Y-m-d');
+$rdvId = (int) getPost('rdv_id');
 
 // Le client doit appartenir au praticien connecté
 $clientCheck = $db->prepare("SELECT id FROM clients WHERE id = ? AND user_id = ?");
@@ -16,48 +23,30 @@ if (!$clientCheck->fetch()) {
     redirect('clients');
 }
 
-// Déterminer la version de trame selon les paramètres utilisateur
-// (résilient si la migration SQL n'a pas encore été jouée)
-$useV2 = false;
+require_once __DIR__ . '/../../data/consultation-beta.php';
 try {
-    $settingsStmt = $db->prepare("SELECT trame_v2_enabled FROM user_settings WHERE user_id = ?");
-    $settingsStmt->execute([$userId]);
-    $useV2 = (bool) ($settingsStmt->fetchColumn() ?: false);
+    syncConsultationBetaSchema($db); // au cas où le déploiement n'a pas encore créé la table
 } catch (PDOException $e) {
-    // Colonne absente -> migration pas encore exécutée, on reste en V1
-    $useV2 = false;
+    flashSet('error', "L'écran de séance n'est pas encore disponible : relancez le déploiement, puis réessayez.");
+    redirect('client-view', ['id' => $clientId]);
 }
-$trameVersion = $useV2 ? 'v2' : 'v1';
 
+$db->beginTransaction();
 try {
-    $stmt = $db->prepare("INSERT INTO consultations (client_id, user_id, motif, motif_categorie, date_consultation, type_seance, trame_version, statut, current_step) VALUES (?, ?, ?, ?, ?, ?, ?, 'en_cours', 1)");
-    $stmt->execute([$clientId, $userId, $motif, $motifCategorie, $dateConsultation, $typeSeance, $trameVersion]);
-} catch (PDOException $e) {
-    // Si la colonne trame_version n'existe pas, insertion sans
     $stmt = $db->prepare("INSERT INTO consultations (client_id, user_id, motif, motif_categorie, date_consultation, type_seance, statut, current_step) VALUES (?, ?, ?, ?, ?, ?, 'en_cours', 1)");
     $stmt->execute([$clientId, $userId, $motif, $motifCategorie, $dateConsultation, $typeSeance]);
-}
-$consultId = $db->lastInsertId();
-
-// Consultation bêta : écran de séance (notes rapides) au lieu du questionnaire.
-if (getPost('parcours') === 'beta') {
-    try {
-        require_once __DIR__ . '/../../data/consultation-beta.php';
-        syncConsultationBetaSchema($db); // au cas où le déploiement n'a pas encore créé la table
-        consultBetaCreer($db, (int) $consultId, $userId);
-        flashSet('success', 'Consultation bêta créée : prenez vos notes pendant la séance.');
-        redirect('consultation-beta', ['id' => $consultId]);
-    } catch (PDOException $e) {
-        $erreurBeta = "La consultation bêta n'est pas encore disponible (relancez le déploiement) : le questionnaire classique a été ouvert.";
+    $consultId = (int) $db->lastInsertId();
+    consultBetaCreer($db, $consultId, $userId);
+    // Démarrée depuis un rendez-vous de l'agenda : on les relie
+    if ($rdvId) {
+        $db->prepare("UPDATE rendez_vous SET consultation_id = ? WHERE id = ? AND user_id = ? AND client_id = ? AND consultation_id IS NULL")
+            ->execute([$consultId, $rdvId, $userId, $clientId]);
     }
+    $db->commit();
+} catch (PDOException $e) {
+    $db->rollBack();
+    flashSet('error', 'Création de la consultation impossible. Réessayez.');
+    redirect('client-view', ['id' => $clientId]);
 }
 
-flashSet('success', 'Consultation créée. Remplissez le questionnaire étape par étape.');
-if (isset($erreurBeta)) {
-    flashSet('error', $erreurBeta);
-}
-if ($useV2) {
-    redirect('consultation-v2', ['id' => $consultId, 'step' => 1]);
-} else {
-    redirect('consultation-step1', ['id' => $consultId]);
-}
+redirect('consultation-beta', ['id' => $consultId]);

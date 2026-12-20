@@ -62,7 +62,7 @@ if ($st->fetchColumn()) {
     $db->prepare("INSERT INTO phv_beta (consultation_id, user_id, contenu) VALUES (?, ?, ?)")->execute([$consultId, $userId, $contenu]);
 }
 
-flashSet('success', 'PHV bêta enregistré.');
+flashSet('success', 'PHV enregistré.');
 if (getPost('apres') === 'apercu') {
     redirect('phv-beta-print', ['id' => $consultId]);
 }

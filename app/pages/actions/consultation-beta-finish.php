@@ -52,10 +52,10 @@ try {
     $seance = consultBetaCharger($db, $consultId, $userId);
     $n = consultBetaPreremplirPhv($db, $consultId, $userId, $seance['fiches_retenues']);
     flashSet('success', $n > 0
-        ? "Notes enregistrées. PHV bêta pré-rempli avec $n fiche" . ($n > 1 ? 's' : '') . ' retenue' . ($n > 1 ? 's' : '') . ' en séance : relisez et adaptez.'
+        ? "Notes enregistrées. PHV pré-rempli avec $n fiche" . ($n > 1 ? 's' : '') . ' retenue' . ($n > 1 ? 's' : '') . ' en séance : relisez et adaptez.'
         : 'Notes enregistrées.');
 } catch (PDOException $e) {
-    flashSet('error', "Le PHV bêta n'a pas pu être pré-rempli (tables à créer : relancez le déploiement).");
+    flashSet('error', "Le PHV n'a pas pu être pré-rempli (tables à créer : relancez le déploiement).");
     redirect('consultation-beta', ['id' => $consultId]);
 }
 redirect('phv-beta', ['id' => $consultId]);

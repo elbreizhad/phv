@@ -3,8 +3,8 @@
  * Fonctions utilitaires
  */
 
-function e(string $str): string {
-    return htmlspecialchars($str, ENT_QUOTES, 'UTF-8');
+function e(?string $str): string {
+    return htmlspecialchars((string)$str, ENT_QUOTES, 'UTF-8');
 }
 
 function redirect(string $page, array $params = []): void {

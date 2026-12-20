@@ -22,7 +22,7 @@ try {
     $seance = consultBetaCharger($db, $consultId, $userId);
     $suggestions = consultBetaSuggestions($db, $consultation);
 } catch (PDOException $e) {
-    echo '<div class="page-body"><div class="card"><div class="card-body">La consultation bêta sera disponible après le prochain déploiement (table à créer : lancez le déploiement une seconde fois).</div></div></div>';
+    echo '<div class="page-body"><div class="card"><div class="card-body">L\'écran de séance sera disponible après le prochain déploiement (table à créer : lancez le déploiement une seconde fois).</div></div></div>';
     return;
 }
 
@@ -364,7 +364,7 @@ body.cb-large .main-content{min-height:0}
 <div class="cb-app">
 <div class="page-header cb-page-header">
     <div class="cb-ident">
-        <h1><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?> <span class="cb-beta">BÊTA</span></h1>
+        <h1><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?></h1>
         <p class="subtitle">Séance en cours<?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?><?php if (!empty($consultation['motif'])): ?> <span class="cb-motif" title="<?= e($consultation['motif']) ?>"><?= e($consultation['motif']) ?></span><?php endif; ?></p>
     </div>
     <div class="d-flex gap-1 cb-actions" style="flex-wrap:wrap">
@@ -447,7 +447,9 @@ body.cb-large .main-content{min-height:0}
                     <div class="cb-vfiche"><select id="vFicheSel" class="form-control" aria-label="Fiche à montrer"><option value="">Montrer une fiche…</option></select>
                         <button type="button" class="btn btn-secondary btn-sm" id="vFicheBtn">Montrer</button></div>
                     <p class="cb-vinfo" id="vInfo"></p>
+                    <?php if (isAdmin()): ?>
                     <p class="cb-vinfo" style="font-size:.8rem"><?php if ($voxDispo): ?><a href="<?= e(url('transcription-voxtral')) ?>" target="_blank" rel="noopener">Tester Voxtral</a><?php else: ?><a href="<?= e(url('transcription-test')) ?>" target="_blank" rel="noopener">Tester la transcription sur cet appareil</a><?php endif; ?> · <a href="<?= e(url('consultation-beta', ['id' => $consultId, 'debug' => 1])) ?>">Mode diagnostic</a></p>
+                    <?php endif; ?>
                 </div></div>
             <?php endif; ?>
             <div class="cb-tabs" data-tabs="gauche">
@@ -1289,7 +1291,7 @@ function basculerFiche(nom){
 $('#cbFiches').addEventListener('click',e=>{const b=e.target.closest('[data-fiche]');if(b)basculerFiche(b.dataset.fiche)});
 $('#cbFicheAdd').addEventListener('click',()=>{const n=$('#cbFicheSel').value;if(n&&!state.fiches.includes(n))basculerFiche(n);$('#cbFicheSel').value=''});
 async function finir(avecIa){
-  if(avecIa&&PHV_EXISTE&&!confirm("Cette consultation a déjà un PHV bêta : le brouillon de l'IA remplacera son contenu. Continuer ?"))return;
+  if(avecIa&&PHV_EXISTE&&!confirm("Cette consultation a déjà un PHV : le brouillon de l'IA remplacera son contenu. Continuer ?"))return;
   if(ecoute)arreterMicro();
   const b=$(avecIa?'#cbFinirIa':'#cbFinir'), texte=b.textContent;b.disabled=true;b.textContent='Enregistrement…';
   clearTimeout(relance);

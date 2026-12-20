@@ -9,7 +9,7 @@ $base = interactionsBase();
 <div class="page-header">
     <div>
         <h1>Interactions plantes et médicaments</h1>
-        <p class="subtitle"><?= count($base) ?> règles fixes, avec leur source : elles déclenchent les alertes pendant la consultation bêta.</p>
+        <p class="subtitle"><?= count($base) ?> règles fixes, avec leur source : elles déclenchent les alertes pendant la séance.</p>
     </div>
 </div>
 <div class="page-body animate-in">

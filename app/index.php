@@ -14,14 +14,14 @@ initSession();
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'install', 'questionnaire', 'visio', 'visio-api', 'programme', 'transcription-test', 'stripe-webhook', 'payer', 'inscription', 'mot-de-passe'];
+$publicPages = ['login', 'install', 'questionnaire', 'visio', 'visio-api', 'programme', 'stripe-webhook', 'payer', 'inscription', 'mot-de-passe'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test'];
+$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -479,7 +479,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['payer', 'inscription', 'mot-de-passe', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

@@ -70,6 +70,7 @@ $nbConsult = (int) $nbC->fetchColumn();
             <form method="POST" action="<?= url('consultation-new') ?>">
                 <input type="hidden" name="action" value="consultation-create">
                 <input type="hidden" name="client_id" value="<?= $clientId ?>">
+                <input type="hidden" name="rdv_id" value="<?= (int)getGet('rdv_id') ?>">
 
                 <div class="form-group">
                     <label class="form-label">Type de séance <span class="required">*</span></label>
@@ -85,28 +86,6 @@ $nbConsult = (int) $nbC->fetchColumn();
                     </div>
                 </div>
 
-                <div class="form-group">
-                    <label class="form-label">Déroulé de la séance <span class="required">*</span></label>
-                    <div class="parcours-choix">
-                        <label class="parcours-option">
-                            <input type="radio" name="parcours" value="classique" checked>
-                            <span><strong>Consultation classique</strong><small>Le questionnaire, étape par étape, puis la synthèse et le PHV.</small></span>
-                        </label>
-                        <label class="parcours-option">
-                            <input type="radio" name="parcours" value="beta">
-                            <span><strong>Consultation bêta</strong> <em class="parcours-beta">BÊTA</em><small>Un écran pour la séance : notes rapides, repères de l'anamnèse, alertes de sécurité et fiches suggérées, puis le PHV bêta.</small></span>
-                        </label>
-                    </div>
-                </div>
-                <style>
-                .parcours-choix{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
-                @media(max-width:600px){.parcours-choix{grid-template-columns:1fr}}
-                .parcours-option{display:flex;gap:.6rem;align-items:flex-start;border:1px solid #d9e0d6;border-radius:10px;padding:.75rem;cursor:pointer}
-                .parcours-option:has(input:checked){border-color:var(--primary,#2d5a3d);background:#f3f8f1}
-                .parcours-option input{margin-top:.25rem}
-                .parcours-option small{display:block;color:#6b7280;margin-top:.2rem;line-height:1.35}
-                .parcours-beta{font-style:normal;font-size:.68rem;font-weight:700;background:#fff1e3;color:#8a3a0f;border-radius:999px;padding:.05rem .45rem}
-                </style>
 
                 <div class="form-group">
                     <label class="form-label">Date de consultation <span class="required">*</span></label>
@@ -121,7 +100,7 @@ $nbConsult = (int) $nbC->fetchColumn();
                             <option value="<?= $key ?>"><?= e($label) ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="form-hint">Aide à orienter les questions du bilan systémique</p>
+                    <p class="form-hint">Aide à proposer les fiches et les repères utiles pendant la séance</p>
                 </div>
 
                 <div class="form-group">
