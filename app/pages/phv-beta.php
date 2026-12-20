@@ -58,72 +58,11 @@ foreach ($toutesFiches as $f) {
 }
 $jsonOpts = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 
-// Bibliothèque du praticien : modèles de PHV, protocoles, recettes (insertion dans les sections)
-$biblio = ['modele' => [], 'protocole' => [], 'recette' => []];
-$titreLigne = static fn(string $titre, ?string $texte) => trim((string)$texte) !== '' ? $titre . " :\n" . trim((string)$texte) : '';
-try {
-    $st = $db->prepare("SELECT * FROM phv_templates WHERE user_id = ? AND (actif = 1 OR actif IS NULL) ORDER BY nom");
-    $st->execute([$userId]);
-    foreach ($st->fetchAll() as $t) {
-        $biblio['modele'][] = ['nom' => $t['nom'], 'voir' => (string)$t['description'], 'sec' => array_filter([
-            'rappels' => (string)$t['alimentation'],
-            'limiter' => (string)$t['alimentation_eviter'],
-            'privilegier' => (string)$t['alimentation_privilegier'],
-            'activite' => (string)$t['activite_physique'],
-            'stress' => (string)$t['gestion_stress'],
-            'routine_soir' => (string)$t['routine_soir'],
-            'autres' => implode("\n", array_filter([
-                $titreLigne('Menu type', $t['menu_type']),
-                $titreLigne('Routine du matin', $t['routine_matin']),
-                $titreLigne('Soins naturels', $t['soins_naturels']),
-                trim((string)$t['recommandations_complementaires']),
-            ])),
-        ], fn($v) => trim($v) !== '')];
-    }
-} catch (PDOException $e) {
+require_once __DIR__ . '/../data/recherche.php';
+$rqSections = [];
+foreach (phvBetaSections() as $k => [$titre, $sous]) {
+    $rqSections[$k] = $sous ? $titre . ' — ' . $sous : $titre;
 }
-try {
-    $st = $db->prepare("SELECT * FROM protocoles WHERE (user_id = ? OR user_id IS NULL) AND actif = 1 ORDER BY nom");
-    $st->execute([$userId]);
-    foreach ($st->fetchAll() as $pr) {
-        $phases = json_decode((string)$pr['phases'], true) ?: [];
-        $lignesPhases = [];
-        foreach ($phases as $ph) {
-            $lignesPhases[] = trim(($ph['nom'] ?? 'Phase') . (!empty($ph['duree']) ? ' (' . (int)$ph['duree'] . ' jours)' : '') . ' : ' . ($ph['description'] ?? ''));
-        }
-        $comp = [];
-        foreach (json_decode((string)$pr['complements'], true) ?: [] as $c) {
-            $comp[] = '- ' . ($c['nom'] ?? '') . (!empty($c['posologie']) ? ' — ' . $c['posologie'] : '') . (!empty($c['duree']) ? ' (' . $c['duree'] . ')' : '');
-        }
-        $biblio['protocole'][] = [
-            'nom' => $pr['nom'] . ($pr['duree_jours'] ? ' — ' . (int)$pr['duree_jours'] . ' j' : ''),
-            'voir' => implode("\n\n", array_filter([
-                trim((string)$pr['objectifs']) !== '' ? 'Objectifs : ' . trim((string)$pr['objectifs']) : '',
-                $lignesPhases ? "Phases :\n" . implode("\n", $lignesPhases) : '',
-                trim((string)$pr['alimentation']) !== '' ? 'Alimentation : ' . trim((string)$pr['alimentation']) : '',
-                $comp ? "Compléments (à choisir dans vos produits) :\n" . implode("\n", $comp) : '',
-                trim((string)$pr['contre_indications']) !== '' ? 'Précautions : ' . trim((string)$pr['contre_indications']) : '',
-            ])),
-            'sec' => array_filter([
-                'autres' => $lignesPhases ? 'Programme « ' . $pr['nom'] . " » :\n" . implode("\n", $lignesPhases) : '',
-                'rappels' => (string)$pr['alimentation'],
-            ], fn($v) => trim($v) !== ''),
-        ];
-    }
-} catch (PDOException $e) {
-}
-try {
-    $st = $db->prepare("SELECT id, nom, categorie, ingredients FROM recettes WHERE user_id = ? OR user_id IS NULL ORDER BY nom");
-    $st->execute([$userId]);
-    $repas = ['petit_dejeuner' => 'menu_petitdej', 'collation' => 'menu_collation', 'boisson' => 'menu_collation', 'dessert' => 'menu_collation'];
-    foreach ($st->fetchAll() as $r) {
-        $ingr = preg_replace('/\s+/', ' ', trim((string)$r['ingredients']));
-        $biblio['recette'][] = ['nom' => $r['nom'], 'voir' => $ingr !== '' ? 'Ingrédients : ' . $ingr : '',
-            'sec' => [$repas[$r['categorie']] ?? 'menu_dejeuner' => 'Idée recette : ' . $r['nom'] . ($ingr !== '' ? ' (' . mb_strimwidth($ingr, 0, 140, '…') . ')' : '')]];
-    }
-} catch (PDOException $e) {
-}
-
 $titreCourant = null;
 
 // Notes et fiches de la consultation bêta (écran de séance), s'il y en a une
@@ -287,6 +226,7 @@ try {
             </div>
 
             <aside class="pb-side">
+                <?php $rqConsultId = $consultId; include __DIR__ . '/partials/recherche-phv.php'; ?>
                 <?php if ($seance && $seance['notes']): ?>
                 <div class="card"><div class="card-header"><h3>Notes de séance</h3></div><div class="card-body">
                     <div style="max-height:260px;overflow:auto;font-size:.85rem;line-height:1.45">
@@ -317,34 +257,9 @@ try {
                             </div>
                         <?php endforeach; ?>
                     </div>
-                    <div class="d-flex gap-1" style="margin-top:.5rem">
-                        <select id="pbFicheSel" class="form-control" style="flex:1;min-width:0">
-                            <option value="">Autre fiche…</option>
-                            <?php foreach ($toutesFiches as $f): ?><option><?= e($f['nom']) ?></option><?php endforeach; ?>
-                        </select>
-                        <button type="button" class="btn btn-secondary btn-sm" id="pbFicheAdd">Ajouter</button>
-                    </div>
+                    <p class="text-sm text-muted" style="margin:.5rem 0 0">Une autre fiche ? Cherchez-la dans « Rechercher et insérer » ci-dessus.</p>
                 </div></div>
-                <?php if ($biblio['modele'] || $biblio['protocole'] || $biblio['recette']): ?>
-                <div class="card"><div class="card-header"><h3>Ma bibliothèque</h3></div><div class="card-body">
-                    <p class="text-sm text-muted" style="margin-top:0">Vos modèles de PHV, les protocoles et les recettes : lisez-les, puis insérez ce qui convient dans les sections (à adapter à la cliente).</p>
-                    <select id="pbBiblioSel" class="form-control">
-                        <option value="">Choisir…</option>
-                        <?php foreach (['modele' => 'Mes modèles de PHV', 'protocole' => 'Protocoles', 'recette' => 'Recettes'] as $type => $lib): if (!$biblio[$type]) { continue; } ?>
-                            <optgroup label="<?= e($lib) ?>">
-                                <?php foreach ($biblio[$type] as $i => $b): ?><option value="<?= $type . ':' . $i ?>"><?= e($b['nom']) ?></option><?php endforeach; ?>
-                            </optgroup>
-                        <?php endforeach; ?>
-                    </select>
-                    <div class="pb-acts" style="display:flex;gap:.4rem;margin-top:.5rem">
-                        <button type="button" class="btn btn-secondary btn-sm" id="pbBiblioVoir">Lire</button>
-                        <button type="button" class="btn btn-secondary btn-sm" id="pbBiblioIns">Insérer dans le PHV</button>
-                    </div>
-                    <div class="pb-idees" id="pbBiblioTexte" hidden></div>
-                    <p class="text-sm text-muted" style="margin:.5rem 0 0"><a href="<?= url('phv-templates') ?>">Gérer mes modèles</a> · <a href="<?= url('protocoles') ?>">Protocoles</a></p>
-                </div></div>
-                <?php endif; ?>
-                <?php $mmConsultId = $consultId; $mmInsertion = true; $mmVerifier = true; include __DIR__ . '/partials/matiere-medicale.php'; ?>
+                <?php $mmConsultId = $consultId; $mmInsertion = false; $mmVerifier = true; $mmRecherche = false; include __DIR__ . '/partials/matiere-medicale.php'; ?>
             </aside>
         </div>
     </form>
@@ -407,8 +322,7 @@ $('#pbFiches').addEventListener('click',e=>{
     e.target.closest('[data-inserer]').textContent=n?`${n} conseil${n>1?'s':''} insérés`:'Déjà insérés';
   }
 });
-/* ---- bibliothèque (modèles, protocoles, recettes) ---- */
-const BIBLIO=<?= json_encode($biblio, $jsonOpts) ?>;
+/* ---- insertion dans les sections ---- */
 function insererLignes(k,texte){
   const ta=document.getElementById('sec-'+k);if(!ta||!texte)return 0;
   let lignes=texte.split(/\n+/).map(s=>s.trim().replace(/^[-•*]\s*/,'')).filter(Boolean);
@@ -418,23 +332,22 @@ function insererLignes(k,texte){
   if(ajout.length)ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+ajout.join('\n');
   return ajout.length;
 }
-function biblioChoix(){const v=$('#pbBiblioSel')?.value||'';const [t,i]=v.split(':');return BIBLIO[t]?.[+i]||null}
-$('#pbBiblioSel')?.addEventListener('change',()=>{$('#pbBiblioTexte').hidden=true;$('#pbBiblioIns').textContent='Insérer dans le PHV'});
-$('#pbBiblioVoir')?.addEventListener('click',()=>{const b=biblioChoix();if(!b)return;const box=$('#pbBiblioTexte');box.textContent=b.voir||Object.values(b.sec).join('\n\n')||'Rien à afficher.';box.hidden=false});
-$('#pbBiblioIns')?.addEventListener('click',e=>{const b=biblioChoix();if(!b)return;let n=0;for(const[k,t] of Object.entries(b.sec))n+=insererLignes(k,t);e.currentTarget.textContent=n?`${n} ligne${n>1?'s':''} insérée${n>1?'s':''}`:'Déjà insérées'});
 $('#pbFiches').addEventListener('change',e=>{const d=e.target.closest('.pb-fiche');if(d)d.classList.toggle('on',e.target.checked)});
-$('#pbFicheAdd').addEventListener('click',()=>{
-  const nom=$('#pbFicheSel').value;if(!nom||!FICHES[nom])return;
-  if([...document.querySelectorAll('.pb-fiche')].some(d=>d.dataset.nom===nom))return;
+function ajouterFiche(nom){
+  if(!nom)return;
+  const deja=[...document.querySelectorAll('.pb-fiche')].find(d=>d.dataset.nom===nom);
+  if(deja){const cb=deja.querySelector('input[type=checkbox]');cb.checked=true;deja.classList.add('on');return}
   $('#pbAucune')?.remove();
   const div=document.createElement('div');div.className='pb-fiche on';div.dataset.nom=nom;
   div.innerHTML=`<label><input type="checkbox" name="fiches[]" value="${esc(nom)}" checked> <span>${esc(nom)}<small>Ajoutée</small></span></label>
    <div class="pb-acts"><button type="button" class="btn btn-secondary btn-sm" data-inserer>Insérer ses conseils</button><button type="button" class="btn btn-secondary btn-sm" data-idees>Idées produits</button></div>
    <div class="pb-idees" hidden></div><div class="pb-prodsugg"></div>`;
   $('#pbFiches').appendChild(div);initFiche(div);
-});
+}
+window.phvAjouterFiche=ajouterFiche;
+window.phvInserer=insererLignes;
+window.phvAjouterProduit=id=>{if(!CATALOGUE[id])return false;addProduit(id);return true};
 /* ---- matière médicale : insertion et contrôle du programme ---- */
-window.mmInserer=t=>insererLignes('autres',t);
 window.mmTextePhv=()=>[...document.querySelectorAll('textarea[id^="sec-"]')].map(t=>t.value).join('\n')+'\n'+($('#pbProds')?.innerText||'');
 })();
 </script>

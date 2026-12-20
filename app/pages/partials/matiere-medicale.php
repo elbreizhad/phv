@@ -7,6 +7,7 @@
  */
 $mmInsertion = $mmInsertion ?? false;
 $mmVerifier = $mmVerifier ?? false;
+$mmRecherche = $mmRecherche ?? true; // false : seulement le contrôle du programme
 ?>
 <style>
 .mm-res{list-style:none;margin:.4rem 0 0;padding:0;max-height:240px;overflow:auto}
@@ -25,11 +26,15 @@ $mmVerifier = $mmVerifier ?? false;
 .mm-alerte.fort{background:#fff1eb;color:#9a3412;border:1px solid #fbc9b3}
 .mm-alerte.info{background:#fffbeb;color:#854d0e;border:1px solid #fde68a}
 </style>
-<div class="card" id="mmCarte" data-onglet="Ressources"><div class="card-header"><h3>Ressources</h3></div><div class="card-body">
+<div class="card" id="mmCarte" data-onglet="Ressources"><div class="card-header"><h3><?= $mmRecherche ? 'Ressources' : 'Vérifier le programme' ?></h3></div><div class="card-body">
+    <?php if ($mmRecherche): ?>
     <p class="text-sm text-muted" style="margin-top:0">Plantes, huiles essentielles, compléments… Les contre-indications sont croisées avec la fiche de la cliente (grossesse, âge, traitements, antécédents, allergies) : repères à vérifier, pas un avis médical.</p>
     <input type="search" id="mmQ" class="form-control" placeholder="Rechercher : aubépine, sommeil, magnésium…" autocomplete="off">
     <ul class="mm-res" id="mmRes"></ul>
     <div class="mm-fiche" id="mmFiche" hidden></div>
+    <?php else: ?>
+    <p class="text-sm text-muted" style="margin-top:0">Repère les plantes et compléments cités dans le PHV et les croise avec la fiche de la cliente : repères à vérifier, pas un avis médical.</p>
+    <?php endif; ?>
     <?php if ($mmVerifier): ?>
     <div style="margin-top:.6rem;border-top:1px solid #eee;padding-top:.5rem">
         <button type="button" class="btn btn-secondary btn-sm" id="mmVerif">Vérifier le programme</button>
@@ -44,8 +49,8 @@ const q=document.getElementById('mmQ'),res=document.getElementById('mmRes'),box=
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
 const get=async params=>{const u=new URL(API,location.href);for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);u.searchParams.set('consultation_id',CID);const r=await fetch(u,{credentials:'same-origin'});return r.json()};
 let minuteur,derniere='';
-q.addEventListener('input',()=>{clearTimeout(minuteur);minuteur=setTimeout(chercher,220)});
-q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(minuteur);chercher()}});
+q?.addEventListener('input',()=>{clearTimeout(minuteur);minuteur=setTimeout(chercher,220)});
+q?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(minuteur);chercher()}});
 async function chercher(){
   const v=q.value.trim();if(v===derniere)return;derniere=v;res.replaceChildren();
   if(v.length<2)return;

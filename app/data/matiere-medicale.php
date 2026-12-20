@@ -73,37 +73,11 @@ function mmNomCourt(string $nom): string
     return trim(preg_replace('/\s*\(.*$/u', '', $nom));
 }
 
-/** Recherche par nom, nom latin, catégorie et indications ; les noms d'abord. */
+/** Recherche dans les ressources (moteur commun : accents, pluriels, fautes, synonymes). */
 function mmRechercher(string $q, int $max = 12): array
 {
-    $q = trim(mmSansAccents($q));
-    if (mb_strlen($q) < 2) {
-        return [];
-    }
-    $mots = array_filter(preg_split('/\s+/', $q));
-    $scores = [];
-    foreach (mmListe() as $cle => $r) {
-        $nom = mmSansAccents($r['nom']);
-        $reste = mmSansAccents($r['categorie'] . ' ' . ($r['indication'] ?? '') . ' ' . ($r['proprietes'] ?? ''));
-        $score = 0;
-        foreach ($mots as $m) {
-            if (str_starts_with($nom, $m)) {
-                $score += 10;
-            } elseif (str_contains($nom, $m)) {
-                $score += 6;
-            } elseif (str_contains($reste, $m)) {
-                $score += 2;
-            } else {
-                $score = 0;
-                break;
-            }
-        }
-        if ($score) {
-            $scores[$cle] = $score;
-        }
-    }
-    arsort($scores);
-    return array_slice(array_keys($scores), 0, $max);
+    require_once __DIR__ . '/recherche.php';
+    return array_column(rechChercher(rechIndex(getDB(), fbUtilisateur()), $q, ['ressource'], $max), 'cle');
 }
 
 /** Ce qui sert aux alertes, lu sur la fiche de la cliente. */

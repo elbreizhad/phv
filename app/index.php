@@ -68,7 +68,7 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['matiere-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
+$apiPages = ['matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
@@ -84,6 +84,8 @@ if (in_array($page, $apiPages)) {
         $apiFile = '/pages/actions/consultation-beta-api.php';
     } elseif ($page === 'matiere-api') {
         $apiFile = '/pages/actions/matiere-api.php';
+    } elseif ($page === 'recherche-api') {
+        $apiFile = '/pages/actions/recherche-api.php';
     } elseif ($page === 'automatismes') {
         $apiFile = '/pages/actions/automatismes-cron.php';
     } elseif ($page === 'rdv-notes-save') {

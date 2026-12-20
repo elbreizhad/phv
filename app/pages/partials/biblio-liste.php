@@ -87,15 +87,19 @@ $resume = static function (array $f) use ($fbType): string {
             <span style="flex:1"></span>
             <a href="<?= url($fbPage, array_filter(['groupe' => $groupeFiltre, 'mes' => $mes ? '' : '1'])) ?>" class="btn <?= $mes ? 'btn-primary' : 'btn-outline' ?> btn-sm">Mes fiches (<?= $nbMes ?>)</a>
         </div>
-        <input type="search" id="fbFiltre" class="form-control" placeholder="Filtrer par nom ou indication…" style="margin-top:.6rem">
+        <input type="search" id="fbFiltre" class="form-control" placeholder="Rechercher : nom, indication, symptôme… (accents et fautes de frappe tolérés)" style="margin-top:.6rem" autocomplete="off">
     </div></div>
 
+    <div class="mb-3" id="fbResultats" hidden>
+        <p class="text-sm text-muted" id="fbResNb" style="margin:0 0 .8rem"></p>
+        <div id="fbResGrille" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem"></div>
+    </div>
     <?php foreach ($parCategorie as $cat => $fiches): ?>
     <div class="mb-3 fb-groupe">
         <h2 style="font-size:1.2rem;margin-bottom:1rem"><span class="badge badge-sage" style="font-size:.85rem;padding:.3rem .8rem"><?= e($cat) ?></span></h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem">
             <?php foreach ($fiches as $f): $lien = url($fbVue, ['cle' => $f['cle']]); ?>
-            <a class="card fb-carte" href="<?= $lien ?>" style="text-decoration:none;color:inherit" data-texte="<?= e($f['nom'] . ' ' . $resume($f)) ?>">
+            <a class="card fb-carte" href="<?= $lien ?>" style="text-decoration:none;color:inherit" data-cle="<?= e($f['cle']) ?>">
                 <div class="card-body" style="display:flex;gap:.8rem;align-items:flex-start">
                     <?php if ($fbType === 'matiere'): ?><?= renderRessourceIcon($f) ?><?php endif; ?>
                     <div style="flex:1;min-width:0">
@@ -128,7 +132,24 @@ $resume = static function (array $f) use ($fbType): string {
     <?php endif; ?>
 </div>
 <script>
-(()=>{const q=document.getElementById('fbFiltre');const sans=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-q?.addEventListener('input',()=>{const v=sans(q.value.trim());document.querySelectorAll('.fb-carte').forEach(c=>c.hidden=v&&!sans(c.dataset.texte).includes(v));
-document.querySelectorAll('.fb-groupe').forEach(g=>g.hidden=![...g.querySelectorAll('.fb-carte')].some(c=>!c.hidden))});})();
+(()=>{
+// Recherche avec le moteur commun (accents, pluriels, fautes de frappe, synonymes), résultats par pertinence
+const q=document.getElementById('fbFiltre');if(!q)return;
+const API=<?= json_encode(url('recherche-api')) ?>,TYPE=<?= json_encode($fbType === 'matiere' ? 'ressource' : 'fiche') ?>,MES=<?= $mes ? 'true' : 'false' ?>,GROUPE=<?= json_encode((string)$groupeFiltre) ?>;
+const zone=document.getElementById('fbResultats'),grille=document.getElementById('fbResGrille'),nb=document.getElementById('fbResNb');
+const cartes=new Map([...document.querySelectorAll('.fb-groupe .fb-carte')].map(c=>[c.dataset.cle,c]));
+let minuteur,demande=0;
+async function chercher(){
+  const v=q.value.trim(),n=++demande;
+  document.querySelectorAll('.fb-groupe').forEach(g=>g.hidden=!!v);zone.hidden=!v;
+  if(!v){grille.replaceChildren();return}
+  const u=new URL(API,location.href);u.searchParams.set('quoi','chercher');u.searchParams.set('q',v);u.searchParams.set('types',TYPE);u.searchParams.set('max','60');
+  const d=await fetch(u,{credentials:'same-origin'}).then(r=>r.json()).catch(()=>null);if(n!==demande||!d?.ok)return;
+  // seulement les fiches de la liste affichée (filtres « Mes fiches » ou par groupe)
+  const trouvees=d.resultats.map(r=>cartes.get(r.cle)).filter(Boolean);
+  grille.replaceChildren(...trouvees.map(c=>c.cloneNode(true)));
+  nb.textContent=trouvees.length?`${trouvees.length} résultat${trouvees.length>1?'s':''}, les plus pertinents d'abord`+(MES||GROUPE?' (dans la liste affichée)':''):'Rien trouvé. Essayez un autre mot.';
+}
+q.addEventListener('input',()=>{clearTimeout(minuteur);minuteur=setTimeout(chercher,200)});
+})();
 </script>
