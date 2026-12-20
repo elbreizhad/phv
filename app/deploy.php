@@ -41,8 +41,9 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
  * et synchronise les fiches pathologies en base.
  * @return string[] Lignes de log
  */
-function deployRun(string $targetDir): array {
+function deployRun(string $targetDir, bool $complet = false): array {
     $log = [];
+    $debut = microtime(true);
 
     if (!class_exists('ZipArchive')) {
         throw new RuntimeException("L'extension PHP ZipArchive est requise.");
@@ -69,27 +70,16 @@ function deployRun(string $targetDir): array {
     }
     file_put_contents($tmpZip, $zipContent);
 
-    $log[] = "Extraction de l'archive...";
-
-    $tmpDir = sys_get_temp_dir() . '/deploy_extract_' . uniqid();
-    mkdir($tmpDir);
-
     $zip = new ZipArchive();
     if ($zip->open($tmpZip) !== true) {
+        @unlink($tmpZip);
         throw new RuntimeException("Échec de l'ouverture de l'archive ZIP.");
     }
-    $zip->extractTo($tmpDir);
-    $zip->close();
-    unlink($tmpZip);
-
-    // GitHub extrait dans un sous-dossier du type "phv-main"
-    $extractedFolders = glob($tmpDir . '/*', GLOB_ONLYDIR);
-    if (empty($extractedFolders)) {
-        throw new RuntimeException("Dossier extrait introuvable.");
-    }
-    $extractedRoot = $extractedFolders[0];
-    $sourceDir = $extractedRoot . '/app';
-    if (!is_dir($sourceDir)) {
+    // GitHub range tout dans un dossier du type "depot-abc1234/"
+    $racine = deployZipRacine($zip);
+    if ($racine === '' || $zip->locateName($racine . 'app/index.php') === false) {
+        $zip->close();
+        @unlink($tmpZip);
         throw new RuntimeException("Le dossier 'app' est introuvable dans l'archive.");
     }
 
@@ -101,8 +91,10 @@ function deployRun(string $targetDir): array {
         'uploads',
     ];
 
-    $log[] = "Copie des fichiers vers $targetDir...";
-    deployCopyRecursive($sourceDir, $targetDir, $excludeFromOverwrite);
+    // Seuls les fichiers modifiés sont écrits (comparaison taille + empreinte)
+    $log[] = "Mise à jour des fichiers de l'appli dans $targetDir...";
+    $res = deployInstallerDepuisZip($zip, $racine . 'app/', $targetDir, $excludeFromOverwrite);
+    $log = array_merge($log, deployResumeCopie($res));
 
     require_once $targetDir . '/config/database.php';
 
@@ -201,9 +193,8 @@ function deployRun(string $targetDir): array {
     // dossier (ex. celui de naturovisio.fr), ou '' pour ne pas l'installer.
     $siteTarget = defined('SITE_TARGET_DIR') ? SITE_TARGET_DIR : $targetDir . '/site';
     if ($siteTarget !== '') {
-        $ancienneOrganisation = is_dir($extractedRoot . '/site');
-        $siteSource = $ancienneOrganisation ? $extractedRoot . '/site' : $extractedRoot;
-        // À la racine du dépôt, l'appli (installée à part) et les fichiers Git ne font pas partie du site
+        $ancienneOrganisation = $zip->locateName($racine . 'site/includes/bootstrap.php') !== false;
+        $sitePrefixe = $ancienneOrganisation ? $racine . 'site/' : $racine;
         $siteExclus = $ancienneOrganisation ? ['config/site-config.php']
             : ['config/site-config.php', 'app', '.git', '.github', '.gitignore', '.gitattributes'];
         if (!is_dir($siteTarget)) {
@@ -213,13 +204,14 @@ function deployRun(string $targetDir): array {
             // Site et appli dans le même dossier : le site écraserait index.php et .htaccess de l'appli
             $log[] = "Attention : site public NON installé, son dossier ($siteTarget) est celui de l'appli. "
                 . "L'appli doit être dans un sous-dossier app/ (public_html/app) et le déploiement lancé depuis app.naturovisio.fr/deploy.php.";
-        } elseif (!is_file($siteSource . '/includes/bootstrap.php')) {
+        } elseif ($zip->locateName($sitePrefixe . 'includes/bootstrap.php') === false) {
             $log[] = "Site public : absent de l'archive, ignoré.";
         } elseif (!is_dir($siteTarget) || !is_writable($siteTarget)) {
             $log[] = "Attention : site public non installé, le dossier $siteTarget n'existe pas ou n'est pas accessible en écriture.";
         } else {
-            deployCopyRecursive($siteSource, $siteTarget, $siteExclus);
+            $resSite = deployInstallerDepuisZip($zip, $sitePrefixe, $siteTarget, $siteExclus);
             $log[] = "Site public installé dans $siteTarget.";
+            $log = array_merge($log, deployResumeCopie($resSite));
             $siteConfig = $siteTarget . '/config/site-config.php';
             if (!file_exists($siteConfig) && copy($siteTarget . '/config/site-config.sample.php', $siteConfig)) {
                 $log[] = "Configuration du site public créée (config/site-config.php) : pensez à compléter les mentions légales.";
@@ -227,10 +219,30 @@ function deployRun(string $targetDir): array {
         }
     }
 
+    $zip->close();
+    @unlink($tmpZip);
+
+    // Fiches, recettes, protocoles, ressources : resynchronisés seulement si
+    // leurs fichiers ont changé depuis la dernière synchronisation réussie
+    // (ou avec &complet=1). Chaque lot est écrit d'un coup (transaction).
+    $fichiersDonnees = ['fiches-pathologies', 'recettes', 'protocoles', 'ressources'];
+    $empreinte = '';
+    foreach ($fichiersDonnees as $f) {
+        $empreinte .= (string)@md5_file($targetDir . '/data/' . $f . '.php');
+    }
+    $empreinte = md5($empreinte);
+    $repereDonnees = $targetDir . '/config/.deploy-donnees';
+    if (!$complet && @file_get_contents($repereDonnees) === $empreinte) {
+        $log[] = "Fiches, recettes, protocoles et ressources : inchangés, rien à synchroniser.";
+        $log[] = sprintf("Déploiement terminé avec succès (%.1f s).", microtime(true) - $debut);
+        return $log;
+    }
+    $donneesOk = true;
+
     $log[] = "Synchronisation des fiches pathologies en base...";
     try {
         require_once $targetDir . '/data/fiches-pathologies.php';
-        $result = syncFichesPathologies(getDB());
+        $result = deployEnLot(getDB(), fn($db) => syncFichesPathologies($db));
         if (!empty($result['inserted'])) {
             $log[] = "Fiches ajoutées en base (" . count($result['inserted']) . ") : " . implode(', ', $result['inserted']);
         }
@@ -242,6 +254,7 @@ function deployRun(string $targetDir): array {
         }
     } catch (Throwable $e) {
         $log[] = "Attention : la synchronisation des fiches a échoué (" . $e->getMessage() . ").";
+        $donneesOk = false;
     }
 
     $log[] = "Synchronisation des recettes en base...";
@@ -250,12 +263,13 @@ function deployRun(string $targetDir): array {
             throw new RuntimeException('fichier data/recettes.php introuvable');
         }
         require_once $targetDir . '/data/recettes.php';
-        $added = syncRecettesTypes(getDB());
+        $added = deployEnLot(getDB(), fn($db) => syncRecettesTypes($db));
         $log[] = empty($added)
             ? "Aucune nouvelle recette à ajouter (déjà à jour)."
             : "Recettes ajoutées en base (" . count($added) . ") : " . implode(', ', $added);
     } catch (Throwable $e) {
         $log[] = "Attention : la synchronisation des recettes a échoué (" . $e->getMessage() . ").";
+        $donneesOk = false;
     }
 
     $log[] = "Synchronisation des protocoles en base...";
@@ -264,12 +278,13 @@ function deployRun(string $targetDir): array {
             throw new RuntimeException('fichier data/protocoles.php introuvable');
         }
         require_once $targetDir . '/data/protocoles.php';
-        $added = syncProtocoles(getDB());
+        $added = deployEnLot(getDB(), fn($db) => syncProtocoles($db));
         $log[] = empty($added)
             ? "Aucun nouveau protocole à ajouter (déjà à jour)."
             : "Protocoles ajoutés en base (" . count($added) . ") : " . implode(', ', $added);
     } catch (Throwable $e) {
         $log[] = "Attention : la synchronisation des protocoles a échoué (" . $e->getMessage() . ").";
+        $donneesOk = false;
     }
 
     $log[] = "Synchronisation des ressources (phytologie, aromatologie...) en base...";
@@ -278,7 +293,8 @@ function deployRun(string $targetDir): array {
             throw new RuntimeException('fichier data/ressources.php introuvable');
         }
         require_once $targetDir . '/data/ressources.php';
-        $result = syncRessources(getDB());
+        ressourcesCreerTable(getDB());
+        $result = deployEnLot(getDB(), fn($db) => syncRessources($db));
         if (!empty($result['inserted'])) {
             $log[] = "Ressources ajoutées en base (" . count($result['inserted']) . ")";
         }
@@ -290,11 +306,14 @@ function deployRun(string $targetDir): array {
         }
     } catch (Throwable $e) {
         $log[] = "Attention : la synchronisation des ressources a échoué (" . $e->getMessage() . ").";
+        $donneesOk = false;
     }
 
-    deployDeleteRecursive($tmpDir);
+    if ($donneesOk) {
+        @file_put_contents($repereDonnees, $empreinte);
+    }
 
-    $log[] = "Déploiement terminé avec succès.";
+    $log[] = sprintf("Déploiement terminé avec succès (%.1f s).", microtime(true) - $debut);
 
     return $log;
 }
@@ -331,6 +350,110 @@ function deployDownloadFile(string $url, string $token = '', int &$httpCode = 0)
         $httpCode = (int) $m[1];
     }
     return $content;
+}
+
+/** Dossier racine de l'archive GitHub (ex. "depot-abc1234/"). */
+function deployZipRacine(ZipArchive $zip): string
+{
+    $premier = (string)$zip->getNameIndex(0);
+    $pos = strpos($premier, '/');
+    return $pos === false ? '' : substr($premier, 0, $pos + 1);
+}
+
+/**
+ * Installe dans $cible les fichiers de l'archive situés sous $prefixe, en
+ * n'écrivant que ceux qui diffèrent du fichier en place (taille ou CRC32).
+ * Écriture via un fichier temporaire puis renommage : jamais de fichier PHP
+ * à moitié écrit pendant qu'une page s'exécute.
+ * @return array{ecrits: string[], inchanges: int, echecs: string[]}
+ */
+function deployInstallerDepuisZip(ZipArchive $zip, string $prefixe, string $cible, array $exclus): array
+{
+    $res = ['ecrits' => [], 'inchanges' => 0, 'echecs' => []];
+    $lg = strlen($prefixe);
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $st = $zip->statIndex($i);
+        if (!$st) {
+            continue;
+        }
+        $nom = $st['name'];
+        if (strncmp($nom, $prefixe, $lg) !== 0 || substr($nom, -1) === '/') {
+            continue; // hors du dossier voulu, ou simple dossier
+        }
+        $rel = substr($nom, $lg);
+        if ($rel === '' || strpos($rel, '..') !== false || $rel[0] === '/') {
+            continue;
+        }
+        foreach ($exclus as $ex) {
+            if ($rel === $ex || strncmp($rel, $ex . '/', strlen($ex) + 1) === 0) {
+                continue 2;
+            }
+        }
+        $dest = $cible . '/' . $rel;
+        if (is_file($dest) && filesize($dest) === (int)$st['size']) {
+            $crc = @hash_file('crc32b', $dest);
+            if ($crc !== false && $crc === sprintf('%08x', $st['crc'] & 0xFFFFFFFF)) {
+                $res['inchanges']++;
+                continue;
+            }
+        }
+        $dossier = dirname($dest);
+        if (!is_dir($dossier) && !@mkdir($dossier, 0755, true) && !is_dir($dossier)) {
+            $res['echecs'][] = $rel;
+            continue;
+        }
+        $contenu = $zip->getFromIndex($i);
+        $tmp = $dest . '.deploy-' . getmypid();
+        if ($contenu === false || @file_put_contents($tmp, $contenu) !== strlen($contenu) || !@rename($tmp, $dest)) {
+            @unlink($tmp);
+            // Repli : écriture directe, comme les anciennes versions
+            if ($contenu === false || @file_put_contents($dest, $contenu) !== strlen($contenu)) {
+                $res['echecs'][] = $rel;
+                continue;
+            }
+        }
+        $res['ecrits'][] = $rel;
+    }
+    if (function_exists('opcache_invalidate')) {
+        foreach ($res['ecrits'] as $rel) {
+            if (substr($rel, -4) === '.php') {
+                @opcache_invalidate($cible . '/' . $rel, true);
+            }
+        }
+    }
+    return $res;
+}
+
+/** Lignes de journal résumant une installation. */
+function deployResumeCopie(array $res): array
+{
+    $n = count($res['ecrits']);
+    $l = ["  $n fichier(s) mis à jour, " . $res['inchanges'] . " inchangé(s)."];
+    if ($n > 0 && $n <= 40) {
+        $l[] = '  ' . implode(', ', $res['ecrits']);
+    }
+    if ($res['echecs']) {
+        $l[] = "  Attention : " . count($res['echecs']) . " fichier(s) non écrit(s) (droits ?) : " . implode(', ', array_slice($res['echecs'], 0, 20));
+    }
+    return $l;
+}
+
+/** Exécute une synchronisation en une seule transaction (beaucoup plus rapide). */
+function deployEnLot(PDO $db, callable $fn)
+{
+    $db->beginTransaction();
+    try {
+        $r = $fn($db);
+        if ($db->inTransaction()) {
+            $db->commit();
+        }
+        return $r;
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw $e;
+    }
 }
 
 function deployCopyRecursive(string $source, string $target, array $excludeFromOverwrite, string $relative = '')

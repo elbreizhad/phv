@@ -51,7 +51,7 @@ $passe = ($_GET['passe'] ?? '') === '2' ? 2 : 1;
 @ignore_user_abort(true);
 
 try {
-    $log = deployRun($appDir);
+    $log = deployRun($appDir, ($_GET['complet'] ?? '') === '1');
     $ok = true;
 } catch (Throwable $e) {
     $log = ['Erreur : ' . $e->getMessage()];
