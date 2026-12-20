@@ -375,7 +375,7 @@ function stripeLienInscription(PDO $db, int $userId): string
         'use_case' => [
             'type' => 'account_onboarding',
             'account_onboarding' => [
-                'configurations' => ['merchant'],
+                'collection_options' => ['fields' => 'eventually_due'],
                 'refresh_url' => payUrlAbsolue('paiements', ['stripe' => 'relancer']),
                 'return_url' => payUrlAbsolue('paiements', ['stripe' => 'retour']),
             ],
