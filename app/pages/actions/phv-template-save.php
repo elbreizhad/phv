@@ -17,7 +17,23 @@ $activitePhysique = getPost('activite_physique');
 $gestionStress = getPost('gestion_stress');
 $routineMatin = getPost('routine_matin');
 $routineSoir = getPost('routine_soir');
-$complements = getPost('complements');
+// Compléments saisis ligne par ligne -> JSON [{nom, posologie, duree}]
+$compNoms = (array)($_POST['comp_nom'] ?? []);
+$compPoso = (array)($_POST['comp_posologie'] ?? []);
+$compDuree = (array)($_POST['comp_duree'] ?? []);
+$liste = [];
+foreach ($compNoms as $i => $n) {
+    $n = mb_substr(trim((string)$n), 0, 200);
+    if ($n === '') {
+        continue;
+    }
+    $liste[] = [
+        'nom' => $n,
+        'posologie' => mb_substr(trim((string)($compPoso[$i] ?? '')), 0, 200),
+        'duree' => mb_substr(trim((string)($compDuree[$i] ?? '')), 0, 100),
+    ];
+}
+$complements = $liste ? json_encode($liste, JSON_UNESCAPED_UNICODE) : null;
 $soinsNaturels = getPost('soins_naturels');
 $recommandations = getPost('recommandations_complementaires');
 

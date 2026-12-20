@@ -82,7 +82,7 @@ header('Cache-Control: no-store');
 <body>
 <div class="actions">
     <button type="button" onclick="window.print()">Imprimer / enregistrer en PDF</button>
-    <a href="<?= url('client-export', ['id' => $clientId, 'format' => 'json']) ?>">Télécharger (JSON)</a>
+    <a href="<?= url('client-export', ['id' => $clientId, 'format' => 'json']) ?>">Télécharger le fichier de données (format JSON, pour la portabilité RGPD)</a>
     <a class="sec" href="<?= url('client-view', ['id' => $clientId]) ?>">Retour au dossier</a>
 </div>
 <h1>Dossier de <?= e($fiche['prenom'] . ' ' . $fiche['nom']) ?></h1>

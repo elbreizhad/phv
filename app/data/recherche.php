@@ -345,6 +345,10 @@ function phvBiblio(PDO $db, int $userId): array
                 'autres' => implode("\n", array_filter([
                     $titreLigne('Menu type', $t['menu_type']),
                     $titreLigne('Routine du matin', $t['routine_matin']),
+                    $titreLigne('Compléments', implode("\n", array_map(
+                        static fn($c) => trim(($c['nom'] ?? '') . (!empty($c['posologie']) ? ' : ' . $c['posologie'] : '') . (!empty($c['duree']) ? ' (' . $c['duree'] . ')' : '')),
+                        array_filter((array)(json_decode((string)$t['complements'], true) ?: []), 'is_array')
+                    ))),
                     $titreLigne('Soins naturels', $t['soins_naturels']),
                     trim((string)$t['recommandations_complementaires']),
                 ])),
