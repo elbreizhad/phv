@@ -7,7 +7,7 @@ $tri = getGet('tri') === 'nom' ? 'nom' : 'recent';
 $parPage = 50;
 $pageNum = max(1, (int) getGet('p', '1'));
 
-$where = 'c.user_id = ?';
+$where = 'c.user_id = ? AND c.archive_at IS NULL';
 $params = [$userId];
 if ($search !== '') {
     $where .= ' AND (c.nom LIKE ? OR c.prenom LIKE ? OR c.email LIKE ? OR c.telephone LIKE ?)';

@@ -7,7 +7,7 @@ $userId = currentUserId();
 $clientId = (int)getGet('id');
 
 // Vérifier que le client appartient au praticien
-$clientStmt = $db->prepare("SELECT * FROM clients WHERE id = ? AND user_id = ?");
+$clientStmt = $db->prepare("SELECT * FROM clients WHERE id = ? AND user_id = ? AND archive_at IS NULL");
 $clientStmt->execute([$clientId, $userId]);
 $client = $clientStmt->fetch();
 

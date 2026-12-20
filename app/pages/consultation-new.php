@@ -4,12 +4,12 @@ $userId = currentUserId();
 $clientId = (int) getGet('client_id');
 
 // Récupérer le client
-$stmt = $db->prepare('SELECT * FROM clients WHERE id = ? AND user_id = ?');
+$stmt = $db->prepare('SELECT * FROM clients WHERE id = ? AND user_id = ? AND archive_at IS NULL');
 $stmt->execute([$clientId, $userId]);
 $client = $stmt->fetch();
 
 if (!$client) {
-    $clientsStmt = $db->prepare('SELECT id, prenom, nom FROM clients WHERE user_id = ? ORDER BY nom, prenom');
+    $clientsStmt = $db->prepare('SELECT id, prenom, nom FROM clients WHERE user_id = ? AND archive_at IS NULL ORDER BY nom, prenom');
     $clientsStmt->execute([$userId]);
     $clientsList = $clientsStmt->fetchAll();
     ?>

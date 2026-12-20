@@ -120,6 +120,37 @@ $prestations = $prestationsStmt->fetchAll();
 
             <button type="submit" class="btn btn-primary">Enregistrer les paramètres</button>
         </form>
+
+        <?php
+        $autoPrefs = ['auto_rappel' => 1, 'auto_suivi' => 1];
+        try {
+            $stA = $db->prepare("SELECT auto_rappel, auto_suivi FROM users WHERE id = ?");
+            $stA->execute([$userId]);
+            $autoPrefs = $stA->fetch() ?: $autoPrefs;
+        } catch (PDOException $e) {
+            $autoPrefs = null; // colonnes créées au prochain déploiement
+        }
+        ?>
+        <?php if ($autoPrefs !== null): ?>
+        <form method="POST" action="<?= url('parametres') ?>" class="mt-2">
+            <input type="hidden" name="action" value="automatismes-reglages">
+            <div class="card mb-2">
+                <div class="card-header"><h3>Envois automatiques à vos clientes</h3></div>
+                <div class="card-body">
+                    <p class="text-sm text-muted" style="margin-top:0">Envoyés par e-mail à votre nom (les réponses arrivent chez vous), en journée seulement, aux clientes qui ont une adresse e-mail dans leur fiche.</p>
+                    <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.5rem 0;cursor:pointer">
+                        <input type="checkbox" name="auto_rappel" value="1" <?= !empty($autoPrefs['auto_rappel']) ? 'checked' : '' ?> style="width:20px;height:20px;margin-top:.1rem">
+                        <span><strong>Rappel la veille du rendez-vous</strong>, avec le lien de visio si la séance a lieu en visio.</span>
+                    </label>
+                    <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.5rem 0;cursor:pointer">
+                        <input type="checkbox" name="auto_suivi" value="1" <?= !empty($autoPrefs['auto_suivi']) ? 'checked' : '' ?> style="width:20px;height:20px;margin-top:.1rem">
+                        <span><strong>Questionnaires de suivi à J+7 et J+21</strong> (énergie, sommeil, digestion, sérénité, conseils suivis), dès que vous avez partagé le PHV. Les réponses s'affichent dans la consultation suivante.</span>
+                    </label>
+                    <button type="submit" class="btn btn-secondary">Enregistrer</button>
+                </div>
+            </div>
+        </form>
+        <?php endif; ?>
     </div>
 
     <!-- Tab Prestations -->

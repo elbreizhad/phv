@@ -65,7 +65,7 @@ $stmt = $db->prepare("
 $stmt->execute([$userId]);
 $clientsFideles = $stmt->fetchColumn();
 
-$stmt = $db->prepare("SELECT COUNT(*) FROM clients WHERE user_id = ?");
+$stmt = $db->prepare("SELECT COUNT(*) FROM clients WHERE user_id = ? AND archive_at IS NULL");
 $stmt->execute([$userId]);
 $totalClients = $stmt->fetchColumn();
 $tauxFidelite = $totalClients > 0 ? round(($clientsFideles / $totalClients) * 100) : 0;

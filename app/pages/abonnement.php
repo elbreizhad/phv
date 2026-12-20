@@ -5,6 +5,7 @@
  * résiliation) et activation d'un code d'essai.
  */
 require_once __DIR__ . '/../data/abonnements.php';
+require_once __DIR__ . '/../data/ia.php';
 
 $db = getDB();
 $uid = currentUserId();
@@ -106,6 +107,9 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
             <?php else: ?>
                 <span class="badge badge-danger">Expiré</span>
                 <p class="mt-2">Votre accès a expiré<?= $sub['date_fin'] ? ' le <strong>' . formatDate($sub['date_fin']) . '</strong>' : '' ?>. Choisissez une formule pour continuer : vos dossiers sont conservés.</p>
+            <?php endif; ?>
+            <?php if (!isAdmin() && iaPremium($uid)): $iaQuota = iaQuotaSeances(); ?>
+                <p class="text-sm text-muted" style="margin-bottom:0">Assistant IA : <strong><?= iaSeancesMois(getDB(), $uid) ?></strong> séance(s) ce mois-ci<?= $iaQuota ? ' sur ' . $iaQuota : '' ?> (le compteur repart le 1er du mois).</p>
             <?php endif; ?>
         </div>
     </div>

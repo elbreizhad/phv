@@ -130,6 +130,7 @@ function voxTranscrire(PDO $db, int $userId, ?int $consultId, string $chemin, fl
     if (!isAdmin() && $plafond > 0 && voxMinutesMois($userId) >= $plafond) {
         throw new RuntimeException("Plafond mensuel de transcription atteint ($plafond min). Il se renouvelle le 1er du mois.");
     }
+    iaQuotaSeance($db, $userId, $consultId);
     $modele = $cfg['modele_transcription'];
     $audio = (string)file_get_contents($chemin);
     $champs = [['model', $modele], ['language', 'fr'], ['timestamp_granularities', 'segment']];

@@ -5,7 +5,7 @@ $userId = currentUserId();
 $betaIds = consultBetaIds($db, $userId);
 
 // Stats
-$totalClients = $db->prepare('SELECT COUNT(*) FROM clients WHERE user_id = ?');
+$totalClients = $db->prepare('SELECT COUNT(*) FROM clients WHERE user_id = ? AND archive_at IS NULL');
 $totalClients->execute([$userId]);
 $nbClients = $totalClients->fetchColumn();
 
@@ -55,7 +55,7 @@ $premiersPas = [
 $afficherPremiersPas = (int) $nbTerminees === 0;
 
 // Derniers clients
-$recentClients = $db->prepare("SELECT * FROM clients WHERE user_id = ? ORDER BY created_at DESC LIMIT 5");
+$recentClients = $db->prepare("SELECT * FROM clients WHERE user_id = ? AND archive_at IS NULL ORDER BY created_at DESC LIMIT 5");
 $recentClients->execute([$userId]);
 $dernClients = $recentClients->fetchAll();
 ?>

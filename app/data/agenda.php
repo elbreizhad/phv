@@ -69,7 +69,7 @@ function rdvLienVisio(PDO $db, array $rdv, int $userId): ?string
  * E-mail de confirmation du rendez-vous à la cliente (avec le lien de visio
  * s'il y en a un). Renvoie un message d'état pour le praticien.
  */
-function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modification): string
+function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modification, bool $rappel = false, bool $avecVisio = true): string
 {
     require_once __DIR__ . '/email.php';
     if (!emailPret()) {
@@ -94,10 +94,10 @@ function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modifica
     $quand = $jours[(int)date('w', $t)] . ' ' . (int)date('j', $t) . ' ' . $mois[(int)date('n', $t)] . ' ' . date('Y', $t)
         . ' à ' . str_replace(':', 'h', substr((string)$rdv['heure_debut'], 0, 5));
 
-    $lien = !empty($rdv['visio_enabled']) ? rdvLienVisio($db, $rdv, $userId) : null;
+    $lien = ($avecVisio && !empty($rdv['visio_enabled'])) ? rdvLienVisio($db, $rdv, $userId) : null;
     $paragraphes = [
         'Bonjour ' . $rdv['client_prenom'] . ',',
-        ($modification ? 'Votre rendez-vous a été modifié. ' : '') . 'Votre rendez-vous avec ' . $nomPraticien . ' est prévu le ' . $quand
+        ($rappel ? 'Petit rappel : votre' : ($modification ? 'Votre rendez-vous a été modifié. Votre' : 'Votre')) . ' rendez-vous avec ' . $nomPraticien . ' est prévu le ' . $quand
             . ' (' . (RDV_TYPES[$rdv['type_rdv']]['label'] ?? 'consultation') . ', ' . (int)$rdv['duree_minutes'] . ' minutes).',
     ];
     if ($lien) {
@@ -108,8 +108,8 @@ function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modifica
     $paragraphes[] = 'Un empêchement ? Répondez simplement à ce message.';
 
     $ok = emailEnvoyer((string)$rdv['client_email'],
-        ($modification ? 'Rendez-vous modifié' : 'Confirmation de votre rendez-vous') . ' du ' . date('d/m/Y', $t),
-        emailGabarit($modification ? 'Rendez-vous modifié' : 'Votre rendez-vous est confirmé', $paragraphes,
+        ($rappel ? 'Rappel : votre rendez-vous' : ($modification ? 'Rendez-vous modifié' : 'Confirmation de votre rendez-vous')) . ' du ' . date('d/m/Y', $t),
+        emailGabarit($rappel ? 'Votre rendez-vous approche' : ($modification ? 'Rendez-vous modifié' : 'Votre rendez-vous est confirmé'), $paragraphes,
             $lien ? ['texte' => 'Rejoindre la visio', 'url' => $lien] : null,
             'Message envoyé par ' . APP_NAME . ' pour ' . $nomPraticien . '.'),
         [
@@ -117,5 +117,8 @@ function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modifica
             'nom_expediteur' => $nomPraticien !== '' ? $nomPraticien . ' via ' . APP_NAME : APP_NAME,
             'repondre_a' => (string)$p['email'],
         ]);
+    if ($rappel) {
+        return $ok ? 'Rappel envoyé.' : 'Échec du rappel.';
+    }
     return $ok ? 'Confirmation envoyée par e-mail à ' . $rdv['client_email'] . '.' : "L'envoi de la confirmation a échoué : réessayez plus tard.";
 }

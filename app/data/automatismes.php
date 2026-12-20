@@ -1,0 +1,220 @@
+<?php
+/**
+ * Envois automatiques par e-mail, au nom du praticien :
+ *  - rappel du rendez-vous la veille (avec le lien de visio s'il est en visio) ;
+ *  - questionnaires de suivi à J+7 et J+21 : les liens sont créés quand le
+ *    PHV a été partagé avec la cliente, puis envoyés le jour venu.
+ *
+ * Déclenchement : une tâche planifiée de l'hébergeur appelle
+ * index.php?page=automatismes&cle=… (conseillé, toutes les heures) ; à
+ * défaut, l'appli fait le tour elle-même au plus toutes les 30 minutes quand
+ * quelqu'un l'utilise.
+ * Chaque praticien peut couper l'un ou l'autre dans Paramètres. Rien n'est
+ * envoyé pour un compte sans abonnement en cours, ni la nuit (21 h – 8 h).
+ */
+require_once __DIR__ . '/email.php';
+
+const AUTO_INTERVALLE_MIN = 30;
+
+function syncAutomatismesSchema(PDO $db): array
+{
+    $msgs = [];
+    $cols = $db->query("SHOW COLUMNS FROM users")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('auto_rappel', $cols, true)) {
+        $db->exec("ALTER TABLE users ADD COLUMN auto_rappel TINYINT(1) NOT NULL DEFAULT 1, ADD COLUMN auto_suivi TINYINT(1) NOT NULL DEFAULT 1");
+        $msgs[] = 'Colonnes users.auto_rappel / auto_suivi ajoutées (envois automatiques).';
+    }
+    $cols = $db->query("SHOW COLUMNS FROM questionnaires_cliente")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('envoye_at', $cols, true)) {
+        $db->exec("ALTER TABLE questionnaires_cliente ADD COLUMN envoye_at DATETIME NULL");
+        $msgs[] = 'Colonne questionnaires_cliente.envoye_at ajoutée.';
+    }
+    $db->exec("CREATE TABLE IF NOT EXISTS automatismes_etat (
+        cle VARCHAR(40) PRIMARY KEY,
+        valeur VARCHAR(255) NULL,
+        maj_at DATETIME NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $msgs[] = 'Envois automatiques vérifiés.';
+    return $msgs;
+}
+
+function autoEtat(PDO $db, string $cle): ?array
+{
+    try {
+        $st = $db->prepare("SELECT valeur, maj_at FROM automatismes_etat WHERE cle = ?");
+        $st->execute([$cle]);
+        return $st->fetch() ?: null;
+    } catch (PDOException $e) {
+        return null;
+    }
+}
+
+function autoNoterEtat(PDO $db, string $cle, string $valeur): void
+{
+    $db->prepare("INSERT INTO automatismes_etat (cle, valeur, maj_at) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), maj_at = NOW()")
+        ->execute([$cle, $valeur]);
+}
+
+/** Clé secrète de l'adresse appelée par la tâche planifiée (créée au besoin). */
+function autoCleCron(): string
+{
+    $cfg = emailConfig();
+    if (!preg_match('/^[a-f0-9]{32}$/', (string)($cfg['cron_cle'] ?? ''))) {
+        $cfg['cron_cle'] = bin2hex(random_bytes(16));
+        emailEnregistrerConfig($cfg);
+    }
+    return $cfg['cron_cle'];
+}
+
+/** Comptes pour lesquels on envoie (abonnement en cours ou administrateur). */
+function autoSqlComptesActifs(string $alias = 'u'): string
+{
+    return "($alias.actif = 1 AND ($alias.role = 'admin' OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.user_id = $alias.id
+        AND s.statut IN ('essai','actif') AND (s.date_fin IS NULL OR s.date_fin >= CURDATE()))))";
+}
+
+/** Formule Pro ou plus, lue en base (pas dans la session : peut tourner sans connexion). */
+function autoComptePro(array $u): bool
+{
+    return ($u['role'] ?? '') === 'admin' || (int)($u['ia_premium'] ?? 0) === 1 || ($u['formule'] ?? null) !== 'essentiel';
+}
+
+/**
+ * Fait le tour des envois dus. $force : ignore l'intervalle minimal.
+ * @return array compte rendu ['rappels' => n, 'suivis' => n, 'liens' => n, 'echecs' => n] ou ['saute' => raison]
+ */
+function autoExecuter(PDO $db, bool $force = false): array
+{
+    if (!emailPret()) {
+        return ['saute' => 'envoi d\'e-mails non configuré'];
+    }
+    $dernier = autoEtat($db, 'dernier_passage');
+    if (!$force && $dernier && strtotime($dernier['maj_at']) > time() - AUTO_INTERVALLE_MIN * 60) {
+        return ['saute' => 'passage récent'];
+    }
+    // Verrou : un seul passage à la fois
+    if (!(int)$db->query("SELECT GET_LOCK('naturovisio_automatismes', 0)")->fetchColumn()) {
+        return ['saute' => 'passage déjà en cours'];
+    }
+    $cr = ['rappels' => 0, 'suivis' => 0, 'liens' => 0, 'echecs' => 0];
+    try {
+        autoNoterEtat($db, 'dernier_passage', '');
+        $heure = (int)date('G');
+        $journee = $heure >= 8 && $heure < 21;
+        $cr['liens'] = autoCreerLiensSuivi($db);
+        if ($journee) {
+            autoEnvoyerRappels($db, $cr);
+            autoEnvoyerSuivis($db, $cr);
+        }
+        autoNoterEtat($db, 'dernier_compte_rendu', json_encode($cr));
+    } finally {
+        $db->query("SELECT RELEASE_LOCK('naturovisio_automatismes')");
+    }
+    return $cr;
+}
+
+/** Liens J+7 / J+21 pour les PHV partagés des 21 derniers jours qui n'en ont pas. */
+function autoCreerLiensSuivi(PDO $db): int
+{
+    require_once __DIR__ . '/questionnaires.php';
+    $st = $db->query("SELECT c.id, c.user_id, c.client_id, c.date_consultation
+        FROM consultations c
+        JOIN phv_beta p ON p.consultation_id = c.id AND p.partage_token IS NOT NULL
+        JOIN users u ON u.id = c.user_id
+        WHERE u.auto_suivi = 1 AND " . autoSqlComptesActifs('u') . "
+          AND c.date_consultation >= CURDATE() - INTERVAL 21 DAY
+          AND NOT EXISTS (SELECT 1 FROM questionnaires_cliente q WHERE q.consultation_id = c.id AND q.type = 'suivi')
+        LIMIT 200");
+    $n = 0;
+    foreach ($st->fetchAll() as $c) {
+        $date = substr((string)$c['date_consultation'], 0, 10);
+        foreach ([7, 21] as $j) {
+            questCreer($db, (int)$c['user_id'], (int)$c['client_id'], (int)$c['id'], 'suivi', $j, date('Y-m-d', strtotime("$date +$j days")));
+            $n++;
+        }
+    }
+    return $n;
+}
+
+/** Rappel des rendez-vous qui ont lieu dans les 2 à 30 prochaines heures. */
+function autoEnvoyerRappels(PDO $db, array &$cr): void
+{
+    require_once __DIR__ . '/agenda.php';
+    $st = $db->query("SELECT r.*, u.role, u.formule, u.ia_premium
+        FROM rendez_vous r
+        JOIN users u ON u.id = r.user_id
+        JOIN clients c ON c.id = r.client_id AND c.user_id = r.user_id
+        WHERE r.rappel_envoye = 0 AND r.statut IN ('planifie','confirme')
+          AND u.auto_rappel = 1 AND " . autoSqlComptesActifs('u') . "
+          AND c.email IS NOT NULL AND c.email <> ''
+          AND TIMESTAMP(r.date_rdv, r.heure_debut) BETWEEN NOW() + INTERVAL 2 HOUR AND NOW() + INTERVAL 30 HOUR
+        LIMIT 200");
+    foreach ($st->fetchAll() as $rdv) {
+        $uid = (int)$rdv['user_id'];
+        // marqué d'abord : en cas de souci, pas de rappel en double
+        $db->prepare("UPDATE rendez_vous SET rappel_envoye = 1, rappel_date = NOW() WHERE id = ?")->execute([$rdv['id']]);
+        try {
+            if (!empty($rdv['visio_enabled']) && autoComptePro($rdv) && !rdvLienVisio($db, $rdv, $uid)) {
+                rdvPreparerVisio($db, $rdv, $uid);
+            }
+            $msg = rdvEnvoyerConfirmation($db, (int)$rdv['id'], $uid, false, true, autoComptePro($rdv));
+            str_starts_with($msg, 'Rappel envoyé') ? $cr['rappels']++ : $cr['echecs']++;
+        } catch (Throwable $e) {
+            $cr['echecs']++;
+            error_log('Rappel de rendez-vous non envoyé (rdv ' . (int)$rdv['id'] . ') : ' . get_class($e));
+        }
+    }
+}
+
+/** Questionnaires de suivi arrivés à échéance et pas encore envoyés. */
+function autoEnvoyerSuivis(PDO $db, array &$cr): void
+{
+    require_once __DIR__ . '/questionnaires.php';
+    $st = $db->query("SELECT q.id, q.token, q.jour, q.user_id, c.prenom AS client_prenom, c.nom AS client_nom, c.email AS client_email,
+            u.prenom AS p_prenom, u.nom AS p_nom, u.email AS p_email
+        FROM questionnaires_cliente q
+        JOIN clients c ON c.id = q.client_id AND c.user_id = q.user_id
+        JOIN users u ON u.id = q.user_id
+        WHERE q.type = 'suivi' AND q.envoye_at IS NULL AND q.rempli_at IS NULL
+          AND q.echeance <= CURDATE() AND q.echeance >= CURDATE() - INTERVAL 5 DAY AND q.expire_at > NOW()
+          AND u.auto_suivi = 1 AND " . autoSqlComptesActifs('u') . "
+          AND c.email IS NOT NULL AND c.email <> ''
+        LIMIT 200");
+    foreach ($st->fetchAll() as $q) {
+        $db->prepare("UPDATE questionnaires_cliente SET envoye_at = NOW() WHERE id = ?")->execute([$q['id']]);
+        $nomP = trim($q['p_prenom'] . ' ' . $q['p_nom']);
+        $lien = rtrim(compteUrlBaseAuto(), '/') . '/index.php?page=questionnaire&t=' . $q['token'];
+        $ok = emailEnvoyer((string)$q['client_email'], 'Comment allez-vous depuis notre séance ?', emailGabarit('Comment allez-vous ?', [
+            'Bonjour ' . $q['client_prenom'] . ',',
+            'Cela fait ' . ((int)$q['jour'] === 7 ? 'une semaine' : 'trois semaines') . ' que nous nous sommes vus. Pour suivre votre évolution, ' . $nomP . ' vous propose un court questionnaire (2 minutes) : énergie, sommeil, digestion, sérénité et conseils suivis.',
+            'Vos réponses ne vont qu\'à ' . $nomP . '.',
+        ], ['texte' => 'Répondre au questionnaire', 'url' => $lien], 'Message envoyé par ' . APP_NAME . ' pour ' . $nomP . '.'), [
+            'nom_destinataire' => trim($q['client_prenom'] . ' ' . $q['client_nom']),
+            'nom_expediteur' => $nomP !== '' ? $nomP . ' via ' . APP_NAME : APP_NAME,
+            'repondre_a' => (string)$q['p_email'],
+        ]);
+        $ok ? $cr['suivis']++ : $cr['echecs']++;
+    }
+}
+
+/** Adresse de base des liens envoyés (indépendante de la requête en cours). */
+function compteUrlBaseAuto(): string
+{
+    require_once __DIR__ . '/comptes.php';
+    return compteUrlBase();
+}
+
+/** Lancé en fin de requête (sans ralentir la page) si le dernier passage est ancien. */
+function autoPasserEnFond(): void
+{
+    register_shutdown_function(static function () {
+        if (function_exists('fastcgi_finish_request')) {
+            @fastcgi_finish_request();
+        }
+        try {
+            autoExecuter(getDB());
+        } catch (Throwable $e) {
+            error_log('Envois automatiques : ' . get_class($e));
+        }
+    });
+}

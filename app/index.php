@@ -14,7 +14,7 @@ initSession();
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'install', 'questionnaire', 'visio', 'visio-api', 'programme', 'stripe-webhook', 'payer', 'inscription', 'mot-de-passe'];
+$publicPages = ['login', 'install', 'questionnaire', 'visio', 'visio-api', 'programme', 'stripe-webhook', 'payer', 'inscription', 'mot-de-passe', 'automatismes'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
@@ -47,7 +47,7 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
+$apiPages = ['automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
@@ -61,6 +61,8 @@ if (in_array($page, $apiPages)) {
         $apiFile = '/pages/actions/transcription-api.php';
     } elseif ($page === 'consultation-beta-api') {
         $apiFile = '/pages/actions/consultation-beta-api.php';
+    } elseif ($page === 'automatismes') {
+        $apiFile = '/pages/actions/automatismes-cron.php';
     } elseif ($page === 'rdv-notes-save') {
         $apiFile = '/pages/actions/rdv-notes-save.php';
     } else {
@@ -68,6 +70,17 @@ if (in_array($page, $apiPages)) {
     }
     require __DIR__ . $apiFile;
     exit;
+}
+
+// Envois automatiques (rappels, suivis) : si la tâche planifiée n'est pas
+// en place, l'appli fait le tour elle-même, en fin de page, au plus toutes
+// les 30 minutes.
+if (isLoggedIn() && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    require_once __DIR__ . '/data/automatismes.php';
+    $autoDernier = autoEtat(getDB(), 'dernier_passage');
+    if ($autoDernier === null || strtotime($autoDernier['maj_at']) < time() - AUTO_INTERVALLE_MIN * 60) {
+        autoPasserEnFond();
+    }
 }
 
 // Routing
@@ -81,6 +94,7 @@ $validPages = [
     'client-new',
     'client-edit',
     'client-view',
+    'client-export',
     'client-evolution',
     'client-objectifs',
     'client-timeline',
@@ -235,6 +249,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Agenda
         case 'rdv-save':
             require __DIR__ . '/pages/actions/rdv-save.php';
+            break;
+
+        case 'automatismes-reglages':
+            try {
+                getDB()->prepare("UPDATE users SET auto_rappel = ?, auto_suivi = ? WHERE id = ?")
+                    ->execute([getPost('auto_rappel') === '1' ? 1 : 0, getPost('auto_suivi') === '1' ? 1 : 0, currentUserId()]);
+                flashSet('success', 'Envois automatiques enregistrés.');
+            } catch (PDOException $e) {
+                flashSet('error', 'Relancez le déploiement pour activer les envois automatiques.');
+            }
+            redirect('parametres');
             break;
 
         case 'rdv-visio':
@@ -479,7 +504,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['client-export', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

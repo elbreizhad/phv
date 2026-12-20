@@ -4,9 +4,19 @@
  * l'hébergement, adresse qui reçoit les avis, envoi d'un message de test.
  */
 require_once __DIR__ . '/../data/email.php';
+require_once __DIR__ . '/../data/automatismes.php';
+require_once __DIR__ . '/../data/comptes.php';
 
 $cfg = emailConfig();
 $cleMasquee = $cfg['brevo_cle'] !== '' ? substr($cfg['brevo_cle'], 0, 6) . '…' . substr($cfg['brevo_cle'], -4) : '';
+$cronUrl = '';
+try {
+    $cronUrl = compteUrlBase() . '/index.php?page=automatismes&cle=' . autoCleCron();
+} catch (RuntimeException $e) {
+}
+$autoDernier = autoEtat(getDB(), 'dernier_passage');
+$autoCr = autoEtat(getDB(), 'dernier_compte_rendu');
+$autoCr = $autoCr ? (json_decode((string)$autoCr['valeur'], true) ?: []) : [];
 $moi = '';
 try {
     $st = getDB()->prepare("SELECT email FROM users WHERE id = ?");
@@ -99,4 +109,25 @@ try {
             </div>
         </div>
     </form>
+    <div class="card mb-2">
+        <div class="card-header"><h3>Envois automatiques</h3></div>
+        <div class="card-body">
+            <p class="text-sm" style="margin-top:0">Rappels la veille des rendez-vous et questionnaires de suivi J+7 / J+21, au nom de chaque praticien (qui peut les couper dans ses Paramètres). Envoyés entre 8 h et 21 h.</p>
+            <p class="text-sm">Dernier passage : <strong><?= $autoDernier ? e(date('d/m/Y à H:i', strtotime($autoDernier['maj_at']))) : 'jamais' ?></strong>
+                <?php if ($autoCr): ?> — <?= (int)($autoCr['rappels'] ?? 0) ?> rappel(s), <?= (int)($autoCr['suivis'] ?? 0) ?> suivi(s), <?= (int)($autoCr['liens'] ?? 0) ?> lien(s) créé(s)<?= !empty($autoCr['echecs']) ? ', <strong>' . (int)$autoCr['echecs'] . ' échec(s)</strong>' : '' ?><?php endif; ?></p>
+            <?php if ($cronUrl): ?>
+            <div class="form-group">
+                <label class="form-label">Adresse pour la tâche planifiée (cron) de l'hébergeur</label>
+                <input type="text" class="form-control" readonly value="<?= e($cronUrl) ?>" onclick="this.select()">
+                <p class="form-hint">Conseillé : dans le panneau de l'hébergeur (Tâches planifiées / Cron), appelez cette adresse <strong>toutes les heures</strong>, par exemple <code>curl -s "adresse" &gt; /dev/null</code>. Sans cela, l'appli fait le tour elle-même quand quelqu'un l'utilise (au plus toutes les 30 minutes). Gardez cette adresse pour vous.</p>
+            </div>
+            <?php endif; ?>
+            <form method="POST" action="<?= url('admin-emails') ?>">
+                <input type="hidden" name="action" value="admin-emails-save">
+                <input type="hidden" name="lancer_auto" value="1">
+                <button type="submit" class="btn btn-secondary" <?= emailPret() ? '' : 'disabled' ?>>Lancer maintenant</button>
+            </form>
+        </div>
+    </div>
 </div>
+

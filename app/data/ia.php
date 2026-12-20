@@ -17,6 +17,7 @@
  * dans config/ia.php sur le serveur (jamais dans Git, jamais servi par le web).
  */
 require_once __DIR__ . '/consultation-beta.php';
+require_once __DIR__ . '/ia-quota.php';
 
 /**
  * Modèles proposés dans Administration > IA, choisis séparément pour les
@@ -75,7 +76,7 @@ function syncIaSchema(PDO $db): array
 /** Réglages par défaut (modifiables dans Administration > IA). */
 function iaReglagesDefaut(): array
 {
-    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'taux_eur' => 0.92,
+    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'seances_mois' => IA_SEANCES_MOIS_DEFAUT, 'taux_eur' => 0.92,
             // Mix conseillé : Haiku (rapide, quasi gratuit) en séance, Sonnet pour rédiger
             'modele_questions' => 'claude-haiku-5-5', 'modele_brouillon' => 'claude-sonnet-5-5',
             'modele_corrections' => 'claude-haiku-5-5',
@@ -112,6 +113,7 @@ function iaConfig(bool $relire = false): array
     $cfg['plafond_brouillons'] = max(0, (int)$cfg['plafond_brouillons']);
     $cfg['plafond_questions'] = max(0, (int)$cfg['plafond_questions']);
     $cfg['plafond_minutes'] = max(0, (int)$cfg['plafond_minutes']);
+    $cfg['seances_mois'] = max(0, (int)$cfg['seances_mois']);
     $cfg['cle_mistral'] = trim((string)$cfg['cle_mistral']);
     $cfg['transcription'] = $cfg['transcription'] === 'voxtral' ? 'voxtral' : 'navigateur';
     if (!preg_match('/^voxtral-[a-z0-9-]{3,60}$/', (string)$cfg['modele_transcription'])) {
@@ -367,6 +369,7 @@ function iaTesterCle(string $cle): string
 function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne, array $schema, string $effort, int $maxTokens, ?string &$modeleUtilise = null): array
 {
     iaVerifierPlafond($userId, $usage);
+    iaQuotaSeance(getDB(), $userId, $consultId);
     @set_time_limit(240);
     $statut = 'erreur';
     $entree = $sortie = 0;

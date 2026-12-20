@@ -22,6 +22,7 @@ try {
         $cfg['active'] = getPost('active') === '1';
         $cfg['plafond_brouillons'] = max(0, (int)getPost('plafond_brouillons'));
         $cfg['plafond_questions'] = max(0, (int)getPost('plafond_questions'));
+        $cfg['seances_mois'] = max(0, (int)getPost('seances_mois'));
         $taux = (float)str_replace(',', '.', getPost('taux_eur'));
         $cfg['taux_eur'] = ($taux >= 0.1 && $taux <= 5) ? $taux : 0.92;
         foreach (['modele_questions', 'modele_brouillon', 'modele_corrections'] as $k) {

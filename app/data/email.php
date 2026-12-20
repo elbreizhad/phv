@@ -23,6 +23,7 @@ function emailReglagesDefaut(): array
         'nom_expediteur' => 'NaturoVisio',
         'repondre_a'     => '',
         'admin_notif'    => '',       // reçoit les avis d'inscription
+        'cron_cle'       => '',       // clé de l'adresse des envois automatiques (tâche planifiée)
     ];
 }
 

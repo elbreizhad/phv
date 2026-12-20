@@ -178,6 +178,12 @@ function deployRun(string $targetDir): array {
         $log = array_merge($log, syncAbonnementsSchema(getDB()));
         require_once $targetDir . '/data/comptes.php';
         $log = array_merge($log, syncComptesSchema(getDB()));
+        require_once $targetDir . '/data/automatismes.php';
+        $log = array_merge($log, syncAutomatismesSchema(getDB()));
+        require_once $targetDir . '/data/ia-quota.php';
+        $log = array_merge($log, syncIaQuotaSchema(getDB()));
+        require_once $targetDir . '/data/rgpd.php';
+        $log = array_merge($log, syncRgpdSchema(getDB()));
     } catch (Throwable $e) {
         $log[] = "Attention : la vérification du schéma du site public a échoué (" . $e->getMessage() . ").";
     }

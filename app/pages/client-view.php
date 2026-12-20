@@ -9,6 +9,10 @@ $stmt = $db->prepare('SELECT * FROM clients WHERE id = ? AND user_id = ?');
 $stmt->execute([$clientId, $userId]);
 $client = $stmt->fetch();
 if (!$client) { redirect('clients'); }
+if (!empty($client['archive_at'])) {
+    echo '<div class="alert alert-info">Ce dossier a été effacé le ' . e(formatDate($client['archive_at'])) . '. Seules ses factures émises sont conservées (obligation légale). <a href="' . url('clients') . '">Retour aux clients</a></div>';
+    return;
+}
 
 // Consultations du client + détection V2 (trame_version OU présence de réponses v2_step%)
 $cStmt = $db->prepare("
@@ -41,14 +45,15 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
     </div>
     <div class="d-flex gap-1">
         <a href="<?= url('client-edit', ['id' => $clientId]) ?>" class="btn btn-outline">Modifier</a>
+        <a href="<?= url('client-export', ['id' => $clientId]) ?>" class="btn btn-outline" target="_blank" rel="noopener" title="Toutes ses données, à lui remettre sur demande (RGPD)">Exporter le dossier</a>
         <a href="<?= url('consultation-new', ['client_id' => $clientId]) ?>" class="btn btn-terra">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Nouvelle consultation
         </a>
-        <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="display:inline;" onsubmit="return confirm('Supprimer définitivement <?= e(addslashes($client['prenom'] . ' ' . $client['nom'])) ?> et TOUTES ses données (<?= count($consultations) ?> consultation<?= count($consultations) > 1 ? 's' : '' ?>, factures, mesures) ?\n\nCette action est irréversible.');">
+        <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="display:inline;" onsubmit="return confirm('Effacer définitivement le dossier de <?= e(addslashes($client['prenom'] . ' ' . $client['nom'])) ?> (<?= count($consultations) ?> consultation<?= count($consultations) > 1 ? 's' : '' ?>, programmes, questionnaires, mesures, rendez-vous) ?\n\nLes factures émises sont conservées 10 ans (obligation légale), avec seulement le nom et l\'adresse.\nPensez à exporter le dossier avant si la cliente le demande.\n\nCette action est irréversible.');">
             <input type="hidden" name="action" value="client-delete">
             <input type="hidden" name="client_id" value="<?= $clientId ?>">
-            <button type="submit" class="btn" style="background:#fee;color:#d85a3d;border:1px solid #f5c5b8;">🗑 Supprimer le client</button>
+            <button type="submit" class="btn" style="background:#fee;color:#d85a3d;border:1px solid #f5c5b8;">🗑 Effacer le dossier</button>
         </form>
     </div>
 </div>

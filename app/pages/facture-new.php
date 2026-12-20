@@ -6,7 +6,7 @@ $db = getDB();
 $userId = currentUserId();
 
 // Clients
-$clientsStmt = $db->prepare("SELECT id, nom, prenom FROM clients WHERE user_id = ? ORDER BY nom, prenom");
+$clientsStmt = $db->prepare("SELECT id, nom, prenom FROM clients WHERE user_id = ? AND archive_at IS NULL ORDER BY nom, prenom");
 $clientsStmt->execute([$userId]);
 $clients = $clientsStmt->fetchAll();
 
