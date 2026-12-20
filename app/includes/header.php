@@ -67,7 +67,7 @@
             </a>
 
             <div class="nav-section" style="margin-top: 1rem;">Bibliothèque</div>
-            <a href="<?= url('fiches') ?>" class="nav-link <?= in_array($page, ['fiches','fiche-view']) ? 'active' : '' ?>">
+            <a href="<?= url('fiches') ?>" class="nav-link <?= (in_array($page, ['fiches','fiche-view']) || (in_array($page, ['fiche-edit','fiche-import']) && getGet('type') === 'pathologie')) ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                 Fiches pathologies
             </a>
@@ -87,7 +87,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
                 Recettes
             </a>
-            <a href="<?= url('ressources') ?>" class="nav-link <?= in_array($page, ['ressources','ressource-view']) ? 'active' : '' ?>">
+            <a href="<?= url('ressources') ?>" class="nav-link <?= in_array($page, ['ressources','ressource-view']) || ($page === 'fiche-edit' && getGet('type') !== 'pathologie') || ($page === 'fiche-import' && getGet('type') !== 'pathologie') ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                 Matière médicale
             </a>
@@ -137,6 +137,11 @@
             <a href="<?= url('admin-emails') ?>" class="nav-link <?= $page === 'admin-emails' ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                 E-mails
+            </a>
+            <?php $nbFichesProp = (function () { require_once __DIR__ . '/../data/fiches-biblio.php'; return fbNbProposees(getDB()); })(); ?>
+            <a href="<?= url('admin-fiches') ?>" class="nav-link <?= $page === 'admin-fiches' ? 'active' : '' ?>">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="12" y1="12" x2="12" y2="18"/></svg>
+                Fiches des praticiens<?= $nbFichesProp ? ' <span class="badge badge-terra">' . $nbFichesProp . '</span>' : '' ?>
             </a>
             <a href="<?= url('admin-catalogue') ?>" class="nav-link <?= $page === 'admin-catalogue' ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>

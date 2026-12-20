@@ -22,8 +22,8 @@ const MM_SECTIONS = [
     'activite_physique' => 'Activité physique',
 ];
 
-/** Toutes les fiches, indexées par clé stable « section:n° ». */
-function mmListe(): array
+/** Fiches de base (code), indexées par clé stable « section:n° ». */
+function mmListeBase(): array
 {
     static $liste = null;
     if ($liste !== null) {
@@ -44,6 +44,13 @@ function mmListe(): array
         }
     }
     return $liste;
+}
+
+/** Fiches vues par le praticien connecté (base commune + les siennes, moins les masquées). */
+function mmListe(): array
+{
+    require_once __DIR__ . '/fiches-biblio.php';
+    return fbListe('matiere', fbUtilisateur());
 }
 
 /** Sections dont on peut insérer une fiche dans un PHV (le reste se consulte). */

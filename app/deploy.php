@@ -182,7 +182,7 @@ function deployRun(string $targetDir): array {
         $log[] = "Attention : la vérification du schéma du site public a échoué (" . $e->getMessage() . ").";
     }
     // Chacune séparément : un échec n'empêche pas les suivantes
-    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema'] as $f => $fn) {
+    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'fiches-biblio' => 'syncFichesBiblioSchema'] as $f => $fn) {
         try {
             require_once $targetDir . '/data/' . $f . '.php';
             $log = array_merge($log, $fn(getDB()));

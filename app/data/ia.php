@@ -366,7 +366,7 @@ function iaTesterCle(string $cle): string
  * @return array données décodées
  * @throws RuntimeException message lisible par la praticienne
  */
-function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne, array $schema, string $effort, int $maxTokens, ?string &$modeleUtilise = null): array
+function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne, array $schema, string $effort, int $maxTokens, ?string &$modeleUtilise = null, array $documents = [], ?string $systeme = null): array
 {
     iaVerifierPlafond($userId, $usage);
     iaQuotaSeance(getDB(), $userId, $consultId);
@@ -377,8 +377,9 @@ function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne
     $params = [
         'model' => $modele,
         'maxTokens' => $maxTokens,
-        'system' => IA_REGLES,
-        'messages' => [['role' => 'user', 'content' => $consigne]],
+        'system' => $systeme ?? IA_REGLES,
+        // documents joints (PDF) avant la consigne
+        'messages' => [['role' => 'user', 'content' => $documents ? array_merge($documents, [['type' => 'text', 'text' => $consigne]]) : $consigne]],
         'thinking' => ['type' => 'adaptive'],
         'outputConfig' => ['effort' => $effort, 'format' => ['type' => 'json_schema', 'schema' => $schema]],
     ];

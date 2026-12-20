@@ -14,11 +14,11 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 4;
+const SCHEMA_APPLI_VERSION = 5;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
-    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema'] as $f => $fn) {
+    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'fiches-biblio' => 'syncFichesBiblioSchema'] as $f => $fn) {
         try {
             require_once __DIR__ . '/data/' . $f . '.php';
             $fn(getDB());
@@ -42,7 +42,7 @@ if (!in_array($page, $publicPages)) {
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
+$adminPages = ['admin-fiches', 'admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -150,6 +150,9 @@ $validPages = [
     // Ressources
     'fiches',
     'fiche-view',
+    'fiche-edit',
+    'fiche-import',
+    'admin-fiches',
     'ressources',
     'ressource-view',
     'phv-export',
@@ -402,6 +405,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'admin-abonnements-save':
             requireAdmin();
             require __DIR__ . '/pages/actions/admin-abonnements-save.php';
+            break;
+
+        case 'fiche-save':
+        case 'fiche-masquer':
+        case 'fiche-supprimer':
+        case 'fiche-import':
+        case 'admin-fiche':
+            require __DIR__ . '/pages/actions/fiche-actions.php';
             break;
 
         case 'admin-emails-save':

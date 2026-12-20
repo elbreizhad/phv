@@ -4,7 +4,7 @@
  * À actualiser via GitHub au fil du temps
  */
 
-function getFichesPathologies(): array {
+function getFichesPathologiesBase(): array {
     return [
         // ==========================================
         // SYSTÈME DIGESTIF
@@ -1001,7 +1001,7 @@ array (
 }
 
 function insertFichesPathologies(PDO $db): int {
-    $fiches = getFichesPathologies();
+    $fiches = getFichesPathologiesBase();
     $count = 0;
 
     // Vérifier si des fiches existent déjà
@@ -1037,7 +1037,7 @@ function insertFichesPathologies(PDO $db): int {
  * @return array{inserted: string[], updated: string[]}
  */
 function syncFichesPathologies(PDO $db): array {
-    $fiches = getFichesPathologies();
+    $fiches = getFichesPathologiesBase();
 
     $existingRows = $db->query("SELECT id, nom FROM fiches_pathologies")->fetchAll();
     $existingByNom = [];
@@ -1073,4 +1073,14 @@ function syncFichesPathologies(PDO $db): array {
     }
 
     return ['inserted' => $inserted, 'updated' => $updated];
+}
+
+/**
+ * Fiches pathologies vues par le praticien connecté : base commune (ci-dessus
+ * et ajouts de l'administration) + ses fiches personnalisées ou ajoutées,
+ * moins celles qu'il a masquées. Sans connexion : base commune seule.
+ */
+function getFichesPathologies(): array {
+    require_once __DIR__ . '/fiches-biblio.php';
+    return array_values(fbListe('pathologie', fbUtilisateur()));
 }
