@@ -82,7 +82,7 @@ if ($commune) {
             <?php foreach (fbChamps($type) as $k => $lib): ?>
             <div class="form-group">
                 <label class="form-label"><?= e($lib) ?></label>
-                <textarea name="<?= e($k) ?>" class="form-control" rows="<?= in_array($k, ['partie_utilisee'], true) ? 1 : 4 ?>"><?= e($fiche[$k] ?? '') ?></textarea>
+                <textarea name="<?= e($k) ?>" class="form-control" rows="<?= in_array($k, ['partie_utilisee', 'source'], true) ? 2 : 4 ?>"<?= $k === 'source' ? ' placeholder="Ouvrage, auteur et année, monographie EMA, support de formation…"' : '' ?>><?= e($fiche[$k] ?? '') ?></textarea>
             </div>
             <?php endforeach; ?>
             <?php if (!$commune && !isAdmin()): ?>

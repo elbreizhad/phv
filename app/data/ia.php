@@ -629,7 +629,7 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
     foreach (mmCiteesDans($texteBrouillon, mmSectionsConseil()) as $r) {
         foreach (mmAlertes($r, $profil) as $a) {
             if ($a['niveau'] === 'fort') {
-                $points[] = 'Matière médicale — ' . mmNomCourt($r['nom']) . ' : ' . $a['texte'];
+                $points[] = 'Contre-indication possible — ' . mmNomCourt($r['nom']) . ' : ' . $a['texte'];
                 $points = array_values(array_unique($points));
             }
         }

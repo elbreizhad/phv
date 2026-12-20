@@ -179,6 +179,7 @@ function fiImporterPdf(PDO $db, int $userId, array $attente): array
         . ($typeVoulu === 'auto' ? "Choisis le type de chaque fiche selon son contenu.\n" : "Toutes les fiches sont du type « $typeVoulu ».\n")
         . "Si le document décrit plusieurs plantes ou pathologies distinctes, fais une fiche par sujet (20 au maximum). "
         . "Les champs qui ne correspondent pas au type restent vides. Le nom est le nom usuel, suivi du nom latin entre parenthèses pour une plante s'il est donné. "
+        . "Dans source, recopie la référence du document si elle apparaît (titre, auteur, éditeur ou organisme, année), sinon le nom du fichier « " . str_replace('"', '', $attente['nom']) . " ». "
         . "Dans remarque, signale en une phrase ce qui t'a paru incertain ou illisible (ou laisse vide).";
 
     $propsChamps = [];

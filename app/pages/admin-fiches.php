@@ -14,7 +14,7 @@ $proposees = fbProposees($db);
         <p class="subtitle">Nouvelles fiches et fiches communes modifiées, à ajouter à la base commune si elles sont pertinentes</p>
     </div>
     <div class="d-flex gap-1" style="flex-wrap:wrap">
-        <a href="<?= url('fiche-edit', ['type' => 'matiere', 'portee' => 'commune']) ?>" class="btn btn-outline">Nouvelle fiche commune (matière médicale)</a>
+        <a href="<?= url('fiche-edit', ['type' => 'matiere', 'portee' => 'commune']) ?>" class="btn btn-outline">Nouvelle fiche commune (ressource)</a>
         <a href="<?= url('fiche-edit', ['type' => 'pathologie', 'portee' => 'commune']) ?>" class="btn btn-outline">Nouvelle fiche commune (pathologie)</a>
     </div>
 </div>

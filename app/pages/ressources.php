@@ -3,5 +3,5 @@
 $fbType = 'matiere';
 $fbPage = 'ressources';
 $fbVue = 'ressource-view';
-$fbTitre = 'Matière médicale';
+$fbTitre = 'Ressources';
 require __DIR__ . '/partials/biblio-liste.php';

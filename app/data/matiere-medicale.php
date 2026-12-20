@@ -231,7 +231,7 @@ function mmFiche(string $cle, ?array $profil): ?array
     }
     return [
         'cle' => $cle, 'nom' => $r['nom'], 'section' => MM_SECTIONS[$r['section']] ?? $r['section'], 'categorie' => $r['categorie'],
-        'blocs' => $blocs, 'alertes' => $profil ? mmAlertes($r, $profil) : [],
+        'blocs' => $blocs, 'source' => trim((string)($r['source'] ?? '')), 'alertes' => $profil ? mmAlertes($r, $profil) : [],
         'insertion' => in_array($r['section'], mmSectionsConseil(), true) ? mmLignePhv($r) : null,
     ];
 }

@@ -24,7 +24,7 @@ $reste = $acces ? fiPagesRestantes($db, $uid) : null;
         $n = (int)$attente['pages'];
         $approfondi = $n > (int)iaConfig()['import_seuil_pages'];
         $libPages = ($attente['exact'] ? '' : 'environ ') . $n . ' page' . ($n > 1 ? 's' : '');
-        $typeLib = ['auto' => "choisi par l'IA", 'matiere' => 'matière médicale', 'pathologie' => 'fiche pathologie'][$attente['type']] ?? '';
+        $typeLib = ['auto' => "choisi par l'IA", 'matiere' => 'ressource', 'pathologie' => 'fiche pathologie'][$attente['type']] ?? '';
     ?>
     <div class="card" id="fiConfirmation"><div class="card-body">
         <h3 style="margin-top:0">Avant de lancer l'import</h3>
@@ -74,7 +74,7 @@ $reste = $acces ? fiPagesRestantes($db, $uid) : null;
                 <label class="form-label">Type de fiche</label>
                 <select name="type" class="form-control">
                     <option value="auto" <?= $type === 'auto' ? 'selected' : '' ?>>Laisser l'IA choisir</option>
-                    <option value="matiere" <?= $type === 'matiere' ? 'selected' : '' ?>>Matière médicale (plante, huile essentielle, complément…)</option>
+                    <option value="matiere" <?= $type === 'matiere' ? 'selected' : '' ?>>Ressource (plante, huile essentielle, complément…)</option>
                     <option value="pathologie" <?= $type === 'pathologie' ? 'selected' : '' ?>>Fiche pathologie</option>
                 </select>
             </div>

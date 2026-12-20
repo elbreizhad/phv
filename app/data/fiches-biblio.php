@@ -37,7 +37,7 @@ function syncFichesBiblioSchema(PDO $db): array
 /** Libellés des types. */
 function fbTypes(): array
 {
-    return ['matiere' => 'Matière médicale', 'pathologie' => 'Fiche pathologie'];
+    return ['matiere' => 'Ressource', 'pathologie' => 'Fiche pathologie'];
 }
 
 /** Champs de contenu de chaque type, dans l'ordre d'affichage. */
@@ -46,12 +46,12 @@ function fbChamps(string $type): array
     if ($type === 'matiere') {
         return ['partie_utilisee' => 'Partie utilisée', 'description' => 'Description', 'indication' => 'Indications',
             'proprietes' => 'Propriétés', 'contre_indications' => 'Contre-indications et précautions', 'posologie' => 'Posologie',
-            'synergies' => 'Synergies', 'sources_alimentaires' => 'Sources alimentaires', 'conseil_du_moment' => 'Conseil', 'notes' => 'Notes'];
+            'synergies' => 'Synergies', 'sources_alimentaires' => 'Sources alimentaires', 'conseil_du_moment' => 'Conseil', 'notes' => 'Notes', 'source' => 'Source'];
     }
     return ['description' => 'Description', 'causes' => 'Causes', 'signes_cliniques' => 'Signes cliniques',
         'conseils_alimentation' => 'Conseils alimentation', 'aliments_eviter' => 'Aliments à éviter', 'aliments_privilegier' => 'Aliments à privilégier',
         'conseils_activite' => 'Activité physique', 'conseils_stress' => 'Gestion du stress', 'conseils_routine' => 'Routine',
-        'complements' => 'Compléments', 'phytotherapie' => 'Phytothérapie', 'aromatherapie' => 'Aromathérapie', 'notes' => 'Notes'];
+        'complements' => 'Compléments', 'phytotherapie' => 'Phytothérapie', 'aromatherapie' => 'Aromathérapie', 'notes' => 'Notes', 'source' => 'Source'];
 }
 
 /** Clé du champ « groupe » : section (matière médicale) ou système (pathologie). */

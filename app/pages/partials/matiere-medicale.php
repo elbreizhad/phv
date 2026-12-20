@@ -19,11 +19,13 @@ $mmVerifier = $mmVerifier ?? false;
 .mm-fiche h4{margin:0 0 .15rem;font-size:.95rem}
 .mm-fiche .mm-bloc{margin-top:.45rem}.mm-fiche .mm-bloc b{display:block;font-size:.75rem;text-transform:uppercase;letter-spacing:.03em;color:#4a6741}
 .mm-fiche .mm-bloc div{white-space:pre-wrap;color:#374151}
+.mm-source{margin-top:.6rem;padding-top:.45rem;border-top:1px solid #ece6dc;font-size:.78rem;color:#6b7280}
+.mm-source.vide{color:#9a6b12;font-style:italic}
 .mm-alerte{border-radius:6px;padding:.4rem .55rem;margin-top:.35rem;font-size:.8rem}
 .mm-alerte.fort{background:#fff1eb;color:#9a3412;border:1px solid #fbc9b3}
 .mm-alerte.info{background:#fffbeb;color:#854d0e;border:1px solid #fde68a}
 </style>
-<div class="card" id="mmCarte" data-onglet="Plantes"><div class="card-header"><h3>Matière médicale</h3></div><div class="card-body">
+<div class="card" id="mmCarte" data-onglet="Ressources"><div class="card-header"><h3>Ressources</h3></div><div class="card-body">
     <p class="text-sm text-muted" style="margin-top:0">Plantes, huiles essentielles, compléments… Les contre-indications sont croisées avec la fiche de la cliente (grossesse, âge, traitements, antécédents, allergies) : repères à vérifier, pas un avis médical.</p>
     <input type="search" id="mmQ" class="form-control" placeholder="Rechercher : aubépine, sommeil, magnésium…" autocomplete="off">
     <ul class="mm-res" id="mmRes"></ul>
@@ -71,6 +73,7 @@ async function ouvrir(cle){
     box.append(b);
   }
   for(const bl of f.blocs){const d2=el('div','mm-bloc');d2.append(el('b','',bl.titre),el('div','',bl.texte));box.append(d2)}
+  const src=el('div','mm-source');if(f.source){src.append(el('b','','Source : '),f.source)}else{src.textContent='Source non indiquée : fiche à vérifier avant de vous en servir.';src.classList.add('vide')}box.append(src);
   box.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 const verif=document.getElementById('mmVerif');
@@ -80,7 +83,7 @@ async function verifier(){
   const u=new URL(API,location.href);u.searchParams.set('quoi','verifier');u.searchParams.set('consultation_id',CID);
   const d=await fetch(u,{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).catch(()=>null);
   out.replaceChildren();if(!d?.ok){out.textContent='Vérification impossible pour le moment.';return}
-  if(!d.citees){out.textContent='Aucune plante ni complément de la matière médicale repéré dans le programme.';return}
+  if(!d.citees){out.textContent='Aucune plante ni aucun complément des ressources repéré dans le programme.';return}
   if(!d.alertes.length){out.textContent=d.citees+' plante(s) / complément(s) repéré(s) : aucune contre-indication trouvée avec la fiche de la cliente.';return}
   for(const a of d.alertes){const x=el('div','mm-alerte '+a.niveau);x.append(el('strong','',a.nom+' — '),a.texte);out.append(x)}
 }

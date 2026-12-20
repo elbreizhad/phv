@@ -85,7 +85,11 @@ $form = static function (string $action, array $champs, string $libelle, string 
         <?php endif; ?>
     </div></div>
 
-    <?php foreach (fbChamps($fbType) as $k => $lib): if (trim((string)($fiche[$k] ?? '')) === '') { continue; } ?>
+    <?php $source = trim((string)($fiche['source'] ?? '')); ?>
+    <p class="text-sm <?= $source === '' ? '' : 'text-muted' ?>" style="margin:0 0 1rem<?= $source === '' ? ';color:#9a6b12' : '' ?>">
+        <?= $source === '' ? 'Source non indiquée : fiche à vérifier avant de vous en servir. Ajoutez la référence en modifiant la fiche.' : '<strong>Source :</strong> ' . e($source) ?>
+    </p>
+    <?php foreach (fbChamps($fbType) as $k => $lib): if ($k === 'source' || trim((string)($fiche[$k] ?? '')) === '') { continue; } ?>
     <div class="card mb-2">
         <div class="card-header"><h3><?= e($lib) ?></h3></div>
         <div class="card-body" style="white-space:pre-wrap;line-height:1.6"><?= e($fiche[$k]) ?></div>

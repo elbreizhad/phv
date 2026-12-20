@@ -921,7 +921,7 @@ const ETAPES={
   accueil:{g:['cbPrecCard','cbCtxCard'],d:['cbAlertesCard'],txt:"Accueillez la cliente, recueillez son accord si vous prenez des notes avec l'IA, et faites le point depuis la dernière séance.",cible:'#cbAccordBox'},
   anamnese:{g:['cbReperesCard','cbQuestCard'],d:['cbIaCard','cbFichesCard'],txt:"Laissez-la raconter : les repères se cochent au fil des notes. L'onglet « Questions IA » propose des questions sur ce qui n'a pas été abordé."},
   bilan:{g:['cbReperesCard','cbCtxCard'],d:['cbFichesCard'],txt:"Reformulez ce que vous avez compris et retenez les fiches qui correspondent. Vérifiez les sujets « pas encore abordés »."},
-  conseils:{g:['cbCtxCard'],d:['mmCarte','cbFichesCard'],txt:"Construisez vos conseils : l'onglet « Plantes » vérifie les contre-indications avec ses traitements et ses allergies."},
+  conseils:{g:['cbCtxCard'],d:['mmCarte','cbFichesCard'],txt:"Construisez vos conseils : l'onglet « Ressources » vérifie les contre-indications avec ses traitements et ses allergies."},
   cloture:{g:['cbCtxCard'],d:['cbFichesCard'],txt:"Fixez le prochain rendez-vous, puis cliquez sur « Rédiger le PHV » pour préparer le programme.",cible:'#cbFinir'}
 };
 function rendrePhases(){
