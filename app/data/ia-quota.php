@@ -48,8 +48,14 @@ function iaQuotaSeances(?int $userId = null): int
 function iaSeancesMois(PDO $db, int $userId): int
 {
     try {
-        $st = $db->prepare("SELECT COUNT(*) FROM ia_seances WHERE user_id = ? AND mois = ?");
-        $st->execute([$userId, date('Y-m')]);
+        // seules les séances du quota (pas celles prises sur les séances achetées)
+        try {
+            $st = $db->prepare("SELECT COUNT(*) FROM ia_seances WHERE user_id = ? AND mois = ? AND credit = 0");
+            $st->execute([$userId, date('Y-m')]);
+        } catch (PDOException $e) {
+            $st = $db->prepare("SELECT COUNT(*) FROM ia_seances WHERE user_id = ? AND mois = ?");
+            $st->execute([$userId, date('Y-m')]);
+        }
         return (int)$st->fetchColumn();
     } catch (PDOException $e) {
         return 0;
@@ -73,12 +79,18 @@ function iaQuotaSeance(PDO $db, int $userId, ?int $consultId): void
         if ($st->fetchColumn()) {
             return;
         }
+        $credit = 0;
         if ($quota > 0 && iaSeancesMois($db, $userId) >= $quota) {
-            throw new RuntimeException("Vous avez utilisé l'IA sur $quota séances ce mois-ci (le maximum de votre formule). "
-                . "Les séances déjà commencées restent disponibles ; le compteur repart le 1er du mois.");
+            // quota du mois atteint : on prend sur les séances achetées, s'il en reste
+            require_once __DIR__ . '/ia-credits.php';
+            if (iaCreditsRestants($db, $userId) <= 0) {
+                throw new RuntimeException("Vous avez utilisé l'IA sur $quota séances ce mois-ci (le maximum de votre formule). "
+                    . "Ajoutez des séances depuis Mon compte › Abonnement, ou continuez sans IA. Le compteur repart le 1er du mois.");
+            }
+            $credit = 1;
         }
-        $db->prepare("INSERT IGNORE INTO ia_seances (user_id, consultation_id, mois) VALUES (?, ?, ?)")
-            ->execute([$userId, $consultId, $mois]);
+        $db->prepare("INSERT IGNORE INTO ia_seances (user_id, consultation_id, mois, credit) VALUES (?, ?, ?, ?)")
+            ->execute([$userId, $consultId, $mois, $credit]);
     } catch (PDOException $e) {
         // table pas encore créée (déploiement à relancer) : on ne bloque pas
     }

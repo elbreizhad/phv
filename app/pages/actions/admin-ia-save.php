@@ -25,6 +25,10 @@ try {
         $cfg['plafond_questions'] = max(0, (int)getPost('plafond_questions'));
         $cfg['seances_mois'] = max(0, (int)getPost('seances_mois'));
         $cfg['seances_mois_pro'] = max(0, (int)getPost('seances_mois_pro'));
+        $eur = fn($v) => max(0, min(500, round((float)str_replace(',', '.', (string)$v), 2)));
+        $cfg['credit_unite_eur'] = $eur(getPost('credit_unite_eur'));
+        $cfg['credit_pack_nb'] = max(0, min(200, (int)getPost('credit_pack_nb')));
+        $cfg['credit_pack_eur'] = $eur(getPost('credit_pack_eur'));
         $taux = (float)str_replace(',', '.', getPost('taux_eur'));
         $cfg['taux_eur'] = ($taux >= 0.1 && $taux <= 5) ? $taux : 0.92;
         $cfg['import_seuil_pages'] = max(1, min(FI_PAGES_MAX, (int)getPost('import_seuil_pages')));

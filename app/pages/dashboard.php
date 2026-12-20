@@ -75,7 +75,8 @@ $dernClients = $recentClients->fetchAll();
     <?php
     require_once __DIR__ . '/../data/ia.php';
     if (!isAdmin() && iaAccesBrouillon($userId) && ($dbQuota = iaQuotaSeances($userId)) > 0):
-        $dbUtil = iaSeancesMois($db, $userId); $dbReste = $dbQuota - $dbUtil;
+        require_once __DIR__ . '/../data/ia-credits.php';
+        $dbUtil = iaSeancesMois($db, $userId); $dbReste = $dbQuota - $dbUtil; $dbCredits = iaCreditsRestants($db, $userId);
         $dbCouleur = $dbReste <= 0 ? '#c0392b' : ($dbReste <= 2 ? '#c4704b' : 'var(--sage-500, #6b8f5e)');
     ?>
     <div class="card mb-3">
@@ -85,9 +86,12 @@ $dernClients = $recentClients->fetchAll();
                 <div style="height:10px;background:#eef1ec;border-radius:999px;margin:.5rem 0 .3rem;overflow:hidden" role="progressbar" aria-valuemin="0" aria-valuemax="<?= (int)$dbQuota ?>" aria-valuenow="<?= (int)$dbUtil ?>">
                     <div style="height:100%;width:<?= min(100, (int)round(100 * $dbUtil / $dbQuota)) ?>%;background:<?= $dbCouleur ?>"></div>
                 </div>
-                <p class="text-sm text-muted" style="margin:0"><?= $dbReste > 0 ? 'Il vous en reste ' . (int)$dbReste . '. ' : 'Quota atteint : vos séances continuent sans IA. ' ?>Le compteur repart le 1er du mois.</p>
+                <p class="text-sm text-muted" style="margin:0"><?= $dbReste > 0 ? 'Il vous en reste ' . (int)$dbReste . '. ' : ($dbCredits > 0 ? 'Quota du mois atteint : vos séances achetées prennent le relais. ' : 'Quota atteint : vos séances continuent sans IA. ') ?>Le compteur repart le 1er du mois.<?= $dbCredits > 0 ? ' Séances achetées disponibles : <strong>' . (int)$dbCredits . '</strong>.' : '' ?></p>
             </div>
-            <?php if ($dbReste <= 2 && formuleDe($userId) === 'pro'): ?><a href="<?= url('abonnement') ?>" class="btn btn-outline btn-sm">Passer en Premium (30 séances)</a><?php endif; ?>
+            <?php if ($dbReste <= 2): ?><div class="d-flex gap-1" style="flex-wrap:wrap">
+                <?php if (iaCreditsDispo()): ?><a href="<?= url('abonnement') ?>#ia-credits" class="btn btn-primary btn-sm">Ajouter des séances</a><?php endif; ?>
+                <?php if (formuleDe($userId) === 'pro'): ?><a href="<?= url('abonnement') ?>" class="btn btn-outline btn-sm">Passer en Premium (30 séances)</a><?php endif; ?>
+            </div><?php endif; ?>
         </div>
     </div>
     <?php endif; ?>

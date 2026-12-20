@@ -14,11 +14,11 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 8;
+const SCHEMA_APPLI_VERSION = 9;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
-    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema'] as $f => $fn) {
+    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema'] as $f => $fn) {
         try {
             require_once __DIR__ . '/data/' . $f . '.php';
             $fn(getDB());
@@ -430,6 +430,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'abonnement-souscrire':
         case 'abonnement-portail':
             require __DIR__ . '/pages/actions/abonnement-stripe.php';
+            break;
+
+        // Séances IA supplémentaires (paiement unique Stripe)
+        case 'ia-credits-acheter':
+            require __DIR__ . '/pages/actions/ia-credits-acheter.php';
             break;
 
         // Moyens de paiement du praticien (+ inscription Stripe Connect)

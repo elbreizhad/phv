@@ -6,6 +6,7 @@
  */
 require_once __DIR__ . '/../data/abonnements.php';
 require_once __DIR__ . '/../data/ia.php';
+require_once __DIR__ . '/../data/ia-credits.php';
 
 $db = getDB();
 $uid = currentUserId();
@@ -25,6 +26,19 @@ if (getGet('stripe') === 'ok' && getGet('session') !== '') {
         $retour = 'Confirmation en attente : ' . $e->getMessage();
         $retourType = 'warning';
     }
+} elseif (getGet('credits') === 'ok' && getGet('session') !== '') {
+    // Retour d'un achat de séances IA : crédit immédiat, sans attendre le webhook
+    try {
+        $retour = iaCreditsVerifierSession($db, $uid, (string)getGet('session'))
+            ? 'Merci ! Vos séances avec l\'IA sont ajoutées.'
+            : 'Paiement reçu par Stripe : vos séances arrivent dans quelques instants (actualisez la page).';
+    } catch (RuntimeException | PDOException $e) {
+        $retour = 'Confirmation en attente : vos séances arrivent dans quelques instants (actualisez la page).';
+        $retourType = 'warning';
+    }
+} elseif (getGet('credits') === 'annule') {
+    $retour = 'Achat interrompu : rien n\'a été prélevé.';
+    $retourType = 'warning';
 } elseif (getGet('stripe') === 'annule') {
     $retour = 'Paiement interrompu : rien n\'a été prélevé. Vous pouvez reprendre quand vous voulez.';
     $retourType = 'warning';
@@ -108,11 +122,41 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
                 <span class="badge badge-danger">Expiré</span>
                 <p class="mt-2">Votre accès a expiré<?= $sub['date_fin'] ? ' le <strong>' . formatDate($sub['date_fin']) . '</strong>' : '' ?>. Choisissez une formule pour continuer : vos dossiers sont conservés.</p>
             <?php endif; ?>
-            <?php if (!isAdmin() && formuleAuMoins($uid, 'pro') && iaAccesBrouillon($uid)): $iaQuota = iaQuotaSeances($uid); ?>
-                <p class="text-sm text-muted" style="margin-bottom:0">Assistant IA : <strong><?= iaSeancesMois(getDB(), $uid) ?></strong> séance(s) ce mois-ci<?= $iaQuota ? ' sur ' . $iaQuota : '' ?> (le compteur repart le 1er du mois).</p>
+        </div>
+    </div>
+
+    <?php if (!isAdmin() && iaAccesBrouillon($uid)):
+        $iaQ = iaQuotaSeances($uid); $iaU = iaSeancesMois($db, $uid); $iaC = iaCreditsRestants($db, $uid);
+        $iaOffres = iaCreditsOffres(); $iaHisto = iaCreditsHistorique($db, $uid); ?>
+    <div class="card" id="ia-credits" style="margin-bottom:1.5rem;">
+        <div class="card-header"><h3>Séances avec l'assistant IA</h3></div>
+        <div class="card-body">
+            <p style="margin-top:0">Ce mois-ci : <strong><?= (int)$iaU ?><?= $iaQ ? ' sur ' . (int)$iaQ : '' ?></strong> séance<?= $iaU > 1 ? 's' : '' ?> comprise<?= $iaU > 1 ? 's' : '' ?> dans votre formule<?= $iaQ ? ' (le compteur repart le 1er du mois)' : '' ?>.
+                <?php if ($iaC > 0): ?><br>Séances achetées encore disponibles : <strong><?= (int)$iaC ?></strong> (elles servent une fois le quota du mois atteint et n'expirent pas).<?php endif; ?></p>
+            <?php if ($iaQ && iaCreditsDispo()): ?>
+                <p class="text-sm text-muted">Quand vous arrivez au bout, ajoutez des séances. Une séance commencée avec l'IA ne compte qu'une fois, quel que soit le nombre de brouillons ou de transcriptions.</p>
+                <div class="d-flex gap-1" style="flex-wrap:wrap">
+                    <?php foreach ($iaOffres as $ok => [$nb, $prix]): ?>
+                    <form method="POST" action="<?= url('abonnement') ?>" style="margin:0">
+                        <input type="hidden" name="action" value="ia-credits-acheter">
+                        <input type="hidden" name="offre" value="<?= e($ok) ?>">
+                        <button type="submit" class="btn <?= $ok === 'pack' ? 'btn-primary' : 'btn-outline' ?>"><?= $nb > 1 ? 'Ajouter ' . (int)$nb . ' séances' : 'Ajouter 1 séance' ?> · <?= e(iaFormatEuros($prix)) ?></button>
+                    </form>
+                    <?php endforeach; ?>
+                </div>
+                <p class="text-sm text-muted" style="margin-bottom:0">Paiement unique et sécurisé par Stripe, sans engagement. Le reçu vous est envoyé par e-mail.</p>
+            <?php elseif ($iaQ): ?>
+                <p class="text-sm text-muted" style="margin-bottom:0">L'achat de séances supplémentaires n'est pas encore ouvert.</p>
+            <?php endif; ?>
+            <?php if ($iaHisto): ?>
+                <details style="margin-top:.8rem"><summary class="text-sm">Mes achats de séances</summary>
+                    <ul class="text-sm" style="margin:.4rem 0 0">
+                        <?php foreach ($iaHisto as $h): ?><li><?= formatDate($h['paye_at']) ?> : <?= (int)$h['seances'] ?> séance<?= $h['seances'] > 1 ? 's' : '' ?>, <?= e(iaFormatEuros($h['montant_cts'] / 100)) ?></li><?php endforeach; ?>
+                    </ul></details>
             <?php endif; ?>
         </div>
     </div>
+    <?php endif; ?>
 
     <?php if ($stripeOk && !$aboEnCours && $proposees): ?>
     <div class="card" style="margin-bottom:1.5rem;">

@@ -205,6 +205,16 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                         <p class="form-hint">Pro : transcription Mistral et brouillon du PHV seulement. 0 = illimité.</p>
                     </div>
                     <div class="form-group">
+                        <label class="form-label">Séance supplémentaire à l'unité (€ TTC)</label>
+                        <input type="number" name="credit_unite_eur" class="form-control" min="0" step="0.5" value="<?= e((string)$cfg['credit_unite_eur']) ?>">
+                        <p class="form-hint">Achetée par le praticien quand son quota du mois est atteint (paiement Stripe). 0 = pas de vente à l'unité.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Pack de séances supplémentaires : nombre et prix (€ TTC)</label>
+                        <div class="d-flex gap-1"><input type="number" name="credit_pack_nb" class="form-control" min="0" value="<?= (int)$cfg['credit_pack_nb'] ?>" aria-label="Nombre de séances du pack"><input type="number" name="credit_pack_eur" class="form-control" min="0" step="0.5" value="<?= e((string)$cfg['credit_pack_eur']) ?>" aria-label="Prix du pack"></div>
+                        <p class="form-hint">Les séances achetées n'expirent pas. 0 = pas de pack.</p>
+                    </div>
+                    <div class="form-group">
                         <label class="form-label">Brouillons de PHV par praticien et par mois</label>
                         <input type="number" name="plafond_brouillons" class="form-control" min="0" value="<?= (int)$cfg['plafond_brouillons'] ?>">
                         <p class="form-hint">0 = illimité.</p>

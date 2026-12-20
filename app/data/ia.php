@@ -76,7 +76,9 @@ function syncIaSchema(PDO $db): array
 /** Réglages par défaut (modifiables dans Administration > IA). */
 function iaReglagesDefaut(): array
 {
-    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'seances_mois' => IA_SEANCES_MOIS_DEFAUT, 'seances_mois_pro' => IA_SEANCES_MOIS_PRO_DEFAUT, 'taux_eur' => 0.92,
+    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'seances_mois' => IA_SEANCES_MOIS_DEFAUT, 'seances_mois_pro' => IA_SEANCES_MOIS_PRO_DEFAUT,
+            // Séances supplémentaires achetées au-delà du quota (euros TTC)
+            'credit_unite_eur' => 2, 'credit_pack_nb' => 10, 'credit_pack_eur' => 15, 'taux_eur' => 0.92,
             // Mix conseillé : Haiku (rapide, quasi gratuit) en séance, Sonnet pour rédiger
             'modele_questions' => 'claude-haiku-5-5', 'modele_brouillon' => 'claude-sonnet-5-5',
             'modele_corrections' => 'claude-haiku-5-5',
@@ -117,6 +119,9 @@ function iaConfig(bool $relire = false): array
     $cfg['plafond_minutes'] = max(0, (int)$cfg['plafond_minutes']);
     $cfg['seances_mois'] = max(0, (int)$cfg['seances_mois']);
     $cfg['seances_mois_pro'] = max(0, (int)$cfg['seances_mois_pro']);
+    $cfg['credit_unite_eur'] = max(0, round((float)$cfg['credit_unite_eur'], 2));
+    $cfg['credit_pack_nb'] = max(0, (int)$cfg['credit_pack_nb']);
+    $cfg['credit_pack_eur'] = max(0, round((float)$cfg['credit_pack_eur'], 2));
     $cfg['cle_mistral'] = trim((string)$cfg['cle_mistral']);
     $cfg['transcription'] = $cfg['transcription'] === 'voxtral' ? 'voxtral' : 'navigateur';
     if (!preg_match('/^voxtral-[a-z0-9-]{3,60}$/', (string)$cfg['modele_transcription'])) {

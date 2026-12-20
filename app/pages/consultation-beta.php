@@ -62,6 +62,10 @@ $iaBrouillon = iaAccesBrouillon($userId);  // brouillon du PHV par l'IA (Pro et 
 // Compteur du quota, affiché à côté du bouton du brouillon
 $iaQuota = (!isAdmin() && $iaBrouillon) ? iaQuotaSeances($userId) : 0;
 $iaUtilisees = $iaQuota ? iaSeancesMois($db, $userId) : 0;
+if ($iaQuota) {
+    require_once __DIR__ . '/../data/ia-credits.php';
+}
+$iaCredits = $iaQuota ? iaCreditsRestants($db, $userId) : 0;
 $phvExiste = false;
 try {
     $st = $db->prepare("SELECT 1 FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
@@ -128,7 +132,8 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-modes[hidden],.cb-mode-expl[hidden]{display:none!important}
 .cb-quota{align-self:center;font-size:.82rem;color:#4b5563;background:#f3f4f6;border-radius:999px;padding:.25rem .6rem;white-space:nowrap}
 .cb-quota.bas{background:#fff1e3;color:#8a3a0f;font-weight:600}
-.cb-quota.fini{background:#fdecea;color:#9b1c1c;font-weight:600}
+.cb-quota.fini{background:#fdecea;color:#9b1c1c;font-weight:600;text-decoration:none}
+a.cb-quota.fini:hover{text-decoration:underline}
 .cb-modes{display:inline-flex;border:1px solid #cfd8cc;border-radius:12px;overflow:hidden;background:#fff}
 .cb-modes button{border:0;background:none;padding:.65rem 1rem;font-size:.95rem;cursor:pointer;min-height:44px;color:inherit}
 .cb-modes button+button{border-left:1px solid #cfd8cc}
@@ -434,7 +439,13 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
         <?php if ($iaBrouillon): ?>
             <button type="button" class="btn btn-secondary" id="cbFinirIa" title="Brouillon du PHV rédigé par l'IA, à relire et valider">✨ Brouillon IA du PHV</button>
             <?php if ($iaQuota): $reste = $iaQuota - $iaUtilisees; ?>
-            <span class="cb-quota<?= $reste <= 0 ? ' fini' : ($reste <= 2 ? ' bas' : '') ?>" title="Séances avec IA ce mois-ci (le compteur repart le 1er du mois). Une séance déjà commencée avec l'IA ne compte qu'une fois."><?= (int)$iaUtilisees ?>/<?= (int)$iaQuota ?> ce mois-ci</span>
+            <?php if ($reste <= 0 && $iaCredits > 0): ?>
+            <span class="cb-quota" title="Quota du mois atteint : ces séances achetées prennent le relais (elles n'expirent pas)."><?= (int)$iaCredits ?> séance<?= $iaCredits > 1 ? 's' : '' ?> achetée<?= $iaCredits > 1 ? 's' : '' ?></span>
+            <?php elseif ($reste <= 0): ?>
+            <a class="cb-quota fini" href="<?= url('abonnement') ?>#ia-credits" target="_blank" rel="noopener" title="Quota du mois atteint. Une séance déjà commencée avec l'IA reste disponible. Cliquez pour ajouter des séances (nouvel onglet : vos notes restent ici).">Quota atteint · Ajouter</a>
+            <?php else: ?>
+            <span class="cb-quota<?= $reste <= 2 ? ' bas' : '' ?>" title="Séances avec IA ce mois-ci (le compteur repart le 1er du mois). Une séance déjà commencée avec l'IA ne compte qu'une fois."><?= (int)$iaUtilisees ?>/<?= (int)$iaQuota ?> ce mois-ci<?= $iaCredits > 0 ? ' · +' . (int)$iaCredits : '' ?></span>
+            <?php endif; ?>
             <?php endif; ?>
         <?php endif; ?>
         <button type="button" class="btn btn-terra" id="cbFinir">Rédiger le PHV →</button>

@@ -68,6 +68,16 @@ try {
         }
         webhookFin(200, aboAppliquerSession($db, (array)$evt['data']['object']) ? 'Abonnement enregistré' : 'Session ignorée');
     }
+    // Séances IA supplémentaires achetées par un praticien (paiement unique sur votre compte)
+    if (empty($evt['account']) && in_array($evt['type'], ['checkout.session.completed', 'checkout.session.async_payment_succeeded'], true)
+        && (($evt['data']['object']['metadata']['nv_credits'] ?? '') === '1')) {
+        if ($modeEvt !== $cfg['mode']) {
+            webhookFin(200, 'Autre mode');
+        }
+        require_once __DIR__ . '/../../data/ia.php';
+        require_once __DIR__ . '/../../data/ia-credits.php';
+        webhookFin(200, iaCreditsAppliquerSession($db, (array)$evt['data']['object']) ? 'Séances créditées' : 'Déjà créditées ou non payées');
+    }
     if ($webhookCompte) {
         webhookFin(200, 'Événement non traité');
     }
