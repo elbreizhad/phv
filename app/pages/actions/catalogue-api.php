@@ -36,7 +36,8 @@ $faire = (string)($in['faire'] ?? '');
 try {
     switch ($faire) {
         case 'chercher':
-            $q = mb_substr(trim((string)($in['q'] ?? '')), 0, 100);
+        case 'suggerer':
+        case 'fiche':
             $client = null;
             if (!empty($in['consultation_id'])) {
                 $client = catClientDeConsultation($db, (int)$in['consultation_id'], $userId);
@@ -48,10 +49,25 @@ try {
                 $deja = $st->fetchAll(PDO::FETCH_KEY_PAIR);
             } catch (PDOException $e) {
             }
+            if ($faire === 'fiche') {
+                $r = catParId($db, (int)($in['id'] ?? 0));
+                $lignes = $r ? [$r] : [];
+            } else {
+                $q = mb_substr(trim((string)($in['q'] ?? '')), 0, 100);
+                $lignes = catChercher($db, $q, $faire === 'suggerer' ? 8 : 30);
+            }
             $out = [];
-            foreach (catChercher($db, $q, 30) as $r) {
+            foreach ($lignes as $r) {
+                $alertes = $client ? catAlertes($r, $client) : [];
+                if ($faire === 'suggerer') {
+                    // Liste légère pour l'autocomplétion
+                    $out[] = ['id' => (int)$r['id'], 'nom' => $r['nom'], 'marque' => (string)$r['marque'], 'forme' => (string)$r['forme'],
+                        'objectifs' => $r['objectifs'] ? array_slice(explode(' · ', $r['objectifs']), 0, 2) : [],
+                        'stop' => (bool)array_filter($alertes, fn($a) => $a[0] === 'stop'), 'deja' => isset($deja[$r['id']])];
+                    continue;
+                }
                 $f = catFiche($r);
-                $f['alertes'] = $client ? catAlertes($r, $client) : [];
+                $f['alertes'] = $alertes;
                 $f['produit_id'] = isset($deja[$r['id']]) ? (int)$deja[$r['id']] : null;
                 $out[] = $f;
             }
