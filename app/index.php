@@ -14,11 +14,11 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 7;
+const SCHEMA_APPLI_VERSION = 8;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
-    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema'] as $f => $fn) {
+    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema'] as $f => $fn) {
         try {
             require_once __DIR__ . '/data/' . $f . '.php';
             $fn(getDB());
@@ -171,6 +171,8 @@ $validPages = [
     'produit-edit',
     'phv-beta',
     'phv-beta-print',
+    'phv-style',
+    'phv-style-apercu',
     // Statistiques
     'statistiques',
     // Paramètres
@@ -474,6 +476,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/phv-beta-partager.php';
             break;
 
+        case 'phv-style-save':
+            require __DIR__ . '/pages/actions/phv-style-save.php';
+            break;
+
         case 'produit-save':
             require __DIR__ . '/pages/actions/produit-save.php';
             break;
@@ -542,7 +548,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['client-export', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['client-export', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'phv-style-apercu', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

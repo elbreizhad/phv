@@ -4,9 +4,14 @@
  * Mise en forme « document cabinet » avec photos et liens produits cliquables.
  */
 require_once __DIR__ . '/../data/phv-beta.php';
+require_once __DIR__ . '/../data/phv-style.php';
 
 $db = getDB();
-if (isset($programmePartage)) {
+if (isset($apercuDemo)) {
+    // Aperçu de la mise en page (pages/phv-style-apercu.php) : exemple fictif
+    $userId = currentUserId();
+    $consultId = 0;
+} elseif (isset($programmePartage)) {
     // Programme ouvert par la cliente depuis son lien (pages/programme.php)
     $userId = (int)$programmePartage['user_id'];
     $consultId = (int)$programmePartage['consultation_id'];
@@ -14,15 +19,25 @@ if (isset($programmePartage)) {
     $userId = currentUserId();
     $consultId = (int)getGet('id');
 }
-$consultation = phvBetaConsultation($db, $consultId, $userId);
-if (!$consultation) {
-    redirect('consultations');
-}
-$contenu = phvBetaContenu($db, $consultId);
-$sec = $contenu['sections'];
+$style = isset($apercuStyle) ? $apercuStyle : phvStyleCharger($db, $userId);
+$praticien = phvStylePraticien($db, $userId, $style);
+$titres = $style['titres'];
 
 $produits = [];
-if ($contenu['produits']) {
+if (isset($apercuDemo)) {
+    $consultation = $apercuDemo['consultation'];
+    $contenu = $apercuDemo['contenu'];
+    $produits = $apercuDemo['produits'];
+} else {
+    $consultation = phvBetaConsultation($db, $consultId, $userId);
+    if (!$consultation) {
+        redirect('consultations');
+    }
+    $contenu = phvBetaContenu($db, $consultId);
+}
+$sec = $contenu['sections'];
+
+if ($contenu['produits'] && !isset($apercuDemo)) {
     $ids = array_map(fn($p) => (int)$p['id'], $contenu['produits']);
     $in = implode(',', array_fill(0, count($ids), '?'));
     $st = $db->prepare("SELECT * FROM produits WHERE user_id = ? AND id IN ($in)");
@@ -75,7 +90,8 @@ function pbVide(array $sec, array $cles): bool
     }
     return true;
 }
-$titresProduits = ['aroma' => 'Aromathérapie', 'complement' => 'Compléments alimentaires', 'phyto' => 'Phytologie', 'autre' => 'Autres produits conseillés'];
+$titresProduits = ['aroma' => 'Aromathérapie', 'complement' => 'Compléments alimentaires', 'phyto' => 'Phytologie', 'autre' => 'Autres produits'];
+$avecProduits = array_filter(array_intersect_key($produits, $titresProduits));
 ?><!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -83,80 +99,59 @@ $titresProduits = ['aroma' => 'Aromathérapie', 'complement' => 'Compléments al
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PHV — <?= e($consultation['client_prenom']) ?></title>
 <style>
-@page{size:A4;margin:16mm 15mm}
-*{box-sizing:border-box}
-body{font-family:Georgia,'Times New Roman',serif;color:#1d2a21;margin:0;background:#eef1ec;font-size:11.5pt;line-height:1.5}
-.page{max-width:210mm;margin:20px auto;background:#fff;padding:18mm 16mm;box-shadow:0 10px 30px #0002}
-.barre{max-width:210mm;margin:16px auto 0;display:flex;gap:10px;justify-content:flex-end;font-family:system-ui,sans-serif}
-.barre a,.barre button{font:600 14px system-ui,sans-serif;padding:9px 16px;border-radius:8px;border:1px solid #2d5a3d;background:#2d5a3d;color:#fff;cursor:pointer;text-decoration:none}
-.barre a{background:#fff;color:#2d5a3d}
-.bandeau{background:#2d5a3d;color:#fff;text-align:center;padding:16px;border-radius:4px}
-.bandeau strong{display:block;font-size:20pt;letter-spacing:.02em}
-.bandeau em{opacity:.9}
-.citation{text-align:center;font-style:italic;margin:14px 0 2px;font-weight:bold}
-.auteur{text-align:center;font-weight:bold;margin:0 0 14px}
-.cliente{font-weight:bold;text-decoration:underline;margin:0}
-.date{margin:2px 0 6px}
-h2{font-size:13pt;text-decoration:underline;text-underline-offset:3px;margin:18px 0 6px;color:#2d5a3d;break-after:avoid}
-.st,h3{font-weight:bold;text-decoration:underline;margin:10px 0 4px;font-size:11.5pt;break-after:avoid}
-ul{margin:0 0 6px;padding-left:20px}li{margin:2px 0}
-table{width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:10.5pt;break-inside:auto}
-tr{break-inside:avoid}
-th{background:#e6efe8;text-align:left;font-family:system-ui,sans-serif;font-size:9.5pt;letter-spacing:.02em}
-th,td{border:1px solid #cfd8d1;padding:6px 8px;vertical-align:top}
-td.photo{width:88px;text-align:center}td.photo img{width:76px;height:76px;object-fit:contain}
-a{color:#2d5a3d}
-.avert{margin-top:18px;font-size:9.5pt;color:#555;border-top:1px solid #ddd;padding-top:8px}
-@media print{body{background:#fff}.page{box-shadow:none;margin:0;padding:0;max-width:none}.barre{display:none}}
+<?= phvStyleCss($style) ?>
 </style>
 </head>
-<body>
-<div class="barre">
-    <?php if (!isset($programmePartage)): ?><a href="<?= url('phv-beta', ['id' => $consultId]) ?>">Modifier</a><?php endif; ?>
+<body class="m-<?= e($style['modele']) ?> logo-<?= e($style['logo_position']) ?> logo-<?= e($style['logo_taille']) ?>">
+<?php if (!isset($apercuDemo)): ?><div class="barre">
+    <?php if (!isset($programmePartage) && !isset($apercuDemo)): ?><a href="<?= url('phv-style', ['retour' => $consultId]) ?>">Mise en page</a><a href="<?= url('phv-beta', ['id' => $consultId]) ?>">Modifier</a><?php endif; ?>
     <button type="button" onclick="window.print()">Imprimer / enregistrer en PDF</button>
-</div>
+</div><?php endif; ?>
 <?php if (!empty($contenu['ia']['a_verifier'])): ?>
 <div style="max-width:210mm;margin:0 auto 1rem;background:#fdecea;border:2px solid #c62828;color:#7f1d1d;padding:.75rem 1rem;border-radius:8px;font-family:sans-serif">
     <strong>BROUILLON RÉDIGÉ PAR L'IA — NON VALIDÉ.</strong> Relisez-le et cochez « J'ai relu et validé » dans le PHV avant de le remettre à la cliente.
 </div>
 <?php endif; ?>
 <div class="page">
-    <div class="bandeau"><strong>Programme d'hygiène de vie</strong><em>Conseils personnalisés en naturopathie</em></div>
-    <p class="citation">« Que ton alimentation soit ta première médecine. »</p>
-    <p class="auteur">— Hippocrate</p>
+    <?= phvStyleEntete($style, $praticien) ?>
+    <?php if ($style['citation_afficher'] && $style['citation'] !== ''): ?>
+        <p class="citation">« <?= e(preg_replace('/^[\s«»"“”]+|[\s«»"“”]+$/u', '', $style['citation'])) ?> »</p>
+        <?php if ($style['citation_auteur'] !== ''): ?><p class="auteur">— <?= e($style['citation_auteur']) ?></p><?php endif; ?>
+    <?php endif; ?>
     <p class="cliente">Consultant(e) : <?= e(implode(' — ', $entete)) ?></p>
     <p class="date">Consultation du <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
 
     <?php if (!pbVide($sec, ['objectifs'])): ?>
-        <h2>Objectifs :</h2><?= pbListe($sec['objectifs']) ?>
+        <h2><?= e($titres['objectifs']) ?></h2><?= pbListe($sec['objectifs']) ?>
     <?php endif; ?>
 
     <?php if (!pbVide($sec, ['rappels', 'limiter', 'privilegier'])): ?>
-        <h2>Conseil alimentaire :</h2>
+        <h2><?= e($titres['alimentation']) ?></h2>
         <?php if (!pbVide($sec, ['rappels'])): ?><h3>Petit rappel :</h3><?= pbListe($sec['rappels']) ?><?php endif; ?>
         <?php if (!pbVide($sec, ['limiter'])): ?><h3>Aliments à limiter / éviter :</h3><?= pbListe($sec['limiter']) ?><?php endif; ?>
         <?php if (!pbVide($sec, ['privilegier'])): ?><h3>Aliments à privilégier :</h3><?= pbListe($sec['privilegier']) ?><?php endif; ?>
     <?php endif; ?>
 
     <?php if (!pbVide($sec, ['menu_petitdej', 'menu_dejeuner', 'menu_collation', 'menu_diner'])): ?>
-        <h2>Menu type :</h2>
+        <h2><?= e($titres['menu']) ?></h2>
         <?php foreach (['menu_petitdej' => 'Petit-déjeuner', 'menu_dejeuner' => 'Déjeuner', 'menu_collation' => 'Collation', 'menu_diner' => 'Dîner'] as $k => $t): ?>
             <?php if (!pbVide($sec, [$k])): ?><h3><?= e($t) ?> :</h3><?= pbListe($sec[$k]) ?><?php endif; ?>
         <?php endforeach; ?>
     <?php endif; ?>
 
     <?php if (!pbVide($sec, ['activite'])): ?>
-        <h2>Activité physique :</h2><?= pbListe($sec['activite']) ?>
+        <h2><?= e($titres['activite']) ?></h2><?= pbListe($sec['activite']) ?>
     <?php endif; ?>
 
     <?php if (!pbVide($sec, ['stress', 'routine_soir'])): ?>
-        <h2>Gestion du stress &amp; des émotions :</h2>
+        <h2><?= e($titres['stress']) ?></h2>
         <?= pbListe($sec['stress']) ?>
         <?php if (!pbVide($sec, ['routine_soir'])): ?><h3>Routine du soir :</h3><?= pbListe($sec['routine_soir']) ?><?php endif; ?>
     <?php endif; ?>
 
+    <?php if ($avecProduits): ?><h2><?= e($titres['produits']) ?></h2><?php endif; ?>
     <?php foreach ($titresProduits as $cat => $titre): if (empty($produits[$cat])) { continue; } ?>
-        <h2><?= e($titre) ?> :</h2>
+        <h3><?= e($titre) ?> :</h3>
         <table>
             <thead><tr><th></th><th>PRODUIT</th><th>POSOLOGIE</th><th>DURÉE / REMARQUES</th></tr></thead>
             <tbody>
@@ -176,8 +171,16 @@ a{color:#2d5a3d}
     <?php endforeach; ?>
 
     <?php if (!pbVide($sec, ['autres'])): ?>
-        <h2>Autres conseils :</h2><?= pbListe($sec['autres']) ?>
+        <h2><?= e($titres['autres']) ?></h2><?= pbListe($sec['autres']) ?>
     <?php endif; ?>
+
+    <?php if ($style['mot_fin'] !== '' || $style['signature'] !== ''): ?>
+        <div class="fin">
+            <?php if ($style['mot_fin'] !== ''): ?><p><?= e($style['mot_fin']) ?></p><?php endif; ?>
+            <?php if ($style['signature'] !== ''): ?><p class="sign"><?= e($style['signature']) ?></p><?php endif; ?>
+        </div>
+    <?php endif; ?>
+    <?php if ($style['pied'] !== ''): ?><p class="pied"><?= e($style['pied']) ?></p><?php endif; ?>
 
     <p class="avert">Ces conseils d'hygiène de vie ne remplacent pas un avis, un diagnostic ou un traitement médical. Ne modifiez jamais un traitement sans l'accord de votre médecin.</p>
 </div>

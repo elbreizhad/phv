@@ -162,6 +162,8 @@ function deployRun(string $targetDir): array {
         $log = array_merge($log, syncPhvBetaSchema(getDB()));
         require_once $targetDir . '/data/consultation-beta.php';
         $log = array_merge($log, syncConsultationBetaSchema(getDB()));
+        require_once $targetDir . '/data/phv-style.php';
+        $log = array_merge($log, syncPhvStyleSchema(getDB()));
         require_once $targetDir . '/data/questionnaires.php';
         $log = array_merge($log, syncQuestionnairesSchema(getDB()));
         require_once $targetDir . '/data/visio.php';
