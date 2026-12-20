@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../data/fiches-import.php';
 /**
  * Administration - IA (Claude, pack Premium) : réglages, accès des
  * praticiens et consommation.
@@ -45,7 +46,7 @@ try {
 } catch (PDOException $e) {
     $schemaOk = false;
 }
-$libUsage = ['brouillon_phv' => 'Brouillon PHV', 'questions' => 'Questions', 'correction' => 'Relecture transcription', 'synthese' => "Synthèse d'ouverture", 'suggestion_produits' => 'Suggestions de produits'];
+$libUsage = ['import_fiche' => 'Import de fiche PDF', 'import_fiche_long' => 'Import de fiche PDF (long)', 'brouillon_phv' => 'Brouillon PHV', 'questions' => 'Questions', 'correction' => 'Relecture transcription', 'synthese' => "Synthèse d'ouverture", 'suggestion_produits' => 'Suggestions de produits'];
 $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badge-danger'], 'refus' => ['Refusé', 'badge-warning'],
               'tronque' => ['Coupé', 'badge-warning'], 'limite' => ['Limite atteinte', 'badge-warning']];
 ?>
@@ -125,6 +126,32 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                             <?php endforeach; ?>
                         </select>
                         <p class="form-hint">La qualité de rédaction et la prudence comptent : Sonnet ou Opus.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Modèle pour importer une fiche PDF (documents courts)</label>
+                        <select name="modele_import" class="form-control">
+                            <?php foreach (iaModeles() as $id => [$nom]): ?>
+                                <option value="<?= e($id) ?>" <?= $cfg['modele_import'] === $id ? 'selected' : '' ?>><?= e($nom) ?> — ≈ <?= $estim($id, 8500, 3000) ?> pour 2 pages</option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="form-hint">Recopier une fiche dans les bonnes cases : Haiku suffit, les fiches importées sont relues par le praticien.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Modèle pour les PDF longs (au-delà du seuil)</label>
+                        <select name="modele_import_long" class="form-control">
+                            <?php foreach (iaModeles() as $id => [$nom]): ?>
+                                <option value="<?= e($id) ?>" <?= $cfg['modele_import_long'] === $id ? 'selected' : '' ?>><?= e($nom) ?> — ≈ <?= $estim($id, 62500, 15000) ?> pour 20 pages</option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="form-hint">Cours de plusieurs pages, scans, tableaux : Sonnet découpe et lit plus sûrement.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Seuil « PDF long » (pages) et quota d'import par praticien (pages par mois)</label>
+                        <div class="d-flex gap-1">
+                            <input type="number" name="import_seuil_pages" class="form-control" min="1" max="<?= FI_PAGES_MAX ?>" value="<?= (int)$cfg['import_seuil_pages'] ?>" title="Seuil en pages">
+                            <input type="number" name="import_pages_mois" class="form-control" min="0" value="<?= (int)$cfg['import_pages_mois'] ?>" title="Pages par mois (0 = illimité)">
+                        </div>
+                        <p class="form-hint">PDF de <?= FI_PAGES_MAX ?> pages au plus. Quota : 0 = illimité ; les administrateurs n'en ont pas.</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Modèle pour relire la transcription vocale</label>

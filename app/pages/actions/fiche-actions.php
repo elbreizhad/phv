@@ -55,9 +55,32 @@ try {
                 throw new RuntimeException('Envoi du fichier échoué (15 Mo maximum).');
             }
             try {
-                $crees = fiImporterPdf($db, $uid, $f['tmp_name'], $typeVoulu, getPost('commune') === '1' && isAdmin());
+                fiPreparer($db, $uid, $f['tmp_name'], (string)$f['name'], $typeVoulu, getPost('commune') === '1' && isAdmin());
             } finally {
                 @unlink($f['tmp_name']);
+            }
+            redirect('fiche-import', ['type' => $typeVoulu]);
+
+        case 'fiche-import-annuler':
+            require_once __DIR__ . '/../../data/fiches-import.php';
+            $typeVoulu = $_SESSION['fiche_import']['type'] ?? 'auto';
+            fiAnnuler();
+            flashSet('success', 'Import annulé : rien n\'a été décompté.');
+            redirect('fiche-import', ['type' => $typeVoulu]);
+
+        case 'fiche-import-confirmer':
+            require_once __DIR__ . '/../../data/fiches-import.php';
+            if (!fiAcces($uid)) {
+                throw new RuntimeException("L'import par IA n'est pas disponible avec votre formule.");
+            }
+            $attente = fiEnAttente($uid);
+            if (!$attente) {
+                throw new RuntimeException('Le document a expiré (30 minutes) : envoyez-le de nouveau.');
+            }
+            try {
+                $crees = fiImporterPdf($db, $uid, $attente);
+            } finally {
+                fiAnnuler();
             }
             $noms = implode(', ', array_slice(array_column($crees, 'nom'), 0, 6)) . (count($crees) > 6 ? '…' : '');
             flashSet('success', count($crees) . ' fiche(s) créée(s) : ' . $noms . '. Relisez-les avant de vous en servir.');
@@ -86,8 +109,9 @@ try {
 } catch (PDOException $e) {
     flashSet('error', 'Bibliothèque pas encore prête : relancez le déploiement.');
 }
-if ($action === 'fiche-import') {
-    redirect('fiche-import', ['type' => $type]);
+if (in_array($action, ['fiche-import', 'fiche-import-confirmer', 'fiche-import-annuler'], true)) {
+    $t = getPost('type');
+    redirect('fiche-import', ['type' => in_array($t, ['matiere', 'pathologie'], true) ? $t : 'auto']);
 }
 if ($action === 'admin-fiche') {
     redirect('admin-fiches');

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../data/fiches-import.php';
 /**
  * Action admin : réglages de l'IA, test de la clé, accès des praticiens.
  * (requireAdmin() est appelé par le routeur avant d'inclure ce fichier.)
@@ -25,7 +26,9 @@ try {
         $cfg['seances_mois'] = max(0, (int)getPost('seances_mois'));
         $taux = (float)str_replace(',', '.', getPost('taux_eur'));
         $cfg['taux_eur'] = ($taux >= 0.1 && $taux <= 5) ? $taux : 0.92;
-        foreach (['modele_questions', 'modele_brouillon', 'modele_corrections'] as $k) {
+        $cfg['import_seuil_pages'] = max(1, min(FI_PAGES_MAX, (int)getPost('import_seuil_pages')));
+        $cfg['import_pages_mois'] = max(0, (int)getPost('import_pages_mois'));
+        foreach (['modele_questions', 'modele_brouillon', 'modele_corrections', 'modele_import', 'modele_import_long'] as $k) {
             if (isset(iaModeles()[getPost($k)])) {
                 $cfg[$k] = getPost($k);
             }

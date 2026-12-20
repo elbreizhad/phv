@@ -4,7 +4,11 @@ require_once __DIR__ . '/../data/fiches-import.php';
 $uid = currentUserId();
 $type = in_array(getGet('type'), ['matiere', 'pathologie'], true) ? getGet('type') : 'auto';
 $acces = fiAcces($uid);
-$utilises = fiImportsMois($uid);
+$db = getDB();
+$attente = $acces ? fiEnAttente($uid) : null;
+$quota = fiQuotaPages();
+$utilisees = $acces ? fiPagesMois($db, $uid) : 0;
+$reste = $acces ? fiPagesRestantes($db, $uid) : null;
 ?>
 <div class="page-header">
     <div>
@@ -16,12 +20,54 @@ $utilises = fiImportsMois($uid);
 <div class="page-body animate-in">
     <?php if (!$acces): ?>
         <div class="card"><div class="card-body">L'import par IA est disponible avec les formules Pro et Premium, une fois l'IA activée par l'administration. Vous pouvez toujours <a href="<?= url('fiche-edit', ['type' => $type === 'auto' ? 'matiere' : $type]) ?>">créer une fiche à la main</a>.</div></div>
+    <?php elseif ($attente):
+        $n = (int)$attente['pages'];
+        $approfondi = $n > (int)iaConfig()['import_seuil_pages'];
+        $libPages = ($attente['exact'] ? '' : 'environ ') . $n . ' page' . ($n > 1 ? 's' : '');
+        $typeLib = ['auto' => "choisi par l'IA", 'matiere' => 'matière médicale', 'pathologie' => 'fiche pathologie'][$attente['type']] ?? '';
+    ?>
+    <div class="card" id="fiConfirmation"><div class="card-body">
+        <h3 style="margin-top:0">Avant de lancer l'import</h3>
+        <table class="table" style="margin-bottom:1rem">
+            <tr><th>Document</th><td><?= e($attente['nom']) ?></td></tr>
+            <tr><th>Taille</th><td><?= $libPages ?></td></tr>
+            <tr><th>Type de fiche</th><td><?= e($typeLib) ?><?= $attente['commune'] ? ' — base commune' : '' ?></td></tr>
+            <tr><th>Lecture</th><td><?= $approfondi ? 'approfondie (document long)' : 'rapide' ?></td></tr>
+        </table>
+        <div class="alert alert-info" id="fiCout"><div>
+            <?php if ($reste === null): ?>
+                Ce document fait <strong><?= $libPages ?></strong> ; votre import n'est pas limité.
+            <?php else: ?>
+                Ce document utilisera <strong><?= $libPages ?></strong> de votre quota d'import :
+                il vous restera <strong><?= max(0, $reste - $n) ?> page(s)</strong> sur <?= $quota ?> ce mois-ci.
+            <?php endif; ?>
+            Les pages ne sont décomptées que si des fiches sont créées. L'import n'entame pas votre quota de séances avec l'assistant.
+        </div></div>
+        <?php if (isAdmin()):
+            $cout = fiCoutEstime($n, $attente['modele']) * (float)iaConfig()['taux_eur']; ?>
+            <p class="text-sm text-muted">Administration : modèle <?= e($attente['modele']) ?>, coût estimé ≈ <?= number_format($cout, 2, ',', ' ') ?> €.</p>
+        <?php endif; ?>
+        <div class="d-flex gap-1" style="align-items:center;flex-wrap:wrap">
+            <form method="POST" action="<?= url('fiche-import', ['type' => $attente['type']]) ?>" id="fiForm">
+                <input type="hidden" name="action" value="fiche-import-confirmer">
+                <input type="hidden" name="type" value="<?= e($attente['type']) ?>">
+                <button type="submit" class="btn btn-primary" id="fiBtn">Lancer l'import</button>
+            </form>
+            <form method="POST" action="<?= url('fiche-import', ['type' => $attente['type']]) ?>">
+                <input type="hidden" name="action" value="fiche-import-annuler">
+                <input type="hidden" name="type" value="<?= e($attente['type']) ?>">
+                <button type="submit" class="btn btn-secondary">Annuler</button>
+            </form>
+            <span class="text-sm text-muted" id="fiAttente" hidden>Lecture du document par l'IA… (<?= $approfondi ? 'quelques minutes' : "jusqu'à une minute" ?>)</span>
+        </div>
+    </div></div>
+    <script>document.getElementById('fiForm').addEventListener('submit',()=>{const b=document.getElementById('fiBtn');b.disabled=true;b.textContent='Import en cours…';document.getElementById('fiAttente').hidden=false});</script>
     <?php else: ?>
     <form method="POST" action="<?= url('fiche-import', ['type' => $type]) ?>" enctype="multipart/form-data" id="fiForm">
         <input type="hidden" name="action" value="fiche-import">
         <div class="card"><div class="card-body">
             <div class="form-group">
-                <label class="form-label">Document PDF (15 Mo maximum)</label>
+                <label class="form-label">Document PDF (15 Mo et <?= FI_PAGES_MAX ?> pages maximum)</label>
                 <input type="file" name="pdf" accept="application/pdf,.pdf" class="form-control" required>
             </div>
             <div class="form-group">
@@ -36,15 +82,15 @@ $utilises = fiImportsMois($uid);
             <label class="d-flex gap-1" style="align-items:center;margin-bottom:1rem"><input type="checkbox" name="commune" value="1"> Ajouter directement à la base commune (pour tous les praticiens)</label>
             <?php endif; ?>
             <ul class="text-sm text-muted">
+                <li>Après l'envoi, vous verrez combien de pages le document utilisera sur votre quota avant de confirmer.</li>
                 <li>Un document peut contenir plusieurs plantes ou pathologies : une fiche est créée pour chacune.</li>
                 <li>L'IA recopie le document sans rien inventer ; les fiches sont marquées « à relire » jusqu'à ce que vous les enregistriez.</li>
                 <li>Le PDF n'est pas conservé. N'importez pas de documents contenant des données de clientes.</li>
-                <?php if (!isAdmin()): ?><li><?= $utilises ?> import(s) ce mois-ci sur <?= FI_IMPORTS_MOIS ?>.</li><?php endif; ?>
+                <?php if ($reste !== null): ?><li>Quota d'import : <?= $utilisees ?> page(s) utilisée(s) ce mois-ci sur <?= $quota ?> (reste <?= $reste ?>).</li><?php endif; ?>
             </ul>
-            <button type="submit" class="btn btn-primary" id="fiBtn">Importer</button>
-            <span class="text-sm text-muted" id="fiAttente" hidden>Lecture du document par l'IA… (jusqu'à une ou deux minutes)</span>
+            <button type="submit" class="btn btn-primary" id="fiBtn">Envoyer le document</button>
         </div></div>
     </form>
-    <script>document.getElementById('fiForm').addEventListener('submit',()=>{const b=document.getElementById('fiBtn');b.disabled=true;b.textContent='Import en cours…';document.getElementById('fiAttente').hidden=false});</script>
+    <script>document.getElementById('fiForm').addEventListener('submit',()=>{const b=document.getElementById('fiBtn');b.disabled=true;b.textContent='Envoi…'});</script>
     <?php endif; ?>
 </div>

@@ -39,7 +39,7 @@ function iaModeles(): array
 function iaModele(string $usage): string
 {
     // la synthèse d'ouverture est une petite tâche : même modèle (économique) que les questions
-    return iaConfig()[['questions' => 'modele_questions', 'synthese' => 'modele_questions', 'correction' => 'modele_corrections'][$usage] ?? 'modele_brouillon'];
+    return iaConfig()[['questions' => 'modele_questions', 'synthese' => 'modele_questions', 'correction' => 'modele_corrections', 'import_fiche' => 'modele_import', 'import_fiche_long' => 'modele_import_long'][$usage] ?? 'modele_brouillon'];
 }
 
 /** Libellé lisible d'un identifiant de modèle. */
@@ -80,6 +80,8 @@ function iaReglagesDefaut(): array
             // Mix conseillé : Haiku (rapide, quasi gratuit) en séance, Sonnet pour rédiger
             'modele_questions' => 'claude-haiku-5-5', 'modele_brouillon' => 'claude-sonnet-5-5',
             'modele_corrections' => 'claude-haiku-5-5',
+            // Import de fiches PDF : Haiku pour les documents courts, Sonnet au-delà du seuil
+            'modele_import' => 'claude-haiku-5-5', 'modele_import_long' => 'claude-sonnet-5-5', 'import_seuil_pages' => 15, 'import_pages_mois' => 300,
             // Transcription : navigateur (gratuit) ou Mistral Voxtral (serveur)
             'transcription' => 'navigateur', 'cle_mistral' => '', 'modele_transcription' => 'voxtral-mini-transcribe-3', 'plafond_minutes' => 0];
 }
@@ -120,7 +122,9 @@ function iaConfig(bool $relire = false): array
         $cfg['modele_transcription'] = iaReglagesDefaut()['modele_transcription'];
     }
     $cfg['taux_eur'] = (float)$cfg['taux_eur'] > 0 ? (float)$cfg['taux_eur'] : 0.92;
-    foreach (['modele_questions', 'modele_brouillon', 'modele_corrections'] as $k) {
+    $cfg['import_seuil_pages'] = max(1, (int)$cfg['import_seuil_pages']);
+    $cfg['import_pages_mois'] = max(0, (int)$cfg['import_pages_mois']);
+    foreach (['modele_questions', 'modele_brouillon', 'modele_corrections', 'modele_import', 'modele_import_long'] as $k) {
         if (!isset(iaModeles()[$cfg[$k]])) {
             $cfg[$k] = iaReglagesDefaut()[$k];
         }

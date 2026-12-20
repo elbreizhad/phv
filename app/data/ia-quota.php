@@ -19,7 +19,15 @@ function syncIaQuotaSchema(PDO $db): array
         UNIQUE KEY uniq_seance (user_id, consultation_id, mois),
         KEY idx_mois (user_id, mois)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    return ['Quota de séances IA vérifié.'];
+    $db->exec("CREATE TABLE IF NOT EXISTS ia_imports (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        pages INT NOT NULL,
+        fiches INT NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_user (user_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    return ['Quotas IA vérifiés (séances, imports).'];
 }
 
 /** Quota mensuel réglé (0 = illimité). */
