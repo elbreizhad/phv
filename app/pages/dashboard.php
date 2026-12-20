@@ -72,6 +72,25 @@ $dernClients = $recentClients->fetchAll();
 </div>
 
 <div class="page-body animate-in">
+    <?php
+    require_once __DIR__ . '/../data/ia.php';
+    if (!isAdmin() && iaAccesBrouillon($userId) && ($dbQuota = iaQuotaSeances($userId)) > 0):
+        $dbUtil = iaSeancesMois($db, $userId); $dbReste = $dbQuota - $dbUtil;
+        $dbCouleur = $dbReste <= 0 ? '#c0392b' : ($dbReste <= 2 ? '#c4704b' : 'var(--sage-500, #6b8f5e)');
+    ?>
+    <div class="card mb-3">
+        <div class="card-body" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
+            <div style="flex:1;min-width:220px">
+                <strong>Assistant IA : <?= (int)$dbUtil ?> séance<?= $dbUtil > 1 ? 's' : '' ?> sur <?= (int)$dbQuota ?> ce mois-ci</strong>
+                <div style="height:10px;background:#eef1ec;border-radius:999px;margin:.5rem 0 .3rem;overflow:hidden" role="progressbar" aria-valuemin="0" aria-valuemax="<?= (int)$dbQuota ?>" aria-valuenow="<?= (int)$dbUtil ?>">
+                    <div style="height:100%;width:<?= min(100, (int)round(100 * $dbUtil / $dbQuota)) ?>%;background:<?= $dbCouleur ?>"></div>
+                </div>
+                <p class="text-sm text-muted" style="margin:0"><?= $dbReste > 0 ? 'Il vous en reste ' . (int)$dbReste . '. ' : 'Quota atteint : vos séances continuent sans IA. ' ?>Le compteur repart le 1er du mois.</p>
+            </div>
+            <?php if ($dbReste <= 2 && formuleDe($userId) === 'pro'): ?><a href="<?= url('abonnement') ?>" class="btn btn-outline btn-sm">Passer en Premium (30 séances)</a><?php endif; ?>
+        </div>
+    </div>
+    <?php endif; ?>
     <?php if ($afficherPremiersPas): ?>
     <div class="card mb-3">
         <div class="card-header">

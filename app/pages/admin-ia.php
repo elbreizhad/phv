@@ -15,7 +15,19 @@ $nb = fn($n) => number_format((int)$n, 0, ',', ' ');
 
 $schemaOk = true;
 try {
-    $praticiens = $db->query("SELECT id, prenom, nom, username, role, actif, ia_premium FROM users ORDER BY role = 'admin' DESC, nom, prenom")->fetchAll();
+    try {
+        $praticiens = $db->query("SELECT id, prenom, nom, username, role, actif, ia_premium, formule FROM users ORDER BY role = 'admin' DESC, nom, prenom")->fetchAll();
+    } catch (PDOException $e) {
+        $praticiens = $db->query("SELECT id, prenom, nom, username, role, actif, ia_premium, NULL AS formule FROM users ORDER BY role = 'admin' DESC, nom, prenom")->fetchAll();
+    }
+    // Séances avec IA ce mois-ci (ce que compte le quota)
+    $seancesIa = [];
+    try {
+        $stS = $db->prepare("SELECT user_id, COUNT(*) FROM ia_seances WHERE mois = ? GROUP BY user_id");
+        $stS->execute([date('Y-m')]);
+        $seancesIa = array_map('intval', $stS->fetchAll(PDO::FETCH_KEY_PAIR));
+    } catch (PDOException $e) {
+    }
     $debutMois = date('Y-m-01 00:00:00');
     $st = $db->prepare("SELECT user_id, usage_type, modele, COUNT(*) n, SUM(tokens_entree) e, SUM(tokens_sortie) s
         FROM ia_journal WHERE created_at >= ? AND statut = 'ok' GROUP BY user_id, usage_type, modele");
@@ -292,7 +304,7 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                 <input type="hidden" name="action" value="admin-ia-save">
                 <input type="hidden" name="quoi" value="acces">
                 <table class="table">
-                    <thead><tr><th>Accès IA</th><th>Praticien</th><th>Brouillons ce mois</th><th>Questions ce mois</th><th>Coût ce mois</th></tr></thead>
+                    <thead><tr><th title="Cochée = formule Premium">Premium</th><th>Praticien</th><th>Formule</th><th title="Ce que compte le quota">Séances IA ce mois</th><th>Brouillons ce mois</th><th>Questions ce mois</th><th>Coût ce mois</th></tr></thead>
                     <tbody>
                     <?php foreach ($praticiens as $p): $m = $moisParUser[(int)$p['id']] ?? []; $admin = $p['role'] === 'admin'; ?>
                         <tr>
@@ -305,6 +317,11 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                                 <?php endif; ?>
                             </td>
                             <td><strong><?= e($p['prenom'] . ' ' . $p['nom']) ?></strong> <span class="text-sm text-muted"><?= e($p['username']) ?><?= $admin ? ' · admin' : '' ?><?= $p['actif'] ? '' : ' · désactivé' ?></span></td>
+                            <?php $fp = $admin || $p['ia_premium'] ? 'premium' : (($p['formule'] ?? '') === 'essentiel' ? 'essentiel' : 'pro');
+                                $qp = $admin ? 0 : ($fp === 'premium' ? (int)$cfg['seances_mois'] : ($fp === 'pro' ? (int)$cfg['seances_mois_pro'] : 0));
+                                $sp = $seancesIa[(int)$p['id']] ?? 0; ?>
+                            <td><?= $admin ? 'Admin' : ['essentiel' => 'Essentiel', 'pro' => 'Pro', 'premium' => 'Premium'][$fp] ?></td>
+                            <td<?= ($qp && $sp >= $qp) ? ' style="color:#9b1c1c;font-weight:600"' : (($qp && $qp - $sp <= 2) ? ' style="color:#b45309;font-weight:600"' : '') ?>><?= $fp === 'essentiel' ? '—' : $nb($sp) . ($qp ? ' / ' . $qp : '') ?></td>
                             <td><?= $nb($m['brouillon_phv'] ?? 0) ?><?= (!$admin && $cfg['plafond_brouillons']) ? ' / ' . $cfg['plafond_brouillons'] : '' ?></td>
                             <td><?= $nb($m['questions'] ?? 0) ?><?= (!$admin && $cfg['plafond_questions']) ? ' / ' . $cfg['plafond_questions'] : '' ?></td>
                             <td><?= $euro($m['cout'] ?? 0) ?></td>

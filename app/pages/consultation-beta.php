@@ -59,6 +59,9 @@ $coord = $stc->fetch() ?: ['email' => '', 'telephone' => ''];
 $age = phvBetaAge($consultation['client_dob'] ?? null);
 $iaDispo = iaAcces($userId);               // outils IA complets (Premium)
 $iaBrouillon = iaAccesBrouillon($userId);  // brouillon du PHV par l'IA (Pro et Premium)
+// Compteur du quota, affiché à côté du bouton du brouillon
+$iaQuota = (!isAdmin() && $iaBrouillon) ? iaQuotaSeances($userId) : 0;
+$iaUtilisees = $iaQuota ? iaSeancesMois($db, $userId) : 0;
 $phvExiste = false;
 try {
     $st = $db->prepare("SELECT 1 FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
@@ -123,6 +126,9 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-tabs{display:contents}
 .cb-tablist{display:none}
 .cb-modes[hidden],.cb-mode-expl[hidden]{display:none!important}
+.cb-quota{align-self:center;font-size:.82rem;color:#4b5563;background:#f3f4f6;border-radius:999px;padding:.25rem .6rem;white-space:nowrap}
+.cb-quota.bas{background:#fff1e3;color:#8a3a0f;font-weight:600}
+.cb-quota.fini{background:#fdecea;color:#9b1c1c;font-weight:600}
 .cb-modes{display:inline-flex;border:1px solid #cfd8cc;border-radius:12px;overflow:hidden;background:#fff}
 .cb-modes button{border:0;background:none;padding:.65rem 1rem;font-size:.95rem;cursor:pointer;min-height:44px;color:inherit}
 .cb-modes button+button{border-left:1px solid #cfd8cc}
@@ -427,6 +433,9 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
         <?php if ($visioDispo): ?><button type="button" class="btn btn-secondary" id="cbVisioBtn" title="Démarrer l'appel vidéo avec la cliente">📹 Appel vidéo</button><?php endif; ?>
         <?php if ($iaBrouillon): ?>
             <button type="button" class="btn btn-secondary" id="cbFinirIa" title="Brouillon du PHV rédigé par l'IA, à relire et valider">✨ Brouillon IA du PHV</button>
+            <?php if ($iaQuota): $reste = $iaQuota - $iaUtilisees; ?>
+            <span class="cb-quota<?= $reste <= 0 ? ' fini' : ($reste <= 2 ? ' bas' : '') ?>" title="Séances avec IA ce mois-ci (le compteur repart le 1er du mois). Une séance déjà commencée avec l'IA ne compte qu'une fois."><?= (int)$iaUtilisees ?>/<?= (int)$iaQuota ?> ce mois-ci</span>
+            <?php endif; ?>
         <?php endif; ?>
         <button type="button" class="btn btn-terra" id="cbFinir">Rédiger le PHV →</button>
     </div>
