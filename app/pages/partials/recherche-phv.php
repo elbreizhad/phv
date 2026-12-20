@@ -3,12 +3,20 @@
  * Carte « Rechercher et insérer » du PHV : une seule recherche dans toute la
  * bibliothèque (ressources, fiches pathologies, protocoles, recettes, modèles,
  * produits), lecture de l'élément et insertion dans la bonne section.
- * Variables attendues : $rqConsultId (int), $rqSections (clé de section => libellé).
+ * Variables attendues : $rqConsultId (int), $rqSections (clé de section => libellé),
+ * $rqRappels (éléments retenus en séance : [type, cle, nom], rappelés tant qu'ils ne sont pas dans le PHV).
  * Fonctions de la page : window.phvInserer(section, texte) -> nb de lignes,
  * window.phvAjouterFiche(nom), window.phvAjouterProduit(id) -> bool.
  */
 ?>
 <style>
+.rq-rappels{background:#fdf8f4;border:1px solid #f0d9c8;border-radius:8px;padding:.5rem .6rem;margin-bottom:.6rem;font-size:.82rem}
+.rq-rappels strong{display:block;color:#a85a3a;font-size:.8rem;margin-bottom:.25rem}
+.rq-rappels ul{list-style:none;margin:0;padding:0}
+.rq-rappels li{display:flex;align-items:center;gap:.4rem;padding:.2rem 0}
+.rq-rappels li button{border:0;background:none;padding:0;cursor:pointer;color:#2d5a3d;text-decoration:underline;text-align:left;font:inherit}
+.rq-rappels li .rq-etat{flex:none;width:1.1rem;text-align:center}
+.rq-rappels li.fait{color:#6b7280}.rq-rappels li.fait button{color:#6b7280;text-decoration:none}
 .rq-types{display:flex;flex-wrap:wrap;gap:.3rem;margin:.5rem 0 .2rem}
 .rq-types button{border:1px solid #e0dacd;background:#fff;border-radius:999px;padding:.2rem .6rem;font-size:.76rem;cursor:pointer;color:#4a5240}
 .rq-types button.on{background:#2d5a3d;border-color:#2d5a3d;color:#fff}
@@ -34,6 +42,9 @@
 .rq-source{margin-top:.5rem;font-size:.76rem;color:#6b7280}.rq-source.vide{color:#9a6b12;font-style:italic}
 </style>
 <div class="card" id="rqCarte"><div class="card-header"><h3>Rechercher et insérer</h3></div><div class="card-body">
+    <?php if (!empty($rqRappels)): ?>
+    <div class="rq-rappels" id="rqRappels"><strong>Noté en séance — à ajouter au PHV</strong><ul></ul></div>
+    <?php endif; ?>
     <input type="search" id="rqQ" class="form-control" placeholder="Plante, trouble, recette, protocole, produit…" autocomplete="off" aria-label="Rechercher dans la bibliothèque">
     <div class="rq-types" id="rqTypes" role="group" aria-label="Filtrer par type"></div>
     <ul class="rq-res" id="rqRes" aria-live="polite"></ul>
@@ -42,6 +53,7 @@
 <script>
 (()=>{
 const API=<?= json_encode(url('recherche-api')) ?>,CID=<?= (int)$rqConsultId ?>,SECTIONS=<?= json_encode($rqSections, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+const RAPPELS=<?= json_encode(array_values($rqRappels ?? []), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
 const TYPES={'':'Tout',ressource:'Ressources',fiche:'Fiches pathologies',protocole:'Protocoles',recette:'Recettes',modele:'Modèles',produit:'Produits'};
 const q=document.getElementById('rqQ'),res=document.getElementById('rqRes'),box=document.getElementById('rqDetail'),chips=document.getElementById('rqTypes');
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
@@ -123,6 +135,32 @@ async function ouvrir(t,cle){
   if(blocs.childNodes.length)box.append(blocs);
   if(t==='ressource'||t==='fiche'){const s=el('div','rq-source'+(f.source?'':' vide'));if(f.source){s.append(el('b','','Source : '),f.source)}else s.textContent='Source non indiquée : fiche à vérifier avant de vous en servir.';box.append(s)}
   box.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+/* ---- rappels : ce qui a été retenu en séance et n'est pas encore dans le PHV ---- */
+const rappelsBox=document.getElementById('rqRappels');
+function manquants(){return RAPPELS.filter(r=>!window.phvDejaDansPhv?.(r.type,r.nom))}
+function rendreRappels(){
+  if(!rappelsBox)return;
+  const ul=rappelsBox.querySelector('ul');ul.replaceChildren();
+  for(const r of RAPPELS){
+    const fait=!!window.phvDejaDansPhv?.(r.type,r.nom),li=el('li',fait?'fait':'');
+    const etat=el('span','rq-etat',fait?'✓':'○');etat.title=fait?'Déjà dans le PHV':'Pas encore dans le PHV';
+    const b=el('button','',r.nom.replace(/\s*\(.*$/,''));b.type='button';b.addEventListener('click',()=>ouvrir(r.type,r.cle));
+    li.append(etat,b,el('span','rq-badge '+r.type,r.type==='fiche'?'Fiche':'Ressource'));ul.append(li);
+  }
+  const reste=manquants().length;
+  rappelsBox.querySelector('strong').textContent=reste?`Noté en séance — ${reste} à ajouter au PHV`:'Noté en séance — tout est dans le PHV ✓';
+}
+if(rappelsBox){
+  let m;document.addEventListener('input',e=>{if(e.target.closest('#pbForm')){clearTimeout(m);m=setTimeout(rendreRappels,400)}});
+  document.addEventListener('click',()=>setTimeout(rendreRappels,50));
+  setTimeout(rendreRappels,0);
+  // rappel à l'enregistrement (une fois par page)
+  let rappele=false;
+  document.getElementById('pbForm')?.addEventListener('submit',e=>{
+    const reste=manquants();if(rappele||!reste.length)return;rappele=true;
+    if(!confirm('Noté en séance mais pas encore dans le PHV :\n\n'+reste.map(r=>'• '+r.nom).join('\n')+'\n\nEnregistrer quand même ?')){e.preventDefault();rappelsBox.scrollIntoView({block:'center',behavior:'smooth'})}
+  });
 }
 chercher();
 })();

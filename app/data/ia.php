@@ -557,6 +557,19 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
     require_once __DIR__ . '/matiere-medicale.php';
     $refTxt = [];
     $citees = mmCiteesDans(implode("\n", $fichesTxt) . "\n" . implode("\n", array_column($catalogue, 'nom')), mmSectionsConseil());
+    // Ressources retenues en séance (« Retenir pour le PHV ») : à intégrer au brouillon
+    $retTxt = [];
+    foreach ($seance['ressources_retenues'] ?? [] as $rr) {
+        $r = mmListe()[$rr['cle'] ?? ''] ?? null;
+        if (!$r) {
+            continue;
+        }
+        $retTxt[] = '- ' . mmNomCourt($r['nom']) . ' (' . (MM_SECTIONS[$r['section']] ?? $r['section']) . ')'
+            . ' : ' . str_replace("\n", ' ; ', mb_substr(trim((string)($r['conseil_du_moment'] ?: $r['posologie'])), 0, 300));
+        if (in_array($r['section'], mmSectionsConseil(), true) && !in_array($r, $citees, true)) {
+            $citees[] = $r;
+        }
+    }
     foreach (array_slice($citees, 0, 25) as $r) {
         $refTxt[] = '- ' . mmNomCourt($r['nom']) . ' : contre-indications / précautions : ' . str_replace("\n", ' ; ', trim((string)$r['contre_indications']) ?: 'aucune notée')
             . ' | posologie de référence : ' . str_replace("\n", ' ; ', mb_substr(trim((string)$r['posologie']), 0, 300));
@@ -570,6 +583,7 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
     $consigne = iaContexteSeance($consultation, $seance) . "\n\n"
         . "Fiches pathologies retenues par la naturopathe (base de travail) :\n" . ($fichesTxt ? implode("\n\n", $fichesTxt) : '(aucune)') . "\n\n"
         . "Catalogue de produits de la naturopathe (les SEULS produits que tu peux proposer, par leur id) :\n" . ($catTxt ? implode("\n", $catTxt) : '(catalogue vide : ne propose aucun produit)') . "\n\n"
+        . ($retTxt ? "Ressources retenues en séance par la naturopathe (à intégrer au PHV dans la section adaptée, sauf contre-indication) :\n" . implode("\n", $retTxt) . "\n\n" : '')
         . ($refTxt ? "Matière médicale de la naturopathe (contre-indications et posologies de référence, à respecter) :\n" . implode("\n", $refTxt) . "\n\n" : '')
         . "Sections du programme d'hygiène de vie (PHV) :\n" . implode("\n", $descSections) . "\n\n"
         . "Rédige le brouillon du PHV de cette cliente, à partir des notes de séance et des fiches retenues, adapté à sa situation (pas une copie des fiches), en partant d'abord des moments clés ★ s'il y en a. "

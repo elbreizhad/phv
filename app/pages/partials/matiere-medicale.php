@@ -7,6 +7,7 @@
  */
 $mmInsertion = $mmInsertion ?? false;
 $mmVerifier = $mmVerifier ?? false;
+$mmRetenir = $mmRetenir ?? false; // bouton « Retenir pour le PHV » (écran de séance : window.mmRetenir)
 $mmRecherche = $mmRecherche ?? true; // false : seulement le contrôle du programme
 ?>
 <style>
@@ -22,6 +23,10 @@ $mmRecherche = $mmRecherche ?? true; // false : seulement le contrôle du progra
 .mm-fiche .mm-bloc div{white-space:pre-wrap;color:#374151}
 .mm-source{margin-top:.6rem;padding-top:.45rem;border-top:1px solid #ece6dc;font-size:.78rem;color:#6b7280}
 .mm-source.vide{color:#9a6b12;font-style:italic}
+.mm-retenues{background:#f3f7f0;border:1px solid #d9e5d2;border-radius:8px;padding:.45rem .55rem;margin-bottom:.55rem;font-size:.8rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.mm-retenues strong{width:100%;font-size:.75rem;color:#2d5a3d}
+.mm-ret{background:#fff;border:1px solid #d9e5d2;border-radius:999px;padding:.1rem .2rem .1rem .55rem;display:inline-flex;align-items:center;gap:.15rem}
+.mm-ret button{border:0;background:none;cursor:pointer;color:#6b7280;font-size:.75rem;padding:0 .25rem}
 .mm-alerte{border-radius:6px;padding:.4rem .55rem;margin-top:.35rem;font-size:.8rem}
 .mm-alerte.fort{background:#fff1eb;color:#9a3412;border:1px solid #fbc9b3}
 .mm-alerte.info{background:#fffbeb;color:#854d0e;border:1px solid #fde68a}
@@ -29,6 +34,7 @@ $mmRecherche = $mmRecherche ?? true; // false : seulement le contrôle du progra
 <div class="card" id="mmCarte" data-onglet="Ressources"><div class="card-header"><h3><?= $mmRecherche ? 'Ressources' : 'Vérifier le programme' ?></h3></div><div class="card-body">
     <?php if ($mmRecherche): ?>
     <p class="text-sm text-muted" style="margin-top:0">Plantes, huiles essentielles, compléments… Les contre-indications sont croisées avec la fiche de la cliente (grossesse, âge, traitements, antécédents, allergies) : repères à vérifier, pas un avis médical.</p>
+    <?php if ($mmRetenir): ?><div class="mm-retenues" id="mmRetenues" hidden></div><?php endif; ?>
     <input type="search" id="mmQ" class="form-control" placeholder="Rechercher : aubépine, sommeil, magnésium…" autocomplete="off">
     <ul class="mm-res" id="mmRes"></ul>
     <div class="mm-fiche" id="mmFiche" hidden></div>
@@ -44,7 +50,7 @@ $mmRecherche = $mmRecherche ?? true; // false : seulement le contrôle du progra
 </div></div>
 <script>
 (()=>{
-const API='<?= url('matiere-api') ?>',CID=<?= (int)$mmConsultId ?>,INS=<?= $mmInsertion ? 'true' : 'false' ?>;
+const API='<?= url('matiere-api') ?>',CID=<?= (int)$mmConsultId ?>,INS=<?= $mmInsertion ? 'true' : 'false' ?>,RET=<?= $mmRetenir ? 'true' : 'false' ?>;
 const q=document.getElementById('mmQ'),res=document.getElementById('mmRes'),box=document.getElementById('mmFiche');
 const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
 const get=async params=>{const u=new URL(API,location.href);for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);u.searchParams.set('consultation_id',CID);const r=await fetch(u,{credentials:'same-origin'});return r.json()};
@@ -76,6 +82,12 @@ async function ouvrir(cle){
       const n=window.mmInserer?window.mmInserer(f.insertion):0;b.textContent=n?'Insérée dans « Autres conseils » : à adapter':'Déjà insérée';
     });
     box.append(b);
+  }
+  if(RET&&window.mmRetenir){
+    const r=el('button','btn btn-sm '+(window.mmEstRetenue(f.cle)?'btn-primary':'btn-secondary'));r.type='button';r.style.marginTop='.5rem';
+    const maj=()=>{const on=window.mmEstRetenue(f.cle);r.textContent=on?'Retenue pour le PHV ✓':'Retenir pour le PHV';r.className='btn btn-sm mm-retenir '+(on?'btn-primary':'btn-secondary');r.title=on?'Cliquer pour ne plus la retenir':'À ajouter au PHV final : elle vous y sera rappelée'};
+    maj();r.addEventListener('click',()=>{window.mmRetenir(f.cle,f.nom);maj()});document.addEventListener('mm-retenues',maj);
+    box.append(r);
   }
   for(const bl of f.blocs){const d2=el('div','mm-bloc');d2.append(el('b','',bl.titre),el('div','',bl.texte));box.append(d2)}
   const src=el('div','mm-source');if(f.source){src.append(el('b','','Source : '),f.source)}else{src.textContent='Source non indiquée : fiche à vérifier avant de vous en servir.';src.classList.add('vide')}box.append(src);

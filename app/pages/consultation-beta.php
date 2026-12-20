@@ -536,7 +536,7 @@ body.cb-large .main-content{min-height:0}
                         <button type="button" class="btn btn-secondary btn-sm" id="cbFicheAdd">Retenir</button>
                     </div>
                 </div></div>
-                <?php $mmConsultId = $consultId; $mmInsertion = false; $mmVerifier = false; include __DIR__ . '/partials/matiere-medicale.php'; ?>
+                <?php $mmConsultId = $consultId; $mmInsertion = false; $mmVerifier = false; $mmRetenir = true; include __DIR__ . '/partials/matiere-medicale.php'; ?>
             </div>
 
         </aside>
@@ -600,6 +600,7 @@ let state={
   supprimees:[],
   manuels:<?= json_encode((object)$manuels, $jsonOpts) ?>,
   fiches:<?= json_encode(array_values($seance['fiches_retenues']), $jsonOpts) ?>,
+  ressources:<?= json_encode(array_values($seance['ressources_retenues'] ?? []), $jsonOpts) ?>,
   phase:<?= json_encode($seance['phase']) ?>,
   debut:<?= json_encode($seance['debut_at']) ?>,
   debutPhase:null,
@@ -617,7 +618,7 @@ try{
     (local.supprimees||[]).forEach(id=>parId.delete(id));
     state.notes=[...parId.values()].sort((a,b)=>(a.t+a.id).localeCompare(b.t+b.id));
     state.supprimees=local.supprimees||[];
-    ['mode','consentement','consentementAt','manuels','fiches','phase','debut'].forEach(k=>{if(k in local)state[k]=local[k]});
+    ['mode','consentement','consentementAt','manuels','fiches','ressources','phase','debut'].forEach(k=>{if(k in local)state[k]=local[k]});
     if(!document.querySelector('#cbModes [data-mode="'+state.mode+'"]')){state.mode='notes';state.consentement=false;state.consentementAt=null}
     rev=1;
   }
@@ -1209,7 +1210,20 @@ if($('#cbSyntheseBtn'))$('#cbSyntheseBtn').addEventListener('click',async()=>{
   }catch(e){z.hidden=false;z.innerHTML=`<p class="text-sm" style="color:#9b1c1c;margin:0">${esc(e.message||'Erreur')}</p>`;b.textContent='✨ Synthèse en 5 lignes'}
   b.disabled=false;
 });
-function toutRendre(){rendreQuest();rendrePhases();rendreMode();rendreNotes();rendreReperes();rendreAlertes();rendreFiches();rendreChips()}
+/* ---- ressources retenues pour le PHV final ---- */
+window.mmEstRetenue=cle=>state.ressources.some(r=>r.cle===cle);
+window.mmRetenir=(cle,nom)=>{
+  const deja=window.mmEstRetenue(cle);
+  state.ressources=deja?state.ressources.filter(r=>r.cle!==cle):[...state.ressources,{cle,nom}];
+  rendreRessourcesRetenues();modifie(true);return !deja;
+};
+function rendreRessourcesRetenues(){
+  const box=$('#mmRetenues');if(!box)return;
+  box.hidden=!state.ressources.length;
+  box.innerHTML=`<strong>Retenues pour le PHV</strong>`+state.ressources.map(r=>`<span class="mm-ret">${esc(r.nom.replace(/\s*\(.*$/,''))}<button type="button" data-retirer-res="${esc(r.cle)}" title="Ne plus retenir" aria-label="Ne plus retenir ${esc(r.nom)}">✕</button></span>`).join('');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-retirer-res]');if(b){window.mmRetenir(b.dataset.retirerRes,'');document.dispatchEvent(new Event('mm-retenues'))}});
+function toutRendre(){rendreRessourcesRetenues();rendreQuest();rendrePhases();rendreMode();rendreNotes();rendreReperes();rendreAlertes();rendreFiches();rendreChips()}
 
 /* ---- enregistrement ---- */
 function statut(txt,classe){const s=$('#cbStatut');s.textContent=txt;s.className='cb-statut '+(classe||'')}
@@ -1217,7 +1231,7 @@ function copieLocale(){try{localStorage.setItem(CLE,JSON.stringify({...state,pen
 function charge(){
   const etat=reperesEtat(), reperes={};
   Object.entries(etat).forEach(([k,v])=>reperes[k]={coche:v.coche,source:v.source});
-  return {consultation_id:CID,mode:state.mode,consentement:state.consentement,notes:state.notes,supprimees:state.supprimees,reperes,fiches:state.fiches,phase:state.phase,debut:state.debut};
+  return {consultation_id:CID,mode:state.mode,consentement:state.consentement,notes:state.notes,supprimees:state.supprimees,reperes,fiches:state.fiches,ressources:state.ressources,phase:state.phase,debut:state.debut};
 }
 function modifie(immediat){
   rev++;copieLocale();statut('Modifications non enregistrées…','attente');

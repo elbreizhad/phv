@@ -68,12 +68,32 @@ $titreCourant = null;
 // Notes et fiches de la consultation bêta (écran de séance), s'il y en a une
 $seance = null;
 try {
-    $st = $db->prepare("SELECT notes, fiches_retenues FROM consultation_beta WHERE consultation_id = ? AND user_id = ?");
+    $st = $db->prepare("SELECT * FROM consultation_beta WHERE consultation_id = ? AND user_id = ?");
     $st->execute([$consultId, $userId]);
     if ($row = $st->fetch()) {
-        $seance = ['notes' => json_decode((string)$row['notes'], true) ?: [], 'fiches' => json_decode((string)$row['fiches_retenues'], true) ?: []];
+        $seance = ['notes' => json_decode((string)$row['notes'], true) ?: [], 'fiches' => json_decode((string)$row['fiches_retenues'], true) ?: [],
+            'ressources' => json_decode((string)($row['ressources_retenues'] ?? ''), true) ?: []];
     }
 } catch (PDOException $e) {
+}
+// Notés en séance (« Retenir ») : rappelés dans la recherche du PHV tant qu'ils n'y sont pas
+$rqRappels = [];
+if ($seance) {
+    $clesFiches = [];
+    foreach (fbListe('pathologie', $userId) as $cleF => $f) {
+        $clesFiches[$f['nom']] = $cleF;
+    }
+    foreach ($seance['fiches'] as $nomF) {
+        if (isset($clesFiches[$nomF])) {
+            $rqRappels[] = ['type' => 'fiche', 'cle' => $clesFiches[$nomF], 'nom' => $nomF];
+        }
+    }
+    $mmToutes = mmListe();
+    foreach ($seance['ressources'] as $r) {
+        if (isset($mmToutes[$r['cle'] ?? ''])) {
+            $rqRappels[] = ['type' => 'ressource', 'cle' => $r['cle'], 'nom' => $mmToutes[$r['cle']]['nom']];
+        }
+    }
 }
 ?>
 <style>
@@ -347,6 +367,17 @@ function ajouterFiche(nom){
 window.phvAjouterFiche=ajouterFiche;
 window.phvInserer=insererLignes;
 window.phvAjouterProduit=id=>{if(!CATALOGUE[id])return false;addProduit(id);return true};
+// Déjà dans le PHV ? fiche : au moins un de ses conseils présent ; ressource : son nom cité
+const normTxt=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+window.phvDejaDansPhv=(type,nom)=>{
+  const txt=normTxt(window.mmTextePhv());
+  if(type==='fiche'){
+    const f=FICHES[nom];if(!f)return false;
+    return ['rappels','limiter','privilegier','activite','stress','routine_soir'].some(k=>(f[k]||'').split(/(?<=[.;!?])\s+(?=[A-ZÀ-ÖØ-Þ0-9])/u).map(x=>normTxt(x.trim().replace(/[.;]$/,''))).some(x=>x.length>12&&txt.includes(x)));
+  }
+  const court=normTxt(nom.replace(/\s*\(.*$/,'').replace(/^he\s+(d[e'’]\s*)?/i,''));
+  return court.length>1&&txt.includes(court);
+};
 /* ---- matière médicale : insertion et contrôle du programme ---- */
 window.mmTextePhv=()=>[...document.querySelectorAll('textarea[id^="sec-"]')].map(t=>t.value).join('\n')+'\n'+($('#pbProds')?.innerText||'');
 })();

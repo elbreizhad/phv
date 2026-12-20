@@ -31,6 +31,7 @@ function syncConsultationBetaSchema(PDO $db): array
     $colonnes = [
         'phase'    => "VARCHAR(20) NULL AFTER fiches_retenues",
         'debut_at' => "DATETIME NULL AFTER phase",
+        'ressources_retenues' => "TEXT NULL AFTER debut_at",
     ];
     foreach ($colonnes as $col => $def) {
         if (!$db->query("SHOW COLUMNS FROM consultation_beta LIKE " . $db->quote($col))->fetch()) {
@@ -141,7 +142,7 @@ function consultBetaCharger(PDO $db, int $consultId, int $userId): array
     $row = $st->fetch();
     if (!$row) {
         return ['existe' => false, 'mode' => 'notes', 'consentement_at' => null, 'consentement_detail' => null,
-                'notes' => [], 'reperes' => [], 'fiches_retenues' => [], 'phase' => null, 'debut_at' => null, 'updated_at' => null];
+                'notes' => [], 'reperes' => [], 'fiches_retenues' => [], 'ressources_retenues' => [], 'phase' => null, 'debut_at' => null, 'updated_at' => null];
     }
     return [
         'existe' => true,
@@ -151,6 +152,7 @@ function consultBetaCharger(PDO $db, int $consultId, int $userId): array
         'notes' => json_decode((string)$row['notes'], true) ?: [],
         'reperes' => json_decode((string)$row['reperes'], true) ?: [],
         'fiches_retenues' => json_decode((string)$row['fiches_retenues'], true) ?: [],
+        'ressources_retenues' => json_decode((string)($row['ressources_retenues'] ?? ''), true) ?: [],
         'phase' => $row['phase'] ?? null,
         'debut_at' => $row['debut_at'] ?? null,
         'updated_at' => $row['updated_at'],
@@ -261,11 +263,32 @@ function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in)
                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
             ->execute([$consultId, $userId, $mode, $consentAt, $consentDetail, $notesJson, $reperesJson, $fichesJson, $phase, $debut]);
     }
+    // --- ressources retenues pour le PHV final : [{cle, nom}] de fiches existantes ---
+    $ressources = $actuel['ressources_retenues'];
+    if (array_key_exists('ressources', $in)) {
+        require_once __DIR__ . '/matiere-medicale.php';
+        $existantes = mmListe();
+        $ressources = [];
+        foreach ((array)$in['ressources'] as $r) {
+            $cle = is_array($r) ? (string)($r['cle'] ?? '') : '';
+            if (isset($existantes[$cle]) && !isset($ressources[$cle])) {
+                $ressources[$cle] = ['cle' => $cle, 'nom' => $existantes[$cle]['nom']];
+            }
+        }
+        $ressources = array_slice(array_values($ressources), 0, 30);
+        try {
+            $db->prepare("UPDATE consultation_beta SET ressources_retenues = ? WHERE consultation_id = ? AND user_id = ?")
+                ->execute([$json($ressources), $consultId, $userId]);
+        } catch (PDOException $e) {
+            // colonne créée au prochain chargement (mise à niveau automatique)
+        }
+    }
+
     // La consultation remonte en tête des listes (« mis à jour »).
     $db->prepare("UPDATE consultations SET updated_at = NOW() WHERE id = ? AND user_id = ?")->execute([$consultId, $userId]);
 
     return ['mode' => $mode, 'consentement_at' => $consentAt, 'consentement_detail' => $consentDetail,
-            'phase' => $phase, 'debut_at' => $debut, 'notes' => $notes, 'reperes' => $reperes, 'fiches_retenues' => $fiches];
+            'phase' => $phase, 'debut_at' => $debut, 'notes' => $notes, 'reperes' => $reperes, 'fiches_retenues' => $fiches, 'ressources_retenues' => $ressources];
 }
 
 /** Fiches suggérées d'après la consultation (motif, fiche client) et les notes de séance. */
