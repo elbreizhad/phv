@@ -183,7 +183,7 @@ try {
 
                 <div class="card mb-2"><div class="card-header"><h3>Produits conseillés</h3></div><div class="card-body">
                     <?php if (!$catalogue): ?>
-                        <p class="text-muted">Votre catalogue est vide. <a href="<?= url('produit-edit') ?>">Ajoutez vos produits</a> (photo, lien, posologie) pour les insérer ici.</p>
+                        <p class="text-muted pb-catvide">Votre catalogue est vide. <a href="<?= url('produit-edit') ?>">Ajoutez vos produits</a> (photo, lien, posologie) pour les insérer ici.</p>
                     <?php else: ?>
                         <div class="d-flex gap-1 flex-wrap align-center mb-2">
                             <select id="pbAddSel" class="form-control" style="flex:1;min-width:220px">
@@ -197,6 +197,16 @@ try {
                             </select>
                             <button type="button" class="btn btn-secondary" id="pbAddBtn">Ajouter</button>
                         </div>
+                    <?php endif; ?>
+                    <?php
+                    require_once __DIR__ . '/../data/catalogue-complements.php';
+                    if (catNombre($db) > 0):
+                    ?>
+                        <details class="mb-2" <?= !$catalogue ? 'open' : '' ?>>
+                            <summary style="cursor:pointer;font-weight:600">Chercher dans le catalogue officiel des compléments</summary>
+                            <p class="text-sm text-muted" style="margin:.3rem 0">Les vigilances tiennent compte de la fiche de la cliente (grossesse, allaitement, âge, traitements) et des médicaments cités en séance. Le produit choisi est copié dans vos produits : ajoutez-y ensuite photo et lien.</p>
+                            <?php $catMode = 'phv'; $catConsultId = $consultId; include __DIR__ . '/../includes/catalogue-recherche.php'; ?>
+                        </details>
                     <?php endif; ?>
                     <div style="overflow-x:auto">
                         <table class="pb-table"><thead><tr><th></th><th>Produit</th><th>Posologie</th><th>Durée / remarques</th><th></th></tr></thead>
@@ -279,6 +289,13 @@ function majVide(){$('#pbProdsVide').hidden=!!$('#pbProds tr')}
 INITIAL.forEach(p=>addProduit(p.id,p.posologie,p.remarques));majVide();
 $('#pbProds').addEventListener('click',e=>{if(e.target.closest('[data-retirer]')){e.target.closest('tr').remove();majVide()}});
 $('#pbAddBtn')?.addEventListener('click',()=>addProduit($('#pbAddSel').value));
+window.phvAjouterProduitCatalogue=p=>{
+  CATALOGUE[p.id]=p;
+  const sel=$('#pbAddSel');
+  if(sel&&!sel.querySelector(`option[value="${p.id}"]`)){const o=document.createElement('option');o.value=p.id;o.textContent=p.nom+(p.labo?' ('+p.labo+')':'');sel.appendChild(o)}
+  addProduit(p.id);
+  const vide=document.querySelector('.pb-catvide');if(vide)vide.hidden=true;
+};
 
 /* ---- fiches ---- */
 function produitsDeFiche(nom){return Object.values(CATALOGUE).filter(p=>(p.fiches||[]).includes(nom))}

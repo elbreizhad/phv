@@ -69,6 +69,20 @@ try {
         </div>
     </div>
 
+    <?php
+    require_once __DIR__ . '/../data/catalogue-complements.php';
+    $nbOfficiel = catNombre($db);
+    if ($nbOfficiel > 0):
+    ?>
+    <details class="card mb-2" <?= !$produits ? 'open' : '' ?>>
+        <summary class="card-header" style="cursor:pointer"><h3 style="display:inline">Catalogue officiel</h3>
+            <span class="text-sm text-muted">— <?= number_format($nbOfficiel, 0, ',', ' ') ?> compléments déclarés en France : ajoutez-les en un clic, puis complétez photo et lien</span></summary>
+        <div class="card-body">
+            <?php $catMode = 'produits'; $catConsultId = 0; include __DIR__ . '/../includes/catalogue-recherche.php'; ?>
+        </div>
+    </details>
+    <?php endif; ?>
+
     <?php if (!$produits): ?>
         <div class="card"><div class="card-body"><div class="empty-state">
             <h3><?= ($recherche || $categorie) ? 'Aucun produit trouvé' : 'Votre catalogue est vide' ?></h3>

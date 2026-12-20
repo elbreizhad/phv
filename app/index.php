@@ -21,7 +21,7 @@ if (!in_array($page, $publicPages)) {
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'pdf-test'];
+$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-catalogue', 'pdf-test'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -37,12 +37,14 @@ if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscripti
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['visio-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
+$apiPages = ['visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
     } elseif ($page === 'visio-api') {
         $apiFile = '/pages/actions/visio-api.php';
+    } elseif ($page === 'catalogue-api') {
+        $apiFile = '/pages/actions/catalogue-api.php';
     } elseif ($page === 'stripe-webhook') {
         $apiFile = '/pages/actions/stripe-webhook.php';
     } elseif ($page === 'transcription-api') {
@@ -135,6 +137,7 @@ $validPages = [
     'admin-codes',
     'admin-ia',
     'admin-paiements',
+    'admin-catalogue',
     'paiements',
     'payer',
     // Téléconsultation

@@ -14,3 +14,6 @@ app/config/visio.php
 
 # Clés Stripe (serveur uniquement, jamais dans Git)
 app/config/paiements.php
+
+# Fichier officiel du catalogue téléchargé (import temporaire)
+app/storage/
