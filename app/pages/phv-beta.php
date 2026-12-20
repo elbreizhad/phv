@@ -202,8 +202,8 @@ try {
                     require_once __DIR__ . '/../data/catalogue-complements.php';
                     if (catNombre($db) > 0):
                     ?>
-                        <details class="mb-2" <?= !$catalogue ? 'open' : '' ?>>
-                            <summary style="cursor:pointer;font-weight:600">Chercher dans le catalogue officiel des compléments</summary>
+                        <details class="mb-2" open>
+                            <summary style="cursor:pointer;font-weight:600">Idées et recherche dans le catalogue officiel des compléments</summary>
                             <p class="text-sm text-muted" style="margin:.3rem 0">Les vigilances tiennent compte de la fiche de la cliente (grossesse, allaitement, âge, traitements) et des médicaments cités en séance. Le produit choisi est copié dans vos produits : ajoutez-y ensuite photo et lien.</p>
                             <?php $catMode = 'phv'; $catConsultId = $consultId; include __DIR__ . '/../includes/catalogue-recherche.php'; ?>
                         </details>

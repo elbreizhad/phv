@@ -77,12 +77,18 @@ $isEdit = $editedUser !== null;
                     <input type="password" name="password" class="form-control" <?= $isEdit ? '' : 'required' ?> placeholder="<?= $isEdit ? 'Laisser vide pour ne pas changer' : '' ?>" autocomplete="new-password">
                 </div>
 
-                <?php if (array_key_exists('ia_premium', $editedUser ?? ['ia_premium' => 0])): ?>
+                <?php if (array_key_exists('ia_premium', $editedUser ?? ['ia_premium' => 0])):
+                    require_once __DIR__ . '/../data/formules.php';
+                    $formuleActuelle = !empty($editedUser['ia_premium']) ? 'premium' : (($editedUser['formule'] ?? '') === 'essentiel' ? 'essentiel' : 'pro');
+                ?>
                 <div class="form-group">
-                    <label class="form-check" style="display:flex;gap:.5rem;align-items:center;cursor:pointer">
-                        <input type="checkbox" name="ia_premium" value="1" <?= !empty($editedUser['ia_premium']) ? 'checked' : '' ?>>
-                        <span>Accès à l'IA (pack Premium) : questions pendant la séance et brouillon du PHV bêta</span>
-                    </label>
+                    <label class="form-label">Formule</label>
+                    <select name="formule" class="form-control">
+                        <?php foreach (formulesListe() as $fk => $fl): ?>
+                            <option value="<?= $fk ?>" <?= $formuleActuelle === $fk ? 'selected' : '' ?>><?= e($fl) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="text-sm text-muted mt-1">Essentiel : catalogue officiel (recherche, ajout, alertes). Pro : + idées de produits pour la cliente. Premium : + IA (questions en séance, brouillon du PHV, suggestions de produits).</p>
                     <?php require_once __DIR__ . '/../data/ia.php'; if (iaCle() === null): ?>
                         <p class="text-sm text-muted mt-1">L'IA n'est pas encore configurée (aucune clé API) : voir <a href="<?= url('admin-ia') ?>">Administration &gt; IA</a>.</p>
                     <?php endif; ?>

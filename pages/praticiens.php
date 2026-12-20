@@ -6,6 +6,7 @@ $formules = [
             'Dossiers clients et anamnèse',
             'Consultation guidée, fiches pathologies',
             'PHV en PDF avec vos produits, photos et liens',
+            'Catalogue officiel de 137 000 compléments, avec alertes pour la cliente',
             'Questionnaires avant séance, suivis J+7 et J+21',
             'Programme partagé avec la cliente',
             'Agenda et factures',
@@ -19,6 +20,7 @@ $formules = [
             'Votre page praticien sur naturovisio.fr',
             'Demandes de rendez-vous depuis le site',
             'Transcription de la séance par le navigateur (selon l\'appareil)',
+            'Idées de produits pour la cliente, d\'après la séance',
         ],
     ],
     [
@@ -28,6 +30,7 @@ $formules = [
             'Transcription fiable par le serveur : les deux voix séparées, rien à régler chez la cliente',
             'Questions suggérées pendant la séance',
             'Brouillon du PHV rédigé par l\'IA, que vous corrigez et validez',
+            'Produits suggérés par l\'IA, avec la raison de chaque choix',
             '30 séances avec IA incluses par mois',
         ],
     ],
@@ -165,13 +168,16 @@ require __DIR__ . '/../includes/header.php';
               ['Dossiers clients, anamnèse, fiches pathologies', 1, 1, 1],
               ['Consultation guidée et alertes plantes / médicaments', 1, 1, 1],
               ['PHV en PDF, catalogue produits', 1, 1, 1],
+              ['Catalogue officiel des compléments et alertes cliente', 1, 1, 1],
               ['Questionnaires avant séance, J+7, J+21', 1, 1, 1],
               ['Agenda, factures, statistiques', 1, 1, 1],
               ['Visio intégrée illimitée', 0, 1, 1],
               ['Page praticien et demandes de rendez-vous', 0, 1, 1],
               ['Transcription par le navigateur', 0, 1, 1],
+              ['Idées de produits pour la cliente', 0, 1, 1],
               ['Transcription par le serveur (deux voix)', 0, 0, 1],
               ['Questions suggérées et brouillon du PHV', 0, 0, 1],
+              ['Produits suggérés par l\'IA', 0, 0, 1],
           ];
           foreach ($lignes as $l): ?>
           <tr><th scope="row"><?= h($l[0]) ?></th>

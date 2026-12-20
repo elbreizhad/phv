@@ -551,8 +551,17 @@ function catAlertes(array $r, array $client): array
         $out[] = ['vigilance', 'La cliente a un traitement en cours : le fabricant demande un avis médical.'];
     }
 
-    // Interactions connues : ingrédient du produit × médicament de la cliente
+    // Populations à risque déclarées par le fabricant × situation de la cliente
     $texteClient = (string)($client['texte'] ?? '');
+    if ($texteClient !== '') {
+        foreach (catRisquesClient() as [$motifRisque, $motifClient, $texte]) {
+            if (preg_match('/' . $motifRisque . '/u', $risques) && preg_match('/' . $motifClient . '/u', $texteClient)) {
+                $out[] = ['stop', $texte];
+            }
+        }
+    }
+
+    // Interactions connues : ingrédient du produit × médicament de la cliente
     if ($texteClient !== '') {
         require_once __DIR__ . '/interactions.php';
         $ingredients = [];
@@ -575,6 +584,38 @@ function catAlertes(array $r, array $client): array
         }
     }
     return $out;
+}
+
+/**
+ * Populations à risque du fichier officiel, reconnues dans la fiche ou les notes de la cliente.
+ * [motif dans les risques du produit, motif chez la cliente, alerte]
+ */
+function catRisquesClient(): array
+{
+    return [
+        ['anticoagul', 'anticoagul|antiagreg|kardegic|aspirine|previscan|fluindione|coumadine|warfarin|sintrom|acenocoumarol|xarelto|rivaroxaban|eliquis|apixaban|pradaxa|dabigatran|plavix|clopidogrel|heparine|lovenox',
+            'Déconseillé sous anticoagulant ou antiagrégant (déclaration du fabricant).'],
+        ['antidiabet', 'diabet|metformine|glucophage|stagid|insuline|januvia|trulicity|ozempic|victoza|gliclazide|diamicron|glimepiride|amarel',
+            'Déconseillé sous traitement antidiabétique (déclaration du fabricant).'],
+        ['antidepress', 'antidepress|sertraline|zoloft|fluoxetine|prozac|paroxetine|deroxat|escitalopram|seroplex|citalopram|venlafaxine|effexor|duloxetine|cymbalta|mirtazapine|norset|amitriptyline|laroxyl',
+            'Déconseillé sous antidépresseur (déclaration du fabricant).'],
+        ['thyroide', 'levothyrox|thyrox|euthyral|l-thyroxine|thyroid|hypothyro|hyperthyro|hashimoto|basedow',
+            'Déconseillé en cas de traitement ou de trouble de la thyroïde (déclaration du fabricant).'],
+        ['antihypertens', 'hypertension|antihypertens|tension arterielle|amlodipine|ramipril|perindopril|bisoprolol|losartan|valsartan|irbesartan|candesartan|hydrochlorothiazide|indapamide',
+            'Déconseillé sous traitement antihypertenseur (déclaration du fabricant).'],
+        ['cancer du sein', 'cancer[^.\n]{0,25}sein|sein[^.\n]{0,25}cancer|tamoxif|letrozol|anastrozol|hormonotherapie',
+            'Déconseillé en cas d\'antécédent de cancer du sein (déclaration du fabricant).'],
+        ['insuffisance renale', 'insuffisance renale|dialys|reins? malade',
+            'Déconseillé en cas d\'insuffisance rénale (déclaration du fabricant).'],
+        ['problemes de foie', 'hepat|cirrhos|insuffisance hepatique|maladie du foie',
+            'Déconseillé en cas de problème de foie (déclaration du fabricant).'],
+        ['problemes cardiaques', 'cardiaque|arythmi|insuffisance cardiaque|infarctus|coronar',
+            'Déconseillé en cas de problème cardiaque (déclaration du fabricant).'],
+        ['ulcere', 'ulcere',
+            'Déconseillé en cas d\'ulcère (déclaration du fabricant).'],
+        ['salicyl', 'allergi[^.\n]{0,30}(aspirine|salicyl)|(aspirine|salicyl)[^.\n]{0,30}allergi',
+            'Contient des dérivés salicylés : la cliente y est allergique.'],
+    ];
 }
 
 /** Données de vigilance d'une cliente à partir de la consultation. */
@@ -658,4 +699,182 @@ function catCopierVersProduits(PDO $db, int $userId, array $r): int
             ->execute($vals);
     }
     return (int)$db->lastInsertId();
+}
+
+/* ------------------------------------------------------------------ */
+/*  Idées pour cette cliente (formule Pro) et suggestions IA (Premium) */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Objectifs déclarés dans le fichier officiel, reconnus dans la consultation.
+ * libellé => [motif dans le texte de la consultation (sans accents), phrase cherchée dans le catalogue]
+ */
+function catThemes(): array
+{
+    return [
+        'Sommeil'                => ['sommeil|insomni|endorm|reveils? nocturne|dort mal|dormir', 'sommeil'],
+        'Système nerveux'        => ['stress|anxi|angoiss|nervos|irritab|surmenage|burn.?out|surrenal', 'systeme nerveux'],
+        'Humeur'                 => ['humeur|deprim|moral|tristesse|blues', 'humeur'],
+        'Fatigue'                => ['fatigue|epuis|manque d.energie|coup de pompe|asthenie', 'fatigue'],
+        'Digestion'              => ['digest|ballonn|reflux|rgo|brulure|estomac|aigreur|nausee|oesophag|gastri|lourdeur', 'digestion'],
+        'Transit'                => ['transit|constip|diarrh|colon|intestin|sii\\b|dysbios', 'transit'],
+        'Détoxifiant / Draineur' => ['detox|drain|foie|hepat|vesicul|emonctoire', 'detoxifiant'],
+        'Immunité'               => ['immunit|rhume|infection|orl|defenses|grippe|herpes', 'immunite'],
+        'Voies respiratoires'    => ['respirat|toux|bronch|sinus|asthm|allergie saisonniere', 'voies respiratoires'],
+        'Peau'                   => ['peau|acne|bouton|eczema|psoriasis|dermat|rosacee', 'peau'],
+        'Cheveux et ongles'      => ['cheveu|ongle', 'cheveux'],
+        'Articulations'          => ['articul|arthr|rhumat|tendin|lombalg|douleurs? (au|aux|du) (genou|dos|hanche)', 'articulations'],
+        'Circulation sanguine et lymphatique' => ['circulat|jambes lourdes|varic|retention d.eau|hemorroi', 'circulation sanguine'],
+        'Artères et cholestérol' => ['cholesterol|triglycer|hypertension|tension arterielle', 'cholesterol'],
+        'Minceur / Glycémie'     => ['glycem|diabet|hypoglyc|fringale|envies? de sucre', 'glycemie'],
+        'Gestion du poids / minceur' => ['poids|mincir|surpoids|maigrir|kilos', 'gestion du poids'],
+        'Cycles féminins'        => ['regles|cycle|sopk|endometri|premenstr|spm\\b|dysmenorr', 'cycles feminins'],
+        'Ménopause'              => ['menopaus|bouffees de chaleur', 'menopause'],
+        'Mémoire'                => ['memoire|oubli', 'memoire'],
+        'Concentration'          => ['concentrat|attention', 'concentration'],
+        'Sport'                  => ['sport|muscul|recuperation|courbature', 'sport'],
+        'Système urinaire'       => ['urinaire|cystite|vessie|prostat', 'systeme urinaire'],
+        'Œil / Vision'           => ['yeux|vision|\\boeil|\\bvue\\b', 'vision'],
+        'Tonus sexuel'           => ['libido|sexuel', 'tonus sexuel'],
+    ];
+}
+
+/** Thèmes de la consultation, du plus présent au moins présent (4 au plus). */
+function catThemesConsultation(PDO $db, int $consultId, int $userId, array $fiches): array
+{
+    require_once __DIR__ . '/phv-beta.php';
+    $cons = phvBetaConsultation($db, $consultId, $userId);
+    if (!$cons) {
+        return [];
+    }
+    $texte = catNorm((string)(phvBetaTexteConsultation($db, $cons)[0] ?? '') . "\n" . (string)$cons['motif']);
+    $texteFiches = catNorm(implode("\n", $fiches));
+    $scores = [];
+    foreach (catThemes() as $libelle => [$motif]) {
+        // les fiches cochées comptent double : c'est le choix du praticien
+        $n = preg_match_all('/' . $motif . '/u', $texte) + 2 * preg_match_all('/' . $motif . '/u', $texteFiches);
+        if ($n > 0) {
+            $scores[$libelle] = $n;
+        }
+    }
+    arsort($scores);
+    return array_slice(array_keys($scores), 0, 4);
+}
+
+/**
+ * Produits candidats pour des thèmes, sans contre-indication pour la cliente,
+ * classés (plusieurs thèmes couverts, déjà dans mes produits, fiche complète).
+ * @return array [[ligne, score, themes couverts], …]
+ */
+function catCandidats(PDO $db, int $userId, array $themes, ?array $client, int $parTheme = 80): array
+{
+    $deja = [];
+    try {
+        $st = $db->prepare("SELECT catalogue_id, id FROM produits WHERE user_id = ? AND catalogue_id IS NOT NULL");
+        $st->execute([$userId]);
+        $deja = $st->fetchAll(PDO::FETCH_KEY_PAIR);
+    } catch (PDOException $e) {
+    }
+    $tous = catThemes();
+    $lignes = [];
+    foreach ($themes as $t) {
+        $phrase = $tous[$t][1] ?? null;
+        if (!$phrase) {
+            continue;
+        }
+        try {
+            $st = $db->prepare("SELECT * FROM catalogue_complements WHERE MATCH(recherche) AGAINST (? IN BOOLEAN MODE)
+                ORDER BY date_decision DESC LIMIT " . (int)$parTheme);
+            $st->execute(['"' . $phrase . '"']);
+        } catch (PDOException $e) {
+            $st = $db->prepare("SELECT * FROM catalogue_complements WHERE recherche LIKE ? ORDER BY date_decision DESC LIMIT " . (int)$parTheme);
+            $st->execute(['%' . $phrase . '%']);
+        }
+        foreach ($st->fetchAll() as $r) {
+            $lignes[(int)$r['id']] = $r;
+        }
+    }
+    $out = [];
+    $nomsVus = [];
+    foreach ($lignes as $id => $r) {
+        $alertes = $client ? catAlertes($r, $client) : [];
+        if (array_filter($alertes, fn($a) => $a[0] === 'stop')) {
+            continue; // jamais proposé s'il est contre-indiqué
+        }
+        $obj = catNorm((string)$r['objectifs'] . ' ' . $r['nom']);
+        $couverts = array_values(array_filter($themes, fn($t) => strpos($obj, $tous[$t][1]) !== false));
+        if (!$couverts) {
+            continue;
+        }
+        // le premier besoin pèse le plus ; un produit « fourre-tout » (beaucoup d'objectifs) est pénalisé
+        $score = 0;
+        foreach ($couverts as $t) {
+            $score += 4 - min(3, (int)array_search($t, $themes, true));
+        }
+        $nbObjectifs = $r['objectifs'] ? count(explode(' · ', $r['objectifs'])) : 0;
+        $score += -1.5 * max(0, $nbObjectifs - count($couverts)) + (isset($deja[$id]) ? 4 : 0)
+            + ($r['dose'] ? 1 : 0) + ($r['composition'] ? 1 : 0) - count($alertes);
+        // un même nom commercial n'apparaît qu'une fois
+        $cleNom = catNorm($r['nom'] . '|' . $r['marque']);
+        if (isset($nomsVus[$cleNom])) {
+            continue;
+        }
+        $nomsVus[$cleNom] = true;
+        $out[] = [$r, $score, $couverts];
+    }
+    usort($out, fn($a, $b) => $b[1] <=> $a[1]);
+    return $out;
+}
+
+/** Composition en une ligne courte (pour l'IA). */
+function catCompositionCourte(array $r, int $max = 6): string
+{
+    $c = json_decode((string)$r['composition'], true) ?: [];
+    $noms = array_map(fn($x) => $x[1] . ($x[0] === 'p' && ($fr = catNomFrancais($x[1])) ? " ($fr)" : ''), array_slice($c, 0, $max));
+    return implode(', ', $noms) . (count($c) > $max ? '…' : '');
+}
+
+/**
+ * Suggestions de l'IA (Premium) : 3 à 5 produits choisis dans une présélection
+ * du catalogue officiel, avec une phrase d'explication chacun.
+ * @return array [['id' => int, 'pourquoi' => string], …]
+ * @throws RuntimeException
+ */
+function catSuggestionsIa(PDO $db, int $userId, array $consultation, array $seance, array $candidats): array
+{
+    require_once __DIR__ . '/ia.php';
+    $liste = [];
+    foreach (array_slice($candidats, 0, 40) as [$r, , $couverts]) {
+        $liste[] = '- id ' . (int)$r['id'] . ' : ' . $r['nom'] . ($r['marque'] ? ' (' . $r['marque'] . ')' : '')
+            . ($r['forme'] ? ' ; ' . $r['forme'] : '') . ' ; objectifs : ' . ($r['objectifs'] ?: implode(', ', $couverts))
+            . ($r['composition'] ? ' ; composition : ' . catCompositionCourte($r) : '')
+            . ($r['dose'] ? ' ; dose : ' . catDose($r) : '');
+    }
+    $consigne = iaContexteSeance($consultation, $seance, 8000) . "\n\n"
+        . "Présélection de compléments alimentaires du catalogue officiel français (les SEULS que tu peux proposer, par leur id ; déjà filtrés pour écarter les contre-indications connues de la cliente) :\n"
+        . implode("\n", $liste) . "\n\n"
+        . "Choisis de 3 à 5 produits de cette liste les plus adaptés à la situation de la cliente, en évitant les doublons (deux produits pour le même besoin). "
+        . "Pour chacun, une phrase courte à l'intention de la naturopathe : pourquoi ce produit, et la précaution éventuelle. "
+        . "Si aucun ne convient, renvoie une liste vide. Dans points_a_verifier, ce que la naturopathe doit vérifier avant de conseiller ces produits.";
+    $schema = [
+        'type' => 'object',
+        'properties' => [
+            'produits' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
+                'id' => ['type' => 'integer'], 'pourquoi' => ['type' => 'string'],
+            ], 'required' => ['id', 'pourquoi'], 'additionalProperties' => false]],
+            'points_a_verifier' => ['type' => 'array', 'items' => ['type' => 'string']],
+        ],
+        'required' => ['produits', 'points_a_verifier'],
+        'additionalProperties' => false,
+    ];
+    $json = iaAppeler($userId, (int)$consultation['id'], 'suggestion_produits', $consigne, $schema, 'medium', 4000);
+    $permis = array_flip(array_map(fn($c) => (int)$c[0]['id'], array_slice($candidats, 0, 40)));
+    $out = [];
+    foreach ((array)($json['produits'] ?? []) as $p) {
+        $id = (int)($p['id'] ?? 0);
+        if (isset($permis[$id]) && !isset($out[$id])) {
+            $out[$id] = ['id' => $id, 'pourquoi' => mb_substr(trim((string)($p['pourquoi'] ?? '')), 0, 400)];
+        }
+    }
+    return ['produits' => array_values(array_slice($out, 0, 5)), 'points' => array_slice(array_map('strval', (array)($json['points_a_verifier'] ?? [])), 0, 6)];
 }

@@ -63,11 +63,12 @@ if ($userId) {
     flashSet('success', "Praticien créé. Identifiants à lui transmettre :\nIdentifiant : $username\nMot de passe : $password\n\nIl n'a pas encore d'abonnement : utilisez « Offrir l'essai » ci-dessous ou donnez-lui un code d'essai.");
 }
 
-// Accès IA (pack Premium), si la colonne existe (créée au déploiement)
+// Formule (Essentiel / Pro / Premium = accès IA), si les colonnes existent (créées au déploiement)
 try {
     $cible = $userId ?: ($newId ?? 0);
     if ($cible) {
-        $db->prepare("UPDATE users SET ia_premium = ? WHERE id = ?")->execute([getPost('ia_premium') === '1' ? 1 : 0, $cible]);
+        require_once __DIR__ . '/../../data/formules.php';
+        formuleEnregistrer($db, $cible, (string)getPost('formule', 'pro'));
     }
 } catch (PDOException $e) {
 }
