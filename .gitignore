@@ -16,5 +16,8 @@ app/config/visio.php
 app/config/paiements.php
 app/config/abonnements.php
 
+# Envoi des e-mails (clé Brevo : serveur uniquement)
+app/config/email.php
+
 # Fichier officiel du catalogue téléchargé (import temporaire)
 app/storage/

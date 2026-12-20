@@ -79,6 +79,12 @@ try {
     if (!phvBetaConsultation($db, $consultId, $userId)) {
         visioFin(404, ['ok' => false, 'erreur' => 'Consultation introuvable.']);
     }
+    if ($action === 'ouvrir') {
+        require_once __DIR__ . '/../../data/formules.php';
+        if (!formuleAuMoins($userId, 'pro')) {
+            visioFin(403, ['ok' => false, 'erreur' => 'La visio intégrée est comprise dans les formules Pro et Premium.']);
+        }
+    }
     $s = visioSalle($db, $consultId, $userId, $action === 'ouvrir');
     if (!$s) {
         visioFin(404, ['ok' => false, 'erreur' => 'Aucune visio ouverte.']);

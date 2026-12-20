@@ -71,6 +71,21 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
         $_SESSION['user_role'] = 'praticien';
         unset($_SESSION['inscription_jeton'], $_SESSION['inscription_essais'], $_SESSION['inscription_debut']);
 
+        // E-mail de bienvenue et avis à l'administration (sans effet si l'envoi n'est pas configuré)
+        require_once __DIR__ . '/../data/email.php';
+        require_once __DIR__ . '/../data/comptes.php';
+        $nomFormule = $noms[$formule] ?? ucfirst($formule);
+        emailEnvoyer($v['email'], 'Bienvenue sur ' . APP_NAME, emailGabarit('Bienvenue ' . $v['prenom'] . ' !', [
+            'Votre compte ' . APP_NAME . ' est créé (formule ' . $nomFormule . ').',
+            'Votre identifiant : ' . $v['username'] . '. Gardez ce message : il contient le lien de connexion.',
+            'Pour bien démarrer : renseignez votre cabinet et vos mentions de facture dans Paramètres, ajoutez vos prestations, puis créez votre première cliente.',
+        ], ['texte' => 'Me connecter', 'url' => compteUrlBase() . '/index.php?page=login'],
+            'Une question ? Répondez simplement à ce message.'), ['nom_destinataire' => $v['prenom'] . ' ' . $v['nom']]);
+        emailAvisAdmin('Nouveau compte praticien : ' . $v['prenom'] . ' ' . $v['nom'], [
+            'Formule choisie : ' . $nomFormule . ' (' . $periodicite . ').',
+            'Identifiant : ' . $v['username'] . ' — ' . $v['email'],
+        ]);
+
         if ($stripe) {
             try {
                 $url = aboCheckout($db, $userId, $formule, $periodicite);

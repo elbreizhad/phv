@@ -10,9 +10,9 @@
 <div class="login-page">
     <div class="login-card animate-in">
         <div class="brand">
-            <h1>PHV Naturo</h1>
+            <h1><?= e(APP_NAME) ?></h1>
             <div class="leaf-accent"></div>
-            <p>Outil d'aide a la consultation en naturopathie</p>
+            <p>Le cabinet en ligne des naturopathes</p>
         </div>
 
         <?php $flash = flashGet(); if ($flash): ?>
@@ -25,8 +25,8 @@
             <input type="hidden" name="action" value="login">
 
             <div class="form-group">
-                <label class="form-label">Identifiant</label>
-                <input type="text" name="username" class="form-control" placeholder="Votre identifiant" required autofocus>
+                <label class="form-label">Identifiant ou e-mail</label>
+                <input type="text" name="username" class="form-control" placeholder="Votre identifiant" required autofocus autocomplete="username">
             </div>
 
             <div class="form-group">
@@ -38,6 +38,11 @@
                 Se connecter
             </button>
         </form>
+
+        <p class="text-center text-sm" style="margin-top: 1rem;">
+            <a href="<?= url('mot-de-passe') ?>">Mot de passe oublié ?</a>
+            · <a href="<?= url('inscription') ?>">Créer un compte</a>
+        </p>
 
         <p class="text-center text-muted text-sm" style="margin-top: 2rem;">
             v<?= APP_VERSION ?>

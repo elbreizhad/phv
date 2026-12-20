@@ -31,9 +31,10 @@ try {
 } catch (PDOException $e) {
     $questionnaires = null; // table créée au prochain déploiement
 }
+require_once __DIR__ . '/../data/formules.php';
 try {
-    $salle = visioSalle($db, $consultId, $userId);
-    $visioDispo = true;
+    $visioDispo = formuleAuMoins($userId, 'pro'); // visio intégrée : Pro et Premium
+    $salle = $visioDispo ? visioSalle($db, $consultId, $userId) : null;
 } catch (PDOException $e) {
     $salle = null;
     $visioDispo = false; // tables créées au prochain déploiement
@@ -67,6 +68,13 @@ try {
 $modes = consultBetaModes();
 if (voxAcces($userId)) {
     $modes['transcription'][1] = "La cliente accepte que la séance soit transcrite par un service de transcription sécurisé (Mistral AI, société française ; l'audio n'est pas conservé par le cabinet) et que le texte soit traité, pseudonymisé, par l'IA.";
+}
+// Transcription : formules Pro et Premium (Essentiel : notes rapides ou sans IA)
+if (!formuleAuMoins($userId, 'pro')) {
+    unset($modes['transcription']);
+    if ($seance['mode'] === 'transcription') {
+        $seance['mode'] = 'notes';
+    }
 }
 $phases = consultBetaPhases();
 $reperes = consultBetaReperes();
@@ -601,6 +609,7 @@ try{
     state.notes=[...parId.values()].sort((a,b)=>(a.t+a.id).localeCompare(b.t+b.id));
     state.supprimees=local.supprimees||[];
     ['mode','consentement','consentementAt','manuels','fiches','phase','debut'].forEach(k=>{if(k in local)state[k]=local[k]});
+    if(!document.querySelector('#cbModes [data-mode="'+state.mode+'"]')){state.mode='notes';state.consentement=false;state.consentementAt=null}
     rev=1;
   }
 }catch(e){}

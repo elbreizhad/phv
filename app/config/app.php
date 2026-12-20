@@ -3,9 +3,12 @@
  * Configuration générale de l'application
  */
 
-define('APP_NAME', 'PHV Naturo');
+define('APP_NAME', 'NaturoVisio');
 define('APP_VERSION', '2.0.0');
 define('APP_URL', ''); // Racine du site (vide = racine)
+// Adresse publique de l'appli, utilisée dans les liens envoyés par e-mail
+// (mot de passe oublié…) : jamais déduite de la requête, qui peut être falsifiée.
+define('APP_URL_ABSOLUE', 'https://app.naturovisio.fr');
 
 // Site public NaturoVisio (dossier site/ du dépôt) : utilisé pour afficher
 // aux praticiens l'adresse de leur page publique.

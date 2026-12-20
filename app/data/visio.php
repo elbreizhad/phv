@@ -60,8 +60,13 @@ function visioUrlClient(string $token): string
 }
 
 /** Salle de la consultation (créée si besoin quand $creer). */
-function visioSalle(PDO $db, int $consultId, int $userId, bool $creer = false): ?array
+function visioSalle(PDO $db, int $consultId, int $userId, bool $creer = false, ?string $expireAu = null): ?array
 {
+    // lien préparé à l'avance depuis l'agenda : valable jusqu'au lendemain du rendez-vous
+    $expire = date('Y-m-d H:i:s', strtotime('+2 days'));
+    if ($expireAu !== null && $expireAu > $expire) {
+        $expire = $expireAu;
+    }
     $st = $db->prepare("SELECT * FROM visio_salles WHERE consultation_id = ? AND user_id = ?");
     $st->execute([$consultId, $userId]);
     $s = $st->fetch() ?: null;
@@ -72,8 +77,12 @@ function visioSalle(PDO $db, int $consultId, int $userId, bool $creer = false): 
     }
     if (!$s && $creer) {
         $db->prepare("INSERT INTO visio_salles (consultation_id, user_id, token, expire_at) VALUES (?, ?, ?, ?)")
-            ->execute([$consultId, $userId, bin2hex(random_bytes(16)), date('Y-m-d H:i:s', strtotime('+2 days'))]);
+            ->execute([$consultId, $userId, bin2hex(random_bytes(16)), $expire]);
         return visioSalle($db, $consultId, $userId);
+    }
+    if ($s && $creer && $expireAu !== null && $s['expire_at'] < $expire) {
+        $db->prepare("UPDATE visio_salles SET expire_at = ? WHERE id = ?")->execute([$expire, $s['id']]);
+        $s['expire_at'] = $expire;
     }
     return $s;
 }

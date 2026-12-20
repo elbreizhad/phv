@@ -79,7 +79,7 @@ try {
 <div class="login-page">
     <div class="login-card animate-in" style="max-width: 520px;">
         <div class="brand">
-            <h1>Installation PHV Naturo</h1>
+            <h1>Installation NaturoVisio</h1>
             <div class="leaf-accent"></div>
         </div>
 

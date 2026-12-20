@@ -1,6 +1,6 @@
 <?php
 /**
- * PHV Naturo - Point d'entrée principal (router)
+ * NaturoVisio - Point d'entrée principal (router)
  */
 
 require_once __DIR__ . '/config/database.php';
@@ -14,14 +14,14 @@ initSession();
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api', 'programme', 'transcription-test', 'stripe-webhook', 'payer', 'inscription'];
+$publicPages = ['login', 'install', 'questionnaire', 'visio', 'visio-api', 'programme', 'transcription-test', 'stripe-webhook', 'payer', 'inscription', 'mot-de-passe'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-catalogue', 'pdf-test'];
+$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -32,6 +32,16 @@ if (in_array($page, $adminPages)) {
 $subscriptionExemptPages = ['abonnement', 'logout'];
 if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscriptionExemptPages)) {
     if (!hasActiveSubscription(currentUserId())) {
+        redirect('abonnement');
+    }
+}
+
+// Fonctions réservées aux formules Pro et Premium (voir /praticiens)
+$pagesPro = ['ma-page-publique', 'demandes'];
+if (in_array($page, $pagesPro, true) && !isAdmin()) {
+    require_once __DIR__ . '/data/formules.php';
+    if (!formuleAuMoins(currentUserId(), 'pro')) {
+        flashSet('error', 'La page praticien et les demandes de rendez-vous sont comprises dans les formules Pro et Premium.');
         redirect('abonnement');
     }
 }
@@ -138,13 +148,12 @@ $validPages = [
     'admin-ia',
     'admin-paiements',
     'admin-abonnements',
+    'admin-emails',
     'admin-catalogue',
     'inscription',
+    'mot-de-passe',
     'paiements',
     'payer',
-    // Téléconsultation
-    'teleconsultation',
-    'visio-client',
 ];
 
 // Déconnexion (avant le contrôle ci-dessous : il n'y a pas de fichier pages/logout.php)
@@ -161,11 +170,27 @@ if (!in_array($page, $validPages) || !file_exists(__DIR__ . '/pages/' . $page . 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = getPost('action');
 
+    if (in_array($action, ['page-publique-save', 'demande-statut'], true) && isLoggedIn() && !isAdmin()) {
+        require_once __DIR__ . '/data/formules.php';
+        if (!formuleAuMoins(currentUserId(), 'pro')) {
+            flashSet('error', 'Fonction comprise dans les formules Pro et Premium.');
+            redirect('abonnement');
+        }
+    }
+
     switch ($action) {
         case 'login':
-            if (login(getPost('username'), getPost('password'))) {
+            require_once __DIR__ . '/data/comptes.php';
+            $identLogin = trim((string)getPost('username'));
+            if (loginBloque(getDB(), $identLogin)) {
+                flashSet('error', 'Trop de tentatives : la connexion est suspendue un quart d\'heure. Mot de passe oublié ? Utilisez le lien ci-dessous.');
+                redirect('login');
+            }
+            if ($identLogin !== '' && login($identLogin, (string)getPost('password'))) {
+                loginReussi(getDB(), $identLogin);
                 redirect('dashboard');
             } else {
+                loginEchec(getDB(), $identLogin);
                 flashSet('error', 'Identifiants incorrects.');
                 redirect('login');
             }
@@ -210,6 +235,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Agenda
         case 'rdv-save':
             require __DIR__ . '/pages/actions/rdv-save.php';
+            break;
+
+        case 'rdv-visio':
+            require __DIR__ . '/pages/actions/rdv-visio.php';
             break;
 
         case 'rdv-confirm':
@@ -325,6 +354,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'admin-abonnements-save':
             requireAdmin();
             require __DIR__ . '/pages/actions/admin-abonnements-save.php';
+            break;
+
+        case 'admin-emails-save':
+            requireAdmin();
+            require __DIR__ . '/pages/actions/admin-emails-save.php';
             break;
 
         // Abonnement du praticien : page de paiement Stripe, espace client Stripe
@@ -445,7 +479,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['payer', 'inscription', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['payer', 'inscription', 'mot-de-passe', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

@@ -5,6 +5,12 @@
 
 function initSession(): void {
     if (session_status() === PHP_SESSION_NONE) {
+        // Cookie de session : invisible du JavaScript, jamais envoyé par un
+        // autre site lors d'un envoi de formulaire (protection CSRF), et
+        // seulement en HTTPS quand l'appli est en HTTPS.
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        session_set_cookie_params(['path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+        ini_set('session.use_strict_mode', '1');
         session_start();
     }
 }
@@ -20,6 +26,17 @@ function login(string $username, string $password): bool {
         $stmt->execute([$username]);
     }
     $user = $stmt->fetch();
+    // Connexion possible aussi avec l'adresse e-mail (si un seul compte l'utilise)
+    if (!$user && str_contains($username, '@')) {
+        try {
+            $stmt = $db->prepare('SELECT id, username, password_hash, nom, prenom, role, actif FROM users WHERE email = ? LIMIT 2');
+            $stmt->execute([$username]);
+            $trouves = $stmt->fetchAll();
+            $user = count($trouves) === 1 ? $trouves[0] : false;
+        } catch (PDOException $e) {
+            $user = false;
+        }
+    }
 
     if (!$user || !password_verify($password, $user['password_hash'])) {
         return false;

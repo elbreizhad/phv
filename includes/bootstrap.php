@@ -81,8 +81,9 @@ function siteThemes(): array
 }
 
 /**
- * Praticiens visibles : page publiée, compte actif, et abonnement en cours
- * (ou administrateur).
+ * Praticiens visibles : page publiée, compte actif, abonnement en cours et
+ * formule Pro ou Premium (la page praticien n'est pas dans Essentiel), ou
+ * administrateur.
  */
 function praticiensVisiblesSql(): string
 {
@@ -91,7 +92,8 @@ function praticiensVisiblesSql(): string
             LEFT JOIN subscriptions s ON s.user_id = pp.user_id
             WHERE pp.publie = 1 AND u.actif = 1
               AND (u.role = 'admin'
-                   OR (s.statut IN ('essai','actif') AND (s.date_fin IS NULL OR s.date_fin >= CURDATE())))";
+                   OR (s.statut IN ('essai','actif') AND (s.date_fin IS NULL OR s.date_fin >= CURDATE())
+                       AND (u.ia_premium = 1 OR u.formule IS NULL OR u.formule <> 'essentiel')))";
 }
 
 function getPraticien(string $slug): ?array

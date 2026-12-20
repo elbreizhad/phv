@@ -4,6 +4,8 @@
  */
 $db = getDB();
 $userId = currentUserId();
+require_once __DIR__ . '/../data/formules.php';
+$visioPossible = formuleAuMoins($userId, 'pro'); // visio intégrée : Pro et Premium
 
 // Paramètres de vue
 $vue = getGet('vue', 'semaine'); // jour, semaine, mois
@@ -412,12 +414,20 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                     <label class="form-label">Notes</label>
                     <textarea name="notes" id="rdv_notes" class="form-control" rows="2" placeholder="Notes internes..."></textarea>
                 </div>
+                <div class="form-group" id="rdv_conf_bloc">
+                    <label class="form-check">
+                        <input type="checkbox" name="envoyer_confirmation" id="rdv_confirmation" value="1">
+                        <span class="form-check-label">Envoyer une confirmation par e-mail à la cliente<?= $visioPossible ? ' (avec le lien de visio si le rendez-vous est en visio)' : '' ?></span>
+                    </label>
+                </div>
+                <?php if ($visioPossible): ?>
                 <div class="form-group">
                     <label class="form-check">
                         <input type="checkbox" name="visio_enabled" id="rdv_visio" value="1">
-                        <span class="form-check-label">Téléconsultation (générer un lien visio)</span>
+                        <span class="form-check-label">En visio (lien à envoyer à la cliente depuis le rendez-vous)</span>
                     </label>
                 </div>
+                <?php endif; ?>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="closeRdvModal()">Annuler</button>
@@ -497,64 +507,96 @@ function updateTitreVisibility() {
     const clientSelect = document.getElementById('rdv_client_id');
     const titreGroup = document.getElementById('titre-group');
     titreGroup.style.display = clientSelect.value ? 'none' : 'block';
+    // la confirmation par e-mail suppose une cliente choisie
+    document.getElementById('rdv_conf_bloc').style.display = clientSelect.value ? '' : 'none';
 }
 
 document.getElementById('rdv_client_id').addEventListener('change', updateTitreVisibility);
 document.getElementById('rdv_duree').addEventListener('change', updateHeureFin);
 
+function escHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+const AGENDA_URL = <?= json_encode(APP_URL . '/index.php') ?>;
+
 function viewRdv(id) {
-    fetch('<?= APP_URL ?>/index.php?page=agenda-api&action=get&id=' + id)
+    fetch(AGENDA_URL + '?page=agenda-api&action=get&id=' + encodeURIComponent(id))
         .then(r => r.json())
         .then(data => {
-            if (data.success) {
-                const rdv = data.rdv;
-                let html = `
-                    <div class="rdv-detail">
-                        <p><strong>Date:</strong> ${rdv.date_rdv_formatted}</p>
-                        <p><strong>Horaire:</strong> ${rdv.heure_debut.substring(0,5)} - ${rdv.heure_fin.substring(0,5)}</p>
-                        <p><strong>Type:</strong> ${rdv.type_label}</p>
-                        <p><strong>Statut:</strong> <span class="badge ${rdv.statut_badge}">${rdv.statut_label}</span></p>
-                `;
-                if (rdv.client_nom) {
-                    html += `<p><strong>Client:</strong> <a href="<?= APP_URL ?>/index.php?page=client-view&id=${rdv.client_id}">${rdv.client_prenom} ${rdv.client_nom}</a></p>`;
-                    if (rdv.client_tel) {
-                        html += `<p><strong>Téléphone:</strong> ${rdv.client_tel}</p>`;
-                    }
-                }
-                if (rdv.tarif) {
-                    html += `<p><strong>Tarif:</strong> ${parseFloat(rdv.tarif).toFixed(2)} €</p>`;
-                }
-                if (rdv.notes) {
-                    html += `<p><strong>Notes:</strong> ${rdv.notes}</p>`;
-                }
-                html += '</div>';
-
-                document.getElementById('rdv-view-content').innerHTML = html;
-
-                let actions = `<button type="button" class="btn btn-secondary" onclick="closeViewModal()">Fermer</button>`;
-                actions += `<button type="button" class="btn btn-outline" onclick="editRdv(${rdv.id})">Modifier</button>`;
-                if (rdv.statut === 'planifie') {
-                    actions += `<form method="POST" style="display:inline;"><input type="hidden" name="action" value="rdv-confirm"><input type="hidden" name="rdv_id" value="${rdv.id}"><button type="submit" class="btn btn-success">Confirmer</button></form>`;
-                }
-                if (rdv.statut !== 'termine' && rdv.statut !== 'annule') {
-                    actions += `<form method="POST" style="display:inline;" onsubmit="return confirm('Annuler ce RDV ?');"><input type="hidden" name="action" value="rdv-cancel"><input type="hidden" name="rdv_id" value="${rdv.id}"><button type="submit" class="btn btn-danger">Annuler</button></form>`;
-                }
-                if (rdv.client_id && (rdv.statut === 'planifie' || rdv.statut === 'confirme')) {
-                    actions += `<a href="<?= APP_URL ?>/index.php?page=consultation-new&client_id=${rdv.client_id}&rdv_id=${rdv.id}" class="btn btn-primary">Démarrer consultation</a>`;
-                }
-                if (rdv.visio_enabled && rdv.visio_room_id && (rdv.statut === 'planifie' || rdv.statut === 'confirme')) {
-                    actions += `<a href="<?= APP_URL ?>/index.php?page=teleconsultation&rdv=${rdv.id}" class="btn btn-primary" style="background: #6b4a9b;">Lancer visio</a>`;
-                }
-
-                document.getElementById('rdv-view-actions').innerHTML = actions;
-                document.getElementById('rdv-view-modal').style.display = 'flex';
+            if (!data.success) {
+                return;
             }
+            const rdv = data.rdv;
+            const rid = parseInt(rdv.id, 10);
+            const cid = parseInt(rdv.client_id, 10) || 0;
+            const ouvert = rdv.statut === 'planifie' || rdv.statut === 'confirme' || rdv.statut === 'en_cours';
+            let html = `
+                <div class="rdv-detail">
+                    <p><strong>Date :</strong> ${escHtml(rdv.date_rdv_formatted)}</p>
+                    <p><strong>Horaire :</strong> ${escHtml(String(rdv.heure_debut).substring(0,5))} - ${escHtml(String(rdv.heure_fin).substring(0,5))}</p>
+                    <p><strong>Type :</strong> ${escHtml(rdv.type_label)}</p>
+                    <p><strong>Statut :</strong> <span class="badge ${escHtml(rdv.statut_badge)}">${escHtml(rdv.statut_label)}</span></p>
+            `;
+            if (rdv.client_nom) {
+                html += `<p><strong>Cliente :</strong> <a href="${AGENDA_URL}?page=client-view&id=${cid}">${escHtml(rdv.client_prenom)} ${escHtml(rdv.client_nom)}</a></p>`;
+                if (rdv.client_tel) {
+                    html += `<p><strong>Téléphone :</strong> ${escHtml(rdv.client_tel)}</p>`;
+                }
+            }
+            if (rdv.tarif) {
+                html += `<p><strong>Tarif :</strong> ${parseFloat(rdv.tarif).toFixed(2)} €</p>`;
+            }
+            if (rdv.notes) {
+                html += `<p><strong>Notes :</strong> ${escHtml(rdv.notes)}</p>`;
+            }
+            if (rdv.visio_possible && ouvert && (rdv.visio_enabled == 1 || rdv.type_rdv === 'visio')) {
+                if (rdv.visio_url) {
+                    html += `<div class="rdv-visio-lien"><p><strong>Lien de visio pour la cliente :</strong></p>
+                        <div style="display:flex;gap:.4rem"><input type="text" class="form-control" readonly id="rdv-visio-url" value="${escHtml(rdv.visio_url)}">
+                        <button type="button" class="btn btn-outline" onclick="copierLienVisio(this)">Copier</button></div>
+                        <p class="text-muted" style="font-size:.85em">Sans compte pour elle : elle ouvre le lien et attend que vous la fassiez entrer. Valable jusqu'au lendemain du rendez-vous.</p></div>`;
+                } else if (!cid) {
+                    html += `<p class="text-muted">Visio : choisissez la cliente du rendez-vous (Modifier) pour préparer son lien.</p>`;
+                }
+            }
+            html += '</div>';
+            document.getElementById('rdv-view-content').innerHTML = html;
+
+            const champ = (nom, val) => `<input type="hidden" name="${nom}" value="${escHtml(val)}">`;
+            let actions = `<button type="button" class="btn btn-secondary" onclick="closeViewModal()">Fermer</button>`;
+            actions += `<button type="button" class="btn btn-outline" onclick="editRdv(${rid})">Modifier</button>`;
+            if (rdv.statut === 'planifie') {
+                actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-confirm')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-success">Confirmer</button></form>`;
+            }
+            if (rdv.statut !== 'termine' && rdv.statut !== 'annule') {
+                actions += `<form method="POST" style="display:inline;" onsubmit="return confirm('Annuler ce RDV ?');">${champ('action', 'rdv-cancel')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-danger">Annuler</button></form>`;
+            }
+            const enVisio = rdv.visio_possible && (rdv.visio_enabled == 1 || rdv.type_rdv === 'visio');
+            if (cid && ouvert && enVisio) {
+                if (!rdv.visio_url) {
+                    actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-visio')}${champ('rdv_id', rid)}${champ('quoi', 'lien')}<button type="submit" class="btn btn-outline">Préparer le lien cliente</button></form>`;
+                }
+                actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-visio')}${champ('rdv_id', rid)}${champ('quoi', 'ouvrir')}<button type="submit" class="btn btn-primary" style="background:#6b4a9b;">Ouvrir la séance en visio</button></form>`;
+            } else if (cid && ouvert) {
+                actions += `<a href="${AGENDA_URL}?page=consultation-new&client_id=${cid}&rdv_id=${rid}" class="btn btn-primary">Démarrer consultation</a>`;
+            }
+
+            document.getElementById('rdv-view-actions').innerHTML = actions;
+            document.getElementById('rdv-view-modal').style.display = 'flex';
         });
+}
+
+function copierLienVisio(bouton) {
+    const champ = document.getElementById('rdv-visio-url');
+    champ.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(champ.value) : Promise.reject())
+        .catch(() => document.execCommand('copy'))
+        .finally(() => { bouton.textContent = 'Copié'; });
 }
 
 function editRdv(id) {
     closeViewModal();
-    fetch('<?= APP_URL ?>/index.php?page=agenda-api&action=get&id=' + id)
+    fetch(AGENDA_URL + '?page=agenda-api&action=get&id=' + encodeURIComponent(id))
         .then(r => r.json())
         .then(data => {
             if (data.success) {
@@ -570,11 +612,16 @@ function editRdv(id) {
                 document.getElementById('rdv_duree').value = rdv.duree_minutes;
                 document.getElementById('rdv_tarif').value = rdv.tarif || '';
                 document.getElementById('rdv_notes').value = rdv.notes || '';
+                const caseVisio = document.getElementById('rdv_visio');
+                if (caseVisio) caseVisio.checked = rdv.visio_enabled == 1;
                 updateTitreVisibility();
                 document.getElementById('rdv-modal').style.display = 'flex';
             }
         });
 }
+
+// Retour d'une action sur un rendez-vous : on le rouvre
+<?php if ((int)getGet('voir') > 0): ?>viewRdv(<?= (int)getGet('voir') ?>);<?php endif; ?>
 
 // Click sur cellule pour créer RDV
 document.querySelectorAll('.week-cell, .hour-slot').forEach(cell => {

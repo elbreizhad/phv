@@ -25,6 +25,22 @@ switch ($action) {
             $rdv['type_label'] = RDV_TYPES[$rdv['type_rdv']]['label'] ?? $rdv['type_rdv'];
             $rdv['statut_label'] = RDV_STATUTS[$rdv['statut']]['label'] ?? $rdv['statut'];
             $rdv['statut_badge'] = RDV_STATUTS[$rdv['statut']]['badge'] ?? 'badge-info';
+            // Visio intégrée : lien de la cliente s'il a déjà été préparé
+            $rdv['visio_url'] = null;
+            require_once __DIR__ . '/../data/formules.php';
+            $rdv['visio_possible'] = formuleAuMoins($userId, 'pro');
+            if ($rdv['consultation_id'] && $rdv['visio_possible']) {
+                try {
+                    require_once __DIR__ . '/../data/visio.php';
+                    $salle = visioSalle($db, (int)$rdv['consultation_id'], $userId);
+                    if ($salle && $salle['statut'] !== 'terminee' && $salle['expire_at'] > date('Y-m-d H:i:s')) {
+                        $rdv['visio_url'] = visioUrlClient($salle['token']);
+                    }
+                } catch (PDOException $e) {
+                    // tables de visio pas encore créées
+                }
+            }
+            unset($rdv['visio_password'], $rdv['visio_token'], $rdv['visio_room_id']);
             echo json_encode(['success' => true, 'rdv' => $rdv]);
         } else {
             echo json_encode(['success' => false, 'error' => 'RDV non trouvé']);

@@ -18,13 +18,10 @@ $notes = getPost('notes');
 $couleur = RDV_TYPES[$typeRdv]['couleur'] ?? '#4a6741';
 $visioEnabled = (bool)getPost('visio_enabled', false);
 
-// Générer lien visio si c'est une téléconsultation
-$visioRoomId = null;
-$visioPassword = null;
-if ($visioEnabled || $typeRdv === 'visio') {
+// Visio intégrée : le lien de la cliente se prépare depuis le rendez-vous
+// (action rdv-visio), rattaché à sa consultation.
+if ($typeRdv === 'visio') {
     $visioEnabled = true;
-    $visioRoomId = 'phv-' . bin2hex(random_bytes(8));
-    $visioPassword = strtoupper(bin2hex(random_bytes(3)));
 }
 
 // Si client sélectionné, vérifier qu'il appartient au praticien et utiliser
@@ -70,26 +67,12 @@ $overlap = $overlapStmt->fetch();
 
 if ($rdvId) {
     // Mise à jour
-    if ($visioEnabled) {
-        // Vérifier si visio existe déjà
-        $checkStmt = $db->prepare("SELECT visio_room_id FROM rendez_vous WHERE id = ? AND user_id = ?");
-        $checkStmt->execute([$rdvId, $userId]);
-        $existing = $checkStmt->fetch();
-        if ($existing && $existing['visio_room_id']) {
-            // Garder l'ancien lien visio
-            $visioRoomId = $existing['visio_room_id'];
-            $visioPassword = null; // Ne pas écraser
-        }
-    }
-
     $stmt = $db->prepare("
         UPDATE rendez_vous SET
             client_id = ?, titre = ?, type_rdv = ?, date_rdv = ?,
             heure_debut = ?, heure_fin = ?, duree_minutes = ?,
             tarif = ?, notes = ?, couleur = ?,
             visio_enabled = ?,
-            visio_room_id = COALESCE(?, visio_room_id),
-            visio_password = COALESCE(?, visio_password),
             updated_at = NOW()
         WHERE id = ? AND user_id = ?
     ");
@@ -97,22 +80,42 @@ if ($rdvId) {
         $clientId, $titre, $typeRdv, $dateRdv,
         $heureDebut, $heureFin, $dureeMinutes,
         $tarif, $notes, $couleur,
-        $visioEnabled, $visioRoomId, $visioPassword,
+        (int)$visioEnabled,
         $rdvId, $userId
     ]);
     flashSet('success', 'Rendez-vous modifié avec succès.');
+    $rdvEnregistre = $rdvId;
 } else {
     // Création
     $stmt = $db->prepare("
-        INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, date_rdv, heure_debut, heure_fin, duree_minutes, tarif, notes, couleur, visio_enabled, visio_room_id, visio_password)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, date_rdv, heure_debut, heure_fin, duree_minutes, tarif, notes, couleur, visio_enabled)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
     $stmt->execute([
         $userId, $clientId, $titre, $typeRdv, $dateRdv,
         $heureDebut, $heureFin, $dureeMinutes, $tarif, $notes, $couleur,
-        $visioEnabled, $visioRoomId, $visioPassword
+        (int)$visioEnabled
     ]);
     flashSet('success', 'Rendez-vous créé avec succès.');
+    $rdvEnregistre = (int)$db->lastInsertId();
+}
+
+// Confirmation par e-mail à la cliente (avec le lien de visio si besoin)
+if (getPost('envoyer_confirmation') === '1' && $clientId && !empty($rdvEnregistre)) {
+    require_once __DIR__ . '/../../data/agenda.php';
+    require_once __DIR__ . '/../../data/formules.php';
+    try {
+        $stR = $db->prepare("SELECT * FROM rendez_vous WHERE id = ? AND user_id = ?");
+        $stR->execute([$rdvEnregistre, $userId]);
+        $rdvLu = $stR->fetch();
+        if ($rdvLu && $visioEnabled && formuleAuMoins($userId, 'pro') && !rdvLienVisio($db, $rdvLu, $userId)) {
+            rdvPreparerVisio($db, $rdvLu, $userId);
+        }
+        $msgConf = rdvEnvoyerConfirmation($db, (int)$rdvEnregistre, $userId, (bool)$rdvId);
+    } catch (Throwable $e) {
+        $msgConf = "La confirmation n'a pas pu être envoyée (relancez le déploiement si la visio vient d'être mise à jour).";
+    }
+    flashSet(str_starts_with($msgConf, 'Confirmation envoyée') ? 'success' : 'warning', 'Rendez-vous enregistré. ' . $msgConf);
 }
 
 if ($overlap) {

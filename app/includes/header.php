@@ -11,7 +11,7 @@
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-brand">
-            <h1>PHV Naturo</h1>
+            <h1><?= e(APP_NAME) ?></h1>
             <div class="brand-subtitle">Outil de consultation</div>
         </div>
 
@@ -34,6 +34,8 @@
                 Consultations
             </a>
             <?php
+            require_once __DIR__ . '/../data/formules.php';
+            $menuPro = formuleAuMoins(currentUserId(), 'pro'); // page praticien et demandes : Pro et Premium
             $nbDemandesNouvelles = 0;
             try {
                 $nbDemStmt = getDB()->prepare("SELECT COUNT(*) FROM demandes_rdv WHERE user_id = ? AND statut = 'nouvelle'");
@@ -43,10 +45,12 @@
                 // table absente tant que le déploiement n'a pas créé le schéma du site public
             }
             ?>
+            <?php if ($menuPro): ?>
             <a href="<?= url('demandes') ?>" class="nav-link <?= $page === 'demandes' ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
                 Demandes de RDV<?php if ($nbDemandesNouvelles > 0): ?> <span class="badge badge-warning" style="margin-left:auto"><?= $nbDemandesNouvelles ?></span><?php endif; ?>
             </a>
+            <?php endif; ?>
 
             <div class="nav-section" style="margin-top: 1rem;">Gestion</div>
             <a href="<?= url('factures') ?>" class="nav-link <?= in_array($page, ['factures','facture-new','facture-view']) ? 'active' : '' ?>">
@@ -89,10 +93,12 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                 Paramètres
             </a>
+            <?php if ($menuPro): ?>
             <a href="<?= url('ma-page-publique') ?>" class="nav-link <?= $page === 'ma-page-publique' ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                 Ma page publique
             </a>
+            <?php endif; ?>
             <a href="<?= url('paiements') ?>" class="nav-link <?= $page === 'paiements' ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                 Paiements
@@ -128,6 +134,10 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                 Abonnements
             </a>
+            <a href="<?= url('admin-emails') ?>" class="nav-link <?= $page === 'admin-emails' ? 'active' : '' ?>">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                E-mails
+            </a>
             <a href="<?= url('admin-catalogue') ?>" class="nav-link <?= $page === 'admin-catalogue' ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                 Catalogue officiel
@@ -151,7 +161,7 @@
             <button type="button" id="menuToggle" class="mobile-menu-btn" aria-label="Ouvrir le menu">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="24" height="24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
             </button>
-            <span class="mobile-topbar-brand">PHV Naturo</span>
+            <span class="mobile-topbar-brand"><?= e(APP_NAME) ?></span>
         </div>
 <?php
 $flash = flashGet();
