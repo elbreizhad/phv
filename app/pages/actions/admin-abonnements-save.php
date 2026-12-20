@@ -48,32 +48,36 @@ try {
         redirect('admin-abonnements');
     }
 
-    // Montants relus chez Stripe (mode en cours) : affichage et contrôle de cohérence
+    // Montants relus chez Stripe (chaque mode avec sa clé) : affichage et contrôle de cohérence
     $avert = [];
-    $mode = payConfig()['mode'];
-    if (payCle() !== null) {
-        $montants = [];
+    $pay = payConfig();
+    $montants = [];
+    foreach (['test', 'reel'] as $mode) {
+        $cleM = $pay['cle_secrete_' . $mode];
         foreach ($cfg['prix_' . $mode] as $f => $per) {
             foreach ($per as $p => $id) {
                 if ($id === '') {
                     continue;
                 }
+                if ($cleM === '') {
+                    continue;
+                }
                 try {
-                    $prix = stripeAppel('GET', '/v1/prices/' . rawurlencode($id));
+                    $prix = stripeAppel('GET', '/v1/prices/' . rawurlencode($id), [], $cleM);
                     $interv = (string)($prix['recurring']['interval'] ?? '');
                     if (($prix['type'] ?? '') !== 'recurring' || empty($prix['active'])) {
-                        $avert[] = "le prix $f / $p n'est pas un prix récurrent actif";
+                        $avert[] = "le prix $f / $p (mode $mode) n'est pas un prix récurrent actif";
                     } elseif (($p === 'mensuel' && $interv !== 'month') || ($p === 'annuel' && $interv !== 'year')) {
-                        $avert[] = "le prix $f / $p n'a pas la bonne fréquence (" . ($interv === 'year' ? 'annuel' : 'mensuel') . ')';
+                        $avert[] = "le prix $f / $p (mode $mode) n'a pas la bonne fréquence (" . ($interv === 'year' ? 'annuel' : 'mensuel') . ')';
                     }
                     $montants[$id] = [(int)($prix['unit_amount'] ?? 0), $interv];
                 } catch (RuntimeException $e) {
-                    $avert[] = "prix $f / $p illisible chez Stripe";
+                    $avert[] = "prix $f / $p (mode $mode) illisible chez Stripe";
                 }
             }
         }
-        $cfg['montants'] = $montants;
     }
+    $cfg['montants'] = $montants;
     aboEnregistrerConfig($cfg);
     flashSet($avert ? 'warning' : 'success', 'Réglages des abonnements enregistrés.' . ($avert ? ' Attention : ' . implode(' ; ', $avert) . '.' : ''));
 } catch (RuntimeException $e) {

@@ -16,19 +16,24 @@ $periodicites = aboPeriodicites();
 $lienInscription = payUrlAbsolue('inscription');
 $webhookUrl = payUrlAbsolue('stripe-webhook');
 
-// Prix récurrents disponibles chez Stripe (pour choisir dans une liste)
-$prixStripe = [];
-$erreurPrix = '';
-if (payCle() !== null) {
+// Prix récurrents disponibles chez Stripe, pour chaque mode qui a une clé (choix dans une liste)
+$prixStripe = ['test' => [], 'reel' => []];
+$erreurPrix = ['test' => '', 'reel' => ''];
+foreach (['test', 'reel'] as $m) {
+    $cleM = $pay['cle_secrete_' . $m];
+    if ($cleM === '') {
+        continue;
+    }
     try {
-        $r = stripeAppel('GET', '/v1/prices', ['active' => 'true', 'type' => 'recurring', 'limit' => 100, 'expand' => ['data.product']]);
+        $r = stripeAppel('GET', '/v1/prices', ['active' => 'true', 'type' => 'recurring', 'limit' => 100, 'expand' => ['data.product']], $cleM);
         foreach ((array)($r['data'] ?? []) as $p) {
             $produit = is_array($p['product'] ?? null) ? (string)($p['product']['name'] ?? '') : '';
             $interv = ($p['recurring']['interval'] ?? '') === 'year' ? 'an' : (($p['recurring']['interval'] ?? '') === 'month' ? 'mois' : (string)($p['recurring']['interval'] ?? ''));
-            $prixStripe[(string)$p['id']] = trim($produit . ' — ' . number_format(((int)($p['unit_amount'] ?? 0)) / 100, 2, ',', ' ') . ' ' . strtoupper((string)($p['currency'] ?? '')) . ' / ' . $interv);
+            $prixStripe[$m][(string)$p['id']] = trim($produit . ' — ' . number_format(((int)($p['unit_amount'] ?? 0)) / 100, 2, ',', ' ') . ' ' . strtoupper((string)($p['currency'] ?? '')) . ' / ' . $interv);
         }
+        asort($prixStripe[$m]);
     } catch (RuntimeException $e) {
-        $erreurPrix = $e->getMessage();
+        $erreurPrix[$m] = $e->getMessage();
     }
 }
 
@@ -173,15 +178,15 @@ $dash = 'https://dashboard.stripe.com/' . ($mode === 'test' ? 'test/' : '');
             <div class="card-header"><h3>Prix Stripe des formules</h3></div>
             <div class="card-body">
                 <p class="text-sm text-muted" style="margin-top:0">Un produit par formule dans Stripe (Catalogue de produits), avec un prix récurrent mensuel et, si vous le proposez, annuel. Choisissez ici le prix correspondant à chaque case. Sans prix, la formule s'ouvre en essai gratuit seulement (pas de prélèvement).</p>
-                <?php if ($erreurPrix): ?>
-                    <div class="alert alert-warning">Impossible de lire vos prix chez Stripe (<?= e($erreurPrix) ?>). Vous pouvez coller les identifiants <code>price_…</code> à la main. Pour la liste, la clé doit avoir l'autorisation <strong>Prices : Lecture</strong> et <strong>Products : Lecture</strong>.</div>
-                <?php elseif (payCle() === null): ?>
-                    <div class="alert alert-warning">Aucune clé Stripe pour le mode <?= e($libMode) ?> (Administration &gt; Paiements).</div>
-                <?php endif; ?>
 
                 <?php foreach (['test' => 'test', 'reel' => 'réel'] as $m => $libM): ?>
-                <fieldset style="border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:1rem;margin-bottom:1rem<?= $m !== $mode ? ';opacity:.75' : '' ?>">
+                <fieldset style="border:1px solid var(--border,#e2e8f0);border-radius:10px;padding:1rem;margin-bottom:1rem">
                     <legend style="padding:0 .4rem;font-weight:600">Mode <?= e($libM) ?><?= $m === $mode ? ' (en cours)' : '' ?></legend>
+                    <?php if ($erreurPrix[$m]): ?>
+                        <div class="alert alert-warning">Impossible de lire vos prix du mode <?= e($libM) ?> chez Stripe (<?= e($erreurPrix[$m]) ?>). Collez les identifiants <code>price_…</code> à la main, ou donnez à la clé les autorisations <strong>Prices : Lecture</strong> et <strong>Products : Lecture</strong>.</div>
+                    <?php elseif ($pay['cle_secrete_' . $m] === ''): ?>
+                        <p class="text-sm text-muted">Aucune clé Stripe pour ce mode (Administration &gt; Paiements) : collez les identifiants <code>price_…</code> à la main.</p>
+                    <?php endif; ?>
                     <div style="overflow-x:auto">
                     <table class="table" style="min-width:520px">
                         <thead><tr><th>Formule</th><?php foreach ($periodicites as $pk => $pl): ?><th><?= e($pl) ?></th><?php endforeach; ?></tr></thead>
@@ -193,13 +198,13 @@ $dash = 'https://dashboard.stripe.com/' . ($mode === 'test' ? 'test/' : '');
                                     $val = $cfg['prix_' . $m][$fk][$pk];
                                     $nom = 'prix_' . $m . '[' . $fk . '][' . $pk . ']'; ?>
                                     <td>
-                                        <?php if ($m === $mode && $prixStripe): ?>
+                                        <?php if ($prixStripe[$m]): ?>
                                             <select name="<?= e($nom) ?>" class="form-control">
                                                 <option value="">— aucun —</option>
-                                                <?php foreach ($prixStripe as $pid => $plib): ?>
+                                                <?php foreach ($prixStripe[$m] as $pid => $plib): ?>
                                                     <option value="<?= e($pid) ?>" <?= $val === $pid ? 'selected' : '' ?>><?= e($plib) ?></option>
                                                 <?php endforeach; ?>
-                                                <?php if ($val !== '' && !isset($prixStripe[$val])): ?><option value="<?= e($val) ?>" selected><?= e($val) ?> (introuvable)</option><?php endif; ?>
+                                                <?php if ($val !== '' && !isset($prixStripe[$m][$val])): ?><option value="<?= e($val) ?>" selected><?= e($val) ?> (introuvable)</option><?php endif; ?>
                                             </select>
                                         <?php else: ?>
                                             <input type="text" name="<?= e($nom) ?>" class="form-control" value="<?= e($val) ?>" placeholder="price_…" pattern="price_[A-Za-z0-9]+">
