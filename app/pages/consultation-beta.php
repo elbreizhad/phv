@@ -204,6 +204,11 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-phases button.on{color:#a85a3a;font-weight:700}
 .cb-phases button.on i{background:#c4704b}
 .cb-phases button:focus-visible{outline:2px solid #c4704b;outline-offset:2px;border-radius:4px}
+.cb-etape{margin:-.4rem 0 .8rem;padding:.45rem .75rem;border-left:3px solid #c4704b;background:#fdf8f4;border-radius:0 8px 8px 0;font-size:.88rem;color:#4a5240;line-height:1.4}
+.cb-etape strong{color:#a85a3a;margin-right:.35rem}
+.cb-large .cb-etape{margin:0 0 .5rem;padding:.3rem .65rem;font-size:.82rem;flex:none}
+@keyframes cbCible{0%{box-shadow:0 0 0 0 rgba(196,112,75,.55)}100%{box-shadow:0 0 0 10px rgba(196,112,75,0)}}
+.cb-cible{animation:cbCible 1s ease-out 2}
 .cb-chrono{font-variant-numeric:tabular-nums;font-size:.9rem;color:#4a5240;white-space:nowrap}
 .cb-chrono.depasse{color:#a85a3a;font-weight:600}
 .cb-jauge{height:6px;border-radius:3px;background:#e4ebe0;overflow:hidden;margin:-.2rem 0 .6rem}
@@ -407,6 +412,7 @@ body.cb-large .main-content{min-height:0}
         </div>
         <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span>
     </div>
+    <p class="cb-etape" id="cbEtape" hidden></p>
 
     <div class="cb-zone">
         <nav class="cb-onglets" aria-label="Aller à"><a href="#cbNotesCard">Notes</a><a href="#cbReperesCard">Repères</a><a href="#cbFichesCard">Fiches</a><a href="#cbCtxCard">Cliente</a></nav>
@@ -902,7 +908,7 @@ function rendreReperes(){
   $('#cbReperesNb').textContent=`· ${n}/${REPERES.length}`;
   $('#cbJauge').style.width=Math.round(100*n/REPERES.length)+'%';
   // En fin de séance : rappel des repères jamais abordés
-  const oublis=REPERES.filter(r=>!etat[r.cle].coche), fin=['conseils','cloture'].includes(state.phase);
+  const oublis=REPERES.filter(r=>!etat[r.cle].coche), fin=['bilan','conseils','cloture'].includes(state.phase);
   $('#cbOublis').hidden=!(fin&&oublis.length);
   $('#cbOublis').innerHTML=`<strong>Pas encore abordés</strong>${esc(oublis.map(r=>r.label).join(' · '))}`;
 }
@@ -910,10 +916,34 @@ function rendreReperes(){
 const clesPhases=Object.keys(PHASES);
 function phaseCourante(){return state.phase||''}
 function demarrerSeance(){if(!state.debut){state.debut=maintenant()}if(!state.phase){state.phase=clesPhases[0];state.debutPhase=Date.now();rendrePhases()}}
+// Ce que montre l'écran à chaque étape : onglet de gauche, onglet de droite, conseil, élément à signaler
+const ETAPES={
+  accueil:{g:['cbPrecCard','cbCtxCard'],d:['cbAlertesCard'],txt:"Accueillez la cliente, recueillez son accord si vous prenez des notes avec l'IA, et faites le point depuis la dernière séance.",cible:'#cbAccordBox'},
+  anamnese:{g:['cbReperesCard','cbQuestCard'],d:['cbIaCard','cbFichesCard'],txt:"Laissez-la raconter : les repères se cochent au fil des notes. L'onglet « Questions IA » propose des questions sur ce qui n'a pas été abordé."},
+  bilan:{g:['cbReperesCard','cbCtxCard'],d:['cbFichesCard'],txt:"Reformulez ce que vous avez compris et retenez les fiches qui correspondent. Vérifiez les sujets « pas encore abordés »."},
+  conseils:{g:['cbCtxCard'],d:['mmCarte','cbFichesCard'],txt:"Construisez vos conseils : l'onglet « Plantes » vérifie les contre-indications avec ses traitements et ses allergies."},
+  cloture:{g:['cbCtxCard'],d:['cbFichesCard'],txt:"Fixez le prochain rendez-vous, puis cliquez sur « Rédiger le PHV » pour préparer le programme.",cible:'#cbFinir'}
+};
 function rendrePhases(){
   const i=clesPhases.indexOf(state.phase);
-  $('#cbPhases').innerHTML=clesPhases.map((k,j)=>`<button type="button" data-phase="${k}" class="${j<i?'fait':j===i?'on':''}" aria-pressed="${j===i}" title="Environ ${PHASES[k][1]} min"><i></i>${esc(PHASES[k][0])}</button>`).join('');
+  $('#cbPhases').innerHTML=clesPhases.map((k,j)=>`<button type="button" data-phase="${k}" class="${j<i?'fait':j===i?'on':''}" aria-pressed="${j===i}" title="${esc(PHASES[k][0])} (environ ${PHASES[k][1]} min) : l'écran affiche les outils de cette étape"><i></i>${esc(PHASES[k][0])}</button>`).join('');
+  const et=ETAPES[state.phase], ligne=$('#cbEtape');
+  ligne.hidden=!et;
+  if(et)ligne.innerHTML=`<strong>${esc(PHASES[state.phase][0])}</strong>${esc(et.txt)}`;
   rendreChrono();rendreReperes();
+}
+/** Ouvre les onglets utiles à l'étape et signale l'élément clé. */
+function montrerEtape(){
+  const et=ETAPES[state.phase];if(!et)return;
+  [['gauche',et.g],['droite',et.d]].forEach(([cote,ids])=>{
+    const bloc=document.querySelector(`[data-tabs="${cote}"]`);if(!bloc)return;
+    const id=ids.find(x=>{const c=document.getElementById(x);return c&&!c.hidden&&c.parentNode===bloc});
+    if(id){bloc.dataset.actif=id;rendreOnglets(bloc)}
+  });
+  let cible=et.cible&&$(et.cible);
+  if(state.phase==='accueil'&&(state.consentement||!(MODES[state.mode]||[])[1]))cible=null;
+  if(!cible&&!document.body.classList.contains('cb-large')){const c=document.getElementById(et.d[0]);if(c&&!c.hidden)cible=c}
+  if(cible){cible.classList.remove('cb-cible');void cible.offsetWidth;cible.classList.add('cb-cible');setTimeout(()=>cible.classList.remove('cb-cible'),2100)}
 }
 function duree(ms){const m=Math.floor(ms/60000);return m>=60?`${Math.floor(m/60)} h ${pad(m%60)}`:`${m} min`}
 function rendreChrono(){
@@ -928,7 +958,7 @@ setInterval(rendreChrono,30000);
 $('#cbPhases').addEventListener('click',e=>{
   const b=e.target.closest('[data-phase]');if(!b||b.dataset.phase===state.phase)return;
   if(!state.debut)state.debut=maintenant();
-  state.phase=b.dataset.phase;state.debutPhase=Date.now();rendrePhases();modifie(true);
+  state.phase=b.dataset.phase;state.debutPhase=Date.now();rendrePhases();montrerEtape();modifie(true);
 });
 function rendreAlertes(){
   const tNotes=texteNotes(), tCtx=norm(CONTEXTE), html=[];
