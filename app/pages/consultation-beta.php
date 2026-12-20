@@ -164,6 +164,35 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-fiche span{font-size:.9rem;font-weight:600}
 .cb-fiche small{display:block;font-weight:400;color:#6b7280;font-size:.78rem}
 .cb-fiche button{flex:none;min-height:38px}
+.cb-fautre{margin-top:.75rem;padding-top:.75rem;border-top:1px dashed #e5e7eb}
+.cb-fautre-lib{display:block;font-size:.85rem;font-weight:600;margin-bottom:.35rem;color:#374151}
+#cbFicheRes{margin-top:.5rem}
+#cbFicheRes .cb-fiche{animation:cbApparait .15s ease-out}
+#cbFicheRes .cb-vide{font-size:.85rem;color:#6b7280;margin:.25rem 0 0}
+.cb-fparcourir{background:none;border:0;padding:.4rem 0 0;color:var(--primary,#2d5a3d);font-weight:600;font-size:.85rem;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.cb-fdlg{width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 32px);margin:auto;inset:0;border:0;border-radius:16px;padding:0;box-shadow:0 20px 60px #0004;display:none;flex-direction:column}
+.cb-fdlg[open]{display:flex}
+.cb-fdlg::backdrop{background:#1f2a2299}
+.cb-fdlg-tete{display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem .5rem}
+.cb-fdlg-tete h2{margin:0;font-size:1.2rem}
+.cb-fdlg-x{border:0;background:#f3f4f6;border-radius:999px;width:36px;height:36px;font-size:1rem;cursor:pointer}
+.cb-fdlg>input{margin:0 1.25rem;width:auto;font-size:1rem;min-height:46px}
+.cb-fdlg-chips{display:flex;gap:.4rem;flex-wrap:wrap;padding:.75rem 1.25rem 0}
+.cb-fdlg-chips button{border:1px solid #d1d5db;background:#fff;border-radius:999px;padding:.3rem .75rem;font-size:.82rem;cursor:pointer}
+.cb-fdlg-chips button.on{background:var(--primary,#2d5a3d);border-color:var(--primary,#2d5a3d);color:#fff}
+.cb-fdlg-nb{margin:.6rem 1.25rem .3rem;font-size:.82rem;color:#6b7280}
+.cb-fdlg-liste{overflow:auto;padding:0 1.25rem;flex:1;min-height:180px}
+.cb-fd{display:flex;gap:.75rem;align-items:flex-start;justify-content:space-between;border:1px solid #e5e7eb;border-radius:12px;padding:.7rem .8rem;margin-bottom:.5rem}
+.cb-fd.on{border-color:var(--primary,#2d5a3d);background:#f3f8f1}
+.cb-fd b{display:block;font-size:.95rem}
+.cb-fd em{display:inline-block;font-style:normal;font-size:.72rem;background:#f3f4f6;border-radius:999px;padding:.05rem .5rem;margin:.15rem 0 .25rem;color:#4b5563}
+.cb-fd p{margin:0;font-size:.84rem;color:#4b5563;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cb-fd.ouvert p{display:block}
+.cb-fd .cb-fd-plus{background:none;border:0;padding:0;margin-top:.2rem;color:var(--primary,#2d5a3d);font-size:.8rem;cursor:pointer;text-decoration:underline}
+.cb-fd>button{flex:none;min-height:38px}
+.cb-fdlg-pied{padding:.75rem 1.25rem 1rem;display:flex;justify-content:flex-end;border-top:1px solid #f0f0f0}
+@media (max-width:600px){.cb-fdlg{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}.cb-fdlg-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:.35rem;scrollbar-width:none}.cb-fdlg-chips::-webkit-scrollbar{display:none}.cb-fdlg-chips button{flex:none}.cb-fdlg-tete h2{font-size:1.1rem}.cb-fd{flex-direction:column}.cb-fd>button{align-self:stretch;justify-content:center;text-align:center}}
+@keyframes cbApparait{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
 .cb-ctx{font-size:.85rem;line-height:1.45}
 .cb-ctx dt{font-weight:600;margin-top:.4rem}
 .cb-ctx dd{margin:0;white-space:pre-wrap;color:#374151}
@@ -528,13 +557,23 @@ body.cb-large .main-content{min-height:0}
             <div class="card" id="cbFichesCard" data-onglet="Fiches"><div class="card-header"><h3>Fiches suggérées</h3></div>
                 <div class="card-body">
                     <div id="cbFiches"></div>
-                    <div class="d-flex gap-1" style="margin-top:.5rem">
-                        <select id="cbFicheSel" class="form-control" style="flex:1;min-width:0">
-                            <option value="">Autre fiche…</option>
-                            <?php foreach (getFichesPathologies() as $f): ?><option><?= e($f['nom']) ?></option><?php endforeach; ?>
-                        </select>
-                        <button type="button" class="btn btn-secondary btn-sm" id="cbFicheAdd">Retenir</button>
+                    <div class="cb-fautre">
+                        <label for="cbFicheQ" class="cb-fautre-lib">Une autre fiche ?</label>
+                        <input type="search" id="cbFicheQ" class="form-control" placeholder="Tapez un mot : migraine, sommeil, ballonnements…" autocomplete="off">
+                        <div id="cbFicheRes" aria-live="polite"></div>
+                        <button type="button" class="cb-fparcourir" id="cbFicheTout">Parcourir toutes les fiches</button>
                     </div>
+                    <dialog id="cbFicheDlg" class="cb-fdlg" aria-labelledby="cbFicheDlgT">
+                        <div class="cb-fdlg-tete">
+                            <h2 id="cbFicheDlgT">Choisir des fiches</h2>
+                            <button type="button" class="cb-fdlg-x" data-fermer aria-label="Fermer">✕</button>
+                        </div>
+                        <input type="search" id="cbFdQ" class="form-control" placeholder="Symptôme, organe, mot de la cliente : « dors mal », « ventre gonflé »…" autocomplete="off" aria-label="Chercher une fiche">
+                        <div class="cb-fdlg-chips" id="cbFdSys" role="group" aria-label="Filtrer par système"></div>
+                        <p class="cb-fdlg-nb" id="cbFdNb" aria-live="polite"></p>
+                        <div class="cb-fdlg-liste" id="cbFdListe"></div>
+                        <div class="cb-fdlg-pied"><button type="button" class="btn btn-primary" data-fermer>Terminé</button></div>
+                    </dialog>
                 </div></div>
                 <?php $mmConsultId = $consultId; $mmInsertion = false; $mmVerifier = false; $mmRetenir = true; include __DIR__ . '/partials/matiere-medicale.php'; ?>
             </div>
@@ -1334,7 +1373,77 @@ function basculerFiche(nom){
   rendreFiches();modifie(true);
 }
 $('#cbFiches').addEventListener('click',e=>{const b=e.target.closest('[data-fiche]');if(b)basculerFiche(b.dataset.fiche)});
-$('#cbFicheAdd').addEventListener('click',()=>{const n=$('#cbFicheSel').value;if(n&&!state.fiches.includes(n))basculerFiche(n);$('#cbFicheSel').value=''});
+/* ---- recherche d'une autre fiche (synonymes, fautes de frappe) ---- */
+const FICHES=<?= json_encode(array_map(fn($f) => ['nom' => $f['nom'], 'sys' => trim(preg_replace('/^Système\s+/u', '', (string)($f['systeme'] ?? ''))), 'desc' => (fn($d) => mb_strlen($d) > 400 ? rtrim(mb_substr($d, 0, 400)) . '…' : $d)(trim((string)($f['description'] ?? '')))], getFichesPathologies()), $jsonOpts) ?>;
+const FICHES_NOMS=FICHES.map(f=>f.nom), FICHE_PAR_NOM=Object.fromEntries(FICHES.map(f=>[f.nom,f]));
+const RECH_API=<?= json_encode(url('recherche-api'), $jsonOpts) ?>;
+const sansAccent=t=>String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+/** Noms de fiches correspondant à la recherche, les plus pertinents d'abord. */
+async function trouverFiches(q){
+  try{
+    const u=new URL(RECH_API,location.href);
+    Object.entries({quoi:'chercher',q,types:'fiche',max:'40',consultation_id:CID}).forEach(([k,v])=>u.searchParams.set(k,v));
+    const d=await fetch(u,{credentials:'same-origin'}).then(r=>r.json());
+    if(d&&Array.isArray(d.resultats))return [...new Set(d.resultats.map(r=>r.nom).filter(n=>FICHE_PAR_NOM[n]))];
+  }catch(e){}
+  const m=sansAccent(q);
+  return FICHES_NOMS.filter(n=>sansAccent(n+' '+FICHE_PAR_NOM[n].desc).includes(m));
+}
+const boutonFiche=nom=>{const on=state.fiches.includes(nom);return `<button type="button" class="btn ${on?'btn-primary':'btn-secondary'} btn-sm" data-fiche="${esc(nom)}">${on?'Retenue ✓':'Retenir'}</button>`};
+let ficheRes=[],ficheMinuteur=null,ficheReq=0;
+function rendreFicheRes(){
+  const q=$('#cbFicheQ').value.trim(), vus=ficheRes.slice(0,4);
+  $('#cbFicheRes').innerHTML=!q?'':ficheRes.length?vus.map(nom=>`<div class="cb-fiche${state.fiches.includes(nom)?' on':''}"><span>${esc(nom)}<small>${esc(FICHE_PAR_NOM[nom].sys)}</small></span>${boutonFiche(nom)}</div>`).join('')
+    +(ficheRes.length>4?`<button type="button" class="cb-fparcourir" data-plus>Voir les ${ficheRes.length} résultats</button>`:'')
+    :'<p class="cb-vide">Aucune fiche trouvée. Essayez un autre mot, ou parcourez toutes les fiches.</p>';
+}
+async function chercherFiche(){
+  const q=$('#cbFicheQ').value.trim(), n=++ficheReq;
+  if(q.length<2){ficheRes=[];rendreFicheRes();return}
+  const r=await trouverFiches(q);
+  if(n!==ficheReq)return;
+  ficheRes=r;rendreFicheRes();
+}
+$('#cbFicheQ').addEventListener('input',()=>{clearTimeout(ficheMinuteur);ficheMinuteur=setTimeout(chercherFiche,220)});
+$('#cbFicheQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const b=$('#cbFicheRes [data-fiche]');if(b&&!state.fiches.includes(b.dataset.fiche))b.click()}if(e.key==='Escape'){e.target.value='';ficheRes=[];rendreFicheRes()}});
+$('#cbFicheRes').addEventListener('click',e=>{
+  if(e.target.closest('[data-plus]')){ouvrirFiches($('#cbFicheQ').value.trim());return}
+  const b=e.target.closest('[data-fiche]');if(!b)return;basculerFiche(b.dataset.fiche);rendreFicheRes()});
+/* fenêtre « Choisir des fiches » : recherche, filtre par système, aperçu */
+const dlg=$('#cbFicheDlg');
+let fdSys='', fdNoms=FICHES_NOMS.slice(), fdReq=0, fdMinuteur=null;
+const SYSTEMES=[...new Set(FICHES.map(f=>f.sys).filter(Boolean))].sort((a,b)=>FICHES.filter(f=>f.sys===b).length-FICHES.filter(f=>f.sys===a).length);
+function rendreFd(){
+  const q=$('#cbFdQ').value.trim();
+  $('#cbFdSys').innerHTML=[['','Toutes'],...SYSTEMES.map(x=>[x,x])].map(([v,l])=>`<button type="button" data-sys="${esc(v)}" class="${fdSys===v?'on':''}">${esc(l.charAt(0).toUpperCase()+l.slice(1))}</button>`).join('');
+  let noms=q?fdNoms:FICHES_NOMS.slice().sort((a,b)=>a.localeCompare(b,'fr'));
+  if(fdSys)noms=noms.filter(n=>FICHE_PAR_NOM[n].sys===fdSys);
+  const nbRet=state.fiches.length;
+  $('#cbFdNb').textContent=`${noms.length} fiche${noms.length>1?'s':''}${q?' trouvée'+(noms.length>1?'s':''):''}${nbRet?` · ${nbRet} retenue${nbRet>1?'s':''}`:''}`;
+  $('#cbFdListe').innerHTML=noms.length?noms.map(n=>{const f=FICHE_PAR_NOM[n];
+    return `<div class="cb-fd${state.fiches.includes(n)?' on':''}"><div><b>${esc(n)}</b>${f.sys?`<em>${esc(f.sys)}</em>`:''}${f.desc?`<p>${esc(f.desc)}</p>${f.desc.length>110?'<button type="button" class="cb-fd-plus">Lire la suite</button>':''}`:''}</div>${boutonFiche(n)}</div>`}).join('')
+    :`<p class="cb-vide">Aucune fiche${fdSys?' dans ce système':''}. Essayez un autre mot${fdSys?' ou « Toutes »':''}.</p>`;
+}
+async function chercherFd(){
+  const q=$('#cbFdQ').value.trim(), n=++fdReq;
+  fdNoms=q.length>=2?await trouverFiches(q):FICHES_NOMS.slice();
+  if(n===fdReq)rendreFd();
+}
+function ouvrirFiches(q){
+  $('#cbFdQ').value=q||'';fdSys='';
+  if(typeof dlg.showModal==='function')dlg.showModal();else dlg.setAttribute('open','');
+  chercherFd();setTimeout(()=>$('#cbFdQ').focus(),30);
+}
+function fermerFiches(){if(dlg.open){typeof dlg.close==='function'?dlg.close():dlg.removeAttribute('open')}rendreFicheRes()}
+$('#cbFicheTout').addEventListener('click',()=>ouvrirFiches($('#cbFicheQ').value.trim()));
+$('#cbFdQ').addEventListener('input',()=>{clearTimeout(fdMinuteur);fdMinuteur=setTimeout(chercherFd,220)});
+dlg.addEventListener('click',e=>{
+  if(e.target===dlg||e.target.closest('[data-fermer]')){fermerFiches();return}
+  const s=e.target.closest('[data-sys]');if(s){fdSys=s.dataset.sys;rendreFd();return}
+  const p=e.target.closest('.cb-fd-plus');if(p){const c=p.closest('.cb-fd');c.classList.toggle('ouvert');p.textContent=c.classList.contains('ouvert')?'Réduire':'Lire la suite';return}
+  const b=e.target.closest('[data-fiche]');if(b){basculerFiche(b.dataset.fiche);const c=b.closest('.cb-fd'),on=state.fiches.includes(b.dataset.fiche);c.classList.toggle('on',on);b.outerHTML=boutonFiche(b.dataset.fiche);const nbRet=state.fiches.length;$('#cbFdNb').textContent=$('#cbFdNb').textContent.replace(/ · \d+ retenues?$/,'')+(nbRet?` · ${nbRet} retenue${nbRet>1?'s':''}`:'')}
+});
+dlg.addEventListener('close',rendreFicheRes);
 async function finir(avecIa){
   if(avecIa&&PHV_EXISTE&&!confirm("Cette consultation a déjà un PHV : le brouillon de l'IA remplacera son contenu. Continuer ?"))return;
   if(ecoute)arreterMicro();
