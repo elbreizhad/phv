@@ -599,6 +599,7 @@ body.cb-large .main-content{min-height:0}
 <script>
 (function(){
 const CID=<?= $consultId ?>;
+const PHV_URL=<?= json_encode(url('phv-beta', ['id' => $consultId]), $jsonOpts) ?>;
 const VOX=<?= $voxDispo ? 'true' : 'false' ?>, TRANS_API=<?= json_encode(url('transcription-api'), $jsonOpts) ?>;
 let voxCaps={}, voxMicroFlux=null, voxFile=[], voxEnvois=0, voxEchecs=0, vDistantFlux=null;
 const API=<?= json_encode(url('consultation-beta-api'), $jsonOpts) ?>;
@@ -1458,6 +1459,13 @@ async function finir(avecIa){
   $('#cbFinIa').value=avecIa?'1':'0';
   if(avecIa)$('#cbAttente').style.display='flex';
   depart=true;$('#cbFinForm').submit();
+  // Filet de sécurité : si le serveur ne répond pas, on ne reste pas bloqué
+  setTimeout(()=>{
+    if(avecIa)return; // l'IA peut prendre jusqu'à une minute (écran d'attente)
+    depart=false;b.disabled=false;b.textContent=texte;
+    statut('Le serveur met du temps à répondre. Vos notes sont enregistrées : réessayez, ou ouvrez le PHV directement.','erreur');
+    if(confirm("Le serveur met du temps à répondre.\n\nVos notes sont bien enregistrées. Ouvrir le PHV directement ?"))location.href=PHV_URL;
+  },15000);
 }
 $('#cbFinir').addEventListener('click',()=>finir(false));
 if(IA){

@@ -210,6 +210,11 @@ function compteUrlBaseAuto(): string
 function autoPasserEnFond(): void
 {
     register_shutdown_function(static function () {
+        // Libère la session tout de suite : sinon le clic suivant de la
+        // praticienne (même session) attendrait la fin des envois.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         if (function_exists('fastcgi_finish_request')) {
             @fastcgi_finish_request();
         }
