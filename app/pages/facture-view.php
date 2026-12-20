@@ -33,6 +33,7 @@ $settings = $settingsStmt->fetch() ?: [];
 
 // Règlement en ligne (lien envoyé à la cliente)
 require_once __DIR__ . '/../data/paiements.php';
+require_once __DIR__ . '/../data/factures.php';
 $payLien = null;
 $payActif = false;
 try {
@@ -49,7 +50,7 @@ $praticien = $userStmt->fetch();
 
 <div class="page-header">
     <div>
-        <h1>Facture <?= e($facture['numero_facture']) ?></h1>
+        <h1>Facture <?= e(factureNumeroAffiche($facture['numero_facture'])) ?></h1>
         <p class="subtitle">
             <span class="badge <?= FACTURE_STATUTS[$facture['statut']]['badge'] ?? 'badge-info' ?>">
                 <?= FACTURE_STATUTS[$facture['statut']]['label'] ?? $facture['statut'] ?>
@@ -125,7 +126,7 @@ $praticien = $userStmt->fetch();
             <div class="facture-info" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; padding: 1rem; background: var(--cream-50); border-radius: var(--radius-sm); margin-bottom: 2rem;">
                 <div>
                     <span class="text-sm text-muted">N° Facture</span><br>
-                    <strong><?= e($facture['numero_facture']) ?></strong>
+                    <strong><?= e(factureNumeroAffiche($facture['numero_facture'])) ?></strong>
                 </div>
                 <div>
                     <span class="text-sm text-muted">Date d'émission</span><br>

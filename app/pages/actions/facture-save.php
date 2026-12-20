@@ -2,12 +2,13 @@
 /**
  * Action: Créer une facture ou modifier un brouillon
  */
+require_once __DIR__ . '/../../data/factures.php';
 $db = getDB();
 $userId = currentUserId();
 
 $clientId = (int)getPost('client_id');
 $consultationId = getPost('consultation_id') ?: null;
-$numeroFacture = getPost('numero_facture');
+$numeroFacture = factureNumeroProvisoire(); // numéro définitif à l'émission
 $dateFacture = getPost('date_facture');
 $dateEcheance = getPost('date_echeance') ?: null;
 $modePaiement = getPost('mode_paiement') ?: null;
@@ -106,6 +107,11 @@ try {
             $montantHt, 0, $montantTva, $montantTtc, $statut, $modePaiement, $notes, $mentionsLegales
         ]);
         $factureId = (int) $db->lastInsertId();
+    }
+
+    // Émise : elle reçoit maintenant son numéro définitif, à la suite des précédentes
+    if ($statut !== 'brouillon') {
+        factureAttribuerNumero($db, $factureId, $userId);
     }
 
     $ligneStmt = $db->prepare("INSERT INTO facture_lignes (facture_id, description, quantite, prix_unitaire, montant) VALUES (?, ?, ?, ?, ?)");

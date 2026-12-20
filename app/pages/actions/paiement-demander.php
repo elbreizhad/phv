@@ -5,6 +5,7 @@
  * $action vient du routeur : paiement-demander | paiement-maj
  */
 require_once __DIR__ . '/../../data/paiements.php';
+require_once __DIR__ . '/../../data/factures.php';
 
 $db = getDB();
 $userId = currentUserId();
@@ -52,7 +53,14 @@ try {
         if (!$f || in_array($f['statut'], ['payee', 'annulee'], true)) {
             throw new RuntimeException('Cette facture ne peut plus être réglée en ligne.');
         }
-        paySeanceCreer($db, $userId, ['libelle' => 'Facture ' . $f['numero_facture'], 'montant_cents' => (int)round((float)$f['montant_ttc'] * 100),
+        if (factureEstProvisoire($f['numero_facture'])) {
+            // Demander le règlement revient à émettre la facture : numéro définitif.
+            $f['numero_facture'] = factureAttribuerNumero($db, (int)$f['id'], $userId);
+            if ($f['statut'] === 'brouillon') {
+                $db->prepare("UPDATE factures SET statut = 'envoyee' WHERE id = ? AND user_id = ?")->execute([$f['id'], $userId]);
+            }
+        }
+        paySeanceCreer($db, $userId, ['libelle' => 'Facture ' . factureNumeroAffiche($f['numero_facture']), 'montant_cents' => (int)round((float)$f['montant_ttc'] * 100),
             'contexte' => 'apres', 'client_id' => $f['client_id'], 'consultation_id' => $f['consultation_id'], 'facture_id' => $f['id'], 'email' => $f['email']]);
         flashSet('success', 'Lien de règlement prêt : copiez-le ou envoyez-le par e-mail.');
     } elseif ($did = (int)getPost('demande_id')) {

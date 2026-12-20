@@ -41,17 +41,9 @@ if ($editId) {
     $factureLignes = $lStmt->fetchAll();
 }
 
-// Prochain numéro de facture
-$year = date('Y');
-$lastFacture = $db->prepare("SELECT numero_facture FROM factures WHERE user_id = ? AND YEAR(date_facture) = ? ORDER BY id DESC LIMIT 1");
-$lastFacture->execute([$userId, $year]);
-$last = $lastFacture->fetchColumn();
-if ($last && preg_match('/(\d+)$/', $last, $matches)) {
-    $nextNum = (int)$matches[1] + 1;
-} else {
-    $nextNum = 1;
-}
-$numeroFacture = $facture['numero_facture'] ?? ('F' . $year . '-' . str_pad($nextNum, 4, '0', STR_PAD_LEFT));
+require_once __DIR__ . '/../data/factures.php';
+// Le numéro définitif est attribué à l'émission (voir data/factures.php)
+$numeroFacture = isset($facture['numero_facture']) ? factureNumeroAffiche($facture['numero_facture']) : 'Nouvelle facture';
 
 // Client pré-sélectionné
 $clientId = $facture['client_id'] ?? getGet('client_id', '');
@@ -61,7 +53,7 @@ $consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
 <div class="page-header">
     <div>
         <h1><?= $facture ? 'Modifier la facture' : 'Nouvelle facture' ?></h1>
-        <p class="subtitle"><?= e($numeroFacture) ?></p>
+        <p class="subtitle"><?= e($numeroFacture) ?> — le numéro est attribué quand la facture est émise</p>
     </div>
     <a href="<?= url('factures') ?>" class="btn btn-secondary">Retour</a>
 </div>
@@ -70,7 +62,6 @@ $consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
     <form method="POST" action="<?= url('factures') ?>" id="facture-form">
         <input type="hidden" name="action" value="facture-save">
         <input type="hidden" name="facture_id" value="<?= (int) $editId ?>">
-        <input type="hidden" name="numero_facture" value="<?= e($numeroFacture) ?>">
         <input type="hidden" name="consultation_id" value="<?= e($consultationId) ?>">
 
         <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
@@ -190,7 +181,7 @@ $consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
                 </div>
                 <div class="form-group">
                     <label class="form-label">Mentions légales</label>
-                    <textarea name="mentions_legales" class="form-control" rows="3"><?= e($facture['mentions_legales'] ?? $settings['mentions_facture'] ?? 'Naturopathe certifié - Non conventionné - Règlement à réception') ?></textarea>
+                    <textarea name="mentions_legales" class="form-control" rows="3"><?= e($facture['mentions_legales'] ?? factureMentionsDefaut($settings['mentions_facture'] ?? '')) ?></textarea>
                 </div>
             </div>
         </div>

@@ -6,6 +6,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/../data/factures.php';
 
 initSession();
 requireAuth();
@@ -48,7 +49,7 @@ $praticien = $userStmt->fetch();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Facture <?= e($facture['numero_facture']) ?></title>
+    <title>Facture <?= e(factureNumeroAffiche($facture['numero_facture'])) ?></title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -194,7 +195,7 @@ $praticien = $userStmt->fetch();
         </div>
         <div class="facture-title">
             <h2>FACTURE</h2>
-            <div class="numero"><?= e($facture['numero_facture']) ?></div>
+            <div class="numero"><?= e(factureNumeroAffiche($facture['numero_facture'])) ?></div>
         </div>
     </div>
 

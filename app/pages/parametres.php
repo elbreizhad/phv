@@ -91,7 +91,7 @@ $prestations = $prestationsStmt->fetchAll();
                     </div>
                     <div class="form-group">
                         <label class="form-label">Mentions légales sur les factures</label>
-                        <textarea name="mentions_facture" class="form-control" rows="3"><?= e($settings['mentions_facture'] ?? 'Naturopathe certifié - Non conventionné - Règlement à réception') ?></textarea>
+                        <textarea name="mentions_facture" class="form-control" rows="3"><?= e($settings['mentions_facture'] ?? 'Naturopathe certifié - Non conventionné - Règlement à réception - TVA non applicable, art. 293 B du CGI') ?></textarea>
                     </div>
                 </div>
             </div>

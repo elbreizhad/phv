@@ -41,7 +41,7 @@ foreach ($rdvStmt->fetchAll() as $row) {
 
 // Factures
 $facturesStmt = $db->prepare("
-    SELECT id, 'facture' as type, date_facture as date_event, CONCAT(numero_facture, ' - ', montant_ttc, '€') as description, statut
+    SELECT id, 'facture' as type, date_facture as date_event, CONCAT(IF(numero_facture LIKE 'BROUILLON-%', 'Brouillon', numero_facture), ' - ', montant_ttc, '€') as description, statut
     FROM factures WHERE client_id = ? ORDER BY date_facture DESC
 ");
 $facturesStmt->execute([$clientId]);

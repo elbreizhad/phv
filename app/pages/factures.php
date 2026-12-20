@@ -4,6 +4,7 @@
  */
 $db = getDB();
 $userId = currentUserId();
+require_once __DIR__ . '/../data/factures.php';
 
 // Filtres
 $statut = getGet('statut', '');
@@ -176,7 +177,7 @@ $caMois = $caMoisStmt->fetchColumn() ?: 0;
                     <tbody>
                     <?php foreach ($factures as $f): ?>
                         <tr>
-                            <td><strong><?= e($f['numero_facture']) ?></strong></td>
+                            <td><strong><?= e(factureNumeroAffiche($f['numero_facture'])) ?></strong></td>
                             <td><?= formatDate($f['date_facture']) ?></td>
                             <td>
                                 <a href="<?= url('client-view', ['id' => $f['client_id']]) ?>">

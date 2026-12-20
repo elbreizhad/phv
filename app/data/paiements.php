@@ -553,6 +553,8 @@ function paySeanceMarquerPaye(PDO $db, array $paiement, string $moyen, array $st
             stripe_paiement = COALESCE(?, stripe_paiement), commission_cents = ? WHERE id = ? AND statut = 'a_payer'");
     $maj->execute([$moyen, $stripe['paiement'] ?? null, (int)($stripe['commission'] ?? 0), $paiement['id']]);
     if ($maj->rowCount() && $paiement['facture_id']) {
+        require_once __DIR__ . '/factures.php';
+        factureAttribuerNumero($db, (int)$paiement['facture_id'], (int)$paiement['user_id']);
         $modeFacture = ['stripe' => 'cb', 'virement' => 'virement', 'especes' => 'especes', 'cheque' => 'cheque', 'carte' => 'cb'][$moyen] ?? 'autre';
         $db->prepare("UPDATE factures SET statut = 'payee', mode_paiement = ?, date_paiement = CURDATE(),
                 reference_paiement = COALESCE(?, reference_paiement) WHERE id = ? AND user_id = ? AND statut <> 'payee'")
