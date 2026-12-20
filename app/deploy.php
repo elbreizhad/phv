@@ -174,6 +174,8 @@ function deployRun(string $targetDir): array {
         $log = array_merge($log, syncCatalogueSchema(getDB()));
         require_once $targetDir . '/data/formules.php';
         $log = array_merge($log, syncFormulesSchema(getDB()));
+        require_once $targetDir . '/data/abonnements.php';
+        $log = array_merge($log, syncAbonnementsSchema(getDB()));
     } catch (Throwable $e) {
         $log[] = "Attention : la vérification du schéma du site public a échoué (" . $e->getMessage() . ").";
     }

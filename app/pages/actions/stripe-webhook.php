@@ -2,10 +2,14 @@
 /**
  * Webhook Stripe (page publique, appelée par Stripe uniquement).
  * La signature est vérifiée avec le secret du mode test ou réel : sans elle,
- * la requête est rejetée. Suivi des comptes des praticiens (account.updated),
- * règlements des séances (checkout.session.completed) et remboursements.
+ * la requête est rejetée. Deux webhooks arrivent ici :
+ * - « Comptes connectés » : comptes des praticiens (account.updated),
+ *   règlements des séances (checkout.session.completed), remboursements ;
+ * - « Votre compte » : abonnements des praticiens à NaturoVisio
+ *   (checkout.session.completed en mode abonnement, customer.subscription.*).
  */
 require_once __DIR__ . '/../../data/paiements.php';
+require_once __DIR__ . '/../../data/abonnements.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -24,11 +28,18 @@ $corps = (string)file_get_contents('php://input', false, null, 0, 512 * 1024);
 $entete = (string)($_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '');
 $cfg = payConfig();
 
-// Quel secret a signé l'événement ? Il indique le mode (test ou réel).
+// Quel secret a signé l'événement ? Il indique le mode (test ou réel) et le webhook.
+$aboCfg = aboConfig();
 $modeEvt = null;
+$webhookCompte = false;
 foreach (['test', 'reel'] as $m) {
     if (stripeSignatureValide($corps, $entete, $cfg['webhook_' . $m])) {
         $modeEvt = $m;
+        break;
+    }
+    if (stripeSignatureValide($corps, $entete, $aboCfg['webhook_compte_' . $m])) {
+        $modeEvt = $m;
+        $webhookCompte = true;
         break;
     }
 }
@@ -42,6 +53,24 @@ if (!is_array($evt) || !isset($evt['type'])) {
 
 try {
     $db = getDB();
+    // Abonnements des praticiens (événements de votre propre compte Stripe, sans « account »)
+    if (empty($evt['account']) && str_starts_with((string)$evt['type'], 'customer.subscription.')) {
+        if ($modeEvt !== $cfg['mode']) {
+            webhookFin(200, 'Autre mode');
+        }
+        $sub = (array)($evt['data']['object'] ?? []);
+        webhookFin(200, aboAppliquerAbonnement($db, $sub) ? 'Abonnement mis à jour' : 'Abonnement inconnu');
+    }
+    if (empty($evt['account']) && $evt['type'] === 'checkout.session.completed'
+        && (($evt['data']['object']['mode'] ?? '') === 'subscription')) {
+        if ($modeEvt !== $cfg['mode']) {
+            webhookFin(200, 'Autre mode');
+        }
+        webhookFin(200, aboAppliquerSession($db, (array)$evt['data']['object']) ? 'Abonnement enregistré' : 'Session ignorée');
+    }
+    if ($webhookCompte) {
+        webhookFin(200, 'Événement non traité');
+    }
     if ($evt['type'] === 'account.updated') {
         $compte = (array)($evt['data']['object'] ?? []);
         $id = (string)($compte['id'] ?? '');

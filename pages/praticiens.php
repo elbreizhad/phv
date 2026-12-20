@@ -48,7 +48,7 @@ $faq = [
     ['Puis-je changer de formule ou arrêter ?',
         "Oui, à tout moment depuis votre espace. Sans engagement en mensuel ; l'annuel vous offre deux mois."],
     ['Puis-je essayer avant de payer ?',
-        "Oui : 30 jours d'essai gratuit, avec toutes les fonctions. Écrivez-nous pour recevoir votre code d'essai."],
+        "Oui : 30 jours d'essai gratuit, avec toutes les fonctions. Créez votre compte en ligne, l'essai commence tout de suite."],
 ];
 
 $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($q) => [
@@ -64,7 +64,9 @@ $meta = [
     'canonical' => siteUrl('/praticiens'),
     'jsonld' => [$ldFaq, $ldOffres],
 ];
-$contact = 'mailto:' . SITE_CONTACT . '?subject=' . rawurlencode("Essai gratuit NaturoVisio");
+// Création du compte en ligne (si les inscriptions sont fermées, la page invite à écrire)
+$inscription = rtrim(SITE_APP_URL, '/') . '/index.php?page=inscription';
+$contact = $inscription;
 require __DIR__ . '/../includes/header.php';
 ?>
 <section class="hero">
@@ -74,7 +76,7 @@ require __DIR__ . '/../includes/header.php';
       <h1>Consultez en visio, <em>rédigez vos PHV deux fois plus vite</em></h1>
       <p class="lead">NaturoVisio réunit tout votre cabinet : la page qui vous fait trouver, la visio, la consultation guidée, le programme d'hygiène vitale et le suivi. Avec, si vous le souhaitez, une IA qui prend les notes et prépare le brouillon.</p>
       <div class="actions">
-        <a class="btn btn-primary" href="<?= h($contact) ?>">Essayer 30 jours gratuitement</a>
+        <a class="btn btn-primary" href="<?= h($contact) ?>" rel="nofollow">Essayer 30 jours gratuitement</a>
         <a class="btn btn-ghost" href="#formules">Voir les formules</a>
       </div>
       <ul class="reassure">
@@ -152,7 +154,7 @@ require __DIR__ . '/../includes/header.php';
         <ul>
           <?php foreach ($f['inclus'] as $i): ?><li><?= h($i) ?></li><?php endforeach; ?>
         </ul>
-        <a class="btn <?= !empty($f['feat']) ? 'btn-primary' : 'btn-ghost' ?>" href="<?= h('mailto:' . SITE_CONTACT . '?subject=' . rawurlencode('Essai NaturoVisio ' . $f['nom'])) ?>">Essayer <?= h($f['nom']) ?></a>
+        <a class="btn <?= !empty($f['feat']) ? 'btn-primary' : 'btn-ghost' ?>" href="<?= h($inscription . '&formule=' . rawurlencode(mb_strtolower($f['nom']))) ?>" rel="nofollow">Essayer <?= h($f['nom']) ?></a>
       </div>
       <?php endforeach; ?>
     </div>
@@ -229,7 +231,7 @@ require __DIR__ . '/../includes/header.php';
       <h2>Prête à essayer ?</h2>
       <p>Écrivez-nous : vous recevez votre code d'essai et un accès à votre espace dans la journée.</p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="<?= h($contact) ?>">Demander mon essai gratuit</a>
+        <a class="btn btn-primary" href="<?= h($contact) ?>" rel="nofollow">Créer mon compte</a>
         <a class="btn btn-ghost" href="<?= h(SITE_APP_URL) ?>" rel="nofollow">J'ai déjà un compte</a>
       </div>
       <p class="hint" style="margin-top:1rem">Contact : <?= h(SITE_CONTACT) ?></p>

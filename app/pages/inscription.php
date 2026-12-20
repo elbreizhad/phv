@@ -1,0 +1,256 @@
+<?php
+/**
+ * Inscription publique d'un praticien : création du compte, choix de la
+ * formule, puis page de paiement Stripe (abonnement avec essai gratuit).
+ * Réglages : Administration > Abonnements.
+ */
+require_once __DIR__ . '/../data/abonnements.php';
+
+header('Cache-Control: no-store');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: same-origin');
+
+if (isLoggedIn()) {
+    redirect(isAdmin() ? 'admin-abonnements' : 'abonnement');
+}
+
+$cfg = aboConfig();
+$proposees = aboFormulesProposees();
+$ouvert = $cfg['inscription_ouverte'] && $proposees;
+$noms = formulesListe();
+$contact = defined('SITE_CONTACT') ? SITE_CONTACT : 'contact@naturovisio.fr';
+$stripe = aboStripePret();
+
+$formule = (string)($_POST['formule'] ?? $_GET['formule'] ?? '');
+if (!isset($proposees[$formule])) {
+    $formule = isset($proposees[$cfg['formule_conseillee']]) ? $cfg['formule_conseillee'] : (string)array_key_first($proposees ?: ['pro' => 1]);
+}
+$periodicite = (string)($_POST['periodicite'] ?? $_GET['periodicite'] ?? 'mensuel');
+if (!in_array($periodicite, $proposees[$formule] ?? [], true)) {
+    $periodicite = $proposees[$formule][0] ?? 'mensuel';
+}
+
+$erreur = '';
+$v = ['prenom' => '', 'nom' => '', 'email' => '', 'username' => ''];
+
+if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'inscription') {
+    foreach ($v as $k => $_) {
+        $v[$k] = trim((string)getPost($k));
+    }
+    $jeton = (string)getPost('jeton');
+    $debut = (int)($_SESSION['inscription_debut'] ?? 0);
+    $essais = (int)($_SESSION['inscription_essais'] ?? 0);
+    try {
+        if (!hash_equals((string)($_SESSION['inscription_jeton'] ?? ''), $jeton)) {
+            throw new RuntimeException('La page a expiré : merci de réessayer.');
+        }
+        if (getPost('site_web') !== '' || ($debut && time() - $debut < 4)) {
+            throw new RuntimeException('Merci de réessayer dans quelques secondes.');
+        }
+        if ($essais >= 8) {
+            throw new RuntimeException('Trop de tentatives : réessayez plus tard ou écrivez-nous.');
+        }
+        $_SESSION['inscription_essais'] = $essais + 1;
+        if ((string)getPost('password') !== (string)getPost('password2')) {
+            throw new RuntimeException('Les deux mots de passe ne sont pas identiques.');
+        }
+        if (getPost('conditions') !== '1') {
+            throw new RuntimeException('Merci d\'accepter les conditions pour créer votre compte.');
+        }
+        $db = getDB();
+        $db->beginTransaction();
+        $userId = aboCreerCompte($db, $v + ['password' => (string)getPost('password')]);
+        $db->commit();
+
+        // Connexion directe au nouveau compte
+        session_regenerate_id(true);
+        $_SESSION['user_id'] = $userId;
+        $_SESSION['user_nom'] = $v['nom'];
+        $_SESSION['user_prenom'] = $v['prenom'];
+        $_SESSION['user_username'] = $v['username'];
+        $_SESSION['user_role'] = 'praticien';
+        unset($_SESSION['inscription_jeton'], $_SESSION['inscription_essais'], $_SESSION['inscription_debut']);
+
+        if ($stripe) {
+            try {
+                $url = aboCheckout($db, $userId, $formule, $periodicite);
+                header('Location: ' . $url, true, 303);
+                exit;
+            } catch (RuntimeException $e) {
+                flashSet('error', 'Votre compte est créé, mais la page de paiement n\'a pas pu s\'ouvrir : ' . $e->getMessage() . ' Réessayez ci-dessous.');
+                redirect('abonnement');
+            }
+        }
+        aboEssaiLocal($db, $userId, $formule);
+        flashSet('success', $cfg['essai_jours'] > 0
+            ? 'Bienvenue ! Votre essai gratuit de ' . $cfg['essai_jours'] . ' jours a commencé.'
+            : 'Votre compte est créé. Choisissez votre formule pour commencer.');
+        redirect($cfg['essai_jours'] > 0 ? 'dashboard' : 'abonnement');
+    } catch (RuntimeException $e) {
+        if (isset($db) && $db->inTransaction()) {
+            $db->rollBack();
+        }
+        $erreur = $e->getMessage();
+    } catch (PDOException $e) {
+        if (isset($db) && $db->inTransaction()) {
+            $db->rollBack();
+        }
+        $erreur = 'Création du compte impossible pour le moment. Réessayez ou écrivez-nous.';
+    }
+}
+
+if (empty($_SESSION['inscription_jeton'])) {
+    $_SESSION['inscription_jeton'] = bin2hex(random_bytes(16));
+}
+$_SESSION['inscription_debut'] = $_SESSION['inscription_debut'] ?? time();
+$conditions = $cfg['url_conditions'] ?: (defined('SITE_URL') ? rtrim(SITE_URL, '/') . '/mentions-legales' : 'https://naturovisio.fr/mentions-legales');
+$euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',', ' '), '0'), ',') . ' €';
+?>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Créer mon compte - NaturoVisio</title>
+    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/style.css">
+    <style>
+        .ins-card { max-width: 620px; width: 100%; }
+        .ins-formules { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin: .4rem 0 1rem; }
+        .ins-f { position: relative; display: block; border: 1.5px solid var(--border, #e2e8f0); border-radius: 12px; padding: .8rem .9rem; cursor: pointer; background: #fff; }
+        .ins-f input { position: absolute; opacity: 0; pointer-events: none; }
+        .ins-f:has(input:checked) { border-color: var(--primary, #4a6741); box-shadow: 0 0 0 3px rgba(74,103,65,.15); }
+        .ins-f:has(input:focus-visible) { outline: 2px solid var(--primary, #4a6741); outline-offset: 2px; }
+        .ins-f strong { display: block; font-size: 1.05rem; }
+        .ins-f .prix { font-size: 1.2rem; font-weight: 600; margin-top: .2rem; }
+        .ins-f .prix small { font-size: .8rem; font-weight: 400; color: var(--text-muted, #6b7280); }
+        .ins-f .conseil { position: absolute; top: -.6rem; right: .6rem; background: var(--primary, #4a6741); color: #fff; font-size: .68rem; padding: .1rem .45rem; border-radius: 999px; }
+        .ins-per { display: flex; gap: 1rem; flex-wrap: wrap; margin: -.4rem 0 1rem; }
+        .ins-per label { display: inline-flex; gap: .35rem; align-items: center; cursor: pointer; }
+        .ins-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
+        @media (max-width: 520px) { .ins-2 { grid-template-columns: 1fr; } }
+        .ins-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+        .ins-note { background: var(--bg-soft, #f4f6f1); border-radius: 10px; padding: .7rem .9rem; font-size: .9rem; margin-bottom: 1rem; }
+    </style>
+</head>
+<body>
+<div class="login-page">
+    <div class="login-card ins-card animate-in">
+        <div class="brand">
+            <h1>NaturoVisio</h1>
+            <div class="leaf-accent"></div>
+            <p>Créer mon espace praticien</p>
+        </div>
+
+        <?php if (!$ouvert): ?>
+            <p>Les inscriptions en ligne ne sont pas encore ouvertes.</p>
+            <p>Écrivez-nous pour recevoir votre accès d'essai : <a href="mailto:<?= e($contact) ?>?subject=<?= rawurlencode('Inscription NaturoVisio') ?>"><?= e($contact) ?></a></p>
+            <p class="text-sm"><a href="<?= url('login') ?>">J'ai déjà un compte</a></p>
+        <?php else: ?>
+
+        <?php if ($erreur): ?><div class="alert alert-error" role="alert"><?= e($erreur) ?></div><?php endif; ?>
+        <?php if ($cfg['message_accueil']): ?><div class="ins-note"><?= nl2br(e($cfg['message_accueil'])) ?></div><?php endif; ?>
+
+        <form method="POST" action="<?= url('inscription') ?>" novalidate>
+            <input type="hidden" name="action" value="inscription">
+            <input type="hidden" name="jeton" value="<?= e($_SESSION['inscription_jeton']) ?>">
+            <div class="ins-hp" aria-hidden="true"><label>Site web <input type="text" name="site_web" tabindex="-1" autocomplete="off"></label></div>
+
+            <label class="form-label">Votre formule</label>
+            <div class="ins-formules" role="radiogroup">
+                <?php foreach ($proposees as $fk => $pers): ?>
+                    <label class="ins-f">
+                        <input type="radio" name="formule" value="<?= e($fk) ?>" <?= $fk === $formule ? 'checked' : '' ?>>
+                        <?php if ($fk === $cfg['formule_conseillee'] && count($proposees) > 1): ?><span class="conseil">La plus choisie</span><?php endif; ?>
+                        <strong><?= e($noms[$fk] ?? $fk) ?></strong>
+                        <span class="prix" data-mensuel="<?= e($euros(aboMontant($fk, 'mensuel'))) ?>" data-annuel="<?= in_array('annuel', $pers, true) ? e($euros(aboMontant($fk, 'annuel'))) : '' ?>">
+                            <?= e($euros(aboMontant($fk, $periodicite === 'annuel' && in_array('annuel', $pers, true) ? 'annuel' : 'mensuel'))) ?>
+                            <small><?= $periodicite === 'annuel' && in_array('annuel', $pers, true) ? '/ an' : '/ mois' ?></small>
+                        </span>
+                    </label>
+                <?php endforeach; ?>
+            </div>
+            <?php if (count($cfg['periodicites']) > 1): ?>
+                <div class="ins-per">
+                    <label><input type="radio" name="periodicite" value="mensuel" <?= $periodicite === 'mensuel' ? 'checked' : '' ?>> Mensuel, sans engagement</label>
+                    <label><input type="radio" name="periodicite" value="annuel" <?= $periodicite === 'annuel' ? 'checked' : '' ?>> Annuel (deux mois offerts)</label>
+                </div>
+            <?php else: ?>
+                <input type="hidden" name="periodicite" value="<?= e($cfg['periodicites'][0]) ?>">
+            <?php endif; ?>
+            <p class="text-sm text-muted" style="margin:-.4rem 0 1rem"><a href="https://naturovisio.fr/praticiens#formules" target="_blank" rel="noopener">Comparer les formules</a> · Prix TTC.</p>
+
+            <div class="ins-2">
+                <div class="form-group">
+                    <label class="form-label" for="i-prenom">Prénom</label>
+                    <input id="i-prenom" type="text" name="prenom" class="form-control" value="<?= e($v['prenom']) ?>" maxlength="100" autocomplete="given-name" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="i-nom">Nom</label>
+                    <input id="i-nom" type="text" name="nom" class="form-control" value="<?= e($v['nom']) ?>" maxlength="100" autocomplete="family-name" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="i-email">E-mail professionnel</label>
+                <input id="i-email" type="email" name="email" class="form-control" value="<?= e($v['email']) ?>" maxlength="255" autocomplete="email" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="i-user">Identifiant de connexion</label>
+                <input id="i-user" type="text" name="username" class="form-control" value="<?= e($v['username']) ?>" maxlength="50" pattern="[A-Za-z0-9._\-]{3,50}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+                <p class="form-hint">Lettres, chiffres, point ou tiret. Ex. : marie.durand</p>
+            </div>
+            <div class="ins-2">
+                <div class="form-group">
+                    <label class="form-label" for="i-mdp">Mot de passe</label>
+                    <input id="i-mdp" type="password" name="password" class="form-control" minlength="10" autocomplete="new-password" required>
+                    <p class="form-hint">10 caractères minimum.</p>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="i-mdp2">Confirmation</label>
+                    <input id="i-mdp2" type="password" name="password2" class="form-control" minlength="10" autocomplete="new-password" required>
+                </div>
+            </div>
+
+            <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.25rem 0 1rem;cursor:pointer;font-size:.92rem">
+                <input type="checkbox" name="conditions" value="1" required style="width:18px;height:18px;margin-top:.15rem">
+                <span>J'accepte les <a href="<?= e($conditions) ?>" target="_blank" rel="noopener">conditions d'utilisation</a> de NaturoVisio.</span>
+            </label>
+
+            <div class="ins-note">
+                <?php if ($stripe && $cfg['essai_jours'] > 0): ?>
+                    <strong><?= (int)$cfg['essai_jours'] ?> jours d'essai gratuit.</strong>
+                    <?= $cfg['carte_a_l_essai']
+                        ? 'Vous enregistrez votre carte à l\'étape suivante, sur la page sécurisée de Stripe : rien n\'est prélevé avant la fin de l\'essai, et vous pouvez résilier à tout moment depuis votre espace.'
+                        : 'Aucune carte demandée maintenant : vous l\'ajouterez avant la fin de l\'essai pour continuer.' ?>
+                <?php elseif ($stripe): ?>
+                    Paiement à l'étape suivante, sur la page sécurisée de Stripe. Sans engagement en mensuel : résiliation à tout moment depuis votre espace.
+                <?php elseif ($cfg['essai_jours'] > 0): ?>
+                    <strong><?= (int)$cfg['essai_jours'] ?> jours d'essai gratuit</strong>, sans carte bancaire.
+                <?php else: ?>
+                    Vous choisirez votre mode de paiement une fois le compte créé.
+                <?php endif; ?>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg">
+                <?= $stripe ? 'Créer mon compte et continuer' : 'Créer mon compte' ?>
+            </button>
+        </form>
+        <p class="text-center text-sm" style="margin-top:1.25rem"><a href="<?= url('login') ?>">J'ai déjà un compte</a></p>
+        <?php endif; ?>
+    </div>
+</div>
+<script>
+// Prix affichés selon le paiement mensuel ou annuel
+document.querySelectorAll('input[name=periodicite]').forEach(function (r) {
+    r.addEventListener('change', function () {
+        var an = r.value === 'annuel';
+        document.querySelectorAll('.ins-f .prix').forEach(function (p) {
+            var a = p.getAttribute('data-annuel'), m = an && a ? a : p.getAttribute('data-mensuel');
+            p.firstChild.textContent = m + ' ';
+            p.querySelector('small').textContent = an && a ? '/ an' : (an ? '/ mois (pas d\'annuel)' : '/ mois');
+        });
+    });
+});
+</script>
+</body>
+</html>

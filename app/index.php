@@ -14,14 +14,14 @@ initSession();
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api', 'programme', 'transcription-test', 'stripe-webhook', 'payer'];
+$publicPages = ['login', 'install', 'visio-client', 'questionnaire', 'visio', 'visio-api', 'programme', 'transcription-test', 'stripe-webhook', 'payer', 'inscription'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-catalogue', 'pdf-test'];
+$adminPages = ['admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-catalogue', 'pdf-test'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -137,7 +137,9 @@ $validPages = [
     'admin-codes',
     'admin-ia',
     'admin-paiements',
+    'admin-abonnements',
     'admin-catalogue',
+    'inscription',
     'paiements',
     'payer',
     // Téléconsultation
@@ -320,6 +322,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/admin-paiements-save.php';
             break;
 
+        case 'admin-abonnements-save':
+            requireAdmin();
+            require __DIR__ . '/pages/actions/admin-abonnements-save.php';
+            break;
+
+        // Abonnement du praticien : page de paiement Stripe, espace client Stripe
+        case 'abonnement-souscrire':
+        case 'abonnement-portail':
+            require __DIR__ . '/pages/actions/abonnement-stripe.php';
+            break;
+
         // Moyens de paiement du praticien (+ inscription Stripe Connect)
         // Demande de règlement (facture, demande de RDV) et suivi
         case 'paiement-demander':
@@ -432,7 +445,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['payer', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['payer', 'inscription', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'visio-client', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';
