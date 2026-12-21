@@ -38,12 +38,7 @@ if (getPost('ia') === '1') {
     }
     $actuel = phvBetaContenu($db, $consultId);
     $brouillon['fiches'] = array_values(array_unique(array_merge($actuel['fiches'], $brouillon['fiches'])));
-    $json = json_encode($brouillon, JSON_UNESCAPED_UNICODE);
-    if ($actuel['nouveau']) {
-        $db->prepare("INSERT INTO phv_beta (consultation_id, user_id, contenu) VALUES (?, ?, ?)")->execute([$consultId, $userId, $json]);
-    } else {
-        $db->prepare("UPDATE phv_beta SET contenu = ? WHERE consultation_id = ? AND user_id = ?")->execute([$json, $consultId, $userId]);
-    }
+    phvBetaEnregistrer($db, $consultId, $userId, $brouillon);
     flashSet('success', "Brouillon rédigé par l'IA : relisez chaque section, vérifiez les points signalés, puis cochez « J'ai relu et validé ».");
     redirect('phv-beta', ['id' => $consultId]);
 }

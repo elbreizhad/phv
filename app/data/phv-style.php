@@ -240,6 +240,7 @@ body{font-family:var(--fb);color:#1d2a21;margin:0;background:#eef1ec;font-size:1
 .prat .p-nom{font-weight:bold}
 .citation{text-align:center;font-style:italic;margin:16px 0 2px;font-weight:bold}
 .auteur{text-align:center;font-weight:bold;margin:0 0 14px}
+.libre{margin:4px 0}
 .cliente{font-weight:bold;margin:14px 0 0}
 .date{margin:2px 0 6px}
 h2{font-family:var(--ft);font-size:13pt;margin:18px 0 6px;color:var(--c1);break-after:avoid}

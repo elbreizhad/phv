@@ -63,6 +63,103 @@ function phvBetaFicheMap(): array
     ];
 }
 
+/**
+ * Parties du document (modules standards) : clé => [sous-sections [clé => sous-titre imprimé|null]].
+ * Le titre imprimé vient des réglages de mise en page (phvStyleTitresDefaut).
+ */
+function phvBetaGroupes(): array
+{
+    return [
+        'objectifs'    => ['objectifs' => null],
+        'alimentation' => ['rappels' => 'Petit rappel :', 'limiter' => 'Aliments à limiter / éviter :', 'privilegier' => 'Aliments à privilégier :'],
+        'menu'         => ['menu_petitdej' => 'Petit-déjeuner :', 'menu_dejeuner' => 'Déjeuner :', 'menu_collation' => 'Collation :', 'menu_diner' => 'Dîner :'],
+        'activite'     => ['activite' => null],
+        'stress'       => ['stress' => null, 'routine_soir' => 'Routine du soir :'],
+        'produits'     => [],
+        'autres'       => ['autres' => null],
+    ];
+}
+
+/** Modules libres (mode constructeur) : type => libellé. */
+function phvBetaTypesLibres(): array
+{
+    return ['texte' => 'Texte libre', 'citation' => 'Citation'];
+}
+
+/**
+ * Liste ordonnée des modules du PHV. Les anciens PHV (sans liste) reçoivent
+ * l'ordre historique : le document est imprimé exactement comme avant.
+ * Module standard : {id, type:'std', cle, titre?, masque?}
+ * Module libre    : {id, type:'texte'|'citation', titre, texte, auteur?}
+ * Chaque partie standard figure une et une seule fois (ajoutée en fin si absente).
+ */
+function phvBetaModules(array $contenu): array
+{
+    $groupes = phvBetaGroupes();
+    $out = [];
+    $vus = [];
+    foreach ((array)($contenu['modules'] ?? []) as $m) {
+        if (!is_array($m)) {
+            continue;
+        }
+        $type = (string)($m['type'] ?? '');
+        if ($type === 'std') {
+            $cle = (string)($m['cle'] ?? '');
+            if (!isset($groupes[$cle]) || isset($vus[$cle])) {
+                continue;
+            }
+            $vus[$cle] = true;
+            $out[] = ['id' => $cle, 'type' => 'std', 'cle' => $cle,
+                      'titre' => mb_substr(trim((string)($m['titre'] ?? '')), 0, 150),
+                      'masque' => !empty($m['masque'])];
+        } elseif (isset(phvBetaTypesLibres()[$type])) {
+            $id = preg_replace('/[^a-z0-9_]/', '', (string)($m['id'] ?? ''));
+            if ($id === '' || isset($groupes[$id]) || isset($vus[$id])) {
+                $id = 'm' . bin2hex(random_bytes(4));
+            }
+            $vus[$id] = true;
+            $out[] = ['id' => $id, 'type' => $type,
+                      'titre' => mb_substr(trim((string)($m['titre'] ?? '')), 0, 150),
+                      'texte' => mb_substr(trim((string)($m['texte'] ?? '')), 0, 20000),
+                      'auteur' => mb_substr(trim((string)($m['auteur'] ?? '')), 0, 150)];
+        }
+        if (count($out) >= 60) {
+            break;
+        }
+    }
+    foreach (array_keys($groupes) as $cle) {
+        if (!isset($vus[$cle])) {
+            $out[] = ['id' => $cle, 'type' => 'std', 'cle' => $cle, 'titre' => '', 'masque' => false];
+        }
+    }
+    return $out;
+}
+
+/**
+ * Enregistre le contenu du PHV. Les clés non fournies (ordre des modules,
+ * brouillon IA…) sont conservées : un enregistrement partiel (fiches retenues
+ * en séance, brouillon IA) ne défait pas la mise en forme choisie.
+ */
+function phvBetaEnregistrer(PDO $db, int $consultId, int $userId, array $donnees): void
+{
+    $st = $db->prepare("SELECT contenu FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
+    $st->execute([$consultId, $userId]);
+    $json = $st->fetchColumn();
+    unset($donnees['nouveau'], $donnees['repris']);
+    if (isset($donnees['modules'])) {
+        $donnees['modules'] = phvBetaModules($donnees);
+    }
+    if ($json !== false) {
+        $avant = json_decode((string)$json, true) ?: [];
+        $tout = array_merge($avant, $donnees);
+        $db->prepare("UPDATE phv_beta SET contenu = ? WHERE consultation_id = ? AND user_id = ?")
+            ->execute([json_encode($tout, JSON_UNESCAPED_UNICODE), $consultId, $userId]);
+    } else {
+        $db->prepare("INSERT INTO phv_beta (consultation_id, user_id, contenu) VALUES (?, ?, ?)")
+            ->execute([$consultId, $userId, json_encode($donnees, JSON_UNESCAPED_UNICODE)]);
+    }
+}
+
 /** Charge la consultation (du praticien connecté) avec le client. */
 function phvBetaConsultation(PDO $db, int $consultId, int $userId): ?array
 {
@@ -85,6 +182,7 @@ function phvBetaContenu(PDO $db, int $consultId): array
         $c['sections'] = array_merge($vide['sections'], array_intersect_key((array)($c['sections'] ?? []), $vide['sections']));
         $c['produits'] = (array)($c['produits'] ?? []);
         $c['fiches'] = (array)($c['fiches'] ?? []);
+        $c['modules'] = phvBetaModules($c);
         $c['nouveau'] = false;
         return $c;
     }
@@ -105,6 +203,7 @@ function phvBetaContenu(PDO $db, int $consultId): array
         }
     } catch (PDOException $e) {
     }
+    $vide['modules'] = phvBetaModules($vide);
     return $vide;
 }
 

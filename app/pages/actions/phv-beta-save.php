@@ -52,15 +52,15 @@ if (!empty($avant['ia']) && is_array($avant['ia'])) {
         $donnees['ia']['valide_at'] = date('Y-m-d H:i:s');
     }
 }
-$contenu = json_encode($donnees, JSON_UNESCAPED_UNICODE);
-
-$st = $db->prepare("SELECT id FROM phv_beta WHERE consultation_id = ?");
-$st->execute([$consultId]);
-if ($st->fetchColumn()) {
-    $db->prepare("UPDATE phv_beta SET contenu = ? WHERE consultation_id = ? AND user_id = ?")->execute([$contenu, $consultId, $userId]);
-} else {
-    $db->prepare("INSERT INTO phv_beta (consultation_id, user_id, contenu) VALUES (?, ?, ?)")->execute([$consultId, $userId, $contenu]);
+// Ordre et modules libres (envoyés par l'éditeur ; absents = inchangés)
+$modulesJson = (string)getPost('modules_json', '');
+if ($modulesJson !== '') {
+    $modules = json_decode($modulesJson, true);
+    if (is_array($modules)) {
+        $donnees['modules'] = $modules;
+    }
 }
+phvBetaEnregistrer($db, $consultId, $userId, $donnees);
 
 if (getPost('apres') === 'partager') {
     // Enregistrer puis partager : impossible si le brouillon de l'IA n'est pas validé

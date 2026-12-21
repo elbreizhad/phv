@@ -354,12 +354,7 @@ function consultBetaPreremplirPhv(PDO $db, int $consultId, int $userId, array $f
     if ($ajoutees === 0 && !$contenu['nouveau']) {
         return 0;
     }
-    $json = json_encode(['sections' => $contenu['sections'], 'produits' => array_values($contenu['produits']), 'fiches' => array_values($contenu['fiches'])], JSON_UNESCAPED_UNICODE);
-    if ($contenu['nouveau']) {
-        $db->prepare("INSERT INTO phv_beta (consultation_id, user_id, contenu) VALUES (?, ?, ?)")->execute([$consultId, $userId, $json]);
-    } else {
-        $db->prepare("UPDATE phv_beta SET contenu = ? WHERE consultation_id = ? AND user_id = ?")->execute([$json, $consultId, $userId]);
-    }
+    phvBetaEnregistrer($db, $consultId, $userId, ['sections' => $contenu['sections'], 'produits' => array_values($contenu['produits']), 'fiches' => array_values($contenu['fiches'])]);
     return $ajoutees;
 }
 

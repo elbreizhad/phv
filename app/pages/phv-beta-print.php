@@ -90,6 +90,51 @@ function pbVide(array $sec, array $cles): bool
     }
     return true;
 }
+/** Texte libre : paragraphes ; une ligne commençant par « - » ou « • » = puce. */
+function pbTexte(string $texte): string
+{
+    $html = '';
+    $ouvert = false;
+    foreach (preg_split('/\R/u', trim($texte)) as $l) {
+        $l = trim($l);
+        if ($l === '') {
+            if ($ouvert) { $html .= '</ul>'; $ouvert = false; }
+            continue;
+        }
+        if (preg_match('/^[-•*]\s*(.+)$/u', $l, $mm)) {
+            if (!$ouvert) { $html .= '<ul>'; $ouvert = true; }
+            $html .= '<li>' . e($mm[1]) . '</li>';
+            continue;
+        }
+        if ($ouvert) { $html .= '</ul>'; $ouvert = false; }
+        $html .= '<p class="libre">' . e($l) . '</p>';
+    }
+    return $html . ($ouvert ? '</ul>' : '');
+}
+function pbTableProduits(string $titre, array $liste): void
+{
+    ?>
+        <h3><?= e($titre) ?> :</h3>
+        <table>
+            <thead><tr><th></th><th>PRODUIT</th><th>POSOLOGIE</th><th>DURÉE / REMARQUES</th></tr></thead>
+            <tbody>
+            <?php foreach ($liste as $p): $r = $p['row']; $img = produitPhotoUrl($r['photo']); ?>
+                <tr>
+                    <td class="photo"><?php if ($img): ?><img src="<?= e($img) ?>" alt=""><?php endif; ?></td>
+                    <td><strong><?= e($r['nom']) ?></strong>
+                        <?php if ($r['laboratoire']): ?><br>(<?= e($r['laboratoire']) ?>)<?php endif; ?>
+                        <?php if ($r['lien']): ?><br><a href="<?= e($r['lien']) ?>">Voir le produit</a><?php endif; ?>
+                    </td>
+                    <td><?= nl2br(e($p['posologie'])) ?></td>
+                    <td><?= nl2br(e($p['remarques'])) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    <?php
+}
+$groupes = phvBetaGroupes();
+$modules = phvBetaModules($contenu);
 $titresProduits = ['aroma' => 'Aromathérapie', 'complement' => 'Compléments alimentaires', 'phyto' => 'Phytologie', 'autre' => 'Autres produits'];
 $avecProduits = array_filter(array_intersect_key($produits, $titresProduits));
 ?><!DOCTYPE html>
@@ -121,58 +166,56 @@ $avecProduits = array_filter(array_intersect_key($produits, $titresProduits));
     <p class="cliente">Consultant(e) : <?= e(implode(' — ', $entete)) ?></p>
     <p class="date">Consultation du <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
 
-    <?php if (!pbVide($sec, ['objectifs'])): ?>
-        <h2><?= e($titres['objectifs']) ?></h2><?= pbListe($sec['objectifs']) ?>
-    <?php endif; ?>
-
-    <?php if (!pbVide($sec, ['rappels', 'limiter', 'privilegier'])): ?>
-        <h2><?= e($titres['alimentation']) ?></h2>
-        <?php if (!pbVide($sec, ['rappels'])): ?><h3>Petit rappel :</h3><?= pbListe($sec['rappels']) ?><?php endif; ?>
-        <?php if (!pbVide($sec, ['limiter'])): ?><h3>Aliments à limiter / éviter :</h3><?= pbListe($sec['limiter']) ?><?php endif; ?>
-        <?php if (!pbVide($sec, ['privilegier'])): ?><h3>Aliments à privilégier :</h3><?= pbListe($sec['privilegier']) ?><?php endif; ?>
-    <?php endif; ?>
-
-    <?php if (!pbVide($sec, ['menu_petitdej', 'menu_dejeuner', 'menu_collation', 'menu_diner'])): ?>
-        <h2><?= e($titres['menu']) ?></h2>
-        <?php foreach (['menu_petitdej' => 'Petit-déjeuner', 'menu_dejeuner' => 'Déjeuner', 'menu_collation' => 'Collation', 'menu_diner' => 'Dîner'] as $k => $t): ?>
-            <?php if (!pbVide($sec, [$k])): ?><h3><?= e($t) ?> :</h3><?= pbListe($sec[$k]) ?><?php endif; ?>
-        <?php endforeach; ?>
-    <?php endif; ?>
-
-    <?php if (!pbVide($sec, ['activite'])): ?>
-        <h2><?= e($titres['activite']) ?></h2><?= pbListe($sec['activite']) ?>
-    <?php endif; ?>
-
-    <?php if (!pbVide($sec, ['stress', 'routine_soir'])): ?>
-        <h2><?= e($titres['stress']) ?></h2>
-        <?= pbListe($sec['stress']) ?>
-        <?php if (!pbVide($sec, ['routine_soir'])): ?><h3>Routine du soir :</h3><?= pbListe($sec['routine_soir']) ?><?php endif; ?>
-    <?php endif; ?>
-
-    <?php if ($avecProduits): ?><h2><?= e($titres['produits']) ?></h2><?php endif; ?>
-    <?php foreach ($titresProduits as $cat => $titre): if (empty($produits[$cat])) { continue; } ?>
-        <h3><?= e($titre) ?> :</h3>
-        <table>
-            <thead><tr><th></th><th>PRODUIT</th><th>POSOLOGIE</th><th>DURÉE / REMARQUES</th></tr></thead>
-            <tbody>
-            <?php foreach ($produits[$cat] as $p): $r = $p['row']; $img = produitPhotoUrl($r['photo']); ?>
-                <tr>
-                    <td class="photo"><?php if ($img): ?><img src="<?= e($img) ?>" alt=""><?php endif; ?></td>
-                    <td><strong><?= e($r['nom']) ?></strong>
-                        <?php if ($r['laboratoire']): ?><br>(<?= e($r['laboratoire']) ?>)<?php endif; ?>
-                        <?php if ($r['lien']): ?><br><a href="<?= e($r['lien']) ?>">Voir le produit</a><?php endif; ?>
-                    </td>
-                    <td><?= nl2br(e($p['posologie'])) ?></td>
-                    <td><?= nl2br(e($p['remarques'])) ?></td>
-                </tr>
-            <?php endforeach; ?>
-            </tbody>
-        </table>
-    <?php endforeach; ?>
-
-    <?php if (!pbVide($sec, ['autres'])): ?>
-        <h2><?= e($titres['autres']) ?></h2><?= pbListe($sec['autres']) ?>
-    <?php endif; ?>
+    <?php foreach ($modules as $m):
+        if ($m['type'] === 'std') {
+            if (!empty($m['masque'])) {
+                continue;
+            }
+            $cle = $m['cle'];
+            $titreM = $m['titre'] !== '' ? $m['titre'] : ($titres[$cle] ?? '');
+            if ($cle === 'produits') {
+                if ($avecProduits) {
+                    echo '<h2>' . e($titreM) . '</h2>';
+                    foreach ($titresProduits as $cat => $titre) {
+                        if (!empty($produits[$cat])) {
+                            pbTableProduits($titre, $produits[$cat]);
+                        }
+                    }
+                }
+                continue;
+            }
+            $sous = $groupes[$cle];
+            if (pbVide($sec, array_keys($sous))) {
+                continue;
+            }
+            echo '<h2>' . e($titreM) . '</h2>';
+            foreach ($sous as $k => $st) {
+                if (pbVide($sec, [$k])) {
+                    continue;
+                }
+                if ($st !== null) {
+                    echo '<h3>' . e($st) . '</h3>';
+                }
+                echo pbListe($sec[$k]);
+            }
+        } elseif ($m['type'] === 'citation') {
+            if ($m['texte'] === '') {
+                continue;
+            }
+            echo '<p class="citation">« ' . e(preg_replace('/^[\s«»"“”]+|[\s«»"“”]+$/u', '', $m['texte'])) . ' »</p>';
+            if ($m['auteur'] !== '') {
+                echo '<p class="auteur">— ' . e($m['auteur']) . '</p>';
+            }
+        } elseif ($m['type'] === 'texte') {
+            if ($m['texte'] === '' && $m['titre'] === '') {
+                continue;
+            }
+            if ($m['titre'] !== '') {
+                echo '<h2>' . e($m['titre']) . '</h2>';
+            }
+            echo pbTexte($m['texte']);
+        }
+    endforeach; ?>
 
     <?php if ($style['mot_fin'] !== '' || $style['signature'] !== ''): ?>
         <div class="fin">
