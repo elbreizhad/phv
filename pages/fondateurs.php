@@ -67,6 +67,7 @@ require __DIR__ . '/../includes/header.php';
     <ul class="fd-keys">
       <li><b>0 €</b><span>jusqu'à l'ouverture des rendez-vous, puis encore 3 mois</span></li>
       <li><b>À vie</b><span>un tarif fondateur réduit, tant que vous restez abonné(e)</span></li>
+      <li><b>Avec vous</b><span>l'appli évolue avec vos retours, en lien direct avec l'équipe</span></li>
       <li><b>Votre nom</b><span>sur les articles que vous relisez, avec un lien vers votre fiche</span></li>
     </ul>
   </div>
@@ -200,6 +201,21 @@ $moments = [
     ],
 ];
 ?>
+<section class="fd-plain fd-cocon" id="avec-vous">
+  <div class="wrap">
+    <h2 class="fd-h2">Une appli construite avec vous</h2>
+    <p class="fd-sub">Vous ne recevez pas un logiciel figé : vous parlez directement à ceux qui le développent.</p>
+    <div class="fd-gains">
+      <div class="fd-gain"><span class="fd-ico"><?= $svg('demande') ?></span><b>Un contact direct</b>
+        <ul class="fd-pts"><li>Une question, un bug, une idée : vous nous écrivez</li><li>Une réponse de l'équipe, pas d'un service client anonyme</li></ul></div>
+      <div class="fd-gain"><span class="fd-ico"><?= $svg('idee') ?></span><b>Vos idées deviennent des fonctions</b>
+        <ul class="fd-pts"><li>Vous dites ce qui vous manque en séance</li><li>Nous le développons avec vous</li><li>Vous le testez en premier</li></ul></div>
+      <div class="fd-gain"><span class="fd-ico"><?= $svg('reglages') ?></span><b>Un outil à votre façon de travailler</b>
+        <ul class="fd-pts"><li>Pensé avec des naturopathes en activité</li><li>Ajusté au fil de vos retours</li><li>Les nouveautés pour vous avant tout le monde</li></ul></div>
+    </div>
+  </div>
+</section>
+
 <section class="fd-band" id="gains">
   <div class="wrap">
     <h2 class="fd-h2">Ce que l'appli vous fait gagner</h2>
