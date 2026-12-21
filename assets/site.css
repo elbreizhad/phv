@@ -268,10 +268,18 @@ footer .wrap{display:grid;grid-template-columns:1.3fr 1fr;gap:28px}
 /* Page fondateurs */
 .cols-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1.5rem}
 .cols-2 h3{font-size:1.15rem}.cols-2 ul{padding-left:1.1em;margin:0}.cols-2 li{margin:.35em 0}
-.fform label{display:block;font-weight:600;margin:.7rem 0 0}
-.fform input:not([type=checkbox]),.fform textarea{display:block;width:100%;font:inherit;font-size:16px;margin-top:.25rem;padding:.6em .8em;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}
-.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 1rem}
-.fform fieldset{border:0;padding:0;margin:1rem 0 0}
-.fform legend{font-weight:600;padding:0}
-.fform .chk{display:inline-flex;gap:.4em;align-items:center;font-weight:400;margin:.4rem 1rem 0 0}
-.fform .attente-ok-rgpd{font-weight:400}
+input[type=checkbox],input[type=radio]{width:auto}
+form.fform,form.attente{display:block;background:none;border:0;padding:0;border-radius:0}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1rem 1.2rem;margin-bottom:1.2rem}
+.fform label{display:block}
+.fform .fgrid input,.fform textarea,.fform .lien input{display:block;margin-top:.35rem;font-size:16px;background:var(--surface)}
+.fform .lien,.fform .msg{margin-bottom:1.2rem}
+.fform fieldset{border:0;padding:0;margin:0 0 1.2rem;min-width:0}
+.fform legend{font-weight:600;font-size:.95rem;padding:0;margin-bottom:.5rem}
+.chips-chk{display:flex;flex-wrap:wrap;gap:.5rem}
+.fform .chk{display:inline-flex;align-items:center;gap:.5em;font-weight:500;border:1.5px solid var(--line);border-radius:999px;padding:.5em 1em;cursor:pointer;background:var(--surface)}
+.fform .chk:has(input:checked){border-color:var(--sage);background:var(--sage-tint);color:var(--sage-deep)}
+.fform .chk input{accent-color:var(--sage);margin:0}
+.fform .attente-ok-rgpd{display:flex;font-weight:400;margin:0 0 1.2rem}
+.fform .attente-ok-rgpd input{flex:none}
+.attente-ok-rgpd{font-weight:400}

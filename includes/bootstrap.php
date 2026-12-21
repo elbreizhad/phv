@@ -214,7 +214,7 @@ function listeAttenteForm(string $theme = ''): string
         . '<input id="att-email" type="email" name="email" required placeholder="Votre e-mail" autocomplete="email">'
         . '<label class="sr" for="att-theme">Ce qui vous amène</label><select id="att-theme" name="theme">' . $opts . '</select>'
         . '<button class="btn btn-primary" type="submit">Me prévenir</button></div>'
-        . '<label class="attente-ok-rgpd"><input type="checkbox" name="ok_rgpd" value="1" required> J\'accepte que NaturoVisio conserve mon e-mail pour me prévenir de l\'ouverture (<a href="' . h(siteUrl('/mentions-legales#liste-attente')) . '">confidentialité</a>).</label>'
+        . '<label class="attente-ok-rgpd"><input type="checkbox" name="ok_rgpd" value="1" required><span>J\'accepte que NaturoVisio conserve mon e-mail pour me prévenir de l\'ouverture (<a href="' . h(siteUrl('/mentions-legales#liste-attente')) . '">confidentialité</a>).</span></label>'
         . '</form>';
 }
 
