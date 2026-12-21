@@ -287,23 +287,34 @@ a.cb-quota.fini:hover{text-decoration:underline}
 .cb-visio .card-body{padding:.75rem}
 .cb-ecran{position:relative;border-radius:12px;overflow:hidden;background:#2f4129;aspect-ratio:4/3.3}
 .cb-ecran video{width:100%;height:100%;object-fit:cover;display:block}
-.cb-ecran #vLocal{position:absolute;right:8px;bottom:8px;width:30%;height:auto;aspect-ratio:4/3;border-radius:8px;border:2px solid #fff;transform:scaleX(-1);background:#4a6741}
+.cb-ecran #vLocal{position:absolute;right:8px;top:8px;width:26%;height:auto;aspect-ratio:4/3;border-radius:8px;border:2px solid #fff;transform:scaleX(-1);background:#4a6741;z-index:1}
 .cb-ecran .cb-vtag{position:absolute;left:8px;top:8px;background:#0008;color:#fff;font-size:.8rem;padding:.15rem .5rem;border-radius:6px}
-.cb-ecran .cb-cap{position:absolute;left:8px;right:34%;bottom:8px;background:#000b;color:#fff;font-size:.85rem;padding:.35rem .55rem;border-radius:8px;line-height:1.35}
-.cb-ecran .cb-cap[hidden],.cb-ecran .cb-co[hidden]{display:none}
-.cb-ecran .cb-co{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#e4ebe0;padding:1rem;font-size:.9rem}
-.cb-vcmd{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.55rem}
-.cb-vcmd .btn{min-height:40px}
-.cb-vcmd .btn[aria-pressed=true]{background:#fae8dc;border-color:#e5a87a}
+.cb-ecran .cb-cap{position:absolute;left:8px;right:8px;bottom:58px;background:#000b;color:#fff;font-size:.85rem;padding:.35rem .55rem;border-radius:8px;line-height:1.35}
+.cb-ecran .cb-cap[hidden],.cb-ecran .cb-co[hidden],.cb-vpop[hidden],.cb-vb[hidden]{display:none}
+.cb-ecran .cb-co{position:absolute;inset:0 0 52px;display:flex;align-items:center;justify-content:center;text-align:center;color:#e4ebe0;padding:1rem;font-size:.9rem}
+/* barre de commandes posée sur l'image */
+.cb-vcmd{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:.4rem;padding:.5rem;background:linear-gradient(#0000,#000b);z-index:2}
+.cb-vb{width:40px;height:40px;border-radius:50%;border:0;background:#ffffff2e;color:#fff;display:grid;place-items:center;cursor:pointer;flex:none;padding:0}
+.cb-vb svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cb-vb:hover{background:#ffffff4d}
+.cb-vb.on,.cb-vb[aria-expanded=true]{background:#fff;color:#2f4129}
+.cb-vb[aria-pressed=true]{background:#d9534f;color:#fff}
+.cb-vb.rec{background:#4a6741}
+.cb-vb.fin{background:#d9534f;width:52px;border-radius:20px}
+.cb-vb:focus-visible{outline:3px solid #fae8dc;outline-offset:1px}
+@media (max-width:480px){.cb-vcmd{gap:.25rem;padding:.4rem}.cb-vb{width:36px;height:36px}.cb-vb.fin{width:44px}}
+.cb-vlib{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cb-vpop{position:absolute;left:8px;right:8px;bottom:58px;background:#fff;border-radius:12px;box-shadow:0 10px 28px #0006;padding:.6rem .7rem;z-index:3;font-size:.85rem;color:#1f2a1c}
+.cb-vpop>strong{display:block;font-size:.85rem;margin-bottom:.1rem}
+.cb-vpop .cb-vinfo{margin:.1rem 0 0}
 .cb-vinfo{font-size:.85rem;margin:.4rem 0 0;color:#4a5240}
+.cb-vinfo:empty{display:none}
 .cb-vinfo.ok{color:#4a6741;font-weight:600}
-.cb-vpaie{border-top:1px solid #e4ebe0;margin-top:.6rem;padding-top:.4rem}
-.cb-vpaie>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:.4rem}
-.cb-vpaie>summary::-webkit-details-marker{display:none}
-.cb-vpaie>summary::after{content:"Demander ▾";margin-left:auto;flex:none;font-size:.8rem;font-weight:600;color:#2d5a3d}
-.cb-vpaie[open]>summary::after{content:"Fermer ▴"}
-.cb-vpaie>summary .cb-vinfo{margin:0}
 .cb-vfiche{display:flex;gap:.35rem;margin-top:.45rem}
+#cbCliente>.card{border:0;border-radius:0;box-shadow:none;border-bottom:1px solid #eef1ea;display:block!important}
+#cbCliente>.card:last-child{border-bottom:0}
+#cbCliente>.card>.card-header{display:block!important;padding:.55rem .9rem .1rem;border:0}
+#cbCliente>.card>.card-header h3{font-size:.9rem}
 .cb-vfiche select{flex:1;min-width:0}
 .cb-pastille{display:inline-flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:600;padding:.2rem .6rem;border-radius:99px;background:#e4ebe0;color:#3b5234}
 .cb-pastille.rec{background:#fae8dc;color:#8a4830}
@@ -378,14 +389,9 @@ body.cb-large .main-content{min-height:0}
 /* En visio sur grand écran : carte vidéo compacte, onglets jamais écrasés (la colonne défile) */
 .cb-large .cb-visio .card-header{padding:.45rem .8rem}
 .cb-large .cb-visio .cb-ecran{aspect-ratio:16/10}
-.cb-large .cb-vcmd{gap:.3rem;margin-top:.45rem}
-.cb-large .cb-vcmd .btn{min-height:32px;padding:.25rem .6rem;font-size:.8rem}
-.cb-large .cb-vfiche{margin-top:.35rem}
-.cb-large .cb-vfiche .form-control,.cb-large .cb-vfiche .btn{min-height:34px;padding-top:.2rem;padding-bottom:.2rem;font-size:.85rem}
-.cb-large .cb-vpaie{margin-top:.45rem;padding-top:.3rem}
 .cb-large .cb-vinfo{font-size:.8rem;margin-top:.3rem}
-.cb-large .cb-vinfo:empty{display:none}
-.cb-large .cb-grid.visio .cb-gauche>.cb-tabs{flex:1 0 320px}
+.cb-large .cb-grid.visio .cb-gauche>.cb-tabs{display:none}
+.cb-large .cb-grid.visio #cbReperesCard{flex:1 1 auto;min-height:150px}
 /* Vue simple (par défaut) : notes au centre, fiches à droite ; le reste dans « Plus d'outils » */
 .cb-outils{border:1px solid #cfd8cc;background:#fff;color:#2d5a3d;font-weight:600;border-radius:999px;padding:.4rem .9rem;cursor:pointer;font-size:.88rem;white-space:nowrap;min-height:36px}
 .cb-outils[aria-pressed="true"]{background:#eef4ec}
@@ -510,9 +516,14 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                         <div class="cb-q"><div id="vLien"></div></div>
                         <button type="button" class="btn btn-primary" id="vAdmettre" hidden style="margin-top:.5rem;width:100%">Faire entrer la cliente</button>
                     </div>
+                    <div class="cb-ecran"><video id="vDistant" autoplay playsinline></video><video id="vLocal" autoplay playsinline muted></video>
+                        <span class="cb-vtag">Cliente</span><div class="cb-cap" id="vCap" hidden></div><div class="cb-co" id="vCo">En attente de la cliente</div>
+                        <div class="cb-vpop" id="vFichePop" hidden><strong>Montrer une fiche à la cliente</strong>
+                            <div class="cb-vfiche"><select id="vFicheSel" class="form-control" aria-label="Fiche à montrer"><option value="">Montrer une fiche…</option></select>
+                            <button type="button" class="btn btn-primary btn-sm" id="vFicheBtn">Montrer</button></div></div>
                         <?php if ($payActif): ?>
-                        <details class="cb-vpaie" id="vPaie">
-                            <summary><span class="cb-vinfo" id="vPaieEtat">Règlement : la cliente peut payer dans la salle d'attente.</span></summary>
+                        <div class="cb-vpop cb-vpaie" id="vPaie" hidden><strong>Demander un règlement</strong>
+                            <p class="cb-vinfo" id="vPaieEtat">Règlement : la cliente peut payer dans la salle d'attente.</p>
                             <div class="cb-vfiche">
                                 <?php if ($payPrestations): ?>
                                     <select id="vPaieSel" class="form-control" aria-label="Prestation à régler">
@@ -521,22 +532,19 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                                 <?php else: ?>
                                     <input type="number" id="vPaieMontant" class="form-control" min="1" step="0.01" placeholder="Montant en €" aria-label="Montant en euros">
                                 <?php endif; ?>
-                                <button type="button" class="btn btn-secondary btn-sm" id="vPaieBtn">💳 Demander</button>
-                            </div>
-                        </details>
+                                <button type="button" class="btn btn-primary btn-sm" id="vPaieBtn">💳 Demander</button>
+                            </div></div>
                         <?php endif; ?>
-                    <div class="cb-ecran"><video id="vDistant" autoplay playsinline></video><video id="vLocal" autoplay playsinline muted></video>
-                        <span class="cb-vtag">Cliente</span><div class="cb-cap" id="vCap" hidden></div><div class="cb-co" id="vCo">En attente de la cliente</div></div>
-                    <div class="cb-vcmd">
-                        <button type="button" class="btn btn-secondary btn-sm" id="vMicro" aria-pressed="false">Micro</button>
-                        <button type="button" class="btn btn-secondary btn-sm" id="vCam" aria-pressed="false">Caméra</button>
-                        <button type="button" class="btn btn-primary btn-sm" id="vTrans" hidden>🎙 Lancer la transcription</button>
-                        <button type="button" class="btn btn-secondary btn-sm" id="vPause" aria-pressed="false" hidden>Pause transcription</button>
-                        <button type="button" class="btn btn-terra btn-sm" id="vFin">Terminer</button>
-                    </div>
-                    <div class="cb-vfiche"><select id="vFicheSel" class="form-control" aria-label="Fiche à montrer"><option value="">Montrer une fiche…</option></select>
-                        <button type="button" class="btn btn-secondary btn-sm" id="vFicheBtn">Montrer</button></div>
-                    <p class="cb-vinfo" id="vInfo"></p>
+                        <div class="cb-vcmd" role="toolbar" aria-label="Commandes de l'appel">
+                            <button type="button" class="cb-vb on" id="vMicro" aria-pressed="false" title="Couper le micro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="cb-vlib">Micro</span></button>
+                            <button type="button" class="cb-vb on" id="vCam" aria-pressed="false" title="Couper la caméra"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="m16 11 5-3v8l-5-3"/></svg><span class="cb-vlib">Caméra</span></button>
+                            <button type="button" class="cb-vb rec" id="vTrans" hidden title="Lancer la transcription"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 11h16M4 16h10"/></svg><span class="cb-vlib">Lancer la transcription</span></button>
+                            <button type="button" class="cb-vb" id="vPause" aria-pressed="false" hidden title="Pause transcription"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg><span class="cb-vlib">Pause transcription</span></button>
+                            <button type="button" class="cb-vb" id="vFicheOuvrir" aria-expanded="false" aria-controls="vFichePop" title="Montrer une fiche"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg><span class="cb-vlib">Montrer une fiche</span></button>
+                            <?php if ($payActif): ?><button type="button" class="cb-vb" id="vPaieOuvrir" aria-expanded="false" aria-controls="vPaie" title="Demander un règlement"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6.5A7 7 0 1 0 17 17.5M4 10h9M4 14h9"/></svg><span class="cb-vlib">Règlement</span></button><?php endif; ?>
+                            <button type="button" class="cb-vb fin" id="vFin" title="Terminer l'appel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14c5-5 13-5 18 0l-2 3-4-1v-3a10 10 0 0 0-6 0v3l-4 1z"/></svg><span class="cb-vlib">Terminer</span></button>
+                        </div></div>
+                    <p class="cb-vinfo" id="vInfo" aria-live="polite"></p>
                     <?php if (isAdmin()): ?>
                     <p class="cb-vinfo" style="font-size:.8rem"><?php if ($voxDispo): ?><a href="<?= e(url('transcription-voxtral')) ?>" target="_blank" rel="noopener">Tester Voxtral</a><?php else: ?><a href="<?= e(url('transcription-test')) ?>" target="_blank" rel="noopener">Tester la transcription sur cet appareil</a><?php endif; ?> · <a href="<?= e(url('consultation-beta', ['id' => $consultId, 'debug' => 1])) ?>">Mode diagnostic</a></p>
                     <?php endif; ?>
@@ -631,6 +639,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                     </dialog>
                 </div></div>
                 <?php $mmConsultId = $consultId; $mmInsertion = false; $mmVerifier = false; $mmRetenir = true; include __DIR__ . '/partials/matiere-medicale.php'; ?>
+            <div class="card" id="cbClienteCard" data-onglet="Cliente" hidden><div class="card-header"><h3>Cliente</h3></div><div class="cb-cliente" id="cbCliente"></div></div>
             </div>
 
         </aside>
@@ -1160,6 +1169,7 @@ let visio=null, vFlux=null, vEtat=null, visioPause=false, vMicro=true, vCam=true
 function visioEnSeance(){return !!(visio&&vEtat&&vEtat.admise)}
 function visioSousTitre(texte,final){if(visio&&(final||Date.now()-vSousTitreT>700)){vSousTitreT=Date.now();visio.envoyer({t:'st',texte,final})}}
 function vInfo(t){$('#vInfo').textContent=t||''}
+function vLib(b,t){b.title=t;b.querySelector('.cb-vlib').textContent=t}
 async function visioOuvrir(){
   $('#cbVisio').hidden=false;$('.cb-grid').classList.add('visio');
   if(visio)return;
@@ -1240,7 +1250,7 @@ function appliquerPause(){
 function rendreVisioTrans(){
   if(!$('#cbVisio'))return;
   const permise=visioTransPermise()&&vEtat&&vEtat.accord_transcription, p=$('#vPastille');
-  $('#vPause').hidden=!permise;$('#vTrans').hidden=!(permise&&!visioPause&&!ecoute&&vMicro&&visioEnSeance());$('#vPause').setAttribute('aria-pressed',visioPause);$('#vPause').textContent=visioPause?'Reprendre la transcription':'Pause transcription';
+  $('#vPause').hidden=!permise;$('#vTrans').hidden=!(permise&&!visioPause&&!ecoute&&vMicro&&visioEnSeance());$('#vPause').setAttribute('aria-pressed',visioPause);vLib($('#vPause'),visioPause?'Reprendre la transcription':'Pause transcription');
   p.classList.toggle('rec',!!(permise&&!visioPause&&ecoute));
   p.textContent=!permise?'Pas de transcription':visioPause?'Transcription en pause':ecoute?'Transcription active':'Transcription prête';
 }
@@ -1288,8 +1298,14 @@ if($('#cbVisio')){
     }catch(e){vInfo('Règlement : '+(e.message||'erreur'))}
     b.disabled=false;
   });
-  $('#vMicro').addEventListener('click',()=>{vMicro=!vMicro;if(vFlux)vFlux.getAudioTracks().forEach(t=>t.enabled=vMicro);$('#vMicro').setAttribute('aria-pressed',!vMicro);$('#vMicro').textContent=vMicro?'Micro':'Micro coupé';if(!vMicro&&ecoute)arreterMicro();else appliquerPause()});
-  $('#vCam').addEventListener('click',()=>{vCam=!vCam;if(vFlux)vFlux.getVideoTracks().forEach(t=>t.enabled=vCam);$('#vCam').setAttribute('aria-pressed',!vCam);$('#vCam').textContent=vCam?'Caméra':'Caméra coupée'});
+  $('#vMicro').addEventListener('click',()=>{vMicro=!vMicro;if(vFlux)vFlux.getAudioTracks().forEach(t=>t.enabled=vMicro);$('#vMicro').setAttribute('aria-pressed',!vMicro);$('#vMicro').classList.toggle('on',vMicro);vLib($('#vMicro'),vMicro?'Couper le micro':'Micro coupé : le rallumer');if(!vMicro&&ecoute)arreterMicro();else appliquerPause()});
+  $('#vCam').addEventListener('click',()=>{vCam=!vCam;if(vFlux)vFlux.getVideoTracks().forEach(t=>t.enabled=vCam);$('#vCam').setAttribute('aria-pressed',!vCam);$('#vCam').classList.toggle('on',vCam);vLib($('#vCam'),vCam?'Couper la caméra':'Caméra coupée : la rallumer')});
+  // fenêtres « Montrer une fiche » et « Règlement » ouvertes depuis la barre de la vidéo
+  const vPops=[['#vFicheOuvrir','#vFichePop'],['#vPaieOuvrir','#vPaie']].filter(([b])=>$(b));
+  const vFermerPops=sauf=>vPops.forEach(([b,p])=>{if(b!==sauf){$(p).hidden=true;$(b).setAttribute('aria-expanded','false')}});
+  vPops.forEach(([b,p])=>$(b).addEventListener('click',()=>{const ouvrir=$(p).hidden;vFermerPops(b);$(p).hidden=!ouvrir;$(b).setAttribute('aria-expanded',ouvrir);if(ouvrir){const c=$(p).querySelector('select,input');c&&c.focus()}}));
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')vFermerPops('')});
+  document.addEventListener('click',e=>{if(!e.target.closest('.cb-vpop,.cb-vcmd'))vFermerPops('')});
   $('#vTrans').addEventListener('click',()=>{recoEchecs=0;demarrerMicro()});
   $('#vPause').addEventListener('click',()=>{visioPause=!visioPause;visio&&visio.envoyer({t:'pause',on:visioPause});appliquerPause()});
   $('#vFin').addEventListener('click',visioTerminer);
@@ -1558,15 +1574,18 @@ if(IA){
   });
 }
 /* ---- écran large : une seule hauteur d'écran, cartes regroupées en onglets ---- */
-const appEl=$('.cb-app'),grille=$('.cb-grid'),ongletsG=$('[data-tabs="gauche"]'),reperesCard=$('#cbReperesCard');
+const appEl=$('.cb-app'),grille=$('.cb-grid'),ongletsG=$('[data-tabs="gauche"]'),cartesG=['cbCtxCard','cbQuestCard','cbPrecCard'].map(id=>document.getElementById(id)).filter(Boolean);
 function majEcran(){
   document.body.classList.remove('cb-large');
   const on=innerWidth>=900&&innerHeight>=560&&appEl.clientWidth>=960;
   if(on){document.body.classList.add('cb-large');appEl.style.setProperty('--cb-haut',Math.max(0,appEl.getBoundingClientRect().top+scrollY)+'px')}
-  // en visio, les repères passent dans les onglets de gauche pour laisser la place à la vidéo
-  const dedans=on&&grille.classList.contains('visio');
-  if(dedans&&reperesCard.parentNode!==ongletsG){const l=ongletsG.querySelector(':scope>.cb-tablist');if(l)l.after(reperesCard);else ongletsG.prepend(reperesCard)}
-  if(!dedans&&reperesCard.parentNode===ongletsG)ongletsG.after(reperesCard);
+  // en visio : la vidéo et les repères à gauche ; fiche, questionnaire et séance précédente dans l'onglet « Cliente » à droite
+  const dedans=on&&grille.classList.contains('visio'), cliente=$('#cbCliente');
+  if(cliente){
+    if(dedans&&cartesG[0]&&cartesG[0].parentNode!==cliente)cartesG.forEach(c=>cliente.append(c));
+    if(!dedans&&cartesG[0]&&cartesG[0].parentNode===cliente)cartesG.forEach(c=>ongletsG.append(c));
+    $('#cbClienteCard').hidden=!dedans;
+  }
   document.querySelectorAll('[data-tabs]').forEach(rendreOnglets);
 }
 function rendreOnglets(bloc){
