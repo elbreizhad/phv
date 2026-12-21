@@ -62,13 +62,27 @@ require __DIR__ . '/../includes/header.php';
       <span class="fd-tag">Invitation · 20 places</span>
       <h1>Devenez naturopathe fondateur de NaturoVisio</h1>
       <p class="fd-lead">Des personnes cherchent un naturopathe, vous consultez en visio : NaturoVisio fait le lien. Nous ouvrons avec un petit groupe de fondateurs, qui construisent le site avec nous et en profitent en premier.</p>
-      <p class="fd-cta"><a class="btn fd-btn" href="#candidature">Je candidate</a><a class="fd-link" href="#echange">Voir l'offre</a></p>
+      <p class="fd-cta"><a class="btn fd-btn" href="#candidature">Je candidate</a><a class="fd-link" href="#demo">▶ Voir la démo</a><a class="fd-link" href="#echange">Voir l'offre</a></p>
     </div>
     <ul class="fd-keys">
       <li><b>0 €</b><span>jusqu'à l'ouverture des rendez-vous, puis encore 3 mois</span></li>
       <li><b>À vie</b><span>un tarif fondateur réduit, tant que vous restez abonné(e)</span></li>
       <li><b>Votre nom</b><span>sur les articles que vous relisez, avec un lien vers votre fiche</span></li>
     </ul>
+  </div>
+</section>
+
+<section class="fd-plain fd-video-band" id="demo">
+  <div class="wrap">
+    <h2 class="fd-h2">L'appli en 2 minutes</h2>
+    <p class="fd-sub">Dossier client, visio, programme d'hygiène de vie, bibliothèque IA : un tour rapide de ce que vous aurez entre les mains.</p>
+    <figure class="fd-video">
+      <video controls playsinline preload="none" width="1280" height="720" poster="/assets/video/naturovisio-demo.jpg">
+        <source src="/assets/video/naturovisio-demo.mp4" type="video/mp4">
+        <a href="/assets/video/naturovisio-demo.mp4">Voir la vidéo de démonstration</a>
+      </video>
+      <figcaption>Démonstration : personnes et données fictives.</figcaption>
+    </figure>
   </div>
 </section>
 

@@ -326,5 +326,10 @@ legend .opt{font-weight:400;color:var(--ink-soft)}
 .fd-two p{color:var(--ink-soft);margin:0}
 .fd-form-band{background:light-dark(#2c4d38,#17251c)}
 .fd-form{background:var(--surface);border-radius:24px;padding:clamp(24px,4vw,48px);max-width:860px;margin:0 auto;box-shadow:0 20px 50px rgba(0,0,0,.18)}
+.fd-video{margin:1.4rem auto 0;max-width:1000px}
+.fd-video video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#1f3328;border-radius:20px;box-shadow:0 20px 50px rgba(30,50,38,.22)}
+.fd-video figcaption{text-align:center;color:var(--ink-soft);font-size:.9rem;margin-top:.7rem}
+.fd-video-band .fd-h2,.fd-video-band .fd-sub{text-align:center}
+.fd-video-band .fd-sub{max-width:40em;margin-inline:auto}
 @media(max-width:820px){.fd-hero-in{grid-template-columns:1fr}}
 @media(max-width:420px){.fd-keys li{grid-template-columns:1fr;gap:4px}}
