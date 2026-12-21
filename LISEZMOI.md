@@ -192,3 +192,35 @@ part aussi par e-mail (s'il en a laissé un).
 - Limites : 3 nouvelles discussions et 40 messages par heure et par visiteur ;
   discussions effacées 6 mois après le dernier message.
 - Le serveur doit pouvoir joindre `api.telegram.org` (cURL).
+
+### Bulle « Aide » dans l'appli (praticiens)
+
+Même circuit, pour les praticiens connectés : bulle « Aide » en bas à droite
+de l'appli, sans formulaire (nom et e-mail du compte). L'alerte Telegram
+commence par « 🩺 Appli · Nom (formule) ». La réponse s'affiche dans la bulle,
+ou part par e-mail avec un lien vers l'appli. À cocher : « Afficher la bulle
+« Aide » dans l'appli » (onglet Tchat). Fichiers : `app/pages/aide-tchat-api.php`
+(JSON), bulle dans `app/includes/footer.php` (reprend `assets/tchat.js` et
+`assets/tchat.css` du site). Colonnes `tchat_fils.origine` ('site' / 'appli')
+et `tchat_fils.user_id`.
+
+### Assistant IA des bulles
+
+Deux cases dans l'onglet Tchat : l'assistant répond tout de suite dans la bulle
+du site et/ou dans la bulle « Aide ». Fichier : `includes/tchat-ia.php`.
+
+- Utilise la clé Claude d'Administration > IA (`app/config/ia.php`) et le
+  modèle « questions » (Claude Haiku par défaut), effort bas, via le SDK de
+  l'appli (`app/lib/anthropic`). Le serveur doit pouvoir joindre `api.anthropic.com`.
+- Consignes dans `tchatIaRegles()` : aucun conseil de santé personnalisé ni
+  dosage, aucun tarif, urgences (15, 112, 3114), renvoi vers les articles, un
+  naturopathe ou un médecin ; il n'invente pas et transmet à l'équipe.
+- Ce qu'il sait : `tchatIaSavoirSite()` (pages du site + liste des articles,
+  générée automatiquement) et `tchatIaSavoirAppli()` (menu et fonctions de
+  l'appli). **À mettre à jour quand l'appli change.**
+- Chaque réponse arrive aussi sur Telegram sous l'alerte. Dès que l'équipe
+  répond (Telegram ou appli), l'IA se tait 30 minutes.
+- Plafonds : 12 réponses IA par discussion, 400 par jour en tout. Messages de
+  l'IA enregistrés avec `de = 'ia'`.
+- Anthropic reçoit le prénom et le texte de la discussion, jamais l'e-mail ni
+  le téléphone (mentions légales, section « Bulle « Une question ? » »).

@@ -53,7 +53,7 @@ if (in_array($page, $adminPages)) {
 // Verrouillage abonnement : un praticien sans abonnement actif (ni essai en
 // cours) ne peut accéder qu'à la page Abonnement. Les administrateurs ne
 // sont jamais verrouillés.
-$subscriptionExemptPages = ['abonnement', 'logout'];
+$subscriptionExemptPages = ['abonnement', 'logout', 'aide-tchat-api'];
 if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscriptionExemptPages)) {
     if (!hasActiveSubscription(currentUserId())) {
         redirect('abonnement');
@@ -71,7 +71,7 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
+$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save', 'aide-tchat-api'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';

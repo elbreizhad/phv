@@ -74,16 +74,19 @@ if (tchatEnLigne($fil)) {
 
 // Le visiteur a quitté le site : il verra la réponse en revenant ; s'il a laissé un e-mail, elle lui part aussi par e-mail
 if (!empty($fil['email'])) {
-    $lien = siteUrl($fil['page'] ?: '/');
+    $appli = ($fil['origine'] ?? 'site') === 'appli';
+    $lien = $appli ? tchatLienAppli() : siteUrl($fil['page'] ?: '/');
     $ok = @mail(
         $fil['email'],
         '=?UTF-8?B?' . base64_encode('NaturoVisio vous a répondu') . '?=',
-        "Bonjour $prenom,\n\n$texte\n\nL'équipe NaturoVisio\n\nVous pouvez continuer la discussion depuis la bulle en bas de l'écran, sur $lien (avec le même navigateur), ou répondre à cet e-mail.\n",
+        "Bonjour $prenom,\n\n$texte\n\nL'équipe NaturoVisio\n\n" . ($appli
+            ? "Vous retrouvez la discussion dans la bulle « Aide » de l'appli ($lien), ou répondez à cet e-mail.\n"
+            : "Vous pouvez continuer la discussion depuis la bulle en bas de l'écran, sur $lien (avec le même navigateur), ou répondre à cet e-mail.\n"),
         "From: " . SITE_MAIL_FROM . "\r\n" . (defined('SITE_CONTACT') ? "Reply-To: " . SITE_CONTACT . "\r\n" : '') . "Content-Type: text/plain; charset=UTF-8"
     );
     $info = telegramEnvoyer($db, $ok
-        ? "📧 $prenom n'est plus sur le site : votre réponse lui est aussi partie par e-mail."
-        : "⚠️ $prenom n'est plus sur le site et l'e-mail n'est pas parti. Ses coordonnées : appli > Site public > Tchat.", $monId);
+        ? "📧 $prenom n'est plus " . ($appli ? "dans l'appli" : 'sur le site') . " : votre réponse lui est aussi partie par e-mail."
+        : "⚠️ $prenom n'est plus " . ($appli ? "dans l'appli" : 'sur le site') . " et l'e-mail n'est pas parti. Ses coordonnées : appli > Site public > Tchat.", $monId);
 } else {
     $info = telegramEnvoyer($db, "📵 $prenom n'est plus sur le site. Il verra votre réponse s'il revient ; son numéro est dans l'appli (Site public > Tchat).", $monId);
 }

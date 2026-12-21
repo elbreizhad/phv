@@ -209,7 +209,7 @@ $moments = [
     <p class="fd-sub">Vous ne recevez pas un logiciel figé : vous parlez directement à ceux qui le développent.</p>
     <div class="fd-gains">
       <div class="fd-gain"><span class="fd-ico"><?= $svg('demande') ?></span><b>Un contact direct</b>
-        <ul class="fd-pts"><li>Une question, un bug, une idée : un message dans la bulle « Une question ? »</li><li>Il arrive directement sur notre téléphone</li><li>C'est l'équipe qui vous répond, pas un service client anonyme</li></ul></div>
+        <ul class="fd-pts"><li>Une question, un bug, une idée : un message dans la bulle « Aide » de l'appli</li><li>Il arrive directement sur notre téléphone</li><li>C'est l'équipe qui vous répond, pas un service client anonyme</li></ul></div>
       <div class="fd-gain"><span class="fd-ico"><?= $svg('idee') ?></span><b>Vos idées deviennent des fonctions</b>
         <ul class="fd-pts"><li>Vous dites ce qui vous manque en séance</li><li>Nous le développons avec vous</li><li>Vous le testez en premier</li></ul></div>
       <div class="fd-gain"><span class="fd-ico"><?= $svg('reglages') ?></span><b>Un outil à votre façon de travailler</b>

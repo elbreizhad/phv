@@ -173,9 +173,10 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
 <?php elseif ($onglet === 'tchat'):
     $dossierSite = siteDossierPublic();
     if ($dossierSite) {
-        require_once $dossierSite . '/includes/tchat.php';
+        require_once $dossierSite . '/includes/tchat-ia.php';
     }
-    $tr = $dossierSite ? tchatReglages($db) : ['actif' => false, 'token' => '', 'chat' => '', 'secret' => ''];
+    $tr = $dossierSite ? tchatReglages($db) : ['actif' => false, 'token' => '', 'chat' => '', 'secret' => '', 'ia_site' => false, 'ia_appli' => false, 'appli' => false];
+    $iaPrete = $dossierSite && tchatIaConfig() !== null;
     $tgEtat = ($tr['token'] !== '' && getGet('etat') === '1' && $dossierSite) ? telegramEtat($tr['token']) : null;
     $filOuvert = (string) getGet('fil');
 ?>
@@ -193,7 +194,14 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
                 <input type="hidden" name="action" value="admin-tchat-reglages">
                 <label>Clé du bot<input type="password" name="telegram_token" class="form-control" value="<?= e($tr['token']) ?>" autocomplete="off" placeholder="123456789:AA…"></label>
                 <label>Identifiant de discussion<input type="text" name="telegram_chat_id" class="form-control" value="<?= e($tr['chat']) ?>" placeholder="rempli par « Trouver mon identifiant »"></label>
-                <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_actif" value="1"<?= $tr['actif'] ? ' checked' : '' ?>> Afficher la bulle sur le site</label>
+                <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_actif" value="1"<?= $tr['actif'] ? ' checked' : '' ?>> Afficher la bulle « Une question ? » sur le site</label>
+                <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_appli" value="1"<?= $tr['appli'] ? ' checked' : '' ?>> Afficher la bulle « Aide » dans l'appli, pour les praticiens</label>
+                <fieldset style="border:1px solid var(--border,#e5e0d5);border-radius:10px;padding:.7rem .9rem;margin:0;">
+                    <legend class="text-sm" style="padding:0 .3rem;"><strong>Assistant IA</strong> : répond tout de suite, vous gardez la main</legend>
+                    <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_ia_site" value="1"<?= $tr['ia_site'] ? ' checked' : '' ?>> Dans la bulle du site (visiteurs)</label>
+                    <label style="display:flex;gap:.5rem;align-items:center;margin-top:.3rem;"><input type="checkbox" name="tchat_ia_appli" value="1"<?= $tr['ia_appli'] ? ' checked' : '' ?>> Dans la bulle « Aide » de l'appli (praticiens)</label>
+                    <p class="text-sm text-muted" style="margin:.5rem 0 0;">Il utilise la clé Claude et le modèle « questions » d'<a href="<?= url('admin-ia') ?>">Administration &gt; IA</a><?= $iaPrete ? '' : ' <strong style="color:var(--danger,#b00);">(clé absente ou IA désactivée : l\'assistant ne répondra pas)</strong>' ?>. Pas de conseil de santé personnalisé, pas de dosage, pas de tarif ; il renvoie vers les articles, un naturopathe ou un médecin. Chaque réponse vous arrive sur Telegram ; si vous répondez, il se tait 30 minutes. Plafonds : 12 réponses par discussion, 400 par jour.</p>
+                </fieldset>
                 <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
                     <button type="submit" class="btn btn-primary">Enregistrer</button>
                     <button type="submit" name="op" value="trouver" class="btn btn-outline">Trouver mon identifiant</button>
@@ -226,7 +234,7 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
         <div class="card-body">
             <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:flex-start;">
                 <div>
-                    <h3 style="margin:0 0 .3rem;"><?= e($f['prenom']) ?> <?= !$f['lu'] ? '<span class="badge badge-warning">à lire</span>' : '' ?></h3>
+                    <h3 style="margin:0 0 .3rem;"><?= e($f['prenom']) ?> <?= ($f['origine'] ?? 'site') === 'appli' ? '<span class="badge badge-info">Appli · praticien</span>' : '' ?> <?= !$f['lu'] ? '<span class="badge badge-warning">à lire</span>' : '' ?></h3>
                     <p class="text-muted text-sm" style="margin:0;">
                         <?= $f['email'] ? '<a href="mailto:' . e($f['email']) . '">' . e($f['email']) . '</a>' : '' ?>
                         <?= $f['telephone'] ? e($f['telephone']) : '' ?>
@@ -246,9 +254,9 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
             <?php if ($ouvert): ?>
             <div id="fil-<?= e($f['id']) ?>" style="margin-top:1rem;display:grid;gap:.5rem;">
                 <?php foreach ($msgs as $m): ?>
-                    <div style="max-width:80%;padding:.5rem .8rem;border-radius:12px;<?= $m['de'] === 'equipe' ? 'justify-self:end;background:var(--primary-light,#e3ede4);' : 'background:var(--bg-alt,#f4f1ea);' ?>">
+                    <div style="max-width:80%;padding:.5rem .8rem;border-radius:12px;<?= $m['de'] === 'equipe' ? 'justify-self:end;background:var(--primary-light,#e3ede4);' : ($m['de'] === 'ia' ? 'justify-self:end;background:#fff;border:1px dashed var(--border,#d8d0c0);' : 'background:var(--bg-alt,#f4f1ea);') ?>">
                         <div style="white-space:pre-wrap;"><?= e($m['texte']) ?></div>
-                        <div class="text-muted" style="font-size:.75rem;"><?= $m['de'] === 'equipe' ? 'Équipe' : e($f['prenom']) ?> · <?= formatDate($m['created_at']) ?> <?= date('H:i', strtotime($m['created_at'])) ?></div>
+                        <div class="text-muted" style="font-size:.75rem;"><?= ['equipe' => 'Équipe', 'ia' => 'Assistant IA'][$m['de']] ?? e($f['prenom']) ?> · <?= formatDate($m['created_at']) ?> <?= date('H:i', strtotime($m['created_at'])) ?></div>
                     </div>
                 <?php endforeach; ?>
                 <form method="POST" style="display:flex;gap:.5rem;margin-top:.5rem;">

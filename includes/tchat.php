@@ -37,6 +37,9 @@ function tchatReglages(PDO $db): array
         'token'  => trim((string) ($cache['telegram_token'] ?? '')),
         'chat'   => trim((string) ($cache['telegram_chat_id'] ?? '')),
         'secret' => (string) ($cache['telegram_secret'] ?? ''),
+        'ia_site'  => ($cache['tchat_ia_site'] ?? '') === '1',   // l'assistant IA répond dans la bulle du site
+        'ia_appli' => ($cache['tchat_ia_appli'] ?? '') === '1',  // … et dans la bulle d'aide de l'appli
+        'appli'    => ($cache['tchat_appli'] ?? '') === '1',     // bulle d'aide affichée dans l'appli
     ];
 }
 
@@ -194,12 +197,35 @@ function tchatFil(PDO $db, string $id): ?array
     return $s->fetch() ?: null;
 }
 
-/** Ajoute un message ('equipe' ou 'visiteur'). */
+/** Ajoute un message ('visiteur', 'equipe' ou 'ia'). */
 function tchatAjouter(PDO $db, string $filId, string $de, string $texte): void
 {
     $db->prepare("INSERT INTO tchat_messages (fil_id, de, texte) VALUES (?, ?, ?)")->execute([$filId, $de, $texte]);
-    $db->prepare("UPDATE tchat_fils SET maj_at = NOW()" . ($de === 'equipe' ? ", equipe_at = NOW(), lu = 1" : ", lu = 0") . " WHERE id = ?")
-        ->execute([$filId]);
+    $maj = ['equipe' => ", equipe_at = NOW(), lu = 1", 'visiteur' => ", lu = 0"][$de] ?? '';
+    $db->prepare("UPDATE tchat_fils SET maj_at = NOW()$maj WHERE id = ?")->execute([$filId]);
+}
+
+/** Fil d'aide d'un praticien dans l'appli (le plus récent). */
+function tchatFilAppli(PDO $db, int $userId): ?array
+{
+    $s = $db->prepare("SELECT * FROM tchat_fils WHERE origine = 'appli' AND user_id = ? ORDER BY maj_at DESC LIMIT 1");
+    $s->execute([$userId]);
+    return $s->fetch() ?: null;
+}
+
+function tchatCreerAppli(PDO $db, int $userId, string $nom, string $email): string
+{
+    $id = bin2hex(random_bytes(8));
+    $db->prepare("INSERT INTO tchat_fils (id, prenom, email, page, origine, user_id, vu_at) VALUES (?, ?, ?, NULL, 'appli', ?, NOW())")
+        ->execute([$id, mb_substr($nom, 0, 60) ?: 'Praticien', $email ?: null, $userId]);
+    return $id;
+}
+
+/** Adresse de l'appli (app.<domaine du site>), pour les e-mails des fils d'aide. */
+function tchatLienAppli(): string
+{
+    $hote = (string) parse_url(siteUrl('/'), PHP_URL_HOST);
+    return 'https://app.' . preg_replace('/^www\./', '', $hote);
 }
 
 function tchatMessages(PDO $db, string $filId): array
@@ -226,6 +252,7 @@ function tchatPourVisiteur(PDO $db, array $fil): array
         'fil' => true,
         'messages' => array_map(fn($m) => ['de' => $m['de'], 'texte' => $m['texte'], 'h' => date('H:i', strtotime($m['created_at']))], tchatMessages($db, $fil['id'])),
         'direct' => !empty($fil['equipe_at']) && time() - strtotime($fil['equipe_at']) < TCHAT_DIRECT,
+        'ia' => function_exists('tchatIaDisponible') && tchatIaDisponible($db, ($fil['origine'] ?? 'site') === 'appli' ? 'appli' : 'site'),
     ];
 }
 

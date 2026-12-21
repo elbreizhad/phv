@@ -6,11 +6,21 @@
  * POST {action: 'ouvrir'}     : prénom, joindre (e-mail ou téléphone), texte, ok, site (piège), jeton
  * POST {action: 'envoyer'}    : texte, ajouté au fil et transmis à l'équipe sur Telegram
  */
-require_once __DIR__ . '/../includes/tchat.php';
+require_once __DIR__ . '/../includes/tchat-ia.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('X-Robots-Tag: noindex');
 header('Cache-Control: no-store');
+
+/** Réponse immédiate de l'assistant IA, montrée aussi à l'équipe sous l'alerte Telegram. */
+function tchatAvecIa(PDO $db, string $filId, int $tgId): void
+{
+    $fil = tchatFil($db, $filId);
+    $rep = $fil ? tchatIaRepondre($db, $fil) : null;
+    if ($rep !== null) {
+        tchatLierTg($db, telegramEnvoyer($db, "🤖 L'assistant IA a répondu à {$fil['prenom']} :\n\n$rep\n\n↩️ « Répondre » à ce message pour prendre le relais.", $tgId), $filId);
+    }
+}
 
 function tchatRepondre(int $code, array $donnees): void
 {
@@ -107,6 +117,7 @@ try {
             . "\n\n↩️ Appuyez longuement sur ce message, « Répondre » : $prenom verra votre réponse dans la bulle du site."
             . "\nCoordonnées : appli > Administration > Site public > Tchat");
         tchatLierTg($db, $tgId, $filId);
+        tchatAvecIa($db, $filId, $tgId);
         tchatRepondre(200, tchatPourVisiteur($db, tchatFil($db, $filId)));
     }
 
@@ -121,6 +132,7 @@ try {
     tchatVu($db, $fil['id']);
     $tgId = telegramEnvoyer($db, "💬 {$fil['prenom']} : $texte");
     tchatLierTg($db, $tgId, $fil['id']);
+    tchatAvecIa($db, $fil['id'], $tgId);
     tchatRepondre(200, tchatPourVisiteur($db, tchatFil($db, $fil['id'])));
 } catch (Throwable $e) {
     error_log('Tchat : ' . $e->getMessage());

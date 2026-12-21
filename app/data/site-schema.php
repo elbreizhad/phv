@@ -133,6 +133,16 @@ function syncSiteSchema(PDO $db): array
         FOREIGN KEY (fil_id) REFERENCES tchat_fils(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
+    // Assistant IA et bulle d'aide de l'appli : réponses « ia », fils liés à un compte praticien.
+    $cols = $db->query("SHOW COLUMNS FROM tchat_fils")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('origine', $cols, true)) {
+        $db->exec("ALTER TABLE tchat_fils ADD COLUMN origine VARCHAR(10) NOT NULL DEFAULT 'site', ADD COLUMN user_id INT NULL, ADD INDEX idx_user (user_id, maj_at)");
+    }
+    $de = $db->query("SHOW COLUMNS FROM tchat_messages LIKE 'de'")->fetch();
+    if ($de && strpos((string) $de['Type'], "'ia'") === false) {
+        $db->exec("ALTER TABLE tchat_messages MODIFY de ENUM('visiteur','equipe','ia') NOT NULL");
+    }
+
     return ['Tables du site public vérifiées (praticien_pages, demandes_rdv, liste_attente, candidatures_fondateurs, article_relecteurs, site_reglages, tchat_fils, tchat_messages, tchat_tg).'];
 }
 

@@ -77,6 +77,9 @@ switch ($action) {
         tchatReglageEcrire($db, 'telegram_token', $token);
         tchatReglageEcrire($db, 'telegram_chat_id', $chat);
         tchatReglageEcrire($db, 'tchat_actif', getPost('tchat_actif') ? '1' : '0');
+        foreach (['tchat_appli', 'tchat_ia_site', 'tchat_ia_appli'] as $cle) {
+            tchatReglageEcrire($db, $cle, getPost($cle) ? '1' : '0');
+        }
         // Réponses depuis Telegram : Telegram appelle le site avec un secret partagé.
         if ($token !== '' && $chat !== '' && $type !== 'error') {
             $secret = (string) ($db->query("SELECT valeur FROM site_reglages WHERE cle = 'telegram_secret'")->fetchColumn() ?: '');

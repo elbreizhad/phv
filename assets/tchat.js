@@ -1,4 +1,6 @@
-/* Bulle « Une question ? » : discussion avec l'équipe, relayée sur Telegram. */
+/* Bulle « Une question ? » (site) ou « Aide » (appli) : discussion avec l'équipe, relayée sur
+   Telegram, et réponse immédiate de l'assistant IA quand il est activé (data-ia="1").
+   Sans formulaire (appli : praticien connecté), le fil s'ouvre directement. */
 (function () {
   var racine = document.getElementById('tchat');
   if (!racine) return;
@@ -14,6 +16,8 @@
   var erreur = racine.querySelector('.tchat-erreur');
   var pastille = racine.querySelector('.tchat-pastille');
   var jeton = '';
+  var iaActive = racine.getAttribute('data-ia') === '1';
+  var intro = racine.getAttribute('data-intro') || '';
   var vus = 0;
   var minuteur = null;
   var ouvert = false;
@@ -33,31 +37,53 @@
 
   function afficherErreur(t) { erreur.textContent = t || ''; erreur.hidden = !t; }
 
+  function bulle(de, texte, legende) {
+    var b = document.createElement('div');
+    b.className = 'tchat-msg tchat-' + de;
+    var p = document.createElement('p'); p.textContent = texte;
+    var h = document.createElement('span'); h.textContent = legende;
+    b.appendChild(p); b.appendChild(h); liste.appendChild(b);
+    return b;
+  }
+
+  // Pendant l'envoi : le message s'affiche tout de suite, et « l'assistant écrit… » si l'IA répond
+  function enAttente(texte) {
+    if (form) form.hidden = true;
+    fil.hidden = false;
+    if (!liste.querySelector('.tchat-msg')) liste.textContent = '';
+    bulle('visiteur', texte, '…');
+    if (iaActive) bulle('ia tchat-ecrit', 'L\'assistant écrit', 'Assistant IA');
+    liste.scrollTop = liste.scrollHeight;
+  }
+
   function afficher(d) {
+    if (typeof d.ia === 'boolean') iaActive = d.ia;
     if (!d.fil) {
       jeton = d.jeton || jeton;
-      form.hidden = false; fil.hidden = true;
       try { localStorage.removeItem('nvTchat'); } catch (e) {}
       actif = false;
+      if (form) { form.hidden = false; fil.hidden = true; return; }
+      fil.hidden = false; liste.textContent = '';
+      if (intro) { var i = document.createElement('p'); i.className = 'tchat-intro'; i.textContent = intro; liste.appendChild(i); }
+      etat.textContent = '';
       return;
     }
     actif = true;
     try { localStorage.setItem('nvTchat', '1'); } catch (e) {}
-    form.hidden = true; fil.hidden = false;
+    if (form) form.hidden = true;
+    fil.hidden = false;
     liste.textContent = '';
     d.messages.forEach(function (m) {
-      var b = document.createElement('div');
-      b.className = 'tchat-msg tchat-' + m.de;
-      var p = document.createElement('p'); p.textContent = m.texte;
-      var h = document.createElement('span'); h.textContent = (m.de === 'equipe' ? 'NaturoVisio · ' : '') + m.h;
-      b.appendChild(p); b.appendChild(h); liste.appendChild(b);
+      bulle(m.de, m.texte, (m.de === 'equipe' ? 'NaturoVisio · ' : m.de === 'ia' ? 'Assistant IA · ' : '') + m.h);
     });
-    var equipe = d.messages.filter(function (m) { return m.de === 'equipe'; }).length;
-    if (!ouvert && equipe > vus) pastille.hidden = false;
-    if (ouvert) vus = equipe;
+    var recus = d.messages.filter(function (m) { return m.de !== 'visiteur'; }).length;
+    if (!ouvert && recus > vus) pastille.hidden = false;
+    if (ouvert) vus = recus;
     etat.textContent = d.direct
       ? 'En direct avec l\'équipe'
-      : 'Message reçu : nous répondons ici, ou par e-mail si vous avez quitté le site.';
+      : iaActive
+        ? 'L\'assistant IA répond tout de suite. L\'équipe lit aussi vos messages et peut prendre le relais ici ou par e-mail.'
+        : 'Message reçu : nous répondons ici, ou par e-mail si vous avez quitté ' + (form ? 'le site.' : 'l\'appli.');
     liste.scrollTop = liste.scrollHeight;
   }
 
@@ -77,7 +103,7 @@
     if (o) {
       pastille.hidden = true;
       relever();
-      var champ = panneau.querySelector(form.hidden ? 'textarea[name=texte2]' : 'textarea[name=texte]');
+      var champ = panneau.querySelector(!form || form.hidden ? 'textarea[name=texte2]' : 'textarea[name=texte]');
       if (champ) setTimeout(function () { champ.focus(); }, 50);
     }
     rythme();
@@ -90,20 +116,21 @@
     a.addEventListener('click', function (e) { e.preventDefault(); basculer(true); });
   });
 
-  form.addEventListener('submit', function (e) {
+  if (form) form.addEventListener('submit', function (e) {
     e.preventDefault();
     afficherErreur('');
     var f = form.elements;
     var b = form.querySelector('button[type=submit]');
     b.disabled = true;
+    if (f.texte.value.trim() && f.prenom.value.trim() && f.joindre.value.trim() && f.ok.checked) enAttente(f.texte.value.trim());
     appel('POST', {
       action: 'ouvrir', prenom: f.prenom.value, joindre: f.joindre.value, texte: f.texte.value,
       ok: f.ok.checked, site: f.site.value, jeton: jeton, page: location.pathname
     }).then(function (d) {
       b.disabled = false;
-      if (!d._ok) { afficherErreur(d.erreur); if (d.champ && f[d.champ]) f[d.champ].focus(); return; }
+      if (!d._ok) { liste.textContent = ''; form.hidden = false; fil.hidden = true; afficherErreur(d.erreur); if (d.champ && f[d.champ]) f[d.champ].focus(); return; }
       form.reset(); afficher(d); rythme();
-    }).catch(function () { b.disabled = false; afficherErreur('Le message n\'est pas parti. Réessayez dans un instant.'); });
+    }).catch(function () { b.disabled = false; liste.textContent = ''; form.hidden = false; fil.hidden = true; afficherErreur('Le message n\'est pas parti. Réessayez dans un instant.'); });
   });
 
   envoi.addEventListener('submit', function (e) {
@@ -111,10 +138,12 @@
     var t = envoi.elements.texte2;
     if (!t.value.trim()) return;
     afficherErreur('');
-    appel('POST', { action: 'envoyer', texte: t.value }).then(function (d) {
-      if (!d._ok) { afficherErreur(d.erreur); return; }
-      t.value = ''; afficher(d);
-    }).catch(function () { afficherErreur('Le message n\'est pas parti. Réessayez dans un instant.'); });
+    var texte = t.value.trim();
+    t.value = ''; enAttente(texte);
+    appel('POST', { action: 'envoyer', texte: texte }).then(function (d) {
+      if (!d._ok) { t.value = texte; afficherErreur(d.erreur); relever(); return; }
+      afficher(d); rythme();
+    }).catch(function () { t.value = texte; afficherErreur('Le message n\'est pas parti. Réessayez dans un instant.'); relever(); });
   });
   envoi.elements.texte2.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoi.requestSubmit(); }

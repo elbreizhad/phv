@@ -22,24 +22,26 @@
 // Bulle « Une question ? » (tchat relayé sur Telegram), si elle est activée dans l'appli.
 $tchatVisible = false;
 try {
-    require_once __DIR__ . '/tchat.php';
+    require_once __DIR__ . '/tchat-ia.php';
     $tchatVisible = tchatDisponible(db()) || apercuAdmin();
+    $tchatIa = $tchatVisible && tchatIaDisponible(db(), 'site');
 } catch (Throwable $e) {
 }
 if ($tchatVisible): ?>
-<div id="tchat" class="tchat" data-api="<?= h(siteUrl('/tchat')) ?>">
+<link rel="stylesheet" href="<?= h(siteUrl('/assets/tchat.css')) ?>?v=<?= @filemtime(__DIR__ . '/../assets/tchat.css') ?: 1 ?>">
+<div id="tchat" class="tchat" data-api="<?= h(siteUrl('/tchat')) ?>" data-ia="<?= $tchatIa ? '1' : '0' ?>">
   <button type="button" class="tchat-btn" aria-expanded="false" aria-controls="tchat-panneau">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>
     <span>Une question ?</span><b class="tchat-pastille" hidden aria-label="Nouvelle réponse"></b>
   </button>
   <div class="tchat-panneau" id="tchat-panneau" role="dialog" aria-label="Poser une question à l'équipe NaturoVisio" hidden>
     <div class="tchat-tete">
-      <div><strong>Une question ?</strong><span>L'équipe NaturoVisio vous répond</span></div>
+      <div><strong>Une question ?</strong><span><?= $tchatIa ? 'Assistant IA et équipe NaturoVisio' : 'L\'équipe NaturoVisio vous répond' ?></span></div>
       <button type="button" class="tchat-fermer" aria-label="Fermer">×</button>
     </div>
     <p class="tchat-erreur" role="alert" hidden></p>
     <form class="tchat-form" novalidate>
-      <p class="tchat-intro">Une question sur le site, la naturopathie en visio ou l'appli pour les praticiens ? Écrivez-nous : nous répondons ici, ou par e-mail.</p>
+      <p class="tchat-intro">Une question sur le site, la naturopathie au cabinet ou en visio, ou l'appli pour les praticiens ? <?= $tchatIa ? 'Notre assistant IA vous répond tout de suite ; l\'équipe lit aussi chaque message et peut prendre le relais, ici ou par e-mail.' : 'Écrivez-nous : nous répondons ici, ou par e-mail.' ?></p>
       <label>Votre question<textarea name="texte" rows="3" maxlength="800" required></textarea></label>
       <label>Prénom<input name="prenom" maxlength="60" autocomplete="given-name" required></label>
       <label>E-mail ou téléphone<input name="joindre" maxlength="120" autocomplete="email" required></label>

@@ -1,0 +1,44 @@
+/* Bulle « Une question ? » (site) et « Aide » (appli) : tchat relayé sur Telegram, assistant IA.
+   Chargé par includes/footer.php (site) et recopié dans la page par l'appli (app/includes/footer.php). */
+.tchat{position:fixed;right:18px;bottom:18px;z-index:60;font-size:.95rem}
+.tchat-btn{display:flex;align-items:center;gap:.5rem;background:var(--sage);color:var(--on-accent);border:0;border-radius:999px;padding:.8rem 1.15rem;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 10px 30px rgba(30,50,38,.28);position:relative}
+.tchat-btn:hover{background:var(--sage-deep)}
+.tchat-btn svg{width:22px;height:22px}
+.tchat-pastille{position:absolute;top:2px;right:4px;width:12px;height:12px;border-radius:50%;background:var(--clay);border:2px solid var(--surface)}
+.tchat-panneau{position:absolute;right:0;bottom:calc(100% + 12px);width:min(370px,calc(100vw - 36px));max-height:min(620px,calc(100vh - 110px));display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.22);overflow:hidden}
+.tchat-panneau[hidden]{display:none}
+.tchat-tete{display:flex;justify-content:space-between;align-items:center;gap:1rem;background:light-dark(#2c4d38,#17251c);color:#fff;padding:14px 16px}
+.tchat-tete strong{display:block;font-family:Fraunces,Georgia,serif;font-size:1.15rem}
+.tchat-tete span{font-size:.85rem;color:#cfe0d3}
+.tchat-fermer{background:none;border:0;color:#fff;font-size:1.6rem;line-height:1;cursor:pointer;padding:0 .2rem}
+.tchat-erreur{margin:10px 14px 0;padding:.5rem .75rem;border-radius:10px;background:light-dark(#fbe9e2,#3a2119);color:var(--clay);font-size:.88rem}
+form.tchat-form,form.tchat-envoi{display:block;background:none;border:0;padding:0;margin:0}
+.tchat-form{padding:14px 16px 16px!important;overflow:auto}
+.tchat-intro{margin:0 0 .8rem;color:var(--ink-soft);font-size:.9rem;line-height:1.45}
+.tchat-form label{display:block;font-weight:600;font-size:.88rem;margin-bottom:.6rem}
+.tchat-form input:not([type=checkbox]),.tchat-form textarea{display:block;width:100%;margin-top:.25rem;font:inherit;font-weight:400}
+.tchat-form textarea{resize:vertical;min-height:4.2em}
+.tchat-piege{position:absolute!important;left:-9999px;width:1px;height:1px}
+.tchat-note{font-size:.8rem;color:var(--ink-soft);margin:.2rem 0 .6rem;line-height:1.4}
+label.tchat-ok{display:flex;gap:.5rem;align-items:flex-start;font-weight:400;font-size:.8rem;color:var(--ink-soft);line-height:1.4}
+.tchat-ok input{width:auto;margin-top:.15rem;flex:none}
+.tchat-form .btn{width:100%;margin-top:.3rem}
+.tchat-fil{display:flex;flex-direction:column;min-height:0;flex:1}
+.tchat-fil[hidden],form.tchat-form[hidden],.tchat-erreur[hidden]{display:none!important}
+.tchat-messages{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:8px;min-height:180px;background:var(--bg)}
+.tchat-msg{max-width:85%;padding:.55rem .8rem;border-radius:14px;line-height:1.4}
+.tchat-msg p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.tchat-msg span{display:block;font-size:.72rem;opacity:.7;margin-top:.2rem}
+.tchat-visiteur{align-self:flex-end;background:var(--sage);color:var(--on-accent);border-bottom-right-radius:4px}
+.tchat-equipe{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px}
+.tchat-ia{align-self:flex-start;background:light-dark(#eef4ef,#1c2a21);border:1px solid var(--line);border-bottom-left-radius:4px}
+.tchat-ecrit p{font-style:italic;opacity:.75}
+.tchat-ecrit p::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:tchatPoints 1.2s steps(4) infinite}
+@keyframes tchatPoints{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+.tchat-messages .tchat-intro{margin:0;align-self:stretch}
+.tchat-etat{margin:0;padding:.45rem 14px;font-size:.78rem;color:var(--ink-soft);border-top:1px solid var(--line)}
+.tchat-envoi{display:flex!important;gap:8px;padding:10px 12px!important;border-top:1px solid var(--line)!important}
+.tchat-envoi textarea{flex:1;resize:none;font:inherit;min-height:2.6em;max-height:8em}
+.tchat-envoi .btn{flex:none;width:auto;padding:.5rem .9rem}
+@media(max-width:480px){.tchat{right:12px;bottom:12px}.tchat-btn span{display:none}.tchat-btn{padding:.85rem}}
+@media print{.tchat{display:none}}
