@@ -67,14 +67,6 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
     }
 }
 
-// Assistant de la bibliothèque : Pro et Premium (rien n'en parle en Essentiel)
-if ($page === 'biblio-assistant' && isLoggedIn() && !isAdmin()) {
-    require_once __DIR__ . '/data/formules.php';
-    if (!formuleAuMoins(currentUserId(), 'pro')) {
-        redirect('dashboard');
-    }
-}
-
 // API endpoints (AJAX, JSON response, pas de layout)
 $apiPages = ['matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
 if (in_array($page, $apiPages)) {
@@ -170,7 +162,6 @@ $validPages = [
     'phv-pdf-praticien',
     'pdf-test',
     'phv-templates',
-    'biblio-assistant',
     'phv-template-edit',
     'protocoles',
     'protocole-edit',
