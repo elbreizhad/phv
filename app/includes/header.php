@@ -87,12 +87,6 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                 Ressources
             </a>
-            <?php if ($menuPro): ?>
-            <a href="<?= url('biblio-assistant') ?>" class="nav-link <?= $page === 'biblio-assistant' ? 'active' : '' ?>">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/></svg>
-                Assistant
-            </a>
-            <?php endif; ?>
             <a href="<?= url('phv-templates') ?>" class="nav-link nav-link-ajout <?= in_array($page, ['phv-templates','phv-template-edit']) ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
                 Ajouter à ma bibliothèque
@@ -187,4 +181,6 @@ if ($flash): ?>
 <?php endif; ?>
 <?php if (isLoggedIn() && in_array($page, ['fiches', 'fiche-view', 'ressources', 'ressource-view', 'produits', 'produit-edit', 'protocoles', 'protocole-edit', 'recettes', 'recette-edit', 'phv-templates', 'phv-template-edit'], true)) {
     require __DIR__ . '/../pages/partials/biblio-phv-bandeau.php';
+    require __DIR__ . '/../pages/partials/biblio-assistant-panneau.php';
+    require __DIR__ . '/../pages/partials/biblio-phv-tiroir.php';
 } ?>

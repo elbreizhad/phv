@@ -1,64 +1,89 @@
 <?php
 /**
- * Action : assistant de la bibliothèque (question, préparer un PHV,
- * langage simple, appliquer ou écarter une proposition).
+ * Action : assistant de la bibliothèque et tiroir du PHV en cours.
+ * op : preparer | envoyer | effacer | question | simple | appliquer | garder | retirer
+ * Variables attendues : $validPages.
  */
 require_once __DIR__ . '/../../data/biblio-assistant.php';
 
 $db = getDB();
 $userId = (int)currentUserId();
-if (!baAcces($userId)) {
-    redirect('dashboard');
-}
+parse_str((string)getPost('retour'), $q);
+$pageRetour = in_array($q['page'] ?? '', $validPages, true) ? (string)$q['page'] : 'ressources';
+$params = array_intersect_key($q, array_flip(['cle', 'id', 'type', 'groupe', 'mes', 'categorie']));
+
 $phv = brPhvEnCours($db, $userId);
 $op = (string)getPost('op');
+$pro = baAcces($userId);
 
 try {
+    if (!$phv && $op !== 'question') {
+        throw new RuntimeException('Aucun PHV en cours : ouvrez d\'abord le PHV de votre cliente.');
+    }
+    if (!$pro && $op !== 'retirer') {
+        redirect($pageRetour, $params);
+    }
     switch ($op) {
-        case 'question':
-            $r = baQuestion($db, $userId, (string)getPost('question'), $phv);
-            $_SESSION['ba_resultat'] = ['type' => 'question', 'question' => trim(mb_substr((string)getPost('question'), 0, 600))] + $r;
+        case 'preparer':
+            $_SESSION['ba_notes'][$phv['consultation_id']] = mb_substr((string)getPost('notes'), 0, 6000);
+            $_SESSION['ba_prep'] = baPreparer($db, $userId, $phv, (string)getPost('notes'), getPost('avec_ia') === '1');
+            $_SESSION['ba_ouvrir'] = 'assistant';
             break;
 
-        case 'preparer':
-        case 'simple':
-            if (!$phv) {
-                throw new RuntimeException('Ouvrez d\'abord le PHV de votre cliente.');
+        case 'envoyer':
+            $prop = $_SESSION['ba_prep'] ?? null;
+            if (!$prop || (int)$prop['consultation_id'] !== $phv['consultation_id']) {
+                throw new RuntimeException('Proposition expirée : relancez-la.');
             }
-            $r = $op === 'preparer' ? baPreparerPhv($db, $userId, $phv, (string)getPost('notes')) : baLangageSimple($db, $userId, $phv);
-            $_SESSION['ba_proposition'] = ['type' => $op, 'consultation_id' => $phv['consultation_id']] + $r;
+            $n = baEnvoyerLignes($db, $userId, $phv, $prop, array_map('intval', (array)($_POST['lignes'] ?? [])));
+            unset($_SESSION['ba_prep']);
+            flashSet('success', $n . ' ligne' . ($n > 1 ? 's' : '') . ' ajoutée' . ($n > 1 ? 's' : '') . ' au PHV de ' . rtrim(brNomCliente($phv), '.') . '.');
+            $_SESSION['ba_ouvrir'] = 'tiroir';
+            break;
+
+        case 'effacer':
+            unset($_SESSION['ba_prep']);
+            $_SESSION['ba_ouvrir'] = 'assistant';
+            break;
+
+        case 'question':
+            $_SESSION['ba_rep'] = baQuestion($db, $userId, (string)getPost('question'), $phv);
+            $_SESSION['ba_ouvrir'] = 'question';
+            break;
+
+        case 'simple':
+            $_SESSION['ba_simple'] = baLangageSimple($db, $userId, $phv);
+            $_SESSION['ba_ouvrir'] = 'tiroir';
             break;
 
         case 'appliquer':
-            $prop = $_SESSION['ba_proposition'] ?? null;
-            if (!$prop || !$phv || (int)$prop['consultation_id'] !== $phv['consultation_id']) {
-                throw new RuntimeException('Proposition expirée : relancez-la.');
+            $s = $_SESSION['ba_simple'] ?? null;
+            if (!$s || (int)$s['consultation_id'] !== $phv['consultation_id']) {
+                throw new RuntimeException('Réécriture expirée : relancez-la.');
             }
-            $contenu = phvBetaContenu($db, $phv['consultation_id']);
-            $sections = $contenu['sections'];
-            foreach ($prop['sections'] as $k => $t) {
-                if (!array_key_exists($k, $sections)) {
-                    continue;
-                }
-                if ($prop['type'] === 'simple') {
-                    $sections[$k] = $t;  // même contenu, mots plus simples
-                } elseif (trim($t) !== '' && !str_contains((string)$sections[$k], trim($t))) {
-                    $sections[$k] = trim($sections[$k] . "\n" . trim($t));
-                }
-            }
-            phvBetaEnregistrer($db, $phv['consultation_id'], $userId, ['sections' => $sections, 'produits' => $contenu['produits'], 'fiches' => $contenu['fiches']]);
-            unset($_SESSION['ba_proposition']);
-            flashSet('success', $prop['type'] === 'simple'
-                ? 'Le PHV de ' . rtrim(brNomCliente($phv), '.') . ' est réécrit en langage simple. Relisez-le avant de le partager.'
-                : 'Proposition ajoutée au PHV de ' . rtrim(brNomCliente($phv), '.') . '. Relisez et ajustez avant de le partager.');
-            redirect('phv-beta', ['id' => $phv['consultation_id']]);
+            $n = baAppliquerSimple($db, $userId, $phv, $s['items']);
+            unset($_SESSION['ba_simple']);
+            flashSet('success', $n . ' conseil' . ($n > 1 ? 's' : '') . ' réécrit' . ($n > 1 ? 's' : '') . ' pour la cliente.');
+            $_SESSION['ba_ouvrir'] = 'tiroir';
             break;
 
-        case 'ecarter':
-            unset($_SESSION['ba_proposition']);
+        case 'garder':
+            unset($_SESSION['ba_simple']);
+            $_SESSION['ba_ouvrir'] = 'tiroir';
+            break;
+
+        case 'retirer':
+            baRetirer($db, $userId, $phv, (string)getPost('sec'), trim((string)getPost('texte')), (int)getPost('produit_id'));
+            unset($_SESSION['ba_simple']);
+            $_SESSION['ba_ouvrir'] = 'tiroir';
             break;
     }
 } catch (RuntimeException $e) {
     flashSet('error', $e->getMessage());
+    if (in_array($op, ['simple', 'appliquer', 'retirer'], true)) {
+        $_SESSION['ba_ouvrir'] = 'tiroir';
+    } elseif ($op !== '') {
+        $_SESSION['ba_ouvrir'] = $op === 'question' ? 'question' : 'assistant';
+    }
 }
-redirect('biblio-assistant');
+redirect($pageRetour, $params);

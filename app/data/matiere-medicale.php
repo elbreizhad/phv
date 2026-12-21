@@ -156,6 +156,12 @@ function mmAlertes(array $r, array $profil): array
         if ($niveau === 'fort' && $nuancer && !preg_match('/contre-?indiqu|eviter|evitez|interdit|deconseill|proscri|jamais|ne pas|pas pendant|prudence|precaution|abortif|uterotoni|toxique|risque|surveill|avis medical|interaction|potentialis|attention/', mmSansAccents(implode(' ', $lignes)))) {
             $niveau = 'info';
         }
+        // « Pas d'interactions majeures connues (sécuritaire avec psychotropes) » : rassurant, à vérifier seulement
+        $tx = mmSansAccents(implode(' ', $lignes));
+        if ($niveau === 'fort' && preg_match('/pas d.interactions?|aucune interaction|sans interaction|securitaire|compatible avec/', $tx)
+            && !preg_match('/contre-?indiqu|eviter|evitez|interdit|deconseill|proscri|potentialis|surdosage|syndrome serotoninergique|diminue l.efficacite|risque/', $tx)) {
+            $niveau = 'info';
+        }
         $al[] = ['niveau' => $niveau, 'situation' => $situation, 'texte' => $situation . ' : « ' . implode(' / ', array_slice($lignes, 0, 2)) . ' »'];
     };
     if ($profil['grossesse'] && ($l = mmLignesConcernees($r, '/grossesse|enceinte|uterotoni|abortif|emmenagog/'))) {

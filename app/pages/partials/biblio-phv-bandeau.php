@@ -22,7 +22,7 @@ $bpProfil = brResumeProfil($bpPhv['profil']);
             </div>
         </div>
         <?php require_once __DIR__ . '/../../data/formules.php'; if (isAdmin() || formuleAuMoins((int)currentUserId(), 'pro')): ?>
-        <a href="<?= url('biblio-assistant') ?>" class="btn btn-outline btn-sm">Vérifier ce PHV</a>
+        <a href="<?= url('ressources', ['tiroir' => 1]) ?>" class="btn btn-outline btn-sm">Vérifier ce PHV</a>
         <?php endif; ?>
         <a href="<?= url('phv-beta', ['id' => $bpPhv['consultation_id']]) ?>" class="btn btn-primary btn-sm">Retour au PHV</a>
         <form method="POST" action="<?= url('ressources') ?>" style="display:inline">
