@@ -405,6 +405,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'admin-attente-supprimer':
         case 'admin-candidature-statut':
         case 'admin-relecteurs-save':
+        case 'admin-tchat-reglages':
+        case 'admin-tchat-repondre':
+        case 'admin-tchat-supprimer':
             requireAdmin();
             require __DIR__ . '/pages/actions/admin-site.php';
             break;

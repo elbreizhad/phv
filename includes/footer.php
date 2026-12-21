@@ -18,6 +18,48 @@
     </div>
   </div>
 </footer>
+<?php
+// Bulle « Une question ? » (tchat relayé sur Telegram), si elle est activée dans l'appli.
+$tchatVisible = false;
+try {
+    require_once __DIR__ . '/tchat.php';
+    $tchatVisible = tchatDisponible(db()) || apercuAdmin();
+} catch (Throwable $e) {
+}
+if ($tchatVisible): ?>
+<div id="tchat" class="tchat" data-api="<?= h(siteUrl('/tchat')) ?>">
+  <button type="button" class="tchat-btn" aria-expanded="false" aria-controls="tchat-panneau">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>
+    <span>Une question ?</span><b class="tchat-pastille" hidden aria-label="Nouvelle réponse"></b>
+  </button>
+  <div class="tchat-panneau" id="tchat-panneau" role="dialog" aria-label="Poser une question à l'équipe NaturoVisio" hidden>
+    <div class="tchat-tete">
+      <div><strong>Une question ?</strong><span>L'équipe NaturoVisio vous répond</span></div>
+      <button type="button" class="tchat-fermer" aria-label="Fermer">×</button>
+    </div>
+    <p class="tchat-erreur" role="alert" hidden></p>
+    <form class="tchat-form" novalidate>
+      <p class="tchat-intro">Une question sur le site, la naturopathie en visio ou l'appli pour les praticiens ? Écrivez-nous : nous répondons ici, ou par e-mail.</p>
+      <label>Votre question<textarea name="texte" rows="3" maxlength="800" required></textarea></label>
+      <label>Prénom<input name="prenom" maxlength="60" autocomplete="given-name" required></label>
+      <label>E-mail ou téléphone<input name="joindre" maxlength="120" autocomplete="email" required></label>
+      <input name="site" tabindex="-1" autocomplete="off" class="tchat-piege" aria-hidden="true">
+      <p class="tchat-note">Merci de ne pas détailler votre santé ici : pour un conseil personnalisé, consultez un naturopathe ou votre médecin.</p>
+      <label class="tchat-ok"><input type="checkbox" name="ok" value="1"> <span>J'accepte que ma question et mes coordonnées soient conservées 6 mois pour me répondre (<a href="<?= h(siteUrl('/mentions-legales')) ?>#tchat">en savoir plus</a>).</span></label>
+      <button type="submit" class="btn btn-primary">Envoyer</button>
+    </form>
+    <div class="tchat-fil" hidden>
+      <div class="tchat-messages" aria-live="polite"></div>
+      <p class="tchat-etat"></p>
+      <form class="tchat-envoi">
+        <textarea name="texte2" rows="1" maxlength="800" placeholder="Votre message…" aria-label="Votre message"></textarea>
+        <button type="submit" class="btn btn-primary" aria-label="Envoyer">➤</button>
+      </form>
+    </div>
+  </div>
+</div>
+<script src="<?= h(siteUrl('/assets/tchat.js')) ?>?v=<?= @filemtime(__DIR__ . '/../assets/tchat.js') ?: 1 ?>" defer></script>
+<?php endif; ?>
 <script src="<?= h(siteUrl('/assets/site.js')) ?>?v=<?= @filemtime(__DIR__ . '/../assets/site.js') ?: 1 ?>" defer></script>
 </body>
 </html>

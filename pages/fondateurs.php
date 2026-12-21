@@ -62,7 +62,7 @@ require __DIR__ . '/../includes/header.php';
       <span class="fd-tag">Invitation · 20 places</span>
       <h1>Devenez naturopathe fondateur de NaturoVisio</h1>
       <p class="fd-lead">Des personnes cherchent un naturopathe, vous consultez en visio : NaturoVisio fait le lien. Nous ouvrons avec un petit groupe de fondateurs, qui construisent le site avec nous et en profitent en premier.</p>
-      <p class="fd-cta"><a class="btn fd-btn" href="#candidature">Je candidate</a><a class="fd-link" href="#demo">▶ Voir la démo</a><a class="fd-link" href="#fonctions">Les fonctions</a><a class="fd-link" href="#echange">Voir l'offre</a></p>
+      <p class="fd-cta"><a class="btn fd-btn" href="#candidature">Je candidate</a><a class="fd-link" href="#demo">▶ Voir la démo</a><a class="fd-link" href="#fonctions">Les fonctions</a><a class="fd-link" href="#echange">Voir l'offre</a><a class="fd-link" href="#faq">Questions</a></p>
     </div>
     <ul class="fd-keys">
       <li><b>0 €</b><span>jusqu'à l'ouverture des rendez-vous, puis encore 3 mois</span></li>
@@ -207,7 +207,7 @@ $moments = [
     <p class="fd-sub">Vous ne recevez pas un logiciel figé : vous parlez directement à ceux qui le développent.</p>
     <div class="fd-gains">
       <div class="fd-gain"><span class="fd-ico"><?= $svg('demande') ?></span><b>Un contact direct</b>
-        <ul class="fd-pts"><li>Une question, un bug, une idée : vous nous écrivez</li><li>Une réponse de l'équipe, pas d'un service client anonyme</li></ul></div>
+        <ul class="fd-pts"><li>Une question, un bug, une idée : un message dans la bulle « Une question ? »</li><li>Il arrive directement sur notre téléphone</li><li>C'est l'équipe qui vous répond, pas un service client anonyme</li></ul></div>
       <div class="fd-gain"><span class="fd-ico"><?= $svg('idee') ?></span><b>Vos idées deviennent des fonctions</b>
         <ul class="fd-pts"><li>Vous dites ce qui vous manque en séance</li><li>Nous le développons avec vous</li><li>Vous le testez en premier</li></ul></div>
       <div class="fd-gain"><span class="fd-ico"><?= $svg('reglages') ?></span><b>Un outil à votre façon de travailler</b>
@@ -260,6 +260,35 @@ $moments = [
       <h2 class="fd-h3">Notre ligne</h2>
       <p>Une naturopathie d'hygiène de vie, <strong>complémentaire du suivi médical</strong> : aucune promesse de guérison, aucun arrêt de traitement, des compléments proposés avec mesure. Les articles informent sans donner de protocole clé en main : l'accompagnement personnalisé reste le vôtre. Sans engagement ; le statut fondateur suppose de jouer le jeu.</p>
     </div>
+  </div>
+</section>
+
+<?php
+$faqFondateurs = [
+    ['Faut-il être spécialisé(e) dans un domaine ?', ['Non. Les naturopathes généralistes sont les bienvenus : les thèmes du formulaire sont facultatifs, ils nous aident seulement à vous proposer des articles à relire qui vous parlent.']],
+    ['Combien ça coûte ?', ['Rien jusqu\'à l\'ouverture des rendez-vous, puis encore 3 mois.', 'Ensuite, si vous continuez, vous passez sur la formule Pro à un tarif fondateur réduit, garanti à vie tant que vous restez abonné(e). Nous vous le présentons lors de notre échange.']],
+    ['Est-ce que je m\'engage à quelque chose ?', ['Non. Vous pouvez arrêter quand vous voulez.', 'Rien n\'est prélevé pendant la période offerte ; à la fin, vous choisissez de vous abonner ou non.']],
+    ['Quand ouvrent les rendez-vous ?', ['Bientôt. Nous construisons d\'abord la visibilité du site, avec des articles qui répondent aux questions que les gens se posent.', 'Les fondateurs sont prévenus en premier, et leur fiche est mise en avant dès l\'ouverture.']],
+    ['Que demandent les relectures ?', ['Environ 5 à 10 articles grand public, dans les thèmes que vous connaissez le mieux, à votre rythme.', 'Vous vérifiez l\'exactitude, la prudence et le ton. En échange, « Relu par » votre nom s\'affiche sur l\'article, avec un lien vers votre fiche.']],
+    ['Faut-il installer un logiciel ?', ['Non. Tout se passe dans le navigateur, sur ordinateur, tablette ou téléphone.', 'Vos clientes n\'installent rien non plus : elles cliquent sur un lien pour la visio, les questionnaires ou leur programme.']],
+    ['Je consulte aussi en cabinet : est-ce utile ?', ['Oui. L\'agenda, les dossiers, le constructeur de PHV, les factures et la bibliothèque servent autant en cabinet qu\'en visio.']],
+    ['L\'IA fait-elle le travail à ma place ?', ['Non. Elle propose (un brouillon de PHV, des fiches, une reformulation), vous décidez : rien ne part sans votre validation.', 'Elle ne pose aucun diagnostic et ne remplace pas un avis médical.']],
+    ['Et les données de mes clientes ?', ['La transcription ne se fait qu\'avec l\'accord de la cliente, à chaque séance, et l\'audio n\'est pas conservé.', 'Les textes sont pseudonymisés avant l\'IA (ni nom, ni coordonnées), et vous pouvez exporter le dossier d\'une cliente si elle le demande.']],
+    ['Pourquoi seulement 20 places ?', ['Pour prendre le temps avec chacun : faire connaissance, vous accompagner dans l\'appli et construire les prochaines fonctions avec vos retours.']],
+];
+?>
+<section class="fd-band" id="faq">
+  <div class="wrap fd-faq-wrap">
+    <h2 class="fd-h2">Questions fréquentes</h2>
+    <div class="fd-faq">
+      <?php foreach ($faqFondateurs as [$question, $reponses]): ?>
+      <details>
+        <summary><?= h($question) ?></summary>
+        <div class="ans"><?php foreach ($reponses as $rep): ?><p><?= h($rep) ?></p><?php endforeach; ?></div>
+      </details>
+      <?php endforeach; ?>
+    </div>
+    <p class="fd-faq-plus">Une autre question ? <a href="mailto:<?= h(defined('SITE_CONTACT') ? SITE_CONTACT : 'contact@naturovisio.fr') ?>" data-tchat-ouvrir>Écrivez-nous dans la bulle « Une question ? »</a> : c'est l'équipe qui vous répond.</p>
   </div>
 </section>
 

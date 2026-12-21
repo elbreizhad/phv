@@ -12,6 +12,7 @@
  * /demande                  POST : demande de rendez-vous
  * /praticiens               page pour les naturopathes
  * /liste-attente (POST)    inscription « me prévenir de l'ouverture »
+ * /tchat                   bulle de discussion (JSON) ; /telegram-webhook : réponses de l'équipe
  * /fondateurs               invitation naturopathes fondateurs (non référencée)
  * /plan-du-site             plan du site lisible (version Google : /sitemap.xml)
  * /a-propos                 qui sommes-nous, charte éditoriale
@@ -106,6 +107,10 @@ if ($path === '/') {
     require __DIR__ . '/pages/a-propos.php';
 } elseif ($path === '/mentions-legales') {
     require __DIR__ . '/pages/mentions.php';
+} elseif ($path === '/tchat') {
+    require __DIR__ . '/pages/tchat-api.php';
+} elseif ($path === '/telegram-webhook' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    require __DIR__ . '/pages/telegram-webhook.php';
 } elseif ($path === '/liste-attente' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     require __DIR__ . '/pages/liste-attente.php';
 } elseif ($path === '/fondateurs') {

@@ -168,3 +168,27 @@ le rôle admin.
      **nombre maximal d'utilisations : 20**.
   3. Le fondateur saisit ce code sur la page de paiement quand il s'abonne à la fin de
      sa période offerte. La réduction reste tant que l'abonnement n'est pas résilié.
+
+## Tchat « Une question ? » (relayé sur Telegram)
+
+Bulle en bas à droite de toutes les pages du site, reprise du site pertec.fr.
+Le visiteur laisse son prénom, un e-mail ou un téléphone et sa question ;
+l'équipe reçoit une alerte Telegram. Appui long sur l'alerte, « Répondre » :
+la réponse s'affiche dans la bulle. Si le visiteur a quitté le site, elle lui
+part aussi par e-mail (s'il en a laissé un).
+
+- Mise en route : appli > Administration > Site public > onglet **Tchat**
+  (créer le bot avec @BotFather, coller la clé, `/start` au bot, « Trouver mon
+  identifiant », « Envoyer un test », cocher « Afficher la bulle »). En
+  enregistrant, l'adresse `https://naturovisio.fr/telegram-webhook` est
+  branchée chez Telegram avec un secret partagé.
+- Tant que la bulle n'est pas activée, l'administrateur la voit en aperçu.
+- Telegram ne reçoit que le prénom et les messages : l'e-mail et le
+  téléphone restent dans l'appli (onglet Tchat), d'où l'on peut aussi répondre.
+- Fichiers : `includes/tchat.php` (fonctions), `pages/tchat-api.php`
+  (bulle, JSON), `pages/telegram-webhook.php`, `assets/tchat.js`, bulle dans
+  `includes/footer.php`. Tables `site_reglages`, `tchat_fils`,
+  `tchat_messages`, `tchat_tg` (créées au déploiement).
+- Limites : 3 nouvelles discussions et 40 messages par heure et par visiteur ;
+  discussions effacées 6 mois après le dernier message.
+- Le serveur doit pouvoir joindre `api.telegram.org` (cURL).

@@ -47,8 +47,14 @@ require __DIR__ . '/../includes/header.php';
     <p><strong>Finalité :</strong> étudier votre candidature et vous recontacter. <strong>Destinataire :</strong> l'équipe NaturoVisio uniquement.</p>
     <p><strong>Base légale :</strong> votre consentement. <strong>Durée de conservation :</strong> 12 mois après le dernier échange si la candidature n'aboutit pas.</p>
 
-    <p><strong>Cookies :</strong> un seul cookie technique de session, nécessaire à la sécurité du formulaire. Aucun cookie publicitaire ni de mesure d'audience.</p>
-    <p><strong>Services tiers :</strong> aucun. Les polices de caractères et les images sont servies par le site lui-même.</p>
+    <h2 id="tchat">Bulle « Une question ? »</h2>
+    <p><strong>Données collectées :</strong> votre prénom, votre e-mail ou votre téléphone, vos messages, la page d'où vous écrivez. Merci de ne pas y détailler votre santé : pour un conseil personnalisé, consultez un naturopathe ou votre médecin.</p>
+    <p><strong>Finalité :</strong> répondre à votre question, dans la bulle ou par e-mail. <strong>Destinataire :</strong> l'équipe NaturoVisio uniquement.</p>
+    <p><strong>Prestataire :</strong> pour vous répondre vite, l'équipe est prévenue par la messagerie Telegram, qui reçoit votre prénom et le texte de vos messages, jamais votre e-mail ni votre téléphone.</p>
+    <p><strong>Base légale :</strong> votre consentement, donné en cochant la case. <strong>Durée de conservation :</strong> 6 mois après le dernier message, puis effacement automatique.</p>
+
+    <p><strong>Cookies :</strong> des cookies techniques seulement : la session, nécessaire à la sécurité des formulaires, et, si vous écrivez dans la bulle, un cookie qui relie votre navigateur à votre discussion (30 jours). Aucun cookie publicitaire ni de mesure d'audience.</p>
+    <p><strong>Services tiers :</strong> Telegram, pour la bulle « Une question ? » (voir ci-dessus). Les polices de caractères et les images sont servies par le site lui-même.</p>
   </div>
 </section>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

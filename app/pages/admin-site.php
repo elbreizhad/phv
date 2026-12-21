@@ -5,7 +5,7 @@
  */
 require_once __DIR__ . '/../data/site-public.php';
 $db = getDB();
-$onglet = in_array($_GET['onglet'] ?? '', ['attente', 'candidatures', 'relecteurs'], true) ? $_GET['onglet'] : 'attente';
+$onglet = in_array($_GET['onglet'] ?? '', ['attente', 'candidatures', 'relecteurs', 'tchat'], true) ? $_GET['onglet'] : 'attente';
 
 try {
     $attente = $db->query("SELECT * FROM liste_attente ORDER BY created_at DESC")->fetchAll();
@@ -13,8 +13,9 @@ try {
     $relecteurs = $db->query("SELECT slug, user_id, relu_le FROM article_relecteurs")->fetchAll(PDO::FETCH_UNIQUE);
     $praticiens = $db->query("SELECT u.id, pp.nom_affiche, pp.publie FROM praticien_pages pp JOIN users u ON u.id = pp.user_id WHERE u.actif = 1 ORDER BY pp.nom_affiche")->fetchAll();
     $schemaOk = true;
+    $fils = $db->query("SELECT f.*, (SELECT COUNT(*) FROM tchat_messages m WHERE m.fil_id = f.id) AS nb FROM tchat_fils f ORDER BY f.lu, f.maj_at DESC LIMIT 200")->fetchAll();
 } catch (PDOException $e) {
-    $attente = $candidatures = $relecteurs = $praticiens = [];
+    $attente = $candidatures = $relecteurs = $praticiens = $fils = [];
     $schemaOk = false;
 }
 $articles = siteArticlesPublic();
@@ -31,7 +32,7 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
 <div class="page-header">
     <div>
         <h1>Administration — Site public</h1>
-        <p class="subtitle">Liste d'attente, candidatures de naturopathes fondateurs et relecteurs des articles</p>
+        <p class="subtitle">Liste d'attente, candidatures de naturopathes fondateurs, relecteurs des articles et tchat du site</p>
     </div>
 </div>
 
@@ -44,6 +45,8 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
         <a class="btn <?= $onglet === 'attente' ? 'btn-primary' : 'btn-outline' ?>" href="<?= url('admin-site', ['onglet' => 'attente']) ?>">Liste d'attente (<?= count($attente) ?>)</a>
         <a class="btn <?= $onglet === 'candidatures' ? 'btn-primary' : 'btn-outline' ?>" href="<?= url('admin-site', ['onglet' => 'candidatures']) ?>">Candidatures fondateurs (<?= count($candidatures) ?><?= $nbNouvelles ? ', ' . $nbNouvelles . ' nouvelle' . ($nbNouvelles > 1 ? 's' : '') : '' ?>)</a>
         <a class="btn <?= $onglet === 'relecteurs' ? 'btn-primary' : 'btn-outline' ?>" href="<?= url('admin-site', ['onglet' => 'relecteurs']) ?>">Relecteurs des articles (<?= count($relecteurs) ?>)</a>
+        <?php $nbNonLus = count(array_filter($fils, fn($f) => !$f['lu'])); ?>
+        <a class="btn <?= $onglet === 'tchat' ? 'btn-primary' : 'btn-outline' ?>" href="<?= url('admin-site', ['onglet' => 'tchat']) ?>">Tchat (<?= count($fils) ?><?= $nbNonLus ? ', ' . $nbNonLus . ' à lire' : '' ?>)</a>
     </div>
 
 <?php if ($onglet === 'attente'): ?>
@@ -124,7 +127,7 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
         <div class="card"><div class="card-body text-muted">Aucune candidature pour l'instant.</div></div>
     <?php endif; ?>
 
-<?php else: ?>
+<?php elseif ($onglet === 'relecteurs'): ?>
     <div class="card" style="margin-bottom:1.5rem;">
         <div class="card-body">
             <p style="margin-top:0;">Associez un naturopathe qui a <strong>réellement relu</strong> l'article : il apparaît sur la page (« Relu par … », avec un lien vers sa fiche) et l'article apparaît sur sa fiche.
@@ -167,5 +170,97 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
         <span class="text-muted text-sm">Date vide : la date du jour est utilisée.</span></p>
     </form>
     <?php endif; ?>
+<?php elseif ($onglet === 'tchat'):
+    $dossierSite = siteDossierPublic();
+    if ($dossierSite) {
+        require_once $dossierSite . '/includes/tchat.php';
+    }
+    $tr = $dossierSite ? tchatReglages($db) : ['actif' => false, 'token' => '', 'chat' => '', 'secret' => ''];
+    $tgEtat = ($tr['token'] !== '' && getGet('etat') === '1' && $dossierSite) ? telegramEtat($tr['token']) : null;
+    $filOuvert = (string) getGet('fil');
+?>
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-body">
+            <h3 style="margin-top:0;">Réglages : bulle « Une question ? » et Telegram</h3>
+            <p class="text-sm text-muted">Les visiteurs posent leur question dans la bulle du site. Vous recevez une alerte Telegram ; appuyez longuement dessus, « Répondre » : votre réponse s'affiche dans la bulle (ou part par e-mail si le visiteur a quitté le site). Telegram ne reçoit que le prénom et les messages, jamais l'e-mail ni le téléphone.</p>
+            <ol class="text-sm">
+                <li>Dans Telegram, écrivez à <strong>@BotFather</strong>, envoyez <code>/newbot</code> et choisissez un nom (ex. « NaturoVisio questions »). Il vous donne une clé.</li>
+                <li>Collez la clé ci-dessous, ouvrez votre nouveau bot dans Telegram et envoyez-lui <code>/start</code>.</li>
+                <li>Cliquez « Trouver mon identifiant », puis « Envoyer un test ». Cochez « Afficher la bulle » et enregistrez.</li>
+            </ol>
+            <?php if (!$dossierSite): ?><div class="alert alert-warning">Dossier du site public introuvable depuis l'appli : réglez SITE_TARGET_DIR.</div><?php endif; ?>
+            <form method="POST" style="display:grid;gap:.8rem;max-width:560px;">
+                <input type="hidden" name="action" value="admin-tchat-reglages">
+                <label>Clé du bot<input type="password" name="telegram_token" class="form-control" value="<?= e($tr['token']) ?>" autocomplete="off" placeholder="123456789:AA…"></label>
+                <label>Identifiant de discussion<input type="text" name="telegram_chat_id" class="form-control" value="<?= e($tr['chat']) ?>" placeholder="rempli par « Trouver mon identifiant »"></label>
+                <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_actif" value="1"<?= $tr['actif'] ? ' checked' : '' ?>> Afficher la bulle sur le site</label>
+                <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                    <button type="submit" name="op" value="trouver" class="btn btn-outline">Trouver mon identifiant</button>
+                    <button type="submit" name="op" value="tester" class="btn btn-outline">Envoyer un test</button>
+                    <a class="btn btn-outline" href="<?= url('admin-site', ['onglet' => 'tchat', 'etat' => 1]) ?>">Vérifier le branchement</a>
+                </div>
+            </form>
+            <?php if ($tgEtat !== null): ?>
+                <p class="text-sm" style="margin:.8rem 0 0;">Réponses Telegram envoyées à : <code><?= e($tgEtat['url'] ?? '(aucune adresse)') ?></code>
+                <?= !empty($tgEtat['last_error_message']) ? '<br>Dernière erreur : ' . e($tgEtat['last_error_message']) : '' ?>
+                <?= !empty($tgEtat['pending_update_count']) ? '<br>Messages en attente : ' . (int) $tgEtat['pending_update_count'] : '' ?></p>
+            <?php elseif (getGet('etat') === '1'): ?>
+                <p class="text-sm" style="margin:.8rem 0 0;color:var(--danger,#b00);">Telegram ne répond pas : vérifiez la clé du bot.</p>
+            <?php endif; ?>
+            <p class="text-sm text-muted" style="margin:.8rem 0 0;">Tant que la bulle n'est pas affichée, vous la voyez quand même sur le site en aperçu administrateur.</p>
+        </div>
+    </div>
+
+    <?php if (!$fils): ?>
+        <p class="text-muted">Aucune discussion pour le moment.</p>
+    <?php endif; ?>
+    <?php foreach ($fils as $f):
+        $ouvert = $filOuvert === $f['id'];
+        $msgs = $ouvert && $dossierSite ? tchatMessages($db, $f['id']) : [];
+        if ($ouvert && !$f['lu']) {
+            $db->prepare("UPDATE tchat_fils SET lu = 1 WHERE id = ?")->execute([$f['id']]);
+        }
+    ?>
+    <div class="card" style="margin-bottom:1rem;<?= !$f['lu'] ? 'border-left:4px solid var(--primary,#3f6b4f);' : '' ?>">
+        <div class="card-body">
+            <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:flex-start;">
+                <div>
+                    <h3 style="margin:0 0 .3rem;"><?= e($f['prenom']) ?> <?= !$f['lu'] ? '<span class="badge badge-warning">à lire</span>' : '' ?></h3>
+                    <p class="text-muted text-sm" style="margin:0;">
+                        <?= $f['email'] ? '<a href="mailto:' . e($f['email']) . '">' . e($f['email']) . '</a>' : '' ?>
+                        <?= $f['telephone'] ? e($f['telephone']) : '' ?>
+                        · <?= (int) $f['nb'] ?> message(s) · dernier le <?= formatDate($f['maj_at']) ?> à <?= date('H:i', strtotime($f['maj_at'])) ?>
+                        <?= $f['page'] ? ' · depuis <a href="' . e($siteUrl . $f['page']) . '" target="_blank" rel="noopener">' . e($f['page']) . '</a>' : '' ?>
+                    </p>
+                </div>
+                <div style="display:flex;gap:.5rem;">
+                    <a class="btn btn-outline btn-sm" href="<?= url('admin-site', $ouvert ? ['onglet' => 'tchat'] : ['onglet' => 'tchat', 'fil' => $f['id']]) ?>#fil-<?= e($f['id']) ?>"><?= $ouvert ? 'Fermer' : 'Ouvrir' ?></a>
+                    <form method="POST" onsubmit="return confirm('Supprimer cette discussion ?');">
+                        <input type="hidden" name="action" value="admin-tchat-supprimer">
+                        <input type="hidden" name="fil" value="<?= e($f['id']) ?>">
+                        <button type="submit" class="btn btn-outline btn-sm">Supprimer</button>
+                    </form>
+                </div>
+            </div>
+            <?php if ($ouvert): ?>
+            <div id="fil-<?= e($f['id']) ?>" style="margin-top:1rem;display:grid;gap:.5rem;">
+                <?php foreach ($msgs as $m): ?>
+                    <div style="max-width:80%;padding:.5rem .8rem;border-radius:12px;<?= $m['de'] === 'equipe' ? 'justify-self:end;background:var(--primary-light,#e3ede4);' : 'background:var(--bg-alt,#f4f1ea);' ?>">
+                        <div style="white-space:pre-wrap;"><?= e($m['texte']) ?></div>
+                        <div class="text-muted" style="font-size:.75rem;"><?= $m['de'] === 'equipe' ? 'Équipe' : e($f['prenom']) ?> · <?= formatDate($m['created_at']) ?> <?= date('H:i', strtotime($m['created_at'])) ?></div>
+                    </div>
+                <?php endforeach; ?>
+                <form method="POST" style="display:flex;gap:.5rem;margin-top:.5rem;">
+                    <input type="hidden" name="action" value="admin-tchat-repondre">
+                    <input type="hidden" name="fil" value="<?= e($f['id']) ?>">
+                    <textarea name="texte" class="form-control" rows="2" maxlength="2000" placeholder="Votre réponse (affichée dans la bulle du visiteur)" required></textarea>
+                    <button type="submit" class="btn btn-primary">Répondre</button>
+                </form>
+            </div>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php endforeach; ?>
 <?php endif; ?>
 </div>

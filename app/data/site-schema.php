@@ -96,7 +96,44 @@ function syncSiteSchema(PDO $db): array
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-    return ['Tables du site public vérifiées (praticien_pages, demandes_rdv, liste_attente, candidatures_fondateurs, article_relecteurs).'];
+    // Tchat du site, relayé sur Telegram (includes/tchat.php du site).
+    $db->exec("CREATE TABLE IF NOT EXISTS site_reglages (
+        cle VARCHAR(60) NOT NULL PRIMARY KEY,
+        valeur TEXT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS tchat_fils (
+        id CHAR(16) NOT NULL PRIMARY KEY,
+        prenom VARCHAR(60) NOT NULL,
+        email VARCHAR(255) NULL,
+        telephone VARCHAR(30) NULL,
+        page VARCHAR(200) NULL,
+        ip_hash CHAR(64) NULL,
+        lu TINYINT(1) NOT NULL DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        maj_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        vu_at DATETIME NULL,
+        equipe_at DATETIME NULL,
+        INDEX idx_maj (maj_at),
+        INDEX idx_ip (ip_hash, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS tchat_messages (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        fil_id CHAR(16) NOT NULL,
+        de ENUM('visiteur','equipe') NOT NULL,
+        texte TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_fil (fil_id, id),
+        FOREIGN KEY (fil_id) REFERENCES tchat_fils(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS tchat_tg (
+        message_id BIGINT NOT NULL PRIMARY KEY,
+        fil_id CHAR(16) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (fil_id) REFERENCES tchat_fils(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    return ['Tables du site public vérifiées (praticien_pages, demandes_rdv, liste_attente, candidatures_fondateurs, article_relecteurs, site_reglages, tchat_fils, tchat_messages, tchat_tg).'];
 }
 
 /** Thèmes proposables sur une page praticien (clé => libellé). */

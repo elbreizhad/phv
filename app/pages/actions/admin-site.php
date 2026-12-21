@@ -1,6 +1,6 @@
 <?php
 /**
- * Actions admin « Site public » : liste d'attente, candidatures, relecteurs.
+ * Actions admin « Site public » : liste d'attente, candidatures, relecteurs, tchat.
  * @var string $action
  */
 $db = getDB();
@@ -49,5 +49,74 @@ switch ($action) {
         $db->commit();
         flashSet('success', $n ? "$n article(s) avec relecteur." : 'Aucun relecteur associé.');
         redirect('admin-site', ['onglet' => 'relecteurs']);
+        break;
+    case 'admin-tchat-reglages':
+        require_once __DIR__ . '/../../data/site-public.php';
+        $dossierSite = siteDossierPublic();
+        if (!$dossierSite) {
+            flashSet('error', 'Dossier du site public introuvable.');
+            redirect('admin-site', ['onglet' => 'tchat']);
+        }
+        require_once $dossierSite . '/includes/tchat.php';
+        $token = trim((string) getPost('telegram_token'));
+        $chat = trim((string) getPost('telegram_chat_id'));
+        $op = (string) getPost('op');
+        $msg = 'Réglages enregistrés.';
+        $type = 'success';
+        if ($op === 'trouver') {
+            $trouve = $token !== '' ? telegramTrouverChat($token) : null;
+            if ($trouve) {
+                $chat = $trouve['id'];
+                $msg = 'Discussion trouvée' . ($trouve['nom'] !== '' ? ' (' . $trouve['nom'] . ')' : '') . ' : identifiant enregistré. Envoyez un test pour vérifier.';
+            } else {
+                $msg = 'Aucune discussion trouvée. Vérifiez la clé, envoyez /start à votre bot dans Telegram, puis réessayez.';
+                $type = 'error';
+            }
+        }
+        tchatReglageEcrire($db, 'telegram_token', $token);
+        tchatReglageEcrire($db, 'telegram_chat_id', $chat);
+        tchatReglageEcrire($db, 'tchat_actif', getPost('tchat_actif') ? '1' : '0');
+        // Réponses depuis Telegram : Telegram appelle le site avec un secret partagé.
+        if ($token !== '' && $chat !== '') {
+            $secret = (string) ($db->query("SELECT valeur FROM site_reglages WHERE cle = 'telegram_secret'")->fetchColumn() ?: '');
+            if ($secret === '') {
+                $secret = bin2hex(random_bytes(24));
+                tchatReglageEcrire($db, 'telegram_secret', $secret);
+            }
+            $site = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://naturovisio.fr';
+            if (!telegramBrancher($token, $site . '/telegram-webhook', $secret) && $type === 'success') {
+                $msg .= ' Attention : le branchement des réponses Telegram a échoué (clé du bot ?).';
+                $type = 'warning';
+            }
+            if ($op === 'tester' && $type !== 'error') {
+                $ok = telegramEnvoyer($db, '✅ Test NaturoVisio : les questions posées dans la bulle du site arriveront ici.', 0, ['token' => $token, 'chat' => $chat]);
+                $msg = $ok ? 'Message de test envoyé : regardez Telegram.' : 'Le test n\'est pas parti : vérifiez la clé et l\'identifiant.';
+                $type = $ok ? 'success' : 'error';
+            }
+        } elseif ($op === 'tester') {
+            $msg = 'Renseignez d\'abord la clé du bot et l\'identifiant de discussion.';
+            $type = 'error';
+        }
+        flashSet($type, $msg);
+        redirect('admin-site', ['onglet' => 'tchat']);
+        break;
+
+    case 'admin-tchat-repondre':
+        $fil = (string) getPost('fil');
+        $texte = trim(mb_substr((string) getPost('texte'), 0, 2000));
+        $existe = $db->prepare("SELECT id FROM tchat_fils WHERE id = ?");
+        $existe->execute([$fil]);
+        if ($texte !== '' && $existe->fetchColumn()) {
+            $db->prepare("INSERT INTO tchat_messages (fil_id, de, texte) VALUES (?, 'equipe', ?)")->execute([$fil, $texte]);
+            $db->prepare("UPDATE tchat_fils SET maj_at = NOW(), equipe_at = NOW(), lu = 1 WHERE id = ?")->execute([$fil]);
+            flashSet('success', 'Réponse envoyée : elle s\'affiche dans la bulle du visiteur.');
+        }
+        redirect('admin-site', ['onglet' => 'tchat', 'fil' => $fil]);
+        break;
+
+    case 'admin-tchat-supprimer':
+        $db->prepare("DELETE FROM tchat_fils WHERE id = ?")->execute([(string) getPost('fil')]);
+        flashSet('success', 'Discussion supprimée.');
+        redirect('admin-site', ['onglet' => 'tchat']);
         break;
 }
