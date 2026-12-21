@@ -1,7 +1,7 @@
 <?php
 $meta = [
     'title' => 'Mentions légales et confidentialité | NaturoVisio',
-    'description' => 'Mentions légales du site NaturoVisio et politique de confidentialité des demandes de rendez-vous.',
+    'description' => 'Mentions légales du site NaturoVisio et politique de confidentialité (demandes de rendez-vous, liste d\'attente, candidatures).',
     'canonical' => siteUrl('/mentions-legales'),
 ];
 require __DIR__ . '/../includes/header.php';
@@ -35,6 +35,18 @@ require __DIR__ . '/../includes/header.php';
     <p><strong>Durée de conservation :</strong> 12 mois maximum après la demande si elle n'aboutit pas à un suivi.</p>
     <p><strong>Sécurité :</strong> l'adresse IP n'est pas conservée en clair (empreinte chiffrée utilisée uniquement contre les envois abusifs).</p>
     <p><strong>Vos droits :</strong> accès, rectification, effacement, opposition. Écrivez à <?= h(SITE_CONTACT) ?>. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
+
+    <h2 id="liste-attente">Liste d'attente « Me prévenir de l'ouverture »</h2>
+    <p><strong>Données collectées :</strong> votre adresse e-mail et le thème qui vous intéresse. Aucune donnée de santé.</p>
+    <p><strong>Finalité :</strong> vous envoyer un e-mail à l'ouverture de la prise de rendez-vous en visio. Aucun autre usage, aucune transmission à des tiers ni aux naturopathes.</p>
+    <p><strong>Base légale :</strong> votre consentement, donné en cochant la case du formulaire.</p>
+    <p><strong>Durée de conservation :</strong> jusqu'à l'envoi de l'e-mail d'ouverture, puis 3 mois au plus ; à tout moment, effacement sur simple demande à <?= h(SITE_CONTACT) ?>.</p>
+
+    <h2 id="candidatures">Candidatures de naturopathes</h2>
+    <p><strong>Données collectées :</strong> identité, coordonnées, ville, spécialités, formation, lien vers votre site ou vos réseaux, message.</p>
+    <p><strong>Finalité :</strong> étudier votre candidature et vous recontacter. <strong>Destinataire :</strong> l'équipe NaturoVisio uniquement.</p>
+    <p><strong>Base légale :</strong> votre consentement. <strong>Durée de conservation :</strong> 12 mois après le dernier échange si la candidature n'aboutit pas.</p>
+
     <p><strong>Cookies :</strong> un seul cookie technique de session, nécessaire à la sécurité du formulaire. Aucun cookie publicitaire ni de mesure d'audience.</p>
     <p><strong>Services tiers :</strong> aucun. Les polices de caractères et les images sont servies par le site lui-même.</p>
   </div>

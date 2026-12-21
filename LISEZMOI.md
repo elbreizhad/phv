@@ -137,3 +137,20 @@ le rôle admin.
   du naturopathe. Jamais de promesse de guérison ; le suivi médical d'abord.
 - Rédigés à partir des fiches de la bibliothèque de l'appli
   (`app/data/fiches-pathologies.php`, `app/data/fiches-maj-2026-12.php`).
+
+## Liste d'attente, relecteurs, naturopathes fondateurs
+
+- **Liste d'attente** : tant que la prise de rendez-vous est fermée, les encadrés
+  « bientôt » (accueil, annuaire, fiches, articles) proposent « Me prévenir » :
+  e-mail + thème, consentement. Table `liste_attente`. Administration > Site public >
+  Liste d'attente (export CSV pour l'e-mail d'ouverture).
+- **Relu par** : Administration > Site public > Relecteurs. On associe à un article
+  un naturopathe qui l'a réellement relu ; l'article affiche « Relu par … » (lien vers
+  sa fiche, données structurées `reviewedBy`) et sa fiche liste ses articles relus.
+  Affiché seulement si sa page publique est visible. Table `article_relecteurs`.
+- **Fondateurs** : page d'invitation `/fondateurs` (non référencée) à envoyer aux
+  naturopathes approchés ; les candidatures arrivent dans Administration > Site public
+  (e-mail de notification à SITE_CONTACT). Table `candidatures_fondateurs`.
+- Les tables sont créées au déploiement (`app/data/site-schema.php`). Si le site
+  utilise un utilisateur MySQL à droits restreints, lui donner les droits indiqués
+  dans `config/site-config.sample.php`.

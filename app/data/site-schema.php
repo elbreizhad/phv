@@ -56,7 +56,47 @@ function syncSiteSchema(PDO $db): array
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-    return ['Tables du site public vérifiées (praticien_pages, demandes_rdv).'];
+    // Liste d'attente : visiteurs à prévenir à l'ouverture des rendez-vous.
+    // E-mail + thème d'intérêt seulement, aucune donnée de santé.
+    $db->exec("CREATE TABLE IF NOT EXISTS liste_attente (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        email VARCHAR(255) NOT NULL UNIQUE,
+        theme VARCHAR(30) NOT NULL DEFAULT 'autre',
+        ip_hash CHAR(64) NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        prevenu_at DATETIME NULL,
+        INDEX idx_ip (ip_hash, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // Candidatures « naturopathe fondateur » envoyées depuis /fondateurs.
+    $db->exec("CREATE TABLE IF NOT EXISTS candidatures_fondateurs (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        prenom VARCHAR(100) NOT NULL,
+        nom VARCHAR(100) NOT NULL,
+        email VARCHAR(255) NOT NULL,
+        telephone VARCHAR(30) NULL,
+        ville VARCHAR(100) NULL,
+        specialites VARCHAR(255) NULL,
+        formation VARCHAR(255) NULL,
+        lien VARCHAR(255) NULL,
+        message VARCHAR(1000) NULL,
+        statut ENUM('nouvelle','contactee','acceptee','refusee') NOT NULL DEFAULT 'nouvelle',
+        ip_hash CHAR(64) NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_ip (ip_hash, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // « Relu par » : un naturopathe relecteur par article du site (slug).
+    $db->exec("CREATE TABLE IF NOT EXISTS article_relecteurs (
+        slug VARCHAR(120) NOT NULL PRIMARY KEY,
+        user_id INT NOT NULL,
+        relu_le DATE NOT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_user (user_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    return ['Tables du site public vérifiées (praticien_pages, demandes_rdv, liste_attente, candidatures_fondateurs, article_relecteurs).'];
 }
 
 /** Thèmes proposables sur une page praticien (clé => libellé). */

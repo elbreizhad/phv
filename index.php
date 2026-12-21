@@ -11,6 +11,8 @@
  * /naturopathe/{slug}       page d'un praticien (ou {slug}.naturovisio.fr)
  * /demande                  POST : demande de rendez-vous
  * /praticiens               page pour les naturopathes
+ * /liste-attente (POST)    inscription « me prévenir de l'ouverture »
+ * /fondateurs               invitation naturopathes fondateurs (non référencée)
  * /plan-du-site             plan du site lisible (version Google : /sitemap.xml)
  * /a-propos                 qui sommes-nous, charte éditoriale
  * /mentions-legales
@@ -104,6 +106,10 @@ if ($path === '/') {
     require __DIR__ . '/pages/a-propos.php';
 } elseif ($path === '/mentions-legales') {
     require __DIR__ . '/pages/mentions.php';
+} elseif ($path === '/liste-attente' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    require __DIR__ . '/pages/liste-attente.php';
+} elseif ($path === '/fondateurs') {
+    require __DIR__ . '/pages/fondateurs.php';
 } elseif ($path === '/plan-du-site') {
     require __DIR__ . '/pages/plan-du-site.php';
 } elseif ($path === '/sitemap.xml') {

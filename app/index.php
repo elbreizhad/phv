@@ -45,7 +45,7 @@ if (!in_array($page, $publicPages)) {
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-fiches', 'admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
+$adminPages = ['admin-site', 'admin-site-export', 'admin-fiches', 'admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -71,7 +71,7 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['apercu-site', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
+$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
@@ -199,6 +199,7 @@ $validPages = [
     'admin-abonnements',
     'admin-emails',
     'admin-catalogue',
+    'admin-site',
     'inscription',
     'mot-de-passe',
     'paiements',
@@ -399,6 +400,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'admin-code-save':
             requireAdmin();
             require __DIR__ . '/pages/actions/admin-code-save.php';
+            break;
+
+        case 'admin-attente-supprimer':
+        case 'admin-candidature-statut':
+        case 'admin-relecteurs-save':
+            requireAdmin();
+            require __DIR__ . '/pages/actions/admin-site.php';
             break;
 
         case 'admin-ia-save':

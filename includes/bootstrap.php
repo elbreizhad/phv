@@ -148,11 +148,106 @@ function apercuTraiter(): void
 }
 
 /** Encadré affiché à la place de la prise de rendez-vous tant qu'elle est fermée. */
-function rdvBientot(string $titre = 'La prise de rendez-vous en visio ouvre bientôt'): string
+function rdvBientot(string $titre = 'La prise de rendez-vous en visio ouvre bientôt', string $theme = ''): string
 {
-    return '<div class="soon" role="status"><span class="soon-badge">Bientôt</span>'
+    return '<div class="soon" id="liste-attente"><span class="soon-badge">Bientôt</span>'
         . '<strong>' . h($titre) . '</strong>'
-        . '<p>Nous préparons l\'arrivée des premiers naturopathes sur NaturoVisio. En attendant, les réponses à vos questions restent en accès libre.</p></div>';
+        . '<p>Nous préparons l\'arrivée des premiers naturopathes sur NaturoVisio. Laissez votre e-mail : nous vous prévenons dès l\'ouverture, une seule fois.</p>'
+        . listeAttenteForm($theme) . '</div>';
+}
+
+/*
+ * Formulaires publics sans session (pas de cookie sur les pages d'articles) :
+ * jeton signé horodaté + champ piège + délai minimal + limite par IP hachée.
+ */
+function formJeton(): string
+{
+    $t = (string) time();
+    return $t . '.' . hash_hmac('sha256', 'form|' . $t, 'nv-form|' . SITE_DB_PASS . '|' . SITE_DB_NAME);
+}
+
+/** Vrai si le jeton est valide et que le formulaire a été rempli en plus de 3 s et moins de 6 h. */
+function formJetonValide(string $jeton): bool
+{
+    if (!preg_match('/^(\d{10})\.([a-f0-9]{64})$/', $jeton, $m)) {
+        return false;
+    }
+    $age = time() - (int) $m[1];
+    return $age >= 3 && $age <= 6 * 3600
+        && hash_equals(hash_hmac('sha256', 'form|' . $m[1], 'nv-form|' . SITE_DB_PASS . '|' . SITE_DB_NAME), $m[2]);
+}
+
+function ipHash(): string
+{
+    return hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . SITE_DB_NAME);
+}
+
+/** Chemin de la page courante, pour revenir après l'envoi d'un formulaire. */
+function cheminCourant(): string
+{
+    $p = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+    $base = siteBasePath();
+    if ($base !== '' && str_starts_with($p, $base)) {
+        $p = substr($p, strlen($base));
+    }
+    return preg_match('#^/[a-z0-9/-]*$#', $p) ? $p : '/';
+}
+
+/** Formulaire « Être prévenu(e) de l'ouverture » ($theme : catégorie présélectionnée). */
+function listeAttenteForm(string $theme = ''): string
+{
+    $etat = $_GET['attente'] ?? '';
+    if ($etat === 'ok') {
+        return '<p class="attente-ok" role="status">C\'est noté : vous recevrez un e-mail à l\'ouverture des rendez-vous. Vous pourrez vous désinscrire à tout moment.</p>';
+    }
+    $opts = '';
+    foreach (siteCategories() as $k => $c) {
+        $label = $k === 'naturo' ? 'Autre / je ne sais pas encore' : $c['label'];
+        $opts .= '<option value="' . h($k) . '"' . ($k === $theme ? ' selected' : '') . '>' . h($label) . '</option>';
+    }
+    $err = $etat === 'erreur' ? '<p class="attente-err" role="alert">Merci d\'indiquer une adresse e-mail valide et de cocher la case.</p>' : '';
+    return $err . '<form class="attente" method="post" action="' . h(siteUrl('/liste-attente')) . '">'
+        . '<input type="hidden" name="jeton" value="' . h(formJeton()) . '">'
+        . '<input type="hidden" name="retour" value="' . h(cheminCourant()) . '">'
+        . '<div class="hp" aria-hidden="true"><label>Site web <input type="text" name="site_web" tabindex="-1" autocomplete="off"></label></div>'
+        . '<div class="attente-row"><label class="sr" for="att-email">Votre e-mail</label>'
+        . '<input id="att-email" type="email" name="email" required placeholder="Votre e-mail" autocomplete="email">'
+        . '<label class="sr" for="att-theme">Ce qui vous amène</label><select id="att-theme" name="theme">' . $opts . '</select>'
+        . '<button class="btn btn-primary" type="submit">Me prévenir</button></div>'
+        . '<label class="attente-ok-rgpd"><input type="checkbox" name="ok_rgpd" value="1" required> J\'accepte que NaturoVisio conserve mon e-mail pour me prévenir de l\'ouverture (<a href="' . h(siteUrl('/mentions-legales#liste-attente')) . '">confidentialité</a>).</label>'
+        . '</form>';
+}
+
+/** Naturopathe relecteur d'un article (null si aucun ou si sa page n'est pas visible). */
+function articleRelecteur(string $slug): ?array
+{
+    try {
+        // En deux temps : le relecteur, puis sa page s'il est visible sur le site.
+        $q = db()->prepare('SELECT user_id, relu_le FROM article_relecteurs WHERE slug = ?');
+        $q->execute([$slug]);
+        $r = $q->fetch();
+        if (!$r) {
+            return null;
+        }
+        $p = db()->prepare(praticiensVisiblesSql() . ' AND pp.user_id = ?');
+        $p->execute([(int) $r['user_id']]);
+        $pr = $p->fetch();
+        return $pr ? $pr + ['relu_le' => $r['relu_le']] : null;
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+/** Slugs des articles relus par un praticien. */
+function articlesReluesPar(int $userId): array
+{
+    try {
+        $q = db()->prepare('SELECT slug FROM article_relecteurs WHERE user_id = ? ORDER BY relu_le DESC');
+        $q->execute([$userId]);
+        return $q->fetchAll(PDO::FETCH_COLUMN);
+    } catch (Throwable $e) {
+        return [];
+    }
 }
 
 /** Date de dernière révision des pages fixes (accueil, praticiens, à propos…), AAAA-MM-JJ. */

@@ -76,6 +76,16 @@ require __DIR__ . '/../includes/header.php';
 </section>
 <?php endif; ?>
 
+<?php $relus = array_values(array_filter(array_map('siteQuestionBySlug', articlesReluesPar((int) $p['user_id'])))); if ($relus): ?>
+<section>
+  <div class="wrap">
+    <h2>Articles relus par <?= h($p['nom_affiche']) ?></h2>
+    <ul class="qlist">
+      <?php foreach ($relus as $q): ?><li><a href="<?= h(questionUrl($q['slug'])) ?>"><?= h($q['q']) ?></a></li><?php endforeach; ?>
+    </ul>
+  </div>
+</section>
+<?php endif; ?>
 <section class="phv" id="tarifs">
   <div class="wrap" style="display:block">
     <span class="eyebrow">Formats & tarifs</span>

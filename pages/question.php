@@ -8,6 +8,10 @@ $cats = siteCategories();
 $cat = $cats[$question['cat']];
 $answerText = strip_tags(implode(' ', $question['r']));
 $maj = questionMaj($question);
+$relecteur = articleRelecteur($question['slug']);
+if ($relecteur && $relecteur['relu_le'] > $maj) {
+    $maj = $relecteur['relu_le'];
+}
 $long = !empty($question['sections']);
 $description = $question['description'] ?? mb_strimwidth($answerText, 0, 155, '…', 'UTF-8');
 
@@ -53,6 +57,10 @@ $meta = [
          'image' => siteUrl('/assets/og-naturovisio.png'),
          'mainEntityOfPage' => questionUrl($question['slug']), 'articleSection' => $cat['label']],
         ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $faqLd],
+        ...($relecteur ? [['@context' => 'https://schema.org', '@type' => 'WebPage', 'url' => questionUrl($question['slug']),
+            'lastReviewed' => $relecteur['relu_le'],
+            'reviewedBy' => ['@type' => 'Person', 'name' => $relecteur['nom_affiche'], 'jobTitle' => $relecteur['titre'] ?: 'Naturopathe',
+                             'url' => praticienUrl($relecteur['slug'])]]] : []),
         ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [
             ['@type' => 'ListItem', 'position' => 1, 'name' => 'Accueil', 'item' => siteUrl('/')],
             ['@type' => 'ListItem', 'position' => 2, 'name' => 'Questions', 'item' => siteUrl('/questions')],
@@ -68,7 +76,7 @@ require __DIR__ . '/../includes/header.php';
     <nav class="crumbs" aria-label="Fil d'Ariane"><a href="<?= h(siteUrl('/')) ?>">Accueil</a> › <a href="<?= h(siteUrl('/questions')) ?>">Questions</a> › <a href="<?= h(categorieUrl($question['cat'])) ?>"><?= h($cat['label']) ?></a></nav>
     <span class="eyebrow"><?= $cat['icon'] ?> <?= h($cat['label']) ?></span>
     <h1 style="font-size:clamp(1.8rem,4.5vw,2.6rem)"><?= h($question['q']) ?></h1>
-    <p class="byline">Par <a href="<?= h(siteUrl('/a-propos')) ?>"><?= h(SITE_AUTEUR) ?></a> · Mis à jour le <time datetime="<?= h($maj) ?>"><?= h(dateFr($maj)) ?></time></p>
+    <p class="byline">Par <a href="<?= h(siteUrl('/a-propos')) ?>"><?= h(SITE_AUTEUR) ?></a><?php if ($relecteur): ?> · Relu par <a href="<?= h(praticienUrl($relecteur['slug'])) ?>"><?= h($relecteur['nom_affiche']) ?></a>, <?= h(mb_strtolower($relecteur['titre'] ?: 'Naturopathe', 'UTF-8')) ?><?php endif; ?> · Mis à jour le <time datetime="<?= h($maj) ?>"><?= h(dateFr($maj)) ?></time></p>
     <?php if ($long): ?>
     <div class="ans-court"><?php foreach ($question['r'] as $p): ?><p><?= $p /* contenu rédigé dans data/articles */ ?></p><?php endforeach; ?></div>
     <nav class="toc" aria-label="Sommaire"><strong>Sommaire</strong><ol>
@@ -108,11 +116,12 @@ require __DIR__ . '/../includes/header.php';
     <?php endif; ?>
     <p class="warn">Ces informations ne remplacent pas un avis médical. Si vos symptômes sont intenses, inhabituels ou persistent, consultez votre médecin.</p>
 
-    <div class="callout">
+    <div class="callout" id="liste-attente">
       <h2 style="font-size:1.5rem">En parler avec un naturopathe, en visio</h2>
       <p>Chaque situation est différente. En séance, on regarde votre quotidien en détail et vous repartez avec un programme d'hygiène de vie personnalisé.</p>
       <?php if (!rdvOuvert()): ?>
-        <p style="margin:0"><span class="soon-badge">Bientôt</span> La prise de rendez-vous en visio ouvre prochainement.</p>
+        <p><span class="soon-badge">Bientôt</span> La prise de rendez-vous en visio ouvre prochainement. Laissez votre e-mail : nous vous prévenons dès l'ouverture, une seule fois.</p>
+        <?= listeAttenteForm($question['cat']) ?>
       <?php elseif ($praticiens): ?>
         <div class="cards" style="margin-top:1rem">
           <?php foreach ($praticiens as $p): ?><?= praticienCard($p) ?><?php endforeach; ?>

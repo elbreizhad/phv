@@ -29,7 +29,7 @@ require __DIR__ . '/../includes/header.php';
         <a class="btn btn-ghost" href="#questions">Trouver ma question</a>
         <?php else: ?>
         <a class="btn btn-primary" href="#questions">Trouver ma question</a>
-        <span class="btn btn-soon" aria-disabled="true"><b>Bientôt</b> rendez-vous en visio</span>
+        <a class="btn btn-soon" href="#liste-attente"><b>Bientôt</b> être prévenu(e) de l'ouverture</a>
         <?php endif; ?>
       </div>
       <ul class="reassure">

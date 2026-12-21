@@ -26,7 +26,8 @@ if ($appDbConfig) {
 } else {
     // Site installé ailleurs (ex. naturovisio.fr) : idéalement un utilisateur
     // MySQL dédié avec seulement SELECT sur users, subscriptions,
-    // praticien_pages et INSERT sur demandes_rdv.
+    // praticien_pages, article_relecteurs, et SELECT + INSERT
+    // (+ UPDATE pour liste_attente) sur demandes_rdv, liste_attente, candidatures_fondateurs.
     define('SITE_DB_HOST', 'localhost');
     define('SITE_DB_NAME', 'nom_de_la_base');
     define('SITE_DB_USER', 'utilisateur');
