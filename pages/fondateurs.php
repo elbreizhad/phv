@@ -49,8 +49,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 }
 
 $meta = [
-    'title' => 'Devenir naturopathe fondateur | NaturoVisio',
-    'description' => 'Rejoignez les 20 naturopathes fondateurs de NaturoVisio : appli offerte jusqu\'après l\'ouverture, tarif fondateur garanti, articles signés et fiche mise en avant.',
+    'title' => 'Devenir naturopathe fondateur ou fondatrice | NaturoVisio',
+    'description' => 'Rejoignez les 10 naturopathes fondateurs et fondatrices de NaturoVisio : appli offerte jusqu\'après l\'ouverture, tarif fondateur garanti, articles signés et fiche mise en avant.',
     'canonical' => siteUrl('/fondateurs'),
     'noindex' => true,
 ];
@@ -59,9 +59,9 @@ require __DIR__ . '/../includes/header.php';
 <section class="fd-hero">
   <div class="wrap fd-hero-in">
     <div>
-      <span class="fd-tag">Invitation · 20 places</span>
-      <h1>Devenez naturopathe fondateur de NaturoVisio</h1>
-      <p class="fd-lead">Des personnes cherchent un naturopathe, NaturoVisio fait le lien. Au cabinet comme en visio, l'appli prend les notes de séance pour vous et prépare le programme. Nous ouvrons avec un petit groupe de fondateurs, qui construisent le site avec nous et en profitent en premier.</p>
+      <span class="fd-tag">Invitation · 10 places</span>
+      <h1>Devenez naturopathe fondateur ou fondatrice de NaturoVisio</h1>
+      <p class="fd-lead">Des personnes cherchent un naturopathe, NaturoVisio fait le lien. Au cabinet comme en visio, l'appli prend les notes de séance pour vous et prépare le programme. Nous ouvrons avec un petit groupe de 10 naturopathes, femmes et hommes, qui construisent le site avec nous et en profitent en premier.</p>
       <p class="fd-cta"><a class="btn fd-btn" href="#candidature">Je candidate</a><a class="fd-link" href="#demo">▶ Voir la démo</a><a class="fd-link" href="#fonctions">Les fonctions</a><a class="fd-link" href="#echange">Voir l'offre</a><a class="fd-link" href="#faq">Questions</a></p>
     </div>
     <ul class="fd-keys">
@@ -256,7 +256,7 @@ $moments = [
   <div class="wrap fd-two">
     <div>
       <h2 class="fd-h3">Généralistes bienvenus</h2>
-      <p>Pas besoin d'être spécialisé : la plupart des naturopathes accompagnent un peu de tout, et c'est très bien. Indiquez simplement les thèmes qui vous parlent le plus, pour répartir les relectures et vous présenter aux bonnes personnes. Les 20 places sont limitées pour que chacun ait une vraie visibilité.</p>
+      <p>Pas besoin d'avoir une spécialité : la plupart des naturopathes accompagnent un peu de tout, et c'est très bien. Indiquez simplement les thèmes qui vous parlent le plus, pour répartir les relectures et vous présenter aux bonnes personnes. Les 10 places sont limitées pour que chaque naturopathe ait une vraie visibilité.</p>
     </div>
     <div>
       <h2 class="fd-h3">Notre ligne</h2>
@@ -276,7 +276,7 @@ $faqFondateurs = [
     ['Je consulte surtout en cabinet : est-ce pour moi ?', ['Oui. L\'appli est pensée autant pour le cabinet que pour la visio.', 'Posez l\'ordinateur ou la tablette sur le bureau : le micro capte la séance, Mistral la transcrit et l\'appli distingue ce que vous dites de ce que dit la cliente. Vous corrigez d\'un toucher si besoin.', 'L\'agenda, les dossiers, le constructeur de PHV, les factures et la bibliothèque servent de la même façon.']],
     ['L\'IA fait-elle le travail à ma place ?', ['Non. Elle propose (un brouillon de PHV, des fiches, une reformulation), vous décidez : rien ne part sans votre validation.', 'Elle ne pose aucun diagnostic et ne remplace pas un avis médical.']],
     ['Et les données de mes clientes ?', ['La transcription ne se fait qu\'avec l\'accord de la cliente, à chaque séance, et l\'audio n\'est pas conservé.', 'Les textes sont pseudonymisés avant l\'IA (ni nom, ni coordonnées), et vous pouvez exporter le dossier d\'une cliente si elle le demande.']],
-    ['Pourquoi seulement 20 places ?', ['Pour prendre le temps avec chacun : faire connaissance, vous accompagner dans l\'appli et construire les prochaines fonctions avec vos retours.']],
+    ['Pourquoi seulement 10 places ?', ['Pour prendre le temps avec chacun : faire connaissance, vous accompagner dans l\'appli et construire les prochaines fonctions avec vos retours.']],
 ];
 ?>
 <section class="fd-band" id="faq">
