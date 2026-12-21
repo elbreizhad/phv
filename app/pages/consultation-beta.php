@@ -298,6 +298,11 @@ a.cb-quota.fini:hover{text-decoration:underline}
 .cb-vinfo{font-size:.85rem;margin:.4rem 0 0;color:#4a5240}
 .cb-vinfo.ok{color:#4a6741;font-weight:600}
 .cb-vpaie{border-top:1px solid #e4ebe0;margin-top:.6rem;padding-top:.4rem}
+.cb-vpaie>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:.4rem}
+.cb-vpaie>summary::-webkit-details-marker{display:none}
+.cb-vpaie>summary::after{content:"Demander ▾";margin-left:auto;flex:none;font-size:.8rem;font-weight:600;color:#2d5a3d}
+.cb-vpaie[open]>summary::after{content:"Fermer ▴"}
+.cb-vpaie>summary .cb-vinfo{margin:0}
 .cb-vfiche{display:flex;gap:.35rem;margin-top:.45rem}
 .cb-vfiche select{flex:1;min-width:0}
 .cb-pastille{display:inline-flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:600;padding:.2rem .6rem;border-radius:99px;background:#e4ebe0;color:#3b5234}
@@ -370,6 +375,17 @@ body.cb-large .main-content{min-height:0}
 .cb-large .cb-oublis strong{display:inline;margin-right:.3rem}
 .cb-large .cb-visio .card-body{padding:.6rem}
 .cb-large .cb-ecran{aspect-ratio:16/11}
+/* En visio sur grand écran : carte vidéo compacte, onglets jamais écrasés (la colonne défile) */
+.cb-large .cb-visio .card-header{padding:.45rem .8rem}
+.cb-large .cb-visio .cb-ecran{aspect-ratio:16/10}
+.cb-large .cb-vcmd{gap:.3rem;margin-top:.45rem}
+.cb-large .cb-vcmd .btn{min-height:32px;padding:.25rem .6rem;font-size:.8rem}
+.cb-large .cb-vfiche{margin-top:.35rem}
+.cb-large .cb-vfiche .form-control,.cb-large .cb-vfiche .btn{min-height:34px;padding-top:.2rem;padding-bottom:.2rem;font-size:.85rem}
+.cb-large .cb-vpaie{margin-top:.45rem;padding-top:.3rem}
+.cb-large .cb-vinfo{font-size:.8rem;margin-top:.3rem}
+.cb-large .cb-vinfo:empty{display:none}
+.cb-large .cb-grid.visio .cb-gauche>.cb-tabs{flex:1 0 320px}
 /* Vue simple (par défaut) : notes au centre, fiches à droite ; le reste dans « Plus d'outils » */
 .cb-outils{border:1px solid #cfd8cc;background:#fff;color:#2d5a3d;font-weight:600;border-radius:999px;padding:.4rem .9rem;cursor:pointer;font-size:.88rem;white-space:nowrap;min-height:36px}
 .cb-outils[aria-pressed="true"]{background:#eef4ec}
@@ -495,8 +511,8 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                         <button type="button" class="btn btn-primary" id="vAdmettre" hidden style="margin-top:.5rem;width:100%">Faire entrer la cliente</button>
                     </div>
                         <?php if ($payActif): ?>
-                        <div class="cb-vpaie" id="vPaie">
-                            <p class="cb-vinfo" id="vPaieEtat">Règlement : la cliente peut payer dans la salle d'attente.</p>
+                        <details class="cb-vpaie" id="vPaie">
+                            <summary><span class="cb-vinfo" id="vPaieEtat">Règlement : la cliente peut payer dans la salle d'attente.</span></summary>
                             <div class="cb-vfiche">
                                 <?php if ($payPrestations): ?>
                                     <select id="vPaieSel" class="form-control" aria-label="Prestation à régler">
@@ -507,7 +523,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                                 <?php endif; ?>
                                 <button type="button" class="btn btn-secondary btn-sm" id="vPaieBtn">💳 Demander</button>
                             </div>
-                        </div>
+                        </details>
                         <?php endif; ?>
                     <div class="cb-ecran"><video id="vDistant" autoplay playsinline></video><video id="vLocal" autoplay playsinline muted></video>
                         <span class="cb-vtag">Cliente</span><div class="cb-cap" id="vCap" hidden></div><div class="cb-co" id="vCo">En attente de la cliente</div></div>
@@ -1549,7 +1565,7 @@ function majEcran(){
   if(on){document.body.classList.add('cb-large');appEl.style.setProperty('--cb-haut',Math.max(0,appEl.getBoundingClientRect().top+scrollY)+'px')}
   // en visio, les repères passent dans les onglets de gauche pour laisser la place à la vidéo
   const dedans=on&&grille.classList.contains('visio');
-  if(dedans&&reperesCard.parentNode!==ongletsG)ongletsG.prepend(reperesCard);
+  if(dedans&&reperesCard.parentNode!==ongletsG){const l=ongletsG.querySelector(':scope>.cb-tablist');if(l)l.after(reperesCard);else ongletsG.prepend(reperesCard)}
   if(!dedans&&reperesCard.parentNode===ongletsG)ongletsG.after(reperesCard);
   document.querySelectorAll('[data-tabs]').forEach(rendreOnglets);
 }
