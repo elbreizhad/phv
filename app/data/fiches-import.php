@@ -14,16 +14,10 @@ const FI_TAILLE_MAX = 15 * 1024 * 1024;
 const FI_PAGES_MAX = 40;
 const FI_DUREE_ATTENTE = 1800; // un PDF analysé attend la confirmation 30 minutes au plus
 
-/** Accès : IA configurée, et formule Premium (ou administration). */
+/** Accès : IA configurée, et formule Pro ou Premium (ou administration). L'import se paie en crédits IA. */
 function fiAcces(int $userId): bool
 {
-    return iaCle() !== null && iaConfig()['active'] && PHP_VERSION_ID >= 80100 && iaPremium($userId);
-}
-
-/** Quota mensuel d'import en pages (0 = illimité ; administration : illimité). */
-function fiQuotaPages(): int
-{
-    return isAdmin() ? 0 : (int)iaConfig()['import_pages_mois'];
+    return iaCle() !== null && iaConfig()['active'] && PHP_VERSION_ID >= 80100 && (iaPremium($userId) || iaAccesBrouillon($userId));
 }
 
 function fiPagesMois(PDO $db, int $userId): int
@@ -35,13 +29,6 @@ function fiPagesMois(PDO $db, int $userId): int
     } catch (PDOException $e) {
         return 0;
     }
-}
-
-/** Pages restantes ce mois-ci (null = illimité). */
-function fiPagesRestantes(PDO $db, int $userId): ?int
-{
-    $q = fiQuotaPages();
-    return $q > 0 ? max(0, $q - fiPagesMois($db, $userId)) : null;
 }
 
 /**
@@ -99,9 +86,8 @@ function fiPreparer(PDO $db, int $userId, string $tmp, string $nomFichier, strin
     if ($pages > FI_PAGES_MAX) {
         throw new RuntimeException("Ce document fait $pages pages : l'import est limité à " . FI_PAGES_MAX . " pages par fichier. Découpez-le (par exemple une plante ou un chapitre par fichier) puis importez chaque partie.");
     }
-    $reste = fiPagesRestantes($db, $userId);
-    if ($reste !== null && $pages > $reste) {
-        throw new RuntimeException("Ce document fait $pages pages mais il vous reste $reste page(s) d'import ce mois-ci (quota de " . fiQuotaPages() . " pages, renouvelé le 1er du mois).");
+    if (!iaPeutDebiter($db, $userId, iaPrixImport($pages))) {
+        throw new RuntimeException("Ce document fait $pages pages et coûte " . iaPrixImport($pages) . " crédits IA : votre solde ne suffit pas. Ajoutez des crédits depuis Mon compte › Abonnement, ou découpez le document.");
     }
     $chemin = rtrim(sys_get_temp_dir(), '/') . '/nv-import-' . bin2hex(random_bytes(16)) . '.pdf';
     if (!@move_uploaded_file($tmp, $chemin) && !@rename($tmp, $chemin)) {
@@ -143,16 +129,16 @@ const FI_SYSTEME = "Tu ranges des documents de naturopathie (fiches de cours, mo
     . "garde les retours à la ligne entre les éléments d'une liste (un élément par ligne, sans puce) ; ignore les en-têtes, pieds de page, numéros de page et mentions de copyright.";
 
 /**
- * Étape 2 : l'IA lit le PDF mis de côté et crée les fiches. Les pages ne
- * sont décomptées du quota que si l'import réussit.
+ * Étape 2 : l'IA lit le PDF mis de côté et crée les fiches. Les crédits ne
+ * sont débités que si l'import réussit.
  * @return array fiches créées : [['type' => …, 'cle' => …, 'nom' => …], …]
  * @throws RuntimeException
  */
 function fiImporterPdf(PDO $db, int $userId, array $attente): array
 {
-    $reste = fiPagesRestantes($db, $userId);
-    if ($reste !== null && $attente['pages'] > $reste) {
-        throw new RuntimeException("Il ne vous reste que $reste page(s) d'import ce mois-ci.");
+    $prix = iaPrixImport((int)$attente['pages']);
+    if (!iaPeutDebiter($db, $userId, $prix)) {
+        throw new RuntimeException(iaMessageCreditsManquants($prix));
     }
     $donnees = (string)file_get_contents($attente['chemin']);
     $typeVoulu = $attente['type'];
@@ -234,11 +220,16 @@ function fiImporterPdf(PDO $db, int $userId, array $attente): array
         $crees[] = ['type' => $type, 'cle' => $cle, 'nom' => $nom];
     }
     if (!$crees) {
-        throw new RuntimeException("L'IA n'a trouvé aucune fiche dans ce document (PDF scanné illisible ou sans contenu de fiche ?). Aucune page n'a été décomptée.");
+        throw new RuntimeException("L'IA n'a trouvé aucune fiche dans ce document (PDF scanné illisible ou sans contenu de fiche ?). Aucun crédit n'a été débité.");
     }
     try {
         $db->prepare("INSERT INTO ia_imports (user_id, pages, fiches) VALUES (?, ?, ?)")->execute([$userId, (int)$attente['pages'], count($crees)]);
     } catch (PDOException $e) {
+    }
+    try {
+        // fiches créées : le débit ne doit pas les faire perdre si le solde a bougé entre-temps
+        iaDebiter($db, $userId, 'import', $prix, null, mb_substr((string)$attente['nom'], 0, 120));
+    } catch (RuntimeException | PDOException $e) {
     }
     return $crees;
 }

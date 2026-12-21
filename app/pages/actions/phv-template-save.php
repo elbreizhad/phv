@@ -61,7 +61,7 @@ if ($templateId) {
         $complements, $soinsNaturels, $recommandations,
         $templateId, $userId
     ]);
-    flashSet('success', 'Modèle de contenu enregistré.');
+    flashSet('success', 'Ensemble de conseils enregistré.');
 } else {
     $stmt = $db->prepare("
         INSERT INTO phv_templates (user_id, nom, motif_categorie, description, alimentation, alimentation_eviter, alimentation_privilegier, menu_type, activite_physique, gestion_stress, routine_matin, routine_soir, complements, soins_naturels, recommandations_complementaires)
@@ -73,7 +73,7 @@ if ($templateId) {
         $activitePhysique, $gestionStress, $routineMatin, $routineSoir,
         $complements, $soinsNaturels, $recommandations
     ]);
-    flashSet('success', 'Modèle de contenu créé.');
+    flashSet('success', 'Ensemble de conseils ajouté à votre bibliothèque.');
 }
 
 redirect('phv-templates');

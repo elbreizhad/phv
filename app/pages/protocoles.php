@@ -8,6 +8,8 @@ $userId = currentUserId();
 $protocolesStmt = $db->prepare("SELECT * FROM protocoles WHERE (user_id = ? OR user_id IS NULL) ORDER BY nom");
 $protocolesStmt->execute([$userId]);
 $protocoles = $protocolesStmt->fetchAll();
+require_once __DIR__ . '/../data/biblio-reliee.php';
+$brPhvListe = brPhvEnCours(getDB(), (int)currentUserId());
 ?>
 
 <div class="page-header">
@@ -57,6 +59,7 @@ $protocoles = $protocolesStmt->fetchAll();
                         <?php endif; ?>
 
                         <div class="protocole-actions mt-2">
+                            <?= brBoutonPhv($brPhvListe, 'protocole', (string)$p['id'], 'protocoles') ?>
                             <a href="<?= url('protocole-edit', ['id' => $p['id']]) ?>" class="btn btn-outline btn-sm">Voir / Modifier</a>
                             <form method="POST" style="display: inline;" onsubmit="return confirm('Supprimer ce protocole ?');">
                                 <input type="hidden" name="action" value="protocole-delete">
@@ -76,5 +79,5 @@ $protocoles = $protocolesStmt->fetchAll();
 .protocole-card h4 { margin: 0.5rem 0; font-size: 1.1rem; }
 .protocole-header { display: flex; justify-content: space-between; align-items: center; }
 .protocole-objectifs { padding: 0.5rem; background: var(--cream-50); border-radius: var(--radius-sm); }
-.protocole-actions { display: flex; gap: 0.5rem; }
+.protocole-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 </style>

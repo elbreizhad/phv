@@ -6,9 +6,8 @@ $type = in_array(getGet('type'), ['matiere', 'pathologie'], true) ? getGet('type
 $acces = fiAcces($uid);
 $db = getDB();
 $attente = $acces ? fiEnAttente($uid) : null;
-$quota = fiQuotaPages();
-$utilisees = $acces ? fiPagesMois($db, $uid) : 0;
-$reste = $acces ? fiPagesRestantes($db, $uid) : null;
+$solde = ($acces && !isAdmin()) ? iaSolde($db, $uid) : null;
+$parCredit = (int)iaConfig()['import_pages_par_credit'];
 ?>
 <div class="page-header">
     <div>
@@ -35,13 +34,15 @@ $reste = $acces ? fiPagesRestantes($db, $uid) : null;
             <tr><th>Lecture</th><td><?= $approfondi ? 'approfondie (document long)' : 'rapide' ?></td></tr>
         </table>
         <div class="alert alert-info" id="fiCout"><div>
-            <?php if ($reste === null): ?>
-                Ce document fait <strong><?= $libPages ?></strong> ; votre import n'est pas limité.
+            <?php $prixImp = iaPrixImport($n); if ($solde === null): ?>
+                Ce document fait <strong><?= $libPages ?></strong> ; l'import ne consomme pas de crédits pour l'administration.
+            <?php elseif ($solde['disponibles'] === null): ?>
+                Ce document fait <strong><?= $libPages ?></strong> et coûte <strong><?= $prixImp ?> crédit<?= $prixImp > 1 ? 's' : '' ?> IA</strong> (votre formule n'est pas limitée ce mois-ci).
             <?php else: ?>
-                Ce document utilisera <strong><?= $libPages ?></strong> de votre quota d'import :
-                il vous restera <strong><?= max(0, $reste - $n) ?> page(s)</strong> sur <?= $quota ?> ce mois-ci.
+                Ce document fait <strong><?= $libPages ?></strong> et coûte <strong><?= $prixImp ?> crédit<?= $prixImp > 1 ? 's' : '' ?> IA</strong> :
+                il vous en restera <strong><?= max(0, $solde['disponibles'] - $prixImp) ?></strong>.
             <?php endif; ?>
-            Les pages ne sont décomptées que si des fiches sont créées. L'import n'entame pas votre quota de séances avec l'assistant.
+            Les crédits ne sont débités que si des fiches sont créées.
         </div></div>
         <?php if (isAdmin()):
             $cout = fiCoutEstime($n, $attente['modele']) * (float)iaConfig()['taux_eur']; ?>
@@ -82,11 +83,11 @@ $reste = $acces ? fiPagesRestantes($db, $uid) : null;
             <label class="d-flex gap-1" style="align-items:center;margin-bottom:1rem"><input type="checkbox" name="commune" value="1"> Ajouter directement à la base commune (pour tous les praticiens)</label>
             <?php endif; ?>
             <ul class="text-sm text-muted">
-                <li>Après l'envoi, vous verrez combien de pages le document utilisera sur votre quota avant de confirmer.</li>
+                <li>Coût : 1 crédit IA par <?= $parCredit ?> page<?= $parCredit > 1 ? 's' : '' ?>. Après l'envoi, vous verrez le prix exact avant de confirmer.</li>
                 <li>Un document peut contenir plusieurs plantes ou pathologies : une fiche est créée pour chacune.</li>
                 <li>L'IA recopie le document sans rien inventer ; les fiches sont marquées « à relire » jusqu'à ce que vous les enregistriez.</li>
                 <li>Le PDF n'est pas conservé. N'importez pas de documents contenant des données de clientes.</li>
-                <?php if ($reste !== null): ?><li>Quota d'import : <?= $utilisees ?> page(s) utilisée(s) ce mois-ci sur <?= $quota ?> (reste <?= $reste ?>).</li><?php endif; ?>
+                <?php if ($solde && $solde['disponibles'] !== null): ?><li>Crédits IA disponibles : <?= (int)$solde['disponibles'] ?> (<a href="<?= url('abonnement') ?>#ia-credits">en ajouter</a>).</li><?php endif; ?>
             </ul>
             <button type="submit" class="btn btn-primary" id="fiBtn">Envoyer le document</button>
         </div></div>

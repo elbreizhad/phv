@@ -67,6 +67,14 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
     }
 }
 
+// Assistant de la bibliothèque : Pro et Premium (rien n'en parle en Essentiel)
+if ($page === 'biblio-assistant' && isLoggedIn() && !isAdmin()) {
+    require_once __DIR__ . '/data/formules.php';
+    if (!formuleAuMoins(currentUserId(), 'pro')) {
+        redirect('dashboard');
+    }
+}
+
 // API endpoints (AJAX, JSON response, pas de layout)
 $apiPages = ['matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
 if (in_array($page, $apiPages)) {
@@ -162,6 +170,7 @@ $validPages = [
     'phv-pdf-praticien',
     'pdf-test',
     'phv-templates',
+    'biblio-assistant',
     'phv-template-edit',
     'protocoles',
     'protocole-edit',
@@ -433,7 +442,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/abonnement-stripe.php';
             break;
 
-        // Séances IA supplémentaires (paiement unique Stripe)
+        // Crédits IA achetés (paiement unique Stripe)
         case 'ia-credits-acheter':
             require __DIR__ . '/pages/actions/ia-credits-acheter.php';
             break;
@@ -537,14 +546,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('protocoles');
             break;
 
-        // Templates PHV
+        // Bibliothèque reliée au PHV en cours
+        case 'biblio-phv':
+            require __DIR__ . '/pages/actions/biblio-phv.php';
+            break;
+        case 'biblio-assistant':
+            require __DIR__ . '/pages/actions/biblio-assistant.php';
+            break;
+
+        // Ensembles de conseils (anciens « modèles de contenu »)
         case 'phv-template-delete':
             $templateId = (int)getPost('template_id');
             $db = getDB();
             $del = $db->prepare("DELETE FROM phv_templates WHERE id = ? AND user_id = ?");
             $del->execute([$templateId, currentUserId()]);
             if ($del->rowCount() > 0) {
-                flashSet('success', 'Modèle de contenu supprimé.');
+                flashSet('success', 'Ensemble de conseils supprimé.');
             } else {
                 flashSet('error', "Élément introuvable, ou élément de la bibliothèque commune (non supprimable).");
             }

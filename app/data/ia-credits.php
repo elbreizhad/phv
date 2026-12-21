@@ -1,16 +1,18 @@
 <?php
 /**
- * Séances IA supplémentaires, achetées quand le quota du mois est atteint.
+ * Crédits IA achetés en plus de ceux de la formule (à l'unité, quantité libre, ou en pack).
  *
  * - Paiement unique par Stripe Checkout sur le compte NaturoVisio (pas Connect).
  * - Une ligne « attente » est créée avec la session ; elle passe « paye » au
  *   retour de Checkout ou par le webhook (une seule fois : UPDATE conditionnel).
- * - Le nombre de séances vient de notre base, jamais de ce que renvoie le navigateur.
- * - Les séances achetées n'expirent pas ; elles servent une fois le quota du mois épuisé
- *   (ia_seances.credit = 1 pour chaque séance prise sur ces crédits).
+ * - Le nombre de crédits et le prix viennent de nos réglages et de notre base,
+ *   jamais de ce que renvoie le navigateur.
+ * - Les crédits achetés n'expirent pas ; ils servent une fois les crédits du mois épuisés
+ *   (ia_mouvements.source = 'achat').
  * Prix réglables dans Administration › IA.
  */
 require_once __DIR__ . '/paiements.php';
+require_once __DIR__ . '/ia.php';
 
 function syncIaCreditsSchema(PDO $db): array
 {
@@ -31,19 +33,38 @@ function syncIaCreditsSchema(PDO $db): array
     if (!in_array('credit', $cols, true)) {
         $db->exec("ALTER TABLE ia_seances ADD COLUMN credit TINYINT NOT NULL DEFAULT 0");
     }
-    return ['Séances IA supplémentaires vérifiées (ia_credits).'];
+    $cols = $db->query("SHOW COLUMNS FROM ia_credits")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('credits', $cols, true)) {
+        // passage aux crédits : une séance achetée valait IA_CREDITS_PAR_SEANCE crédits
+        $db->exec("ALTER TABLE ia_credits ADD COLUMN credits INT NULL AFTER seances");
+        $db->exec("UPDATE ia_credits SET credits = seances * " . IA_CREDITS_PAR_SEANCE . " WHERE credits IS NULL");
+    }
+    return ['Crédits IA achetés vérifiés (ia_credits).'];
 }
 
-/** Offres proposées : clé => [nombre de séances, prix en euros]. */
-function iaCreditsOffres(): array
+/** Prix d'un crédit à l'unité (€ TTC), minimum de crédits par achat, et le pack (null si pas de pack). */
+function iaCreditsTarifs(): array
 {
     $cfg = iaConfig();
-    $offres = [];
-    if ($cfg['credit_unite_eur'] > 0) {
-        $offres['unite'] = [1, $cfg['credit_unite_eur']];
+    $min = max(1, (int)$cfg['credit_min_achat']);
+    // Stripe refuse les paiements de moins de 0,50 €
+    if ($cfg['credit_prix_eur'] > 0) {
+        $min = max($min, (int)ceil(0.5 / $cfg['credit_prix_eur']));
     }
-    if ($cfg['credit_pack_nb'] > 1 && $cfg['credit_pack_eur'] > 0) {
-        $offres['pack'] = [$cfg['credit_pack_nb'], $cfg['credit_pack_eur']];
+    $pack = ($cfg['credit_pack_credits'] > 1 && $cfg['credit_pack_eur'] >= 0.5) ? [(int)$cfg['credit_pack_credits'], (float)$cfg['credit_pack_eur']] : null;
+    return ['prix' => (float)$cfg['credit_prix_eur'], 'min' => $min, 'max' => 5000, 'pack' => $pack];
+}
+
+/** Offres proposées : clé => [nombre de crédits, prix en euros] (à l'unité : prix d'un crédit, quantité choisie). */
+function iaCreditsOffres(): array
+{
+    $t = iaCreditsTarifs();
+    $offres = [];
+    if ($t['prix'] > 0) {
+        $offres['unite'] = [1, $t['prix']];
+    }
+    if ($t['pack']) {
+        $offres['pack'] = $t['pack'];
     }
     return $offres;
 }
@@ -54,38 +75,29 @@ function iaCreditsDispo(): bool
     return payCle() !== null && function_exists('curl_init') && iaCreditsOffres() !== [];
 }
 
-/** Séances achetées et pas encore utilisées. */
-function iaCreditsRestants(PDO $db, int $userId): int
-{
-    try {
-        $st = $db->prepare("SELECT COALESCE(SUM(seances), 0) FROM ia_credits WHERE user_id = ? AND statut = 'paye'");
-        $st->execute([$userId]);
-        $achetees = (int)$st->fetchColumn();
-        if ($achetees === 0) {
-            return 0;
-        }
-        $st = $db->prepare("SELECT COUNT(*) FROM ia_seances WHERE user_id = ? AND credit = 1");
-        $st->execute([$userId]);
-        return max(0, $achetees - (int)$st->fetchColumn());
-    } catch (PDOException $e) {
-        return 0; // tables pas encore créées
-    }
-}
-
 function iaFormatEuros(float $e): string
 {
     return number_format($e, (floor($e) == $e) ? 0 : 2, ',', ' ') . ' €';
 }
 
 /** Page de paiement Stripe pour une offre. @throws RuntimeException */
-function iaCreditsCheckout(PDO $db, int $userId, string $offre): string
+function iaCreditsCheckout(PDO $db, int $userId, string $offre, int $quantite = 0): string
 {
     $offres = iaCreditsOffres();
     if (!isset($offres[$offre]) || !iaCreditsDispo()) {
-        throw new RuntimeException("L'achat de séances n'est pas disponible pour le moment.");
+        throw new RuntimeException("L'achat de crédits n'est pas disponible pour le moment.");
     }
-    [$nb, $prix] = $offres[$offre];
-    $cts = (int)round($prix * 100);
+    if ($offre === 'unite') {
+        $t = iaCreditsTarifs();
+        if ($quantite < $t['min'] || $quantite > $t['max']) {
+            throw new RuntimeException("Choisissez entre {$t['min']} et {$t['max']} crédits.");
+        }
+        $nb = $quantite;
+        $cts = (int)round($quantite * $t['prix'] * 100);
+    } else {
+        [$nb, $prix] = $offres[$offre];
+        $cts = (int)round($prix * 100);
+    }
     $st = $db->prepare("SELECT email FROM users WHERE id = ?");
     $st->execute([$userId]);
     $email = (string)$st->fetchColumn();
@@ -96,7 +108,7 @@ function iaCreditsCheckout(PDO $db, int $userId, string $offre): string
             'price_data' => [
                 'currency' => 'eur',
                 'unit_amount' => $cts,
-                'product_data' => ['name' => $nb > 1 ? "$nb séances avec l'assistant IA" : "1 séance avec l'assistant IA"],
+                'product_data' => ['name' => "$nb crédits IA NaturoVisio"],
             ],
         ]],
         'client_reference_id' => (string)$userId,
@@ -114,12 +126,12 @@ function iaCreditsCheckout(PDO $db, int $userId, string $offre): string
     if (!preg_match('#^https?://#', $url) || $sid === '') {
         throw new RuntimeException("Stripe n'a pas renvoyé de page de paiement.");
     }
-    $db->prepare("INSERT INTO ia_credits (user_id, seances, montant_cts, session_id, mode) VALUES (?, ?, ?, ?, ?)")
+    $db->prepare("INSERT INTO ia_credits (user_id, seances, credits, montant_cts, session_id, mode) VALUES (?, 0, ?, ?, ?, ?)")
         ->execute([$userId, $nb, $cts, $sid, payConfig()['mode']]);
     return $url;
 }
 
-/** Session Checkout payée : crédite les séances (une seule fois). */
+/** Session Checkout payée : ajoute les crédits (une seule fois). */
 function iaCreditsAppliquerSession(PDO $db, array $session): bool
 {
     if (($session['mode'] ?? '') !== 'payment' || ($session['metadata']['nv_credits'] ?? '') !== '1'
@@ -132,7 +144,7 @@ function iaCreditsAppliquerSession(PDO $db, array $session): bool
     return $st->rowCount() > 0;
 }
 
-/** Retour de Checkout : vérifie la session chez Stripe. Renvoie true si les séances sont (déjà) créditées. */
+/** Retour de Checkout : vérifie la session chez Stripe. Renvoie true si les crédits sont (déjà) ajoutés. */
 function iaCreditsVerifierSession(PDO $db, int $userId, string $sessionId): bool
 {
     if (!preg_match('/^cs_(test|live)_[A-Za-z0-9]{10,200}$/', $sessionId)) {
@@ -152,7 +164,7 @@ function iaCreditsVerifierSession(PDO $db, int $userId, string $sessionId): bool
 function iaCreditsHistorique(PDO $db, int $userId): array
 {
     try {
-        $st = $db->prepare("SELECT seances, montant_cts, paye_at FROM ia_credits WHERE user_id = ? AND statut = 'paye' ORDER BY paye_at DESC LIMIT 10");
+        $st = $db->prepare("SELECT COALESCE(credits, seances * " . IA_CREDITS_PAR_SEANCE . ") AS credits, montant_cts, paye_at FROM ia_credits WHERE user_id = ? AND statut = 'paye' ORDER BY paye_at DESC LIMIT 10");
         $st->execute([$userId]);
         return $st->fetchAll();
     } catch (PDOException $e) {

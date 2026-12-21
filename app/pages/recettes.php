@@ -28,6 +28,8 @@ $whereClause = implode(' AND ', $where);
 $recettesStmt = $db->prepare("SELECT * FROM recettes WHERE $whereClause ORDER BY nom");
 $recettesStmt->execute($params);
 $recettes = $recettesStmt->fetchAll();
+require_once __DIR__ . '/../data/biblio-reliee.php';
+$brPhvListe = brPhvEnCours(getDB(), (int)currentUserId());
 
 $categories = [
     'petit_dejeuner' => 'Petit-déjeuner',
@@ -110,6 +112,7 @@ $categories = [
                         <?php endif; ?>
 
                         <div class="recette-actions mt-2">
+                            <?= brBoutonPhv($brPhvListe, 'recette', (string)$r['id'], 'recettes') ?>
                             <a href="<?= url('recette-edit', ['id' => $r['id']]) ?>" class="btn btn-outline btn-sm">Voir</a>
                             <?php if ($r['user_id'] == $userId): ?>
                             <form method="POST" style="display: inline;" onsubmit="return confirm('Supprimer cette recette ?');">

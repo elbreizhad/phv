@@ -151,9 +151,9 @@ function mmLignesConcernees(array $r, string $motif, array $champs = ['contre_in
 function mmAlertes(array $r, array $profil): array
 {
     $al = [];
-    $ajouter = static function (string $niveau, string $situation, array $lignes) use (&$al) {
+    $ajouter = static function (string $niveau, string $situation, array $lignes, bool $nuancer = true) use (&$al) {
         // « peut s'utiliser chez la femme enceinte de plus de 5 mois » : précaution, pas contre-indication
-        if ($niveau === 'fort' && !preg_match('/contre-?indiqu|eviter|evitez|interdit|deconseill|proscri|jamais|ne pas|pas pendant|prudence|precaution|abortif|uterotoni|toxique|risque|surveill|avis medical|interaction|potentialis|attention/', mmSansAccents(implode(' ', $lignes)))) {
+        if ($niveau === 'fort' && $nuancer && !preg_match('/contre-?indiqu|eviter|evitez|interdit|deconseill|proscri|jamais|ne pas|pas pendant|prudence|precaution|abortif|uterotoni|toxique|risque|surveill|avis medical|interaction|potentialis|attention/', mmSansAccents(implode(' ', $lignes)))) {
             $niveau = 'info';
         }
         $al[] = ['niveau' => $niveau, 'situation' => $situation, 'texte' => $situation . ' : « ' . implode(' / ', array_slice($lignes, 0, 2)) . ' »'];
@@ -174,7 +174,8 @@ function mmAlertes(array $r, array $profil): array
     $trouve = false;
     foreach (mmRegles() as [$situation, $motifCliente, $motifFiche]) {
         if ($cliente !== '' && preg_match($motifCliente, $cliente) && ($l = mmLignesConcernees($r, $motifFiche, ['contre_indications']))) {
-            $ajouter('fort', ucfirst($situation) . ' (fiche de la cliente)', $l);
+            // traitement de la cliente cité dans les contre-indications de la fiche : interaction, toujours en alerte forte
+            $ajouter('fort', ucfirst($situation) . ' (fiche de la cliente)', $l, false);
             $trouve = true;
         }
     }

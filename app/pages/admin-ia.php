@@ -20,10 +20,10 @@ try {
     } catch (PDOException $e) {
         $praticiens = $db->query("SELECT id, prenom, nom, username, role, actif, ia_premium, NULL AS formule FROM users ORDER BY role = 'admin' DESC, nom, prenom")->fetchAll();
     }
-    // Séances avec IA ce mois-ci (ce que compte le quota)
+    // Crédits IA du mois utilisés (hors crédits achetés)
     $seancesIa = [];
     try {
-        $stS = $db->prepare("SELECT user_id, COUNT(*) FROM ia_seances WHERE mois = ? GROUP BY user_id");
+        $stS = $db->prepare("SELECT user_id, SUM(credits) FROM ia_mouvements WHERE mois = ? AND source = 'quota' GROUP BY user_id");
         $stS->execute([date('Y-m')]);
         $seancesIa = array_map('intval', $stS->fetchAll(PDO::FETCH_KEY_PAIR));
     } catch (PDOException $e) {
@@ -158,12 +158,9 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                         <p class="form-hint">Cours de plusieurs pages, scans, tableaux : Sonnet découpe et lit plus sûrement.</p>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Seuil « PDF long » (pages) et quota d'import par praticien (pages par mois)</label>
-                        <div class="d-flex gap-1">
-                            <input type="number" name="import_seuil_pages" class="form-control" min="1" max="<?= FI_PAGES_MAX ?>" value="<?= (int)$cfg['import_seuil_pages'] ?>" title="Seuil en pages">
-                            <input type="number" name="import_pages_mois" class="form-control" min="0" value="<?= (int)$cfg['import_pages_mois'] ?>" title="Pages par mois (0 = illimité)">
-                        </div>
-                        <p class="form-hint">PDF de <?= FI_PAGES_MAX ?> pages au plus. Quota : 0 = illimité ; les administrateurs n'en ont pas.</p>
+                        <label class="form-label">Seuil « PDF long » (pages)</label>
+                        <input type="number" name="import_seuil_pages" class="form-control" min="1" max="<?= FI_PAGES_MAX ?>" value="<?= (int)$cfg['import_seuil_pages'] ?>">
+                        <p class="form-hint">PDF de <?= FI_PAGES_MAX ?> pages au plus. L'import se paie en crédits IA (réglage plus bas).</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Modèle pour relire la transcription vocale</label>
@@ -195,24 +192,39 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Séances avec IA par mois : Premium</label>
-                        <input type="number" name="seances_mois" class="form-control" min="0" value="<?= (int)($cfg['seances_mois'] ?? 30) ?>">
-                        <p class="form-hint">Questions, brouillon, transcription comptent pour une séance. 0 = illimité.</p>
+                        <label class="form-label">Crédits IA par mois : Premium</label>
+                        <input type="number" name="credits_mois" class="form-control" min="0" value="<?= (int)$cfg['credits_mois'] ?>">
+                        <p class="form-hint">0 = illimité. Repartent le 1er du mois.</p>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Séances avec IA par mois : Pro</label>
-                        <input type="number" name="seances_mois_pro" class="form-control" min="0" value="<?= (int)($cfg['seances_mois_pro'] ?? 10) ?>">
-                        <p class="form-hint">Pro : transcription Mistral et brouillon du PHV seulement. 0 = illimité.</p>
+                        <label class="form-label">Crédits IA par mois : Pro</label>
+                        <input type="number" name="credits_mois_pro" class="form-control" min="0" value="<?= (int)$cfg['credits_mois_pro'] ?>">
+                        <p class="form-hint">0 = illimité.</p>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Séance supplémentaire à l'unité (€ TTC)</label>
-                        <input type="number" name="credit_unite_eur" class="form-control" min="0" step="0.5" value="<?= e((string)$cfg['credit_unite_eur']) ?>">
-                        <p class="form-hint">Achetée par le praticien quand son quota du mois est atteint (paiement Stripe). 0 = pas de vente à l'unité.</p>
+                        <label class="form-label">Barème en crédits : séance · question bibliothèque · PHV préparé · langage simple</label>
+                        <div class="d-flex gap-1">
+                            <input type="number" name="cout_seance" class="form-control" min="0" value="<?= (int)$cfg['cout_seance'] ?>" aria-label="Crédits par séance avec l'IA" title="Séance avec l'IA (une fois par consultation)">
+                            <input type="number" name="cout_biblio_question" class="form-control" min="0" value="<?= (int)$cfg['cout_biblio_question'] ?>" aria-label="Crédits par question à la bibliothèque" title="Question à la bibliothèque">
+                            <input type="number" name="cout_biblio_phv" class="form-control" min="0" value="<?= (int)$cfg['cout_biblio_phv'] ?>" aria-label="Crédits par PHV préparé depuis les notes" title="PHV préparé depuis les notes">
+                            <input type="number" name="cout_langage_simple" class="form-control" min="0" value="<?= (int)$cfg['cout_langage_simple'] ?>" aria-label="Crédits pour le langage simple" title="Langage simple">
+                        </div>
+                        <p class="form-hint">Une séance avec l'IA est débitée une seule fois par consultation et par mois. Les tokens réels restent suivis plus bas pour les coûts.</p>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Pack de séances supplémentaires : nombre et prix (€ TTC)</label>
-                        <div class="d-flex gap-1"><input type="number" name="credit_pack_nb" class="form-control" min="0" value="<?= (int)$cfg['credit_pack_nb'] ?>" aria-label="Nombre de séances du pack"><input type="number" name="credit_pack_eur" class="form-control" min="0" step="0.5" value="<?= e((string)$cfg['credit_pack_eur']) ?>" aria-label="Prix du pack"></div>
-                        <p class="form-hint">Les séances achetées n'expirent pas. 0 = pas de pack.</p>
+                        <label class="form-label">Import de document : pages par crédit</label>
+                        <input type="number" name="import_pages_par_credit" class="form-control" min="1" max="40" value="<?= (int)$cfg['import_pages_par_credit'] ?>">
+                        <p class="form-hint">Ex. 2 : un PDF de 10 pages coûte 5 crédits. Débité seulement si des fiches sont créées.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Crédit acheté à l'unité (€ TTC) et minimum par achat</label>
+                        <div class="d-flex gap-1"><input type="number" name="credit_prix_eur" class="form-control" min="0" step="0.01" value="<?= e((string)$cfg['credit_prix_eur']) ?>" aria-label="Prix d'un crédit"><input type="number" name="credit_min_achat" class="form-control" min="1" value="<?= (int)$cfg['credit_min_achat'] ?>" aria-label="Minimum de crédits par achat"></div>
+                        <p class="form-hint">Le praticien choisit la quantité (paiement Stripe, 0,50 € minimum). 0 € = pas de vente à l'unité.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Pack de crédits : nombre et prix (€ TTC)</label>
+                        <div class="d-flex gap-1"><input type="number" name="credit_pack_credits" class="form-control" min="0" value="<?= (int)$cfg['credit_pack_credits'] ?>" aria-label="Nombre de crédits du pack"><input type="number" name="credit_pack_eur" class="form-control" min="0" step="0.5" value="<?= e((string)$cfg['credit_pack_eur']) ?>" aria-label="Prix du pack"></div>
+                        <p class="form-hint">Les crédits achetés n'expirent pas. 0 = pas de pack.</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Brouillons de PHV par praticien et par mois</label>
@@ -314,7 +326,7 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                 <input type="hidden" name="action" value="admin-ia-save">
                 <input type="hidden" name="quoi" value="acces">
                 <table class="table">
-                    <thead><tr><th title="Cochée = formule Premium">Premium</th><th>Praticien</th><th>Formule</th><th title="Ce que compte le quota">Séances IA ce mois</th><th>Brouillons ce mois</th><th>Questions ce mois</th><th>Coût ce mois</th></tr></thead>
+                    <thead><tr><th title="Cochée = formule Premium">Premium</th><th>Praticien</th><th>Formule</th><th title="Crédits du mois utilisés, sur ceux de la formule">Crédits IA ce mois</th><th>Brouillons ce mois</th><th>Questions ce mois</th><th>Coût ce mois</th></tr></thead>
                     <tbody>
                     <?php foreach ($praticiens as $p): $m = $moisParUser[(int)$p['id']] ?? []; $admin = $p['role'] === 'admin'; ?>
                         <tr>
@@ -328,10 +340,10 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                             </td>
                             <td><strong><?= e($p['prenom'] . ' ' . $p['nom']) ?></strong> <span class="text-sm text-muted"><?= e($p['username']) ?><?= $admin ? ' · admin' : '' ?><?= $p['actif'] ? '' : ' · désactivé' ?></span></td>
                             <?php $fp = $admin || $p['ia_premium'] ? 'premium' : (($p['formule'] ?? '') === 'essentiel' ? 'essentiel' : 'pro');
-                                $qp = $admin ? 0 : ($fp === 'premium' ? (int)$cfg['seances_mois'] : ($fp === 'pro' ? (int)$cfg['seances_mois_pro'] : 0));
+                                $qp = $admin ? 0 : ($fp === 'premium' ? (int)$cfg['credits_mois'] : ($fp === 'pro' ? (int)$cfg['credits_mois_pro'] : 0));
                                 $sp = $seancesIa[(int)$p['id']] ?? 0; ?>
                             <td><?= $admin ? 'Admin' : ['essentiel' => 'Essentiel', 'pro' => 'Pro', 'premium' => 'Premium'][$fp] ?></td>
-                            <td<?= ($qp && $sp >= $qp) ? ' style="color:#9b1c1c;font-weight:600"' : (($qp && $qp - $sp <= 2) ? ' style="color:#b45309;font-weight:600"' : '') ?>><?= $fp === 'essentiel' ? '—' : $nb($sp) . ($qp ? ' / ' . $qp : '') ?></td>
+                            <td<?= ($qp && $sp >= $qp) ? ' style="color:#9b1c1c;font-weight:600"' : (($qp && $qp - $sp <= max(10, (int)round($qp * 0.15))) ? ' style="color:#b45309;font-weight:600"' : '') ?>><?= $fp === 'essentiel' ? '—' : $nb($sp) . ($qp ? ' / ' . $qp : '') ?></td>
                             <td><?= $nb($m['brouillon_phv'] ?? 0) ?><?= (!$admin && $cfg['plafond_brouillons']) ? ' / ' . $cfg['plafond_brouillons'] : '' ?></td>
                             <td><?= $nb($m['questions'] ?? 0) ?><?= (!$admin && $cfg['plafond_questions']) ? ' / ' . $cfg['plafond_questions'] : '' ?></td>
                             <td><?= $euro($m['cout'] ?? 0) ?></td>

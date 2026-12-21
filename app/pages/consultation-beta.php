@@ -59,13 +59,9 @@ $coord = $stc->fetch() ?: ['email' => '', 'telephone' => ''];
 $age = phvBetaAge($consultation['client_dob'] ?? null);
 $iaDispo = iaAcces($userId);               // outils IA complets (Premium)
 $iaBrouillon = iaAccesBrouillon($userId);  // brouillon du PHV par l'IA (Pro et Premium)
-// Compteur du quota, affiché à côté du bouton du brouillon
-$iaQuota = (!isAdmin() && $iaBrouillon) ? iaQuotaSeances($userId) : 0;
-$iaUtilisees = $iaQuota ? iaSeancesMois($db, $userId) : 0;
-if ($iaQuota) {
-    require_once __DIR__ . '/../data/ia-credits.php';
-}
-$iaCredits = $iaQuota ? iaCreditsRestants($db, $userId) : 0;
+// Crédits IA, affichés à côté du bouton du brouillon
+$iaSolde = (!isAdmin() && $iaBrouillon && iaCreditsMois($userId) > 0) ? iaSolde($db, $userId) : null;
+$iaSeanceComptee = $iaSolde ? iaSeanceDejaComptee($db, $userId, (int)$consultation['id']) : false;
 $phvExiste = false;
 try {
     $st = $db->prepare("SELECT 1 FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
@@ -438,13 +434,13 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
         <?php if ($visioDispo): ?><button type="button" class="btn btn-secondary" id="cbVisioBtn" title="Démarrer l'appel vidéo avec la cliente">📹 Appel vidéo</button><?php endif; ?>
         <?php if ($iaBrouillon): ?>
             <button type="button" class="btn btn-secondary" id="cbFinirIa" title="Brouillon du PHV rédigé par l'IA, à relire et valider">✨ Brouillon IA du PHV</button>
-            <?php if ($iaQuota): $reste = $iaQuota - $iaUtilisees; ?>
-            <?php if ($reste <= 0 && $iaCredits > 0): ?>
-            <span class="cb-quota" title="Quota du mois atteint : ces séances achetées prennent le relais (elles n'expirent pas)."><?= (int)$iaCredits ?> séance<?= $iaCredits > 1 ? 's' : '' ?> achetée<?= $iaCredits > 1 ? 's' : '' ?></span>
-            <?php elseif ($reste <= 0): ?>
-            <a class="cb-quota fini" href="<?= url('abonnement') ?>#ia-credits" target="_blank" rel="noopener" title="Quota du mois atteint. Une séance déjà commencée avec l'IA reste disponible. Cliquez pour ajouter des séances (nouvel onglet : vos notes restent ici).">Quota atteint · Ajouter</a>
+            <?php if ($iaSolde): $prixS = iaPrixAction('seance'); $dispo = (int)$iaSolde['disponibles']; ?>
+            <?php if ($iaSeanceComptee): ?>
+            <span class="cb-quota" title="Cette séance est déjà comptée ce mois-ci : l'IA y reste disponible sans nouveau crédit.">Séance comptée · <?= $dispo ?> crédits</span>
+            <?php elseif ($dispo < $prixS): ?>
+            <a class="cb-quota fini" href="<?= url('abonnement') ?>#ia-credits" target="_blank" rel="noopener" title="Il faut <?= $prixS ?> crédits pour utiliser l'IA dans cette séance. Cliquez pour ajouter des crédits (nouvel onglet : vos notes restent ici).">Crédits insuffisants · Ajouter</a>
             <?php else: ?>
-            <span class="cb-quota<?= $reste <= 2 ? ' bas' : '' ?>" title="Séances avec IA ce mois-ci (le compteur repart le 1er du mois). Une séance déjà commencée avec l'IA ne compte qu'une fois."><?= (int)$iaUtilisees ?>/<?= (int)$iaQuota ?> ce mois-ci<?= $iaCredits > 0 ? ' · +' . (int)$iaCredits : '' ?></span>
+            <span class="cb-quota<?= $dispo < 3 * $prixS ? ' bas' : '' ?>" title="La première utilisation de l'IA dans cette séance coûte <?= $prixS ?> crédits ; ensuite, l'IA y reste disponible sans nouveau crédit. Les crédits de la formule repartent le 1er du mois."><?= $prixS ?> crédits · reste <?= $dispo ?></span>
             <?php endif; ?>
             <?php endif; ?>
         <?php endif; ?>

@@ -39,7 +39,7 @@ function iaModeles(): array
 function iaModele(string $usage): string
 {
     // la synthèse d'ouverture est une petite tâche : même modèle (économique) que les questions
-    return iaConfig()[['questions' => 'modele_questions', 'synthese' => 'modele_questions', 'correction' => 'modele_corrections', 'import_fiche' => 'modele_import', 'import_fiche_long' => 'modele_import_long'][$usage] ?? 'modele_brouillon'];
+    return iaConfig()[['questions' => 'modele_questions', 'synthese' => 'modele_questions', 'biblio_question' => 'modele_questions', 'correction' => 'modele_corrections', 'import_fiche' => 'modele_import', 'import_fiche_long' => 'modele_import_long'][$usage] ?? 'modele_brouillon'];
 }
 
 /** Libellé lisible d'un identifiant de modèle. */
@@ -76,14 +76,19 @@ function syncIaSchema(PDO $db): array
 /** Réglages par défaut (modifiables dans Administration > IA). */
 function iaReglagesDefaut(): array
 {
-    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0, 'seances_mois' => IA_SEANCES_MOIS_DEFAUT, 'seances_mois_pro' => IA_SEANCES_MOIS_PRO_DEFAUT,
-            // Séances supplémentaires achetées au-delà du quota (euros TTC)
-            'credit_unite_eur' => 2, 'credit_pack_nb' => 10, 'credit_pack_eur' => 15, 'taux_eur' => 0.92,
+    return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0,
+            // Crédits IA compris chaque mois (0 = illimité) et barème en crédits
+            'credits_mois' => IA_CREDITS_MOIS_DEFAUT, 'credits_mois_pro' => IA_CREDITS_MOIS_PRO_DEFAUT,
+            'cout_seance' => 10, 'cout_biblio_question' => 1, 'cout_biblio_phv' => 3, 'cout_langage_simple' => 1, 'import_pages_par_credit' => 2,
+            // Crédits achetés en plus (euros TTC) : prix d'un crédit à l'unité, minimum par achat, et un pack
+            'credit_prix_eur' => 0.2, 'credit_min_achat' => 10, 'credit_pack_credits' => 100, 'credit_pack_eur' => 15, 'taux_eur' => 0.92,
+            // Anciens réglages en séances (lus seulement pour la conversion)
+            'seances_mois' => 0, 'seances_mois_pro' => 0, 'credit_unite_eur' => 0, 'credit_pack_nb' => 0,
             // Mix conseillé : Haiku (rapide, quasi gratuit) en séance, Sonnet pour rédiger
             'modele_questions' => 'claude-haiku-5-5', 'modele_brouillon' => 'claude-sonnet-5-5',
             'modele_corrections' => 'claude-haiku-5-5',
             // Import de fiches PDF : Haiku pour les documents courts, Sonnet au-delà du seuil
-            'modele_import' => 'claude-haiku-5-5', 'modele_import_long' => 'claude-sonnet-5-5', 'import_seuil_pages' => 15, 'import_pages_mois' => 300,
+            'modele_import' => 'claude-haiku-5-5', 'modele_import_long' => 'claude-sonnet-5-5', 'import_seuil_pages' => 15,
             // Transcription : navigateur (gratuit) ou Mistral Voxtral (serveur)
             'transcription' => 'navigateur', 'cle_mistral' => '', 'modele_transcription' => 'voxtral-mini-transcribe-3', 'plafond_minutes' => 0];
 }
@@ -117,10 +122,28 @@ function iaConfig(bool $relire = false): array
     $cfg['plafond_brouillons'] = max(0, (int)$cfg['plafond_brouillons']);
     $cfg['plafond_questions'] = max(0, (int)$cfg['plafond_questions']);
     $cfg['plafond_minutes'] = max(0, (int)$cfg['plafond_minutes']);
-    $cfg['seances_mois'] = max(0, (int)$cfg['seances_mois']);
-    $cfg['seances_mois_pro'] = max(0, (int)$cfg['seances_mois_pro']);
-    $cfg['credit_unite_eur'] = max(0, round((float)$cfg['credit_unite_eur'], 2));
-    $cfg['credit_pack_nb'] = max(0, (int)$cfg['credit_pack_nb']);
+    // Conversion des anciens réglages en séances (avant le passage aux crédits)
+    if (is_array($lu ?? null)) {
+        $parSeance = IA_CREDITS_PAR_SEANCE;
+        if (!isset($lu['credits_mois']) && isset($lu['seances_mois'])) {
+            $cfg['credits_mois'] = (int)$lu['seances_mois'] * $parSeance;
+        }
+        if (!isset($lu['credits_mois_pro']) && isset($lu['seances_mois_pro'])) {
+            $cfg['credits_mois_pro'] = (int)$lu['seances_mois_pro'] * $parSeance;
+        }
+        if (!isset($lu['credit_prix_eur']) && (float)($lu['credit_unite_eur'] ?? 0) > 0) {
+            $cfg['credit_prix_eur'] = round((float)$lu['credit_unite_eur'] / $parSeance, 2);
+        }
+        if (!isset($lu['credit_pack_credits']) && isset($lu['credit_pack_nb'])) {
+            $cfg['credit_pack_credits'] = (int)$lu['credit_pack_nb'] * $parSeance;
+        }
+    }
+    unset($cfg['seances_mois'], $cfg['seances_mois_pro'], $cfg['credit_unite_eur'], $cfg['credit_pack_nb']);
+    foreach (['credits_mois', 'credits_mois_pro', 'cout_seance', 'cout_biblio_question', 'cout_biblio_phv', 'cout_langage_simple', 'credit_min_achat', 'credit_pack_credits'] as $k) {
+        $cfg[$k] = max(0, (int)$cfg[$k]);
+    }
+    $cfg['import_pages_par_credit'] = max(1, (int)$cfg['import_pages_par_credit']);
+    $cfg['credit_prix_eur'] = max(0, round((float)$cfg['credit_prix_eur'], 2));
     $cfg['credit_pack_eur'] = max(0, round((float)$cfg['credit_pack_eur'], 2));
     $cfg['cle_mistral'] = trim((string)$cfg['cle_mistral']);
     $cfg['transcription'] = $cfg['transcription'] === 'voxtral' ? 'voxtral' : 'navigateur';
@@ -129,7 +152,6 @@ function iaConfig(bool $relire = false): array
     }
     $cfg['taux_eur'] = (float)$cfg['taux_eur'] > 0 ? (float)$cfg['taux_eur'] : 0.92;
     $cfg['import_seuil_pages'] = max(1, (int)$cfg['import_seuil_pages']);
-    $cfg['import_pages_mois'] = max(0, (int)$cfg['import_pages_mois']);
     foreach (['modele_questions', 'modele_brouillon', 'modele_corrections', 'modele_import', 'modele_import_long'] as $k) {
         if (!isset(iaModeles()[$cfg[$k]])) {
             $cfg[$k] = iaReglagesDefaut()[$k];
@@ -142,6 +164,7 @@ function iaConfig(bool $relire = false): array
 function iaEnregistrerConfig(array $cfg): void
 {
     $cfg = array_merge(iaReglagesDefaut(), array_intersect_key($cfg, iaReglagesDefaut()));
+    unset($cfg['seances_mois'], $cfg['seances_mois_pro'], $cfg['credit_unite_eur'], $cfg['credit_pack_nb']);
     $dossier = __DIR__ . '/../config';
     $fichier = $dossier . '/ia.php';
     $contenu = "<?php\n// Réglages de l'IA (Administration > IA). Ne jamais mettre ce fichier dans Git.\nreturn " . var_export($cfg, true) . ";\n";
@@ -178,7 +201,7 @@ function iaAcces(int $userId): bool
 }
 
 /**
- * Brouillon du PHV par l'IA : formules Pro (petit quota) et Premium.
+ * Brouillon du PHV par l'IA : formules Pro et Premium (payé en crédits IA).
  * Les autres outils IA (questions, relecture, synthèse, import PDF) restent Premium.
  */
 function iaAccesBrouillon(int $userId): bool
