@@ -50,7 +50,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
 $meta = [
     'title' => 'Devenir naturopathe fondateur | NaturoVisio',
-    'description' => 'Rejoignez les premiers naturopathes de NaturoVisio : relecture d\'articles signés, fiche mise en avant à l\'ouverture et accès offert à l\'appli pendant le lancement.',
+    'description' => 'Rejoignez les 20 naturopathes fondateurs de NaturoVisio : appli offerte jusqu\'après l\'ouverture, tarif fondateur garanti, articles signés et fiche mise en avant.',
     'canonical' => siteUrl('/fondateurs'),
     'noindex' => true,
 ];
@@ -60,7 +60,7 @@ require __DIR__ . '/../includes/header.php';
   <div class="wrap article" style="max-width:820px">
     <span class="eyebrow">Invitation · naturopathes</span>
     <h1>Devenez naturopathe fondateur de NaturoVisio</h1>
-    <p class="lead">NaturoVisio met en relation des personnes qui cherchent un naturopathe avec des praticiens qui consultent en visio. Nous ouvrons avec un petit groupe de naturopathes fondateurs, qui construisent le site avec nous et en profitent en premier.</p>
+    <p class="lead">NaturoVisio met en relation des personnes qui cherchent un naturopathe avec des praticiens qui consultent en visio. Nous ouvrons avec <strong>20 naturopathes fondateurs</strong> au maximum, qui construisent le site avec nous et en profitent en premier.</p>
 
     <h2 style="font-size:1.6rem;margin-top:2rem">Le principe</h2>
     <div class="cols-2">
@@ -77,10 +77,14 @@ require __DIR__ . '/../includes/header.php';
         <ul>
           <li>Votre nom sur les articles relus : « Relu par … », avec un lien vers votre fiche.</li>
           <li>Une fiche mise en avant dans votre spécialité dès l'ouverture des rendez-vous.</li>
-          <li>Un accès offert à l'appli praticien pendant le lancement (modalités précisées avec vous, sans engagement).</li>
+          <li><strong>L'appli offerte</strong> jusqu'à l'ouverture des rendez-vous, puis encore 3 mois : vous ne payez rien tant que le site ne vous envoie pas de clients.</li>
+          <li><strong>Un tarif fondateur réduit</strong> sur la formule Pro (fiche publique et demandes de rendez-vous), garanti à vie tant que vous restez abonné(e).</li>
         </ul>
       </div>
     </div>
+
+    <h2 style="font-size:1.6rem;margin-top:2rem">20 places, toutes les spécialités</h2>
+    <p>Les places sont limitées pour que chaque fondateur ait une vraie visibilité, et réparties entre les spécialités (digestion, hormones, stress, sommeil, peau…) pour éviter que tout le monde se retrouve sur le même thème. Sans engagement : vous pouvez arrêter quand vous voulez. Le statut fondateur suppose en revanche de jouer le jeu (relectures, fiche complète, lien vers votre fiche).</p>
 
     <h2 style="font-size:1.6rem;margin-top:2rem">L'appli, en bref</h2>
     <p>Dossiers clients et bilan de vitalité, constructeur de programme d'hygiène de vie, bibliothèque de fiches avec assistant IA, visio intégrée, agenda, demandes de rendez-vous et facturation : tout l'outil de travail d'un cabinet en ligne.</p>

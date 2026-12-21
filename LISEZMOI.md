@@ -154,3 +154,17 @@ le rôle admin.
 - Les tables sont créées au déploiement (`app/data/site-schema.php`). Si le site
   utilise un utilisateur MySQL à droits restreints, lui donner les droits indiqués
   dans `config/site-config.sample.php`.
+
+### Offre fondateurs (20 places)
+
+- **Gratuit jusqu'à l'ouverture des RDV + 3 mois** : Administration > Codes d'essai,
+  un code par fondateur (durée en jours jusqu'à la date visée, 1 utilisation). Le code
+  donne l'accès Pro.
+- **Tarif fondateur à vie** : rien à coder, la page de paiement Stripe accepte les codes
+  promo. Dans Stripe (mode réel, et aussi en mode test pour essayer) :
+  1. Catalogue de produits > Coupons > Créer : réduction en montant (ex. 10 € / mois)
+     ou en %, **Durée : Pour toujours**, limité au produit de la formule Pro.
+  2. Dans ce coupon, ajouter un **code promotionnel** client, ex. `FONDATEUR`,
+     **nombre maximal d'utilisations : 20**.
+  3. Le fondateur saisit ce code sur la page de paiement quand il s'abonne à la fin de
+     sa période offerte. La réduction reste tant que l'abonnement n'est pas résilié.
