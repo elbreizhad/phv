@@ -62,8 +62,8 @@ $ldOffres = ['@context' => 'https://schema.org', '@type' => 'Product', 'name' =>
     'offers' => array_map(fn($f) => ['@type' => 'Offer', 'name' => $f['nom'], 'price' => $f['prix'], 'priceCurrency' => 'EUR'], $formules)];
 
 $meta = [
-    'title' => 'Naturopathes : formules, visio, PHV et IA | NaturoVisio',
-    'description' => "Consultation guidée, visio intégrée sans compte pour la cliente, PHV en PDF, transcription et brouillon par IA. Formules à partir de 19 € par mois, 30 jours d'essai.",
+    'title' => 'Naturopathes : logiciel cabinet et visio, PHV et IA | NaturoVisio',
+    'description' => "Consultation guidée au cabinet ou en visio, transcription par Mistral, PHV en PDF et brouillon par IA. Formules à partir de 19 € par mois, 30 jours d'essai.",
     'canonical' => siteUrl('/praticiens'),
     'jsonld' => [$ldFaq, $ldOffres],
 ];
@@ -76,8 +76,8 @@ require __DIR__ . '/../includes/header.php';
   <div class="wrap">
     <div>
       <span class="eyebrow">Vous êtes naturopathe</span>
-      <h1>Consultez en visio, <em>rédigez vos PHV deux fois plus vite</em></h1>
-      <p class="lead">NaturoVisio réunit tout votre cabinet : la page qui vous fait trouver, la visio, la consultation guidée, le programme d'hygiène vitale et le suivi. Avec, si vous le souhaitez, une IA qui prend les notes et prépare le brouillon.</p>
+      <h1>Au cabinet ou en visio, <em>rédigez vos PHV deux fois plus vite</em></h1>
+      <p class="lead">NaturoVisio réunit tout votre cabinet : la page qui vous fait trouver, la consultation guidée au cabinet ou en visio, le programme d'hygiène vitale et le suivi. Avec, si vous le souhaitez, une IA qui prend les notes et prépare le brouillon.</p>
       <div class="actions">
         <a class="btn btn-primary" href="<?= h($contact) ?>" rel="nofollow">Essayer 30 jours gratuitement</a>
         <a class="btn btn-ghost" href="#formules">Voir les formules</a>
@@ -118,8 +118,8 @@ require __DIR__ . '/../includes/header.php';
     <ol class="steps steps-6">
       <li><h3>On vous trouve</h3><p>Votre page sur naturovisio.fr répond aux questions que les gens tapent dans Google. Ils vous envoient une demande de rendez-vous.</p></li>
       <li><h3>Questionnaire avant</h3><p>La cliente remplit son questionnaire en ligne. Vous arrivez en séance en connaissant déjà son contexte.</p></li>
-      <li><h3>La visio, en un lien</h3><p>Elle ouvre le lien, sans compte ni mot de passe. Vous la faites entrer depuis votre écran de consultation.</p></li>
-      <li><h3>Les notes se prennent seules</h3><p>Avec son accord, la séance est transcrite. Les repères, les alertes plantes/médicaments et les fiches restent sous vos yeux.</p></li>
+      <li><h3>Au cabinet ou en visio</h3><p>Au cabinet, l'écran de consultation sur votre bureau. En visio, elle ouvre un lien, sans compte ni mot de passe.</p></li>
+      <li><h3>Les notes se prennent seules</h3><p>Avec son accord, la séance est transcrite par Mistral, au cabinet comme en visio, en distinguant votre voix de la sienne. Les repères, les alertes et les fiches restent sous vos yeux.</p></li>
       <li><h3>Le PHV en quelques minutes</h3><p>Vous partez du brouillon (ou d'une page blanche), ajoutez vos produits, et générez un PDF soigné que la cliente retrouve en ligne.</p></li>
       <li><h3>Le suivi à J+7 et J+21</h3><p>Les questionnaires de suivi partent tout seuls. Vous voyez ce qui marche et ce qui coince avant la séance suivante.</p></li>
     </ol>
@@ -132,6 +132,7 @@ require __DIR__ . '/../includes/header.php';
     <h2>Tout votre cabinet, au même endroit</h2>
     <div class="cards">
       <div class="card"><h3>Consultation guidée</h3><p class="meta">Un écran en trois colonnes : notes, repères de l'anamnèse, fiches. Les cinq temps de la séance, le chrono et la jauge vous aident à tenir le cadre.</p></div>
+      <div class="card"><h3>Séance au cabinet transcrite</h3><p class="meta">Le micro de votre ordinateur ou tablette capte la séance ; Mistral (Voxtral) la transcrit et chaque phrase est attribuée à vous ou à la cliente. L'audio n'est pas conservé.</p></div>
       <div class="card"><h3>Visio intégrée</h3><p class="meta">Liaison directe entre vous et la cliente, salle d'attente, partage d'une fiche à l'écran. Fonctionne sur téléphone, tablette et ordinateur.</p></div>
       <div class="card"><h3>Interactions plantes / médicaments</h3><p class="meta">Une alerte s'affiche si la cliente prend un traitement qui demande de la prudence avec une plante ou un complément proposé.</p></div>
       <div class="card"><h3>PHV professionnel</h3><p class="meta">Alimentation, activité, sommeil, gestion du stress, compléments : un programme clair, en PDF, avec vos produits, photos et liens.</p></div>

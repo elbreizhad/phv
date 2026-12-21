@@ -61,7 +61,7 @@ require __DIR__ . '/../includes/header.php';
     <div>
       <span class="fd-tag">Invitation · 20 places</span>
       <h1>Devenez naturopathe fondateur de NaturoVisio</h1>
-      <p class="fd-lead">Des personnes cherchent un naturopathe, vous consultez en visio : NaturoVisio fait le lien. Nous ouvrons avec un petit groupe de fondateurs, qui construisent le site avec nous et en profitent en premier.</p>
+      <p class="fd-lead">Des personnes cherchent un naturopathe, NaturoVisio fait le lien. Au cabinet comme en visio, l'appli prend les notes de séance pour vous et prépare le programme. Nous ouvrons avec un petit groupe de fondateurs, qui construisent le site avec nous et en profitent en premier.</p>
       <p class="fd-cta"><a class="btn fd-btn" href="#candidature">Je candidate</a><a class="fd-link" href="#demo">▶ Voir la démo</a><a class="fd-link" href="#fonctions">Les fonctions</a><a class="fd-link" href="#echange">Voir l'offre</a><a class="fd-link" href="#faq">Questions</a></p>
     </div>
     <ul class="fd-keys">
@@ -76,7 +76,7 @@ require __DIR__ . '/../includes/header.php';
 <section class="fd-plain fd-video-band" id="demo">
   <div class="wrap">
     <h2 class="fd-h2">L'appli en 2 minutes</h2>
-    <p class="fd-sub">Dossier client, visio, programme d'hygiène de vie, bibliothèque IA : un tour rapide de ce que vous aurez entre les mains.</p>
+    <p class="fd-sub">Dossier client, consultation, programme d'hygiène de vie, bibliothèque IA : un tour rapide de ce que vous aurez entre les mains. La démo montre une séance en visio ; tout fonctionne aussi au cabinet.</p>
     <figure class="fd-video">
       <video controls playsinline preload="none" width="1280" height="720" poster="/assets/video/naturovisio-demo.jpg">
         <source src="/assets/video/naturovisio-demo.mp4" type="video/mp4">
@@ -139,6 +139,7 @@ $ico = [
     'rappel'   => '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
     'visio'    => '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
     'guide'    => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
+    'cabinet'  => '<path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M10 21v-6h4v6"/>',
     'micro'    => '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
     'alerte'   => '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
     'idee'     => '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
@@ -159,8 +160,8 @@ $ico = [
 $svg = fn(string $k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $ico[$k] . '</svg>';
 
 $gains = [
-    ['temps', 'Du temps', ['Les notes de séance se prennent seules', 'Le PHV part d\'un brouillon', 'Rappels et suivis envoyés sans vous', 'La facture en quelques clics']],
-    ['clientes', 'Des clientes', ['Votre fiche sur un site qui répond aux questions tapées dans Google', 'Les demandes de rendez-vous arrivent chez vous', 'La visio pour consulter partout en France']],
+    ['temps', 'Du temps', ['Les notes de séance se prennent seules, au cabinet comme en visio', 'Le PHV part d\'un brouillon', 'Rappels et suivis envoyés sans vous', 'La facture en quelques clics']],
+    ['clientes', 'Des clientes', ['Votre fiche sur un site qui répond aux questions tapées dans Google', 'Les demandes de rendez-vous arrivent chez vous', 'Au cabinet, et en visio partout en France']],
     ['serenite', 'De la sérénité', ['Les alertes plantes / médicaments sous les yeux', 'Une IA qui propose, jamais ne décide', 'L\'audio n\'est jamais conservé', 'L\'export RGPD prêt si on vous le demande']],
     ['pro', 'Une image pro', ['Un PHV en PDF à vos couleurs, avec votre logo', 'Un espace en ligne pour la cliente', 'Des factures numérotées', 'Le paiement par carte']],
 ];
@@ -173,10 +174,11 @@ $moments = [
         ['quest', 'Le questionnaire avant séance', ['Un lien à envoyer à la cliente', 'Rempli en ligne, sans compte', 'Réponses affichées dans votre écran de consultation'], 'vous arrivez en connaissant son contexte'],
         ['rappel', 'Le rappel la veille', ['Un e-mail envoyé à votre nom', 'Avec le lien de la visio si la séance est à distance'], 'moins d\'oublis et de retards'],
     ],
-    'Pendant la séance' => [
+    'Pendant la séance, au cabinet ou en visio' => [
+        ['cabinet', 'La séance au cabinet', ['Le même écran de consultation, sur ordinateur ou tablette', 'Le micro de l\'appareil capte la séance dans la pièce', 'Vous restez face à votre cliente, sans clavier entre vous'], 'une vraie écoute, et des notes complètes'],
         ['visio', 'La visio intégrée', ['Un lien, sans compte ni logiciel pour la cliente', 'Salle d\'attente et partage d\'une fiche à l\'écran', 'Liaison directe : rien n\'est enregistré'], 'plus besoin de Zoom ni de WhatsApp'],
         ['guide', 'La consultation guidée', ['Trois colonnes : notes, repères, fiches', 'Les cinq temps de la séance', 'Un chrono pour tenir le cadre'], 'rien n\'est oublié, même en fin de journée'],
-        ['micro', 'La transcription', ['Avec l\'accord de la cliente, à chaque séance', 'La parole devient du texte dans vos notes', 'L\'audio n\'est pas conservé'], 'vous écoutez au lieu d\'écrire'],
+        ['micro', 'La transcription par Mistral', ['Transcrite par Mistral (modèle Voxtral), l\'IA française', 'Au cabinet : chaque phrase est attribuée à vous ou à la cliente, un toucher corrige', 'En visio : vos deux voix arrivent séparément', 'Avec l\'accord de la cliente ; l\'audio n\'est pas conservé'], 'vous écoutez au lieu d\'écrire'],
         ['alerte', 'Les alertes de sécurité', ['Traitement en cours de la cliente pris en compte', 'Alerte si une plante ou un complément demande de la prudence'], 'vous conseillez en sécurité'],
         ['idee', 'Fiches et questions suggérées', ['Les fiches utiles remontent selon ce qui se dit', 'Questions à poser proposées (formule Premium)'], 'la bonne information au bon moment'],
     ],
@@ -271,7 +273,7 @@ $faqFondateurs = [
     ['Quand ouvrent les rendez-vous ?', ['Bientôt. Nous construisons d\'abord la visibilité du site, avec des articles qui répondent aux questions que les gens se posent.', 'Les fondateurs sont prévenus en premier, et leur fiche est mise en avant dès l\'ouverture.']],
     ['Que demandent les relectures ?', ['Environ 5 à 10 articles grand public, dans les thèmes que vous connaissez le mieux, à votre rythme.', 'Vous vérifiez l\'exactitude, la prudence et le ton. En échange, « Relu par » votre nom s\'affiche sur l\'article, avec un lien vers votre fiche.']],
     ['Faut-il installer un logiciel ?', ['Non. Tout se passe dans le navigateur, sur ordinateur, tablette ou téléphone.', 'Vos clientes n\'installent rien non plus : elles cliquent sur un lien pour la visio, les questionnaires ou leur programme.']],
-    ['Je consulte aussi en cabinet : est-ce utile ?', ['Oui. L\'agenda, les dossiers, le constructeur de PHV, les factures et la bibliothèque servent autant en cabinet qu\'en visio.']],
+    ['Je consulte surtout en cabinet : est-ce pour moi ?', ['Oui. L\'appli est pensée autant pour le cabinet que pour la visio.', 'Posez l\'ordinateur ou la tablette sur le bureau : le micro capte la séance, Mistral la transcrit et l\'appli distingue ce que vous dites de ce que dit la cliente. Vous corrigez d\'un toucher si besoin.', 'L\'agenda, les dossiers, le constructeur de PHV, les factures et la bibliothèque servent de la même façon.']],
     ['L\'IA fait-elle le travail à ma place ?', ['Non. Elle propose (un brouillon de PHV, des fiches, une reformulation), vous décidez : rien ne part sans votre validation.', 'Elle ne pose aucun diagnostic et ne remplace pas un avis médical.']],
     ['Et les données de mes clientes ?', ['La transcription ne se fait qu\'avec l\'accord de la cliente, à chaque séance, et l\'audio n\'est pas conservé.', 'Les textes sont pseudonymisés avant l\'IA (ni nom, ni coordonnées), et vous pouvez exporter le dossier d\'une cliente si elle le demande.']],
     ['Pourquoi seulement 20 places ?', ['Pour prendre le temps avec chacun : faire connaissance, vous accompagner dans l\'appli et construire les prochaines fonctions avec vos retours.']],
