@@ -37,6 +37,9 @@ $cssV = @filemtime(__DIR__ . '/../assets/site.css') ?: 1;
 <link rel="preload" href="<?= h(siteUrl('/assets/fonts/fraunces-latin-wght-normal.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="<?= h(siteUrl('/assets/fonts/source-sans-3-latin-wght-normal.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= h(siteUrl('/assets/site.css')) ?>?v=<?= $cssV ?>">
+<?php foreach (($meta['css'] ?? []) as $css): ?>
+<link rel="stylesheet" href="<?= h(siteUrl($css)) ?>?v=<?= @filemtime(__DIR__ . '/..' . $css) ?: 1 ?>">
+<?php endforeach; ?>
 <?php foreach (($meta['jsonld'] ?? []) as $ld): ?>
 <script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <?php endforeach; ?>

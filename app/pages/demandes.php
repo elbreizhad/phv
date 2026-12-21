@@ -81,10 +81,11 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
             </div>
             <div class="card-body">
                 <p>
-                    <strong><?= e($types[$d['type_seance']] ?? $d['type_seance']) ?></strong>
+                    <strong><?= e(!empty($d['offre']) ? $d['offre'] : ($types[$d['type_seance']] ?? $d['type_seance'])) ?></strong>
+                    <?= !empty($d['lieu']) ? ' · ' . ($d['lieu'] === 'cabinet' ? 'au cabinet' : 'en visio') : '' ?>
                     · <?= e($themes[$d['theme']] ?? (string) $d['theme']) ?><br>
                     <strong>Disponibilités :</strong> <?= e($d['disponibilites']) ?><br>
-                    <strong>E-mail :</strong> <a href="mailto:<?= e($d['email']) ?>?subject=<?= rawurlencode('Votre demande de séance de naturopathie en visio') ?>"><?= e($d['email']) ?></a>
+                    <strong>E-mail :</strong> <a href="mailto:<?= e($d['email']) ?>?subject=<?= rawurlencode('Votre demande de séance de naturopathie') ?>"><?= e($d['email']) ?></a>
                     <?php if ($d['telephone']): ?><br><strong>Téléphone :</strong> <?= e($d['telephone']) ?><?php endif; ?>
                 </p>
                 <?php if ($d['message']): ?>

@@ -97,6 +97,8 @@ if ($path === '/') {
         exit;
     }
     require __DIR__ . '/pages/praticien.php';
+} elseif ($path === '/apercu-praticien' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    require __DIR__ . '/pages/apercu-praticien.php';
 } elseif ($path === '/demande' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     require __DIR__ . '/pages/demande.php';
 } elseif ($path === '/praticiens') {

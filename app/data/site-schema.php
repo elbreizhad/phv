@@ -143,6 +143,26 @@ function syncSiteSchema(PDO $db): array
         $db->exec("ALTER TABLE tchat_messages MODIFY de ENUM('visiteur','equipe','ia') NOT NULL");
     }
 
+    // Page praticien par modules (constructeur) et demandes : séance choisie, lieu
+    $colsPage = $db->query("SHOW COLUMNS FROM praticien_pages")->fetchAll(PDO::FETCH_COLUMN);
+    foreach ([
+        'blocs' => "MEDIUMTEXT NULL",
+        'apparence' => "VARCHAR(500) NULL",
+        'photo' => "VARCHAR(80) NULL",
+        'modalites' => "VARCHAR(10) NOT NULL DEFAULT 'visio'",
+        'apercu_jeton' => "CHAR(32) NULL",
+    ] as $col => $def) {
+        if (!in_array($col, $colsPage, true)) {
+            $db->exec("ALTER TABLE praticien_pages ADD COLUMN $col $def");
+        }
+    }
+    $colsDem = $db->query("SHOW COLUMNS FROM demandes_rdv")->fetchAll(PDO::FETCH_COLUMN);
+    foreach (['offre' => "VARCHAR(80) NULL", 'lieu' => "VARCHAR(10) NULL"] as $col => $def) {
+        if (!in_array($col, $colsDem, true)) {
+            $db->exec("ALTER TABLE demandes_rdv ADD COLUMN $col $def");
+        }
+    }
+
     return ['Tables du site public vérifiées (praticien_pages, demandes_rdv, liste_attente, candidatures_fondateurs, article_relecteurs, site_reglages, tchat_fils, tchat_messages, tchat_tg).'];
 }
 

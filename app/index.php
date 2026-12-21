@@ -61,7 +61,7 @@ if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscripti
 }
 
 // Fonctions réservées aux formules Pro et Premium (voir /praticiens)
-$pagesPro = ['ma-page-publique', 'demandes'];
+$pagesPro = ['ma-page-publique', 'demandes', 'page-publique-photo'];
 if (in_array($page, $pagesPro, true) && !isAdmin()) {
     require_once __DIR__ . '/data/formules.php';
     if (!formuleAuMoins(currentUserId(), 'pro')) {
@@ -71,7 +71,7 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save', 'aide-tchat-api'];
+$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save', 'aide-tchat-api', 'page-publique-photo'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
