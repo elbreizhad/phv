@@ -10,7 +10,7 @@ $db = getDB();
 $userId = (int)currentUserId();
 parse_str((string)getPost('retour'), $q);
 $pageRetour = in_array($q['page'] ?? '', $validPages, true) ? (string)$q['page'] : 'ressources';
-$params = array_intersect_key($q, array_flip(['cle', 'id', 'type', 'groupe', 'mes', 'categorie']));
+$params = array_intersect_key($q, array_flip(['cle', 'id', 'type', 'groupe', 'mes', 'categorie', 'q']));
 
 $phv = brPhvEnCours($db, $userId);
 $op = (string)getPost('op');

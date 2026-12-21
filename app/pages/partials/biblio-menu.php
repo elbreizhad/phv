@@ -43,6 +43,50 @@ $bmCats = [
         <?php endforeach; ?>
     </nav>
 </div>
+<script>
+// Une seule page : les rubriques de la bibliothèque se chargent sans recharger la page
+document.addEventListener('DOMContentLoaded',()=>{
+const zone=document.getElementById('blZone');if(!zone||!window.fetch||!history.pushState)return;
+const PAGES={bibliotheque:0,fiches:1,'fiche-view':1,ressources:2,'ressource-view':2,produits:3,protocoles:4,recettes:5,'phv-templates':6};
+const cats=[...document.querySelectorAll('.bm-cat')];
+const chemin=x=>x.replace(/\/index\.php$/,'/');
+const pageDe=u=>{try{const x=new URL(u,location.href);if(x.origin!==location.origin||chemin(x.pathname)!==chemin(location.pathname))return null;const p=x.searchParams.get('page');return Object.hasOwn(PAGES,p)?p:null}catch(e){return null}};
+let ctrl=null;
+async function aller(url,pousser){
+  const p=pageDe(url);if(!p){location.href=url;return}
+  ctrl?.abort();ctrl=new AbortController();zone.classList.add('bl-charge');
+  let html,fin=url;
+  try{const r=await fetch(url,{headers:{'X-Biblio':'1'},credentials:'same-origin',signal:ctrl.signal});
+    fin=r.url||url;if(!r.ok||(r.redirected&&!pageDe(fin))){location.href=fin;return}
+    html=await r.text();
+  }catch(e){if(e.name!=='AbortError')location.href=url;return}
+  zone.innerHTML=html;
+  zone.querySelectorAll('script').forEach(o=>{const n=document.createElement('script');n.textContent=o.textContent;o.replaceWith(n)});
+  if(pousser)history.pushState({bl:1},'',fin);
+  const pf=pageDe(fin)||p,i=PAGES[pf],u=new URL(fin,location.href);
+  cats.forEach((c,j)=>{c.classList.toggle('actif',j===i);j===i?c.setAttribute('aria-current','page'):c.removeAttribute('aria-current')});
+  // les formulaires du haut (PHV en cours, assistant, tiroir) reviennent sur la rubrique affichée
+  document.querySelectorAll('input[name=retour]').forEach(x=>{if(!zone.contains(x))x.value=u.search.slice(1)});
+  const qi=document.querySelector('.bm-cherche input[type=search]');if(qi&&document.activeElement!==qi)qi.value=pf==='bibliotheque'?(u.searchParams.get('q')||''):'';
+  zone.classList.remove('bl-charge');
+  if(typeof initResponsiveTables==='function')initResponsiveTables();
+  const cible=u.hash&&document.getElementById(decodeURIComponent(u.hash.slice(1)));
+  if(cible)cible.scrollIntoView();else{const t=document.querySelector('.bm').getBoundingClientRect().top;if(t<0)scrollTo({top:scrollY+t-8})}
+}
+document.addEventListener('click',e=>{
+  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  const a=e.target.closest('a[href]');if(!a||a.target||a.hasAttribute('download')||(a.getAttribute('href')||'').startsWith('#'))return;
+  if(!pageDe(a.href))return;e.preventDefault();aller(a.href,true);
+});
+document.addEventListener('submit',e=>{
+  const f=e.target;if(e.defaultPrevented||(f.getAttribute('method')||'get').toLowerCase()!=='get')return;
+  const u=new URL(f.getAttribute('action')||location.href,location.href);u.search=new URLSearchParams(new FormData(f)).toString();
+  if(!pageDe(u.href))return;e.preventDefault();aller(u.href,true);
+});
+history.replaceState({bl:1},'',location.href);
+addEventListener('popstate',()=>{pageDe(location.href)?aller(location.href,false):location.reload()});
+});
+</script>
 <style>
 .bm-tete { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; margin-bottom:.9rem; }
 .bm-h1 { margin:0; font-size:1.9rem; font-family:var(--font-display, inherit); line-height:1.2; }
@@ -59,6 +103,8 @@ $bmCats = [
 .bm-t small { display:block; font-size:.76rem; color:var(--text-muted); margin-top:.15rem; line-height:1.25; }
 .bm-cat.actif small { color:rgba(255,255,255,.8); }
 .bm-ajout { border-style:dashed; }
+#blZone { transition:opacity .15s; }
+#blZone.bl-charge { opacity:.45; pointer-events:none; }
 @media (max-width: 1100px) { .bm { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
   .bm { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:.3rem; contain:inline-size; }

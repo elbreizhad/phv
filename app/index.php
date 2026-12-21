@@ -570,7 +570,27 @@ if (in_array($page, $noLayout)) {
     exit;
 }
 
+// Bibliothèque en une seule page : les rubriques se chargent dans la même page
+// (seul le contenu change ; menu, PHV en cours et assistant restent en place)
+$pagesBiblioZone = ['bibliotheque', 'fiches', 'fiche-view', 'ressources', 'ressource-view', 'produits', 'protocoles', 'recettes', 'phv-templates'];
+if (in_array($page, $pagesBiblioZone, true) && ($_SERVER['HTTP_X_BIBLIO'] ?? '') === '1') {
+    header('Cache-Control: no-store');
+    header('Vary: X-Biblio');
+    $flash = flashGet();
+    if ($flash) {
+        echo '<div class="alert alert-' . e($flash['type']) . '" role="status" style="margin:0 0 1rem"><span style="white-space:pre-line">' . e(trim($flash['message'])) . '</span></div>';
+    }
+    require __DIR__ . '/pages/' . $page . '.php';
+    exit;
+}
+
 // Pages avec layout sidebar
 require __DIR__ . '/includes/header.php';
-require __DIR__ . '/pages/' . $page . '.php';
+if (in_array($page, $pagesBiblioZone, true)) {
+    echo '<div id="blZone" aria-live="polite">';
+    require __DIR__ . '/pages/' . $page . '.php';
+    echo '</div>';
+} else {
+    require __DIR__ . '/pages/' . $page . '.php';
+}
 require __DIR__ . '/includes/footer.php';
