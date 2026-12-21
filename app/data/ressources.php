@@ -3976,6 +3976,40 @@ function syncRessourcesSection(PDO $db, string $section, array $items): array {
 }
 
 /**
+ * Applique la mise à jour de décembre 2026 (fiches-maj-2026-12.php) à une
+ * section : la fiche existante désignée par 'remplace' est complétée (son nom,
+ * donc ses liens, est conservé) ; les autres fiches sont ajoutées à la fin.
+ */
+function ressourcesAvecMaj(string $section, array $items): array {
+    require_once __DIR__ . '/fiches-maj-2026-12.php';
+    static $maj = null;
+    $maj ??= fichesMajRessources();
+    if (empty($maj[$section])) {
+        return $items;
+    }
+    $index = [];
+    foreach ($items as $i => $it) {
+        $index[$it['nom']] = $i;
+    }
+    foreach ($maj[$section] as $m) {
+        $cible = $m['remplace'] ?? null;
+        unset($m['remplace']);
+        if ($cible !== null && isset($index[$cible])) {
+            foreach ($m as $k => $v) {
+                if (!in_array($k, ['nom', 'categorie'], true) && $v !== '') {
+                    $items[$index[$cible]][$k] = $v;
+                }
+            }
+        } elseif (!isset($index[$m['nom']])) {
+            $items[] = $m + array_fill_keys(['categorie', 'partie_utilisee', 'description', 'indication', 'contre_indications', 'posologie',
+                'conseil_du_moment', 'proprietes', 'sources_alimentaires', 'synergies', 'notes', 'source'], '');
+            $index[$m['nom']] = count($items) - 1;
+        }
+    }
+    return $items;
+}
+
+/**
  * Synchronise toutes les sections de ressources actuellement disponibles.
  * @return array{inserted: string[], updated: string[]}
  */
@@ -3984,13 +4018,13 @@ function syncRessources(PDO $db): array {
     $totalUpdated = [];
 
     $sections = [
-        'phytologie' => getRessourcesPhytologie(),
-        'aromatologie' => getRessourcesAromatologie(),
+        'phytologie' => ressourcesAvecMaj('phytologie', getRessourcesPhytologie()),
+        'aromatologie' => ressourcesAvecMaj('aromatologie', getRessourcesAromatologie()),
         'hydrologie' => getRessourcesHydrologie(),
         'alimentation' => getRessourcesAlimentation(),
-        'micronutrition' => getRessourcesMicronutrition(),
+        'micronutrition' => ressourcesAvecMaj('micronutrition', getRessourcesMicronutrition()),
         'stress' => getRessourcesStress(),
-        'mycotherapie' => getRessourcesMycotherapie(),
+        'mycotherapie' => ressourcesAvecMaj('mycotherapie', getRessourcesMycotherapie()),
         'activite_physique' => getRessourcesActivitePhysique(),
     ];
 

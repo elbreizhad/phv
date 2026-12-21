@@ -37,7 +37,7 @@ function mmListeBase(): array
     ];
     $liste = [];
     foreach ($sources as $section => $fn) {
-        foreach ($fn() as $i => $r) {
+        foreach (ressourcesAvecMaj($section, $fn()) as $i => $r) {
             $r['section'] = $section;
             $r['cle'] = $section . ':' . $i;
             $liste[$r['cle']] = $r;

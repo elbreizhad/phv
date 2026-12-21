@@ -4,7 +4,7 @@
  * À actualiser via GitHub au fil du temps
  */
 
-function getFichesPathologiesBase(): array {
+function fichesPathologiesOrigine(): array {
     return [
         // ==========================================
         // SYSTÈME DIGESTIF
@@ -998,6 +998,40 @@ array (
 ),
 
     ];
+}
+
+/**
+ * Fiches de base : celles ci-dessus, complétées par la mise à jour de
+ * décembre 2026 (fiches-maj-2026-12.php). Les noms existants sont conservés
+ * (liens avec les PHV, les séances, les produits et les fiches personnalisées).
+ */
+function getFichesPathologiesBase(): array {
+    static $liste = null;
+    if ($liste !== null) {
+        return $liste;
+    }
+    require_once __DIR__ . '/fiches-maj-2026-12.php';
+    $maj = fichesMajPathologies();
+    $vide = array_fill_keys(['description', 'causes', 'signes_cliniques', 'conseils_alimentation', 'aliments_eviter', 'aliments_privilegier',
+        'conseils_activite', 'conseils_stress', 'conseils_routine', 'complements', 'phytotherapie', 'aromatherapie', 'notes', 'source'], '');
+    $liste = [];
+    $noms = [];
+    foreach (fichesPathologiesOrigine() as $f) {
+        foreach ($maj['maj'][$f['nom']] ?? [] as $k => $v) {
+            if (!in_array($k, ['nom', 'systeme'], true) && $v !== '') {
+                $f[$k] = $v;
+            }
+        }
+        $liste[] = $f + $vide;
+        $noms[mb_strtolower($f['nom'])] = true;
+    }
+    foreach ($maj['nouvelles'] as $f) {
+        if (!isset($noms[mb_strtolower($f['nom'])])) {
+            $liste[] = $f + $vide;
+            $noms[mb_strtolower($f['nom'])] = true;
+        }
+    }
+    return $liste;
 }
 
 function insertFichesPathologies(PDO $db): int {
