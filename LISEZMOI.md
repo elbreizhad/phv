@@ -216,8 +216,11 @@ du site et/ou dans la bulle « Aide ». Fichier : `includes/tchat-ia.php`.
   dosage, aucun tarif, urgences (15, 112, 3114), renvoi vers les articles, un
   naturopathe ou un médecin ; il n'invente pas et transmet à l'équipe.
 - Ce qu'il sait : `tchatIaSavoirSite()` (pages du site + liste des articles,
-  générée automatiquement) et `tchatIaSavoirAppli()` (menu et fonctions de
-  l'appli). **À mettre à jour quand l'appli change.**
+  générée automatiquement) et, dans l'appli, la **FAQ technique**
+  `app/data/aide-faq.php` (environ 95 questions écrites d'après le code :
+  chemins, boutons, messages d'erreur). La même FAQ s'affiche dans l'appli
+  (menu Mon compte › Aide, avec recherche). **À mettre à jour quand un écran,
+  un bouton ou un message change** : l'assistant et la page suivent.
 - Chaque réponse arrive aussi sur Telegram sous l'alerte. Dès que l'équipe
   répond (Telegram ou appli), l'IA se tait 30 minutes.
 - Plafonds : 12 réponses IA par discussion, 400 par jour en tout. Messages de

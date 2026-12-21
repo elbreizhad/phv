@@ -53,7 +53,7 @@ if (in_array($page, $adminPages)) {
 // Verrouillage abonnement : un praticien sans abonnement actif (ni essai en
 // cours) ne peut accéder qu'à la page Abonnement. Les administrateurs ne
 // sont jamais verrouillés.
-$subscriptionExemptPages = ['abonnement', 'logout', 'aide-tchat-api'];
+$subscriptionExemptPages = ['abonnement', 'logout', 'aide-tchat-api', 'aide'];
 if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscriptionExemptPages)) {
     if (!hasActiveSubscription(currentUserId())) {
         redirect('abonnement');
@@ -139,6 +139,7 @@ $validPages = [
     'consultation-view',
     'consultation-beta',
     'interactions',
+    'aide',
     'questionnaire',
     'visio',
     'transcription-test',
