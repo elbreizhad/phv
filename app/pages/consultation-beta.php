@@ -1301,14 +1301,15 @@ function gardeVisio(suite){
   d.showModal();d.querySelector('[data-rester]').focus();
   return true;
 }
+// Pendant la séance (et l'appel), les liens du menu s'ouvrent dans un nouvel onglet : la séance et la visio restent ouvertes ici
 document.addEventListener('click',e=>{
-  if(!visio)return;
   const a=e.target.closest('a[href]');
-  if(!a||a.target==='_blank'||a.hasAttribute('download'))return;
+  if(!a||a.target==='_blank'||a.hasAttribute('download')||e.defaultPrevented)return;
   const h=a.getAttribute('href')||'';
   if(!h||h[0]==='#'||/^(javascript|mailto|tel|sms):/i.test(h))return;
+  if(/[?&]page=logout\b/.test(a.href)){if(visio){e.preventDefault();e.stopPropagation();gardeVisio(()=>{location.href=a.href})}return}
   e.preventDefault();e.stopPropagation();
-  gardeVisio(()=>{location.href=a.href});
+  window.open(a.href,'_blank','noopener');
 },true);
 async function visioRaccrocher(){
   if(!visio)return;
