@@ -7,13 +7,24 @@
 function siteCategories(): array
 {
     return [
-        'digestion' => ['label' => 'Digestion & ventre', 'icon' => '🌿'],
-        'energie'   => ['label' => 'Fatigue & sommeil', 'icon' => '🌙'],
-        'stress'    => ['label' => 'Stress, anxiété & humeur', 'icon' => '🍃'],
-        'hormones'  => ['label' => 'Hormones & santé féminine', 'icon' => '🌸'],
-        'peau'      => ['label' => 'Peau', 'icon' => '✨'],
-        'immunite'  => ['label' => 'Immunité, allergies & inflammation', 'icon' => '🛡️'],
-        'naturo'    => ['label' => 'La naturopathie, concrètement', 'icon' => '🌱'],
+        'digestion' => ['label' => 'Digestion & ventre', 'icon' => '🌿',
+            'intro' => 'Ballonnements, reflux, constipation, intestin irritable, candidose, SIBO : comprendre ce qui se passe dans votre ventre et les leviers d\'hygiène de vie qui aident, en complément du suivi médical.'],
+        'energie'   => ['label' => 'Fatigue & sommeil', 'icon' => '🌙',
+            'intro' => 'Fatigue qui dure, insomnie, réveils nocturnes, carences en fer ou en B12, burn-out : les causes fréquentes et ce que l\'hygiène de vie peut changer.'],
+        'stress'    => ['label' => 'Stress, anxiété & humeur', 'icon' => '🍃',
+            'intro' => 'Stress chronique, anxiété, crises d\'angoisse, moral en baisse, migraines : des repères concrets pour apaiser le système nerveux, toujours en complément d\'un suivi médical.'],
+        'hormones'  => ['label' => 'Hormones & santé féminine', 'icon' => '🌸',
+            'intro' => 'SOPK, endométriose, règles douloureuses, SPM, ménopause, thyroïde, fertilité, mycoses et cystites : ce que l\'alimentation et le mode de vie peuvent apporter.'],
+        'peau'      => ['label' => 'Peau', 'icon' => '✨',
+            'intro' => 'Acné adulte, eczéma, psoriasis, rosacée : la peau reflète souvent la digestion, le stress et l\'alimentation. Les pistes à explorer, sans promesse miracle.'],
+        'immunite'  => ['label' => 'Immunité, allergies & inflammation', 'icon' => '🛡️',
+            'intro' => 'Infections à répétition, allergies saisonnières, herpès, inflammation chronique, maladies auto-immunes : soutenir son terrain au quotidien.'],
+        'metabolisme' => ['label' => 'Poids, glycémie & cœur', 'icon' => '❤️',
+            'intro' => 'Insulinorésistance, diabète de type 2, cholestérol, tension, jambes lourdes, perte de poids durable : l\'hygiène de vie au cœur de la prévention.'],
+        'articulations' => ['label' => 'Articulations, os & muscles', 'icon' => '🦴',
+            'intro' => 'Arthrose, ostéoporose, fibromyalgie, goutte, tendinites : alimentation, mouvement et récupération pour vivre mieux avec ses articulations.'],
+        'naturo'    => ['label' => 'La naturopathie, concrètement', 'icon' => '🌱',
+            'intro' => 'Ce qu\'est (et n\'est pas) la naturopathie, comment se passe une consultation en visio, les compléments, les cures, les idées reçues.'],
     ];
 }
 
@@ -98,12 +109,64 @@ function siteQuestions(): array
     ];
 }
 
+/**
+ * Toutes les questions : les courtes ci-dessus, complétées ou remplacées
+ * (même slug) par les articles longs de data/articles/*.php.
+ *
+ * Format d'un article long :
+ *   slug, cat, q (titre H1), title (balise title, optionnel), description (meta),
+ *   r          => [réponse courte, 40 à 70 mots : extrait pour Google],
+ *   sections   => [['h' => sous-titre, 'p' => [paragraphes], 'ul' => [puces]], ...],
+ *   consulter  => [signes qui doivent amener à consulter un médecin],
+ *   faq        => [['q' => ..., 'r' => ...], ...],
+ *   liens      => [slugs d'articles proches], maj => 'AAAA-MM-JJ'.
+ * HTML autorisé dans les textes : <strong>, <em>.
+ */
+function siteToutesQuestions(): array
+{
+    static $tout = null;
+    if ($tout !== null) {
+        return $tout;
+    }
+    $parSlug = [];
+    foreach (siteQuestions() as $q) {
+        $parSlug[$q['slug']] = $q;
+    }
+    foreach (glob(__DIR__ . '/articles/*.php') ?: [] as $fichier) {
+        foreach ((array) (require $fichier) as $a) {
+            if (!empty($a['slug']) && !empty($a['q']) && isset(siteCategories()[$a['cat'] ?? ''])) {
+                $parSlug[$a['slug']] = $a;
+            }
+        }
+    }
+    return $tout = array_values($parSlug);
+}
+
 function siteQuestionBySlug(string $slug): ?array
 {
-    foreach (siteQuestions() as $q) {
+    foreach (siteToutesQuestions() as $q) {
         if ($q['slug'] === $slug) {
             return $q;
         }
     }
     return null;
+}
+
+function questionsDeCategorie(string $cat): array
+{
+    return array_values(array_filter(siteToutesQuestions(), fn($q) => $q['cat'] === $cat));
+}
+
+/** Nombre de mots d'un article (réponse, sections, FAQ). */
+function questionNbMots(array $q): int
+{
+    $t = implode(' ', $q['r'] ?? []);
+    foreach ($q['sections'] ?? [] as $s) {
+        $t .= ' ' . ($s['h'] ?? '') . ' ' . implode(' ', $s['p'] ?? []) . ' ' . implode(' ', $s['ul'] ?? []) . ' ' . implode(' ', $s['p2'] ?? []);
+    }
+    $t .= ' ' . implode(' ', $q['consulter'] ?? []);
+    foreach ($q['faq'] ?? [] as $f) {
+        $t .= ' ' . $f['q'] . ' ' . $f['r'];
+    }
+    return str_word_count(strip_tags($t), 0, 'àâäéèêëîïôöùûüÿçœæÀÂÉÈÊËÎÏÔÖÙÛÜŸÇŒÆ\'’-');
 }

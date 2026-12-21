@@ -212,6 +212,11 @@ function questionUrl(string $slug): string
     return siteUrl('/questions/' . rawurlencode($slug));
 }
 
+function categorieUrl(string $cat): string
+{
+    return siteUrl('/questions/theme/' . rawurlencode($cat));
+}
+
 /** Libellés des thèmes (identiques à app/data/site-schema.php). */
 function siteThemes(): array
 {
@@ -312,19 +317,31 @@ function praticienCard(array $p): string
 }
 
 /** Liste de questions groupées par catégorie, filtrable (site.js). */
-function questionsList(array $questions): string
+/** Liste groupée par thème ; $max limite le nombre affiché par thème (lien vers la page thème). */
+function questionsList(array $questions, int $max = 0): string
 {
     $html = '';
     foreach (siteCategories() as $key => $c) {
-        $items = array_filter($questions, fn($q) => $q['cat'] === $key);
+        $items = array_values(array_filter($questions, fn($q) => $q['cat'] === $key));
         if (!$items) {
             continue;
         }
-        $html .= '<div class="faq-group" data-qgroup><h3><span aria-hidden="true">' . $c['icon'] . '</span>' . h($c['label']) . '</h3><ul class="qlist">';
-        foreach ($items as $q) {
-            $html .= '<li data-qitem data-cat="' . h($q['cat']) . '" data-k="' . h(strip_tags(implode(' ', $q['r']))) . '"><a href="' . h(questionUrl($q['slug'])) . '">' . h($q['q']) . '</a></li>';
+        $total = count($items);
+        if ($max > 0) {
+            // Les articles longs d'abord.
+            usort($items, fn($a, $b) => (int) empty($a['sections']) <=> (int) empty($b['sections']));
         }
-        $html .= '</ul></div>';
+        $html .= '<div class="faq-group" data-qgroup><h3><span aria-hidden="true">' . $c['icon'] . '</span><a href="' . h(categorieUrl($key)) . '">' . h($c['label']) . '</a></h3><ul class="qlist">';
+        foreach ($items as $i => $q) {
+            // Au-delà de $max : masquée, mais trouvée par la recherche et les filtres.
+            $extra = $max > 0 && $i >= $max ? ' data-extra hidden' : '';
+            $html .= '<li data-qitem' . $extra . ' data-cat="' . h($q['cat']) . '" data-k="' . h(strip_tags(implode(' ', $q['r']))) . '"><a href="' . h(questionUrl($q['slug'])) . '">' . h($q['q']) . '</a></li>';
+        }
+        $html .= '</ul>';
+        if ($max > 0 && $total > $max) {
+            $html .= '<p class="qmore"><a href="' . h(categorieUrl($key)) . '">Voir les ' . $total . ' questions : ' . h($c['label']) . ' →</a></p>';
+        }
+        $html .= '</div>';
     }
     return $html;
 }

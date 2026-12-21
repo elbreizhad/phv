@@ -6,7 +6,10 @@ $urls = [];
 foreach (['/', '/questions', '/praticiens', '/a-propos', '/mentions-legales'] as $chemin) {
     $urls[] = [siteUrl($chemin), SITE_CONTENU_MAJ];
 }
-foreach (siteQuestions() as $q) {
+foreach (array_keys(siteCategories()) as $cat) {
+    $urls[] = [categorieUrl($cat), SITE_CONTENU_MAJ];
+}
+foreach (siteToutesQuestions() as $q) {
     $urls[] = [questionUrl($q['slug']), questionMaj($q)];
 }
 try {

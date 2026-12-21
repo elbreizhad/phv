@@ -1,15 +1,14 @@
 <?php
-$questions = siteQuestions();
-$faq = [];
-foreach ($questions as $q) {
-    $faq[] = ['@type' => 'Question', 'name' => $q['q'],
-              'acceptedAnswer' => ['@type' => 'Answer', 'text' => strip_tags(implode(' ', $q['r']))]];
+$questions = siteToutesQuestions();
+$liste = [];
+foreach ($questions as $i => $q) {
+    $liste[] = ['@type' => 'ListItem', 'position' => $i + 1, 'url' => questionUrl($q['slug']), 'name' => $q['q']];
 }
 $meta = [
     'title' => 'Questions fréquentes en naturopathie : digestion, fatigue, stress | NaturoVisio',
     'description' => 'Ventre gonflé, réveils nocturnes, fatigue, ménopause, peau, immunité : les questions les plus fréquentes, et ce que la naturopathie peut apporter en complément du suivi médical.',
     'canonical' => siteUrl('/questions'),
-    'jsonld' => [['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $faq]],
+    'jsonld' => [['@context' => 'https://schema.org', '@type' => 'ItemList', 'name' => 'Questions fréquentes en naturopathie', 'itemListElement' => $liste]],
 ];
 require __DIR__ . '/../includes/header.php';
 ?>
@@ -18,6 +17,7 @@ require __DIR__ . '/../includes/header.php';
     <nav class="crumbs" aria-label="Fil d'Ariane"><a href="<?= h(siteUrl('/')) ?>">Accueil</a> › Questions</nav>
     <h1>Vos questions sur la naturopathie</h1>
     <p class="lead">Chaque réponse est un premier éclairage. La consultation sert à l'adapter à votre situation.</p>
+    <p class="theme-links"><?php foreach (siteCategories() as $k => $c): ?><a href="<?= h(categorieUrl($k)) ?>"><?= $c['icon'] ?> <?= h($c['label']) ?></a><?php endforeach; ?></p>
     <?= questionsFilters() ?>
     <?= questionsList($questions) ?>
     <div class="noresult" id="noresult">

@@ -121,3 +121,19 @@ Passer la constante à `true` pour ouvrir.
 (bandeau en haut, lien « Quitter l'aperçu »), pendant 30 jours sur ce
 navigateur. L'aperçu s'arrête si le mot de passe de l'admin change ou s'il perd
 le rôle admin.
+
+## Articles (questions) pour le référencement
+
+- `data/questions.php` : thèmes (`siteCategories()`, avec un texte d'intro pour la
+  page thème) et réponses courtes d'origine.
+- `data/articles/{theme}.php` : articles longs (environ 800 à 1 000 mots), un fichier
+  par thème. Un article de même slug remplace la réponse courte. Format décrit au-dessus
+  de `siteToutesQuestions()`.
+- Pages : `/questions/{slug}` (réponse courte mise en avant, sommaire, sections,
+  « Quand consulter un médecin ? », FAQ, « À lire aussi »), `/questions/theme/{theme}`
+  (page thème), `/questions` (toutes). Tout est dans le plan du site.
+- Ligne éditoriale : informer et orienter, sans protocole clé en main (ni dosage, ni
+  plante ou complément « à prendre », ni menu) : la personnalisation reste le travail
+  du naturopathe. Jamais de promesse de guérison ; le suivi médical d'abord.
+- Rédigés à partir des fiches de la bibliothèque de l'appli
+  (`app/data/fiches-pathologies.php`, `app/data/fiches-maj-2026-12.php`).

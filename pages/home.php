@@ -1,5 +1,5 @@
 <?php
-$questions = siteQuestions();
+$questions = siteToutesQuestions();
 try {
     $praticiens = rdvOuvert() ? array_slice(getPraticiens(), 0, 6) : [];
 } catch (Throwable $e) {
@@ -61,7 +61,7 @@ require __DIR__ . '/../includes/header.php';
     <h2>Quelle question vous amène ?</h2>
     <p class="lead">Tapez un mot (« ventre », « sommeil », « ménopause »…) ou choisissez un thème.</p>
     <?= questionsFilters() ?>
-    <?= questionsList($questions) ?>
+    <?= questionsList($questions, 4) ?>
     <div class="noresult" id="noresult">
       <strong>Votre question n'est pas dans la liste ?</strong>
       <p style="margin:.4em 0 0">Chaque situation est unique : <?= rdvOuvert() ? '<a href="' . h(siteUrl('/naturopathes')) . '">posez-la directement à un naturopathe</a>' : 'bientôt, vous pourrez la poser directement à un naturopathe en visio' ?>.</p>

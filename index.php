@@ -5,6 +5,7 @@
  * /                         accueil
  * /questions                toutes les questions
  * /questions/{slug}         une question
+ * /questions/theme/{cat}    toutes les questions d'un thème
  * /naturopathes             annuaire des praticiens
  * /naturopathes/{theme}     annuaire par thème (?theme=... redirige ici)
  * /naturopathe/{slug}       page d'un praticien (ou {slug}.naturovisio.fr)
@@ -69,6 +70,9 @@ if ($path === '/') {
     require __DIR__ . '/pages/home.php';
 } elseif ($path === '/questions') {
     require __DIR__ . '/pages/questions.php';
+} elseif (preg_match('#^/questions/theme/([a-z]+)$#', $path, $m)) {
+    $categorie = $m[1];
+    require __DIR__ . '/pages/categorie.php';
 } elseif (preg_match('#^/questions/([a-z0-9-]+)$#', $path, $m)) {
     $slug = $m[1];
     require __DIR__ . '/pages/question.php';
