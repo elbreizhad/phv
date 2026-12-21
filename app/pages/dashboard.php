@@ -74,23 +74,24 @@ $dernClients = $recentClients->fetchAll();
 <div class="page-body animate-in">
     <?php
     require_once __DIR__ . '/../data/ia.php';
-    if (!isAdmin() && iaAccesBrouillon($userId) && ($dbQuota = iaQuotaSeances($userId)) > 0):
+    if (!isAdmin() && iaAccesBrouillon($userId) && iaCreditsMois($userId) > 0):
         require_once __DIR__ . '/../data/ia-credits.php';
-        $dbUtil = iaSeancesMois($db, $userId); $dbReste = $dbQuota - $dbUtil; $dbCredits = iaCreditsRestants($db, $userId);
-        $dbCouleur = $dbReste <= 0 ? '#c0392b' : ($dbReste <= 2 ? '#c4704b' : 'var(--sage-500, #6b8f5e)');
+        $dbS = iaSolde($db, $userId); $dbQuota = $dbS['mois']; $dbUtil = $dbS['utilises']; $dbReste = (int)$dbS['reste_mois']; $dbCredits = $dbS['achetes'];
+        $dbBas = $dbReste <= max(10, (int)round($dbQuota * 0.15));
+        $dbCouleur = $dbReste <= 0 ? '#c0392b' : ($dbBas ? '#c4704b' : 'var(--sage-500, #6b8f5e)');
     ?>
     <div class="card mb-3">
         <div class="card-body" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
             <div style="flex:1;min-width:220px">
-                <strong>Assistant IA : <?= (int)$dbUtil ?> séance<?= $dbUtil > 1 ? 's' : '' ?> sur <?= (int)$dbQuota ?> ce mois-ci</strong>
-                <div style="height:10px;background:#eef1ec;border-radius:999px;margin:.5rem 0 .3rem;overflow:hidden" role="progressbar" aria-valuemin="0" aria-valuemax="<?= (int)$dbQuota ?>" aria-valuenow="<?= (int)$dbUtil ?>">
+                <strong>Crédits IA : <?= (int)$dbReste ?> sur <?= (int)$dbQuota ?> restants ce mois-ci</strong>
+                <div style="height:10px;background:#eef1ec;border-radius:999px;margin:.5rem 0 .3rem;overflow:hidden" role="progressbar" aria-label="Crédits IA utilisés ce mois-ci" aria-valuemin="0" aria-valuemax="<?= (int)$dbQuota ?>" aria-valuenow="<?= (int)$dbUtil ?>">
                     <div style="height:100%;width:<?= min(100, (int)round(100 * $dbUtil / $dbQuota)) ?>%;background:<?= $dbCouleur ?>"></div>
                 </div>
-                <p class="text-sm text-muted" style="margin:0"><?= $dbReste > 0 ? 'Il vous en reste ' . (int)$dbReste . '. ' : ($dbCredits > 0 ? 'Quota du mois atteint : vos séances achetées prennent le relais. ' : 'Quota atteint : vos séances continuent sans IA. ') ?>Le compteur repart le 1er du mois.<?= $dbCredits > 0 ? ' Séances achetées disponibles : <strong>' . (int)$dbCredits . '</strong>.' : '' ?></p>
+                <p class="text-sm text-muted" style="margin:0"><?= $dbReste > 0 ? '' : ($dbCredits > 0 ? 'Crédits du mois utilisés : vos crédits achetés prennent le relais. ' : 'Crédits du mois utilisés : vos séances continuent sans IA. ') ?>Les crédits de votre formule repartent le 1er du mois.<?= $dbCredits > 0 ? ' Crédits achetés disponibles : <strong>' . (int)$dbCredits . '</strong>.' : '' ?></p>
             </div>
-            <?php if ($dbReste <= 2): ?><div class="d-flex gap-1" style="flex-wrap:wrap">
-                <?php if (iaCreditsDispo()): ?><a href="<?= url('abonnement') ?>#ia-credits" class="btn btn-primary btn-sm">Ajouter des séances</a><?php endif; ?>
-                <?php if (formuleDe($userId) === 'pro'): ?><a href="<?= url('abonnement') ?>" class="btn btn-outline btn-sm">Passer en Premium (30 séances)</a><?php endif; ?>
+            <?php if ($dbBas): ?><div class="d-flex gap-1" style="flex-wrap:wrap">
+                <?php if (iaCreditsDispo()): ?><a href="<?= url('abonnement') ?>#ia-credits" class="btn btn-primary btn-sm">Ajouter des crédits</a><?php endif; ?>
+                <?php if (formuleDe($userId) === 'pro'): ?><a href="<?= url('abonnement') ?>" class="btn btn-outline btn-sm">Passer en Premium (<?= (int)iaConfig()['credits_mois'] ?> crédits)</a><?php endif; ?>
             </div><?php endif; ?>
         </div>
     </div>

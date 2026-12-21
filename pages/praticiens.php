@@ -21,7 +21,9 @@ $formules = [
             'Demandes de rendez-vous depuis le site',
             'Transcription de la séance par un service français (Mistral), avec l\'accord de la cliente',
             'Brouillon du PHV rédigé par l\'IA, que vous corrigez et validez',
-            '10 séances avec IA incluses par mois',
+            'Bibliothèque reliée : vérification du PHV selon le profil de la cliente',
+            'Assistant de la bibliothèque et import de vos fiches depuis un PDF',
+            '100 crédits IA inclus par mois',
             'Idées de produits pour la cliente, d\'après la séance',
         ],
     ],
@@ -32,8 +34,7 @@ $formules = [
             'Questions suggérées pendant la séance',
             'Relecture de la transcription et synthèse de la séance précédente',
             'Produits suggérés par l\'IA, avec la raison de chaque choix',
-            'Import de vos fiches depuis un PDF',
-            '30 séances avec IA incluses par mois',
+            '300 crédits IA inclus par mois',
         ],
     ],
 ];
@@ -45,8 +46,8 @@ $faq = [
         "Non. L'IA propose des questions et un brouillon de PHV à partir de vos notes. Elle ne pose aucun diagnostic. Vous relisez, corrigez et validez tout ce qui part chez la cliente."],
     ['Que deviennent l\'audio et les données de santé ?',
         "La transcription n'a lieu qu'avec l'accord de la cliente. L'audio n'est pas conservé : seul le texte rejoint vos notes. Les textes envoyés à l'IA sont pseudonymisés (sans nom ni coordonnées)."],
-    ['Que se passe-t-il au-delà des séances avec IA de ma formule ?',
-        "Une séance commencée va toujours jusqu'au bout. Au-delà du quota, vous pouvez ajouter des séances à l'unité ou par pack, ou continuer sans IA."],
+    ['Comment fonctionnent les crédits IA ?',
+        "Chaque action a un prix fixe, affiché avant de cliquer : une séance avec l'IA coûte 10 crédits, une seule fois par consultation (transcription, questions et brouillon compris) ; une question à la bibliothèque 1 crédit ; un PHV préparé depuis vos notes 3 crédits ; un import de PDF 1 crédit pour 2 pages. Les crédits de votre formule repartent chaque mois ; au-delà, vous en ajoutez à l'unité ou par pack, ou vous continuez sans IA."],
     ['Puis-je changer de formule ou arrêter ?',
         "Oui, à tout moment depuis votre espace. Sans engagement en mensuel ; l'annuel vous offre deux mois."],
     ['Puis-je essayer avant de payer ?',
@@ -160,7 +161,7 @@ require __DIR__ . '/../includes/header.php';
       </div>
       <?php endforeach; ?>
     </div>
-    <p class="note">Pro et Premium : une « séance avec IA » est une consultation où vous utilisez la transcription, le brouillon du PHV ou (Premium) les questions suggérées, quel que soit le nombre d'appels. Une séance commencée va toujours jusqu'au bout. Au-delà du quota (10 en Pro, 30 en Premium) : séances supplémentaires à l'unité ou par pack.</p>
+    <p class="note">Pro et Premium : l'IA se paie en crédits, au prix affiché avant chaque action. Une séance avec l'IA coûte 10 crédits, une seule fois par consultation, quel que soit le nombre d'appels : 100 crédits valent donc 10 séances, 300 crédits 30 séances. Au-delà : crédits supplémentaires à l'unité ou par pack, qui n'expirent pas.</p>
 
     <div class="table-scroll">
       <table class="compare">
@@ -179,9 +180,13 @@ require __DIR__ . '/../includes/header.php';
               ['Page praticien et demandes de rendez-vous', 0, 1, 1],
               ['Idées de produits pour la cliente', 0, 1, 1],
               ['Transcription de la séance (Mistral, en France)', 0, 1, 1],
-              ['Brouillon du PHV par l\'IA', 0, '10 séances / mois', '30 séances / mois'],
+              ['Bibliothèque reliée et envoi au PHV en cours', 1, 1, 1],
+              ['Vérification du PHV selon le profil de la cliente', 0, 1, 1],
+              ['Brouillon du PHV par l\'IA', 0, 1, 1],
+              ['Assistant de la bibliothèque, import de fiches PDF', 0, 1, 1],
+              ['Crédits IA inclus', 0, '100 / mois', '300 / mois'],
               ['Questions suggérées pendant la séance', 0, 0, 1],
-              ['Relecture, synthèse, import de fiches PDF', 0, 0, 1],
+              ['Relecture et synthèse de la séance précédente', 0, 0, 1],
               ['Produits suggérés par l\'IA', 0, 0, 1],
           ];
           foreach ($lignes as $l): ?>

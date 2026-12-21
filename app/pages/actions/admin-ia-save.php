@@ -23,16 +23,21 @@ try {
         $cfg['active'] = getPost('active') === '1';
         $cfg['plafond_brouillons'] = max(0, (int)getPost('plafond_brouillons'));
         $cfg['plafond_questions'] = max(0, (int)getPost('plafond_questions'));
-        $cfg['seances_mois'] = max(0, (int)getPost('seances_mois'));
-        $cfg['seances_mois_pro'] = max(0, (int)getPost('seances_mois_pro'));
+        $ent = fn($k, $max) => max(0, min($max, (int)getPost($k)));
+        $cfg['credits_mois'] = $ent('credits_mois', 100000);
+        $cfg['credits_mois_pro'] = $ent('credits_mois_pro', 100000);
+        foreach (['cout_seance', 'cout_biblio_question', 'cout_biblio_phv', 'cout_langage_simple'] as $k) {
+            $cfg[$k] = $ent($k, 1000);
+        }
+        $cfg['import_pages_par_credit'] = max(1, $ent('import_pages_par_credit', 40));
         $eur = fn($v) => max(0, min(500, round((float)str_replace(',', '.', (string)$v), 2)));
-        $cfg['credit_unite_eur'] = $eur(getPost('credit_unite_eur'));
-        $cfg['credit_pack_nb'] = max(0, min(200, (int)getPost('credit_pack_nb')));
+        $cfg['credit_prix_eur'] = $eur(getPost('credit_prix_eur'));
+        $cfg['credit_min_achat'] = max(1, $ent('credit_min_achat', 1000));
+        $cfg['credit_pack_credits'] = $ent('credit_pack_credits', 10000);
         $cfg['credit_pack_eur'] = $eur(getPost('credit_pack_eur'));
         $taux = (float)str_replace(',', '.', getPost('taux_eur'));
         $cfg['taux_eur'] = ($taux >= 0.1 && $taux <= 5) ? $taux : 0.92;
         $cfg['import_seuil_pages'] = max(1, min(FI_PAGES_MAX, (int)getPost('import_seuil_pages')));
-        $cfg['import_pages_mois'] = max(0, (int)getPost('import_pages_mois'));
         foreach (['modele_questions', 'modele_brouillon', 'modele_corrections', 'modele_import', 'modele_import_long'] as $k) {
             if (isset(iaModeles()[getPost($k)])) {
                 $cfg[$k] = getPost($k);

@@ -433,7 +433,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/abonnement-stripe.php';
             break;
 
-        // Séances IA supplémentaires (paiement unique Stripe)
+        // Crédits IA achetés (paiement unique Stripe)
         case 'ia-credits-acheter':
             require __DIR__ . '/pages/actions/ia-credits-acheter.php';
             break;

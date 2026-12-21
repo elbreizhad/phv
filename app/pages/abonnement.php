@@ -27,13 +27,13 @@ if (getGet('stripe') === 'ok' && getGet('session') !== '') {
         $retourType = 'warning';
     }
 } elseif (getGet('credits') === 'ok' && getGet('session') !== '') {
-    // Retour d'un achat de séances IA : crédit immédiat, sans attendre le webhook
+    // Retour d'un achat de crédits IA : ajout immédiat, sans attendre le webhook
     try {
         $retour = iaCreditsVerifierSession($db, $uid, (string)getGet('session'))
-            ? 'Merci ! Vos séances avec l\'IA sont ajoutées.'
-            : 'Paiement reçu par Stripe : vos séances arrivent dans quelques instants (actualisez la page).';
+            ? 'Merci ! Vos crédits IA sont ajoutés.'
+            : 'Paiement reçu par Stripe : vos crédits arrivent dans quelques instants (actualisez la page).';
     } catch (RuntimeException | PDOException $e) {
-        $retour = 'Confirmation en attente : vos séances arrivent dans quelques instants (actualisez la page).';
+        $retour = 'Confirmation en attente : vos crédits arrivent dans quelques instants (actualisez la page).';
         $retourType = 'warning';
     }
 } elseif (getGet('credits') === 'annule') {
@@ -126,32 +126,64 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
     </div>
 
     <?php if (!isAdmin() && iaAccesBrouillon($uid)):
-        $iaQ = iaQuotaSeances($uid); $iaU = iaSeancesMois($db, $uid); $iaC = iaCreditsRestants($db, $uid);
-        $iaOffres = iaCreditsOffres(); $iaHisto = iaCreditsHistorique($db, $uid); ?>
+        $iaS = iaSolde($db, $uid); $iaT = iaCreditsTarifs(); $iaHisto = iaCreditsHistorique($db, $uid); $iaMvts = iaMouvements($db, $uid, 12);
+        $iaPct = $iaS['mois'] ? min(100, (int)round(100 * $iaS['utilises'] / $iaS['mois'])) : 0; ?>
     <div class="card" id="ia-credits" style="margin-bottom:1.5rem;">
-        <div class="card-header"><h3>Séances avec l'assistant IA</h3></div>
+        <div class="card-header"><h3>Crédits IA</h3></div>
         <div class="card-body">
-            <p style="margin-top:0">Ce mois-ci : <strong><?= (int)$iaU ?><?= $iaQ ? ' sur ' . (int)$iaQ : '' ?></strong> séance<?= $iaU > 1 ? 's' : '' ?> comprise<?= $iaU > 1 ? 's' : '' ?> dans votre formule<?= $iaQ ? ' (le compteur repart le 1er du mois)' : '' ?>.
-                <?php if ($iaC > 0): ?><br>Séances achetées encore disponibles : <strong><?= (int)$iaC ?></strong> (elles servent une fois le quota du mois atteint et n'expirent pas).<?php endif; ?></p>
-            <?php if ($iaQ && iaCreditsDispo()): ?>
-                <p class="text-sm text-muted">Quand vous arrivez au bout, ajoutez des séances. Une séance commencée avec l'IA ne compte qu'une fois, quel que soit le nombre de brouillons ou de transcriptions.</p>
-                <div class="d-flex gap-1" style="flex-wrap:wrap">
-                    <?php foreach ($iaOffres as $ok => [$nb, $prix]): ?>
-                    <form method="POST" action="<?= url('abonnement') ?>" style="margin:0">
-                        <input type="hidden" name="action" value="ia-credits-acheter">
-                        <input type="hidden" name="offre" value="<?= e($ok) ?>">
-                        <button type="submit" class="btn <?= $ok === 'pack' ? 'btn-primary' : 'btn-outline' ?>"><?= $nb > 1 ? 'Ajouter ' . (int)$nb . ' séances' : 'Ajouter 1 séance' ?> · <?= e(iaFormatEuros($prix)) ?></button>
-                    </form>
+            <?php if ($iaS['mois']): ?>
+            <p style="margin-top:0"><strong><?= (int)$iaS['reste_mois'] ?> crédit<?= $iaS['reste_mois'] > 1 ? 's' : '' ?></strong> restant<?= $iaS['reste_mois'] > 1 ? 's' : '' ?> sur les <?= (int)$iaS['mois'] ?> de votre formule ce mois-ci (ils repartent le 1er du mois).</p>
+            <div style="height:10px;background:#eef1ec;border-radius:999px;margin:.2rem 0 .6rem;overflow:hidden;max-width:420px" role="progressbar" aria-label="Crédits du mois utilisés" aria-valuemin="0" aria-valuemax="<?= (int)$iaS['mois'] ?>" aria-valuenow="<?= (int)$iaS['utilises'] ?>"><div style="height:100%;width:<?= $iaPct ?>%;background:<?= $iaS['reste_mois'] <= 0 ? '#c0392b' : ($iaPct >= 80 ? '#c4704b' : 'var(--sage-500, #6b8f5e)') ?>"></div></div>
+            <?php else: ?>
+            <p style="margin-top:0">Votre formule ne limite pas les crédits IA ce mois-ci.</p>
+            <?php endif; ?>
+            <p>Crédits achetés disponibles : <strong><?= (int)$iaS['achetes'] ?></strong><?= $iaS['achetes'] ? ' (ils servent une fois les crédits du mois utilisés et n\'expirent pas)' : '' ?>.</p>
+
+            <details style="margin:.2rem 0 1rem"><summary class="text-sm">Combien coûte chaque action ?</summary>
+                <table class="table text-sm" style="margin:.5rem 0 0;max-width:620px">
+                    <?php foreach (iaBareme() as $ba => [$lib, $cr]): ?>
+                    <tr><td><?= e($lib) ?></td><td style="white-space:nowrap;text-align:right"><?= $ba === 'import' ? '' : '<strong>' . (int)$cr . '</strong> crédit' . ($cr > 1 ? 's' : '') ?></td></tr>
                     <?php endforeach; ?>
-                </div>
-                <p class="text-sm text-muted" style="margin-bottom:0">Paiement unique et sécurisé par Stripe, sans engagement. Le reçu vous est envoyé par e-mail.</p>
-            <?php elseif ($iaQ): ?>
-                <p class="text-sm text-muted" style="margin-bottom:0">L'achat de séances supplémentaires n'est pas encore ouvert.</p>
+                </table>
+                <p class="text-sm text-muted" style="margin:.4rem 0 0">Le prix est affiché sur chaque bouton avant de lancer l'action. Une séance avec l'IA ne compte qu'une fois, quel que soit le nombre de transcriptions, questions ou brouillons.</p>
+            </details>
+
+            <?php if (iaCreditsDispo()): ?>
+            <h4 style="margin:0 0 .5rem">Ajouter des crédits</h4>
+            <div class="d-flex gap-1" style="flex-wrap:wrap;align-items:flex-end">
+                <?php if ($iaT['prix'] > 0): ?>
+                <form method="POST" action="<?= url('abonnement') ?>" style="margin:0;display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap" id="iaUnite">
+                    <input type="hidden" name="action" value="ia-credits-acheter">
+                    <input type="hidden" name="offre" value="unite">
+                    <div><label class="form-label text-sm" for="iaQte" style="margin-bottom:.2rem">À l'unité (<?= e(iaFormatEuros($iaT['prix'])) ?> le crédit)</label>
+                        <input type="number" id="iaQte" name="quantite" class="form-control" min="<?= (int)$iaT['min'] ?>" max="<?= (int)$iaT['max'] ?>" step="1" value="<?= max((int)$iaT['min'], 20) ?>" style="width:8rem" data-prix="<?= e((string)$iaT['prix']) ?>"></div>
+                    <button type="submit" class="btn btn-outline" id="iaQteBtn">Ajouter · <?= e(iaFormatEuros(max((int)$iaT['min'], 20) * $iaT['prix'])) ?></button>
+                </form>
+                <?php endif; ?>
+                <?php if ($iaT['pack']): [$pn, $pp] = $iaT['pack']; ?>
+                <form method="POST" action="<?= url('abonnement') ?>" style="margin:0">
+                    <input type="hidden" name="action" value="ia-credits-acheter">
+                    <input type="hidden" name="offre" value="pack">
+                    <button type="submit" class="btn btn-primary">Pack de <?= (int)$pn ?> crédits · <?= e(iaFormatEuros($pp)) ?></button>
+                </form>
+                <?php endif; ?>
+            </div>
+            <p class="text-sm text-muted" style="margin-bottom:0">Minimum <?= (int)$iaT['min'] ?> crédits à l'unité. Paiement unique et sécurisé par Stripe, sans engagement. Le reçu vous est envoyé par e-mail.</p>
+            <script>(function(){const q=document.getElementById('iaQte'),b=document.getElementById('iaQteBtn');if(!q||!b)return;const p=parseFloat(q.dataset.prix);
+                const maj=()=>{const n=Math.max(0,parseInt(q.value||'0',10));const t=n*p;b.textContent='Ajouter · '+t.toLocaleString('fr-FR',{minimumFractionDigits:Number.isInteger(t)?0:2,maximumFractionDigits:2})+' €'};q.addEventListener('input',maj);})();</script>
+            <?php else: ?>
+                <p class="text-sm text-muted" style="margin-bottom:0">L'achat de crédits n'est pas encore ouvert.</p>
+            <?php endif; ?>
+            <?php if ($iaMvts): ?>
+                <details style="margin-top:.8rem"><summary class="text-sm">Mes dernières utilisations</summary>
+                    <ul class="text-sm" style="margin:.4rem 0 0">
+                        <?php foreach ($iaMvts as $m): ?><li><?= formatDate($m['quand']) ?> : <?= e(iaLibelleAction($m['action'])) ?>, <?= (int)$m['credits'] ?> crédit<?= $m['credits'] > 1 ? 's' : '' ?></li><?php endforeach; ?>
+                    </ul></details>
             <?php endif; ?>
             <?php if ($iaHisto): ?>
-                <details style="margin-top:.8rem"><summary class="text-sm">Mes achats de séances</summary>
+                <details style="margin-top:.5rem"><summary class="text-sm">Mes achats de crédits</summary>
                     <ul class="text-sm" style="margin:.4rem 0 0">
-                        <?php foreach ($iaHisto as $h): ?><li><?= formatDate($h['paye_at']) ?> : <?= (int)$h['seances'] ?> séance<?= $h['seances'] > 1 ? 's' : '' ?>, <?= e(iaFormatEuros($h['montant_cts'] / 100)) ?></li><?php endforeach; ?>
+                        <?php foreach ($iaHisto as $h): ?><li><?= formatDate($h['paye_at']) ?> : <?= (int)$h['credits'] ?> crédits, <?= e(iaFormatEuros($h['montant_cts'] / 100)) ?></li><?php endforeach; ?>
                     </ul></details>
             <?php endif; ?>
         </div>
