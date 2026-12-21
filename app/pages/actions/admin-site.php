@@ -64,12 +64,13 @@ switch ($action) {
         $msg = 'Réglages enregistrés.';
         $type = 'success';
         if ($op === 'trouver') {
-            $trouve = $token !== '' ? telegramTrouverChat($token) : null;
-            if ($trouve) {
+            $siteW = (defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://naturovisio.fr') . '/telegram-webhook';
+            $trouve = $token !== '' ? telegramTrouverChat($token, $siteW) : ['erreur' => 'Collez d\'abord la clé du bot.'];
+            if (isset($trouve['id'])) {
                 $chat = $trouve['id'];
                 $msg = 'Discussion trouvée' . ($trouve['nom'] !== '' ? ' (' . $trouve['nom'] . ')' : '') . ' : identifiant enregistré. Envoyez un test pour vérifier.';
             } else {
-                $msg = 'Aucune discussion trouvée. Vérifiez la clé, envoyez /start à votre bot dans Telegram, puis réessayez.';
+                $msg = 'Aucune discussion trouvée. ' . $trouve['erreur'];
                 $type = 'error';
             }
         }
@@ -77,7 +78,7 @@ switch ($action) {
         tchatReglageEcrire($db, 'telegram_chat_id', $chat);
         tchatReglageEcrire($db, 'tchat_actif', getPost('tchat_actif') ? '1' : '0');
         // Réponses depuis Telegram : Telegram appelle le site avec un secret partagé.
-        if ($token !== '' && $chat !== '') {
+        if ($token !== '' && $chat !== '' && $type !== 'error') {
             $secret = (string) ($db->query("SELECT valeur FROM site_reglages WHERE cle = 'telegram_secret'")->fetchColumn() ?: '');
             if ($secret === '') {
                 $secret = bin2hex(random_bytes(24));

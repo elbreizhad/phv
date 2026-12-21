@@ -118,21 +118,49 @@ function telegramBrancher(string $token, string $urlWebhook, string $secret): bo
     return (bool) ($rep['ok'] ?? false);
 }
 
-/** Dernière discussion ouverte avec le bot (après /start) : ['id' => ..., 'nom' => ...]. */
-function telegramTrouverChat(string $token): ?array
+/**
+ * Dernière discussion ouverte avec le bot (après /start).
+ * Retourne ['id' => ..., 'nom' => ...] ou ['erreur' => explication pour l'administrateur].
+ */
+function telegramTrouverChat(string $token, string $urlWebhook = ''): array
 {
-    telegramApi($token, 'deleteWebhook');
-    $rep = telegramApi($token, 'getUpdates', ['limit' => 20]);
+    if (!preg_match('/^\d+:[\w-]{20,}$/', $token)) {
+        return ['erreur' => 'La clé n\'a pas le bon format (attendu : 123456789:AAx…, sans espace ni guillemet). Recopiez-la depuis @BotFather.'];
+    }
+    if (!function_exists('curl_init')) {
+        return ['erreur' => 'L\'extension PHP cURL n\'est pas active sur l\'hébergement : le site ne peut pas parler à Telegram.'];
+    }
+    $moi = telegramApi($token, 'getMe');
+    if ($moi === null) {
+        return ['erreur' => 'Le serveur du site n\'arrive pas à joindre api.telegram.org (connexion sortante bloquée par l\'hébergeur ?).'];
+    }
+    if (!($moi['ok'] ?? false)) {
+        return ['erreur' => 'Telegram refuse cette clé (' . ($moi['description'] ?? 'clé invalide') . '). Recopiez-la depuis @BotFather.'];
+    }
+    $bot = (string) ($moi['result']['username'] ?? '');
+    $info = telegramEtat($token) ?? [];
+    $actuel = (string) ($info['url'] ?? '');
+    if ($actuel !== '' && $actuel !== $urlWebhook) {
+        // Ce bot sert déjà un autre site : le débrancher casserait l'autre tchat.
+        return ['erreur' => 'Le bot @' . $bot . ' est déjà branché sur ' . (parse_url($actuel, PHP_URL_HOST) ?: $actuel)
+            . '. Un bot ne peut servir qu\'un seul site : créez un bot dédié à NaturoVisio avec @BotFather (/newbot), puis mettez sa clé ici.'];
+    }
+    if ($actuel !== '') {
+        telegramApi($token, 'deleteWebhook');
+    }
+    $rep = telegramApi($token, 'getUpdates', ['limit' => 50, 'allowed_updates' => json_encode([])]);
     if (!($rep['ok'] ?? false)) {
-        return null;
+        return ['erreur' => 'Telegram n\'a pas donné les messages du bot @' . $bot . ' (' . ($rep['description'] ?? 'erreur inconnue') . '). Réessayez dans une minute.'];
     }
     foreach (array_reverse($rep['result'] ?? []) as $u) {
-        $chat = $u['message']['chat'] ?? null;
+        $m = $u['message'] ?? $u['edited_message'] ?? $u['channel_post'] ?? $u['my_chat_member'] ?? null;
+        $chat = $m['chat'] ?? null;
         if ($chat && isset($chat['id'])) {
             return ['id' => (string) $chat['id'], 'nom' => trim(($chat['first_name'] ?? '') . ' ' . ($chat['last_name'] ?? '')) ?: ($chat['title'] ?? '')];
         }
     }
-    return null;
+    return ['erreur' => 'Le bot @' . $bot . ' n\'a reçu aucun message' . ($actuel !== '' ? ' depuis son débranchement' : '')
+        . '. Dans Telegram, ouvrez bien t.me/' . $bot . ', envoyez-lui /start (ou « bonjour »), puis recliquez sur « Trouver » dans la minute.'];
 }
 
 function telegramEtat(string $token): ?array
