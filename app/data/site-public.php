@@ -53,5 +53,8 @@ function siteThemeLibelle(string $cle): string
     if ($cle === 'autre') {
         return 'Autre / ne sait pas';
     }
+    if ($cle === 'generaliste') {
+        return 'Généraliste';
+    }
     return function_exists('siteCategories') ? (siteCategories()[$cle]['label'] ?? $cle) : $cle;
 }

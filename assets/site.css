@@ -283,3 +283,4 @@ form.fform,form.attente{display:block;background:none;border:0;padding:0;border-
 .fform .attente-ok-rgpd{display:flex;font-weight:400;margin:0 0 1.2rem}
 .fform .attente-ok-rgpd input{flex:none}
 .attente-ok-rgpd{font-weight:400}
+legend .opt{font-weight:400;color:var(--ink-soft)}

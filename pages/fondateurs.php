@@ -8,7 +8,7 @@ $etat = '';
 $erreur = '';
 $v = ['prenom' => '', 'nom' => '', 'email' => '', 'telephone' => '', 'ville' => '', 'formation' => '', 'lien' => '', 'message' => ''];
 $specChoisies = [];
-$specialites = array_diff_key(siteCategories(), ['naturo' => 1]);
+$specialites = ['generaliste' => ['label' => 'Généraliste, un peu de tout']] + array_diff_key(siteCategories(), ['naturo' => 1]);
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $clean = fn(string $k, int $max) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($_POST[$k] ?? ''))), 0, $max, 'UTF-8');
@@ -67,7 +67,7 @@ require __DIR__ . '/../includes/header.php';
       <div>
         <h3>Ce que vous apportez</h3>
         <ul>
-          <li>La relecture de quelques articles de votre spécialité (environ 5 à 10), pour vérifier le fond et la prudence.</li>
+          <li>La relecture de quelques articles (environ 5 à 10), sur les thèmes que vous connaissez le mieux, pour vérifier le fond et la prudence.</li>
           <li>Une fiche praticien soignée : présentation, approche, formation.</li>
           <li>Un lien vers votre fiche depuis votre site ou vos réseaux, et le partage des articles que vous avez relus.</li>
         </ul>
@@ -76,15 +76,15 @@ require __DIR__ . '/../includes/header.php';
         <h3>Ce que vous recevez</h3>
         <ul>
           <li>Votre nom sur les articles relus : « Relu par … », avec un lien vers votre fiche.</li>
-          <li>Une fiche mise en avant dans votre spécialité dès l'ouverture des rendez-vous.</li>
+          <li>Une fiche mise en avant dès l'ouverture des rendez-vous, sur les thèmes que vous accompagnez.</li>
           <li><strong>L'appli offerte</strong> jusqu'à l'ouverture des rendez-vous, puis encore 3 mois : vous ne payez rien tant que le site ne vous envoie pas de clients.</li>
           <li><strong>Un tarif fondateur réduit</strong> sur la formule Pro (fiche publique et demandes de rendez-vous), garanti à vie tant que vous restez abonné(e).</li>
         </ul>
       </div>
     </div>
 
-    <h2 style="font-size:1.6rem;margin-top:2rem">20 places, toutes les spécialités</h2>
-    <p>Les places sont limitées pour que chaque fondateur ait une vraie visibilité, et réparties entre les spécialités (digestion, hormones, stress, sommeil, peau…) pour éviter que tout le monde se retrouve sur le même thème. Sans engagement : vous pouvez arrêter quand vous voulez. Le statut fondateur suppose en revanche de jouer le jeu (relectures, fiche complète, lien vers votre fiche).</p>
+    <h2 style="font-size:1.6rem;margin-top:2rem">20 places, généralistes bienvenus</h2>
+    <p>Les places sont limitées pour que chaque fondateur ait une vraie visibilité. Pas besoin d'être spécialisé : la plupart des naturopathes accompagnent un peu de tout, et c'est très bien. Nous vous demandons simplement les thèmes qui vous parlent le plus, pour répartir les relectures et vous présenter aux bonnes personnes. Sans engagement : vous pouvez arrêter quand vous voulez. Le statut fondateur suppose en revanche de jouer le jeu (relectures, fiche complète, lien vers votre fiche).</p>
 
     <h2 style="font-size:1.6rem;margin-top:2rem">L'appli, en bref</h2>
     <p>Dossiers clients et bilan de vitalité, constructeur de programme d'hygiène de vie, bibliothèque de fiches avec assistant IA, visio intégrée, agenda, demandes de rendez-vous et facturation : tout l'outil de travail d'un cabinet en ligne.</p>
@@ -110,7 +110,7 @@ require __DIR__ . '/../includes/header.php';
             <label>École ou formation<input id="f-formation" name="formation" value="<?= h($v['formation']) ?>"></label>
           </div>
           <fieldset>
-            <legend>Vos spécialités</legend>
+            <legend>Les thèmes qui vous parlent le plus <span class="opt">(facultatif, plusieurs choix possibles)</span></legend>
             <div class="chips-chk">
             <?php foreach ($specialites as $k => $c): ?>
               <label class="chk"><input type="checkbox" name="specialites[]" value="<?= h($k) ?>"<?= in_array($k, $specChoisies, true) ? ' checked' : '' ?>> <?= h($c['label']) ?></label>

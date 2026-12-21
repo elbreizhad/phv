@@ -112,7 +112,7 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
                 </form>
             </div>
             <p style="margin:.7rem 0 0;" class="text-sm">
-                <?php if ($c['specialites']): ?><strong>Spécialités :</strong> <?= e(implode(', ', array_map('siteThemeLibelle', explode(',', $c['specialites'])))) ?><br><?php endif; ?>
+                <?php if ($c['specialites']): ?><strong>Thèmes :</strong> <?= e(implode(', ', array_map('siteThemeLibelle', explode(',', $c['specialites'])))) ?><br><?php endif; ?>
                 <?php if ($c['formation']): ?><strong>Formation :</strong> <?= e($c['formation']) ?><br><?php endif; ?>
                 <?php if ($c['lien']): ?><strong>Lien :</strong> <?= e($c['lien']) ?><br><?php endif; ?>
                 <?php if ($c['message']): ?><strong>Message :</strong> <?= nl2br(e($c['message'])) ?><?php endif; ?>
