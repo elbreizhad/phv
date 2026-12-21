@@ -25,6 +25,14 @@ if (!$phv) {
     flashSet('error', 'Aucun PHV en cours : ouvrez d\'abord le PHV de votre cliente (depuis sa consultation).');
     redirect($pageRetour, $params);
 }
+// Liste déroulante « Produits conseillés » : choix = type:clé
+if (preg_match('/^(produit|ressource):([\w.-]+)$/', (string)getPost('choix'), $m)) {
+    $_POST['type'] = $m[1];
+    $_POST['cle'] = $m[2];
+}
+if (getPost('ouvrir') === 'question') {
+    $_SESSION['ba_ouvrir'] = 'question';
+}
 $type = (string)getPost('type');
 if (!in_array($type, ['fiche', 'ressource', 'protocole', 'recette', 'produit', 'modele'], true)) {
     flashSet('error', 'Élément inconnu.');

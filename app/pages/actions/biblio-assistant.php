@@ -1,7 +1,7 @@
 <?php
 /**
  * Action : assistant de la bibliothèque et tiroir du PHV en cours.
- * op : preparer | envoyer | effacer | question | simple | appliquer | garder | retirer
+ * op : preparer | envoyer | effacer | question | effacer_q | simple | appliquer | garder | retirer
  * Variables attendues : $validPages.
  */
 require_once __DIR__ . '/../../data/biblio-assistant.php';
@@ -17,7 +17,7 @@ $op = (string)getPost('op');
 $pro = baAcces($userId);
 
 try {
-    if (!$phv && $op !== 'question') {
+    if (!$phv && !in_array($op, ['question', 'effacer_q'], true)) {
         throw new RuntimeException('Aucun PHV en cours : ouvrez d\'abord le PHV de votre cliente.');
     }
     if (!$pro && $op !== 'retirer') {
@@ -48,6 +48,11 @@ try {
 
         case 'question':
             $_SESSION['ba_rep'] = baQuestion($db, $userId, (string)getPost('question'), $phv);
+            $_SESSION['ba_ouvrir'] = 'question';
+            break;
+
+        case 'effacer_q':
+            unset($_SESSION['ba_rep']);
             $_SESSION['ba_ouvrir'] = 'question';
             break;
 

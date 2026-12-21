@@ -18,12 +18,11 @@ if ($apPrep && (!$apPhv || (int)$apPrep['consultation_id'] !== $apPhv['consultat
     $apPrep = null;
 }
 $apRep = $_SESSION['ba_rep'] ?? null;
-unset($_SESSION['ba_rep']);
 $apOuvrir = $_SESSION['ba_ouvrir'] ?? '';
 if (in_array($apOuvrir, ['assistant', 'question'], true)) {
     unset($_SESSION['ba_ouvrir']);
 }
-$apOnglet = $apOuvrir === 'question' || (!$apPhv && !$apPrep) ? 'q' : 'phv';
+$apOnglet = $apOuvrir === 'question' || (!$apPhv && !$apPrep) || ($apRep && !$apPrep && $apOuvrir !== 'assistant') ? 'q' : 'phv';
 $apOuvert = $apPrep || $apRep || in_array($apOuvrir, ['assistant', 'question'], true);
 $apNomC = $apPhv ? brNomCliente($apPhv) : '';
 $apNotes = $apPhv ? ($_SESSION['ba_notes'][$apPhv['consultation_id']] ?? baNotesSeance($apDb, $apUid, $apPhv)) : '';
@@ -129,7 +128,30 @@ $apPuce = static function (array $p): string {
                     <p style="white-space:pre-wrap;margin:0 0 .6rem"><?= e($apRep['texte']) ?></p>
                     <?php if ($apRep['prudence'] !== ''): ?><p class="br-alerte br-alerte-fort"><strong>Prudence :</strong> <?= e($apRep['prudence']) ?></p><?php endif; ?>
                     <div class="br-puces"><?php foreach ($apRep['puces'] as $p) { echo $apPuce($p); } ?></div>
+                    <?php $apProd = $apRep['produits'] ?? []; if ($apProd): ?>
+                    <form method="POST" action="<?= url('ressources') ?>" class="ap-prod" id="apProd">
+                        <input type="hidden" name="action" value="biblio-phv"><input type="hidden" name="op" value="envoyer"><input type="hidden" name="ouvrir" value="question"><input type="hidden" name="retour" value="<?= $apRetour ?>">
+                        <label for="apProdSel"><b>Produits conseillés</b> <span class="ap-mini" style="display:inline">(<?= count($apProd) ?>)</span></label>
+                        <div class="ap-act" style="margin-top:.3rem">
+                            <select id="apProdSel" name="choix" class="form-control">
+                                <?php foreach ([true => 'Dans vos produits', false => 'Cités, pas encore dans vos produits'] as $cat => $lib):
+                                    $grp = array_filter($apProd, fn($x) => $x['catalogue'] === (bool)$cat); if (!$grp) { continue; } ?>
+                                    <optgroup label="<?= e($lib) ?>">
+                                    <?php foreach ($grp as $x): ?>
+                                        <option value="<?= e($x['type'] . ':' . $x['cle']) ?>" data-lien="<?= e(brLien($x['type'], $x['cle'])) ?>"><?= $x['alerte'] === 'fort' ? '⚠ ' : ($x['alerte'] === 'info' ? '! ' : '') ?><?= e($x['nom']) ?><?= $x['info'] !== '' ? ' · ' . e($x['info']) : '' ?><?= $x['alerte'] === 'fort' ? ' (déconseillé pour ' . e($apNomC) . ')' : '' ?></option>
+                                    <?php endforeach; ?>
+                                    </optgroup>
+                                <?php endforeach; ?>
+                            </select>
+                            <a href="#" class="btn btn-outline btn-sm" id="apProdVoir">Voir</a>
+                            <?php if ($apPhv): ?><button type="submit" class="btn btn-primary btn-sm">+ Ajouter au PHV</button><?php endif; ?>
+                        </div>
+                        <?php if (array_filter($apProd, fn($x) => $x['alerte'] === 'fort')): ?><p class="ap-mini">⚠ : contre-indiqué d'après la fiche de <?= e($apNomC) ?>, à ne pas proposer sans vérification.</p><?php endif; ?>
+                    </form>
+                    <?php endif; ?>
                     <?php if ($apRep['source'] === 'ia'): ?><p class="ap-mini" style="margin:.6rem 0 0">Réponse tirée de vos fiches : vérifiez-la avant de vous en servir. Elle ne remplace pas un avis médical.</p><?php endif; ?>
+                    <form method="POST" action="<?= url('ressources') ?>" style="margin-top:.5rem"><input type="hidden" name="action" value="biblio-assistant"><input type="hidden" name="op" value="effacer_q"><input type="hidden" name="retour" value="<?= $apRetour ?>">
+                        <button type="submit" class="btn btn-outline btn-sm">Effacer la réponse</button></form>
                 </div>
             <?php endif; ?>
         </div>
@@ -160,6 +182,8 @@ $apPuce = static function (array $p): string {
 .ap-ligne input { margin-top:.25rem; }
 .ap-ligne small { display:block; color:var(--text-muted); font-size:.78rem; }
 .ap-part { font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--sage-700, #48663f); }
+.ap-prod { margin-top:.8rem; padding-top:.7rem; border-top:1px solid var(--cream-200, #eee6d8); }
+.ap-prod select { flex:1; min-width:0; max-width:100%; }
 .ap-ecart { margin-top:.8rem; padding:.6rem .8rem; border-radius:8px; background:#fbeae7; color:#7d2219; font-size:.88rem; }
 .ap-ecart ul { margin:.3rem 0 0; padding-left:1.1rem; }
 .br-puces { display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; }
@@ -178,6 +202,8 @@ ap.querySelectorAll('[data-ap]').forEach(b=>b.addEventListener('click',()=>{ap.q
   ap.querySelectorAll('[data-pan]').forEach(p=>p.hidden=p.dataset.pan!==b.dataset.ap)}));
 const f=document.getElementById('apEnvoi'),bt=document.getElementById('apEnvoyer');
 if(f&&bt)f.addEventListener('change',()=>{const n=f.querySelectorAll('input[name="lignes[]"]:checked').length;bt.textContent='Envoyer les '+n+' ligne'+(n>1?'s':'')+' cochée'+(n>1?'s':'')+' au PHV';bt.disabled=!n});
+const ps=document.getElementById('apProdSel'),pv=document.getElementById('apProdVoir');
+if(ps&&pv){const maj=()=>{pv.href=ps.selectedOptions[0]?.dataset.lien||'#'};ps.addEventListener('change',maj);maj();}
 <?php if ($apOuvert): ?>ap.scrollIntoView({block:'start'});<?php endif; ?>
 })();
 </script>

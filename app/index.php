@@ -150,6 +150,7 @@ $validPages = [
     'facture-view',
     'facture-export',
     // Ressources
+    'bibliotheque',
     'fiches',
     'fiche-view',
     'fiche-edit',

@@ -409,6 +409,66 @@ function baPuce(array $it, ?array $phv): array
 }
 
 /**
+ * Produits conseillés pour une question : produits du cabinet qui
+ * contiennent une plante, une huile ou un complément cité (dans la réponse
+ * ou les éléments reliés), puis ressources citées absentes du catalogue.
+ * @return list<array{type:string,cle:string,nom:string,info:string,alerte:string,catalogue:bool}>
+ */
+function baProduitsConseilles(PDO $db, int $userId, string $texte, array $puces, ?array $phv): array
+{
+    $cles = array_keys(mmCiteesDans($texte));
+    foreach ($puces as $p) {
+        if ($p['type'] === 'ressource') {
+            $cles[] = $p['cle'];
+        }
+    }
+    $cles = array_values(array_unique($cles));
+    $res = [];
+    $vus = [];
+    $alerte = static function (array $cs) use ($phv): string {
+        $n = '';
+        foreach ($cs as $c) {
+            $a = brNiveauAlerte($phv, $c);
+            if ($a === 'fort') {
+                return 'fort';
+            }
+            $n = $a ?: $n;
+        }
+        return $n;
+    };
+    try {
+        $st = $db->prepare("SELECT id, nom, laboratoire, posologie FROM produits WHERE user_id = ? AND actif = 1 ORDER BY nom");
+        $st->execute([$userId]);
+        $catalogue = $st->fetchAll();
+    } catch (PDOException $e) {
+        $catalogue = [];
+    }
+    $direct = array_map(fn($p) => (string)$p['cle'], array_filter($puces, fn($p) => $p['type'] === 'produit'));
+    $couvertes = [];
+    foreach ($catalogue as $p) {
+        $sesCles = array_keys(mmCiteesDans((string)$p['nom']));
+        $communes = array_intersect($sesCles, $cles);
+        if (!$communes && !in_array((string)$p['id'], $direct, true)) {
+            continue;
+        }
+        $couvertes = array_merge($couvertes, $communes);
+        $info = trim(implode(' · ', array_filter([(string)($p['laboratoire'] ?? ''), (string)($p['posologie'] ?? '')])));
+        $res[] = ['type' => 'produit', 'cle' => (string)$p['id'], 'nom' => (string)$p['nom'], 'info' => $info, 'alerte' => $alerte($sesCles), 'catalogue' => true];
+        $vus['p' . $p['id']] = true;
+    }
+    $mm = mmListe();
+    foreach ($cles as $c) {
+        if (in_array($c, $couvertes, true) || !isset($mm[$c]) || !in_array($mm[$c]['section'] ?? '', mmSectionsConseil(), true)) {
+            continue;
+        }
+        $res[] = ['type' => 'ressource', 'cle' => $c, 'nom' => mmNomCourt($mm[$c]['nom']), 'info' => MM_SECTIONS[$mm[$c]['section']] ?? '', 'alerte' => $alerte([$c]), 'catalogue' => false];
+    }
+    // les produits à écarter pour la cliente en dernier
+    usort($res, fn($a, $b) => [$a['alerte'] === 'fort', !$a['catalogue']] <=> [$b['alerte'] === 'fort', !$b['catalogue']]);
+    return array_slice($res, 0, 15);
+}
+
+/**
  * Question à la bibliothèque : réponse de l'IA si possible (crédits, accord
  * pour le contexte de la cliente), sinon recherche dans la bibliothèque.
  * @return array{texte:string, source:string, puces:list<array>, prudence:string, credits:int, note:string, question:string}
@@ -424,9 +484,9 @@ function baQuestion(PDO $db, int $userId, string $question, ?array $phv): array
     $q = $consultation ? iaPseudonymiser($question, $consultation) : $question;
     $extraits = baExtraits($db, $userId, $q);
     $base = ['question' => $question, 'prudence' => '', 'credits' => 0, 'note' => ''];
-    $locale = function (string $note) use ($extraits, $phv, $base) {
+    $locale = function (string $note) use ($db, $userId, $extraits, $phv, $base) {
         $puces = array_map(fn($e) => baPuce($e, $phv), $extraits);
-        return $base + ['source' => 'locale', 'note' => $note, 'puces' => $puces,
+        return $base + ['source' => 'locale', 'note' => $note, 'puces' => $puces, 'produits' => baProduitsConseilles($db, $userId, '', $puces, $phv),
             'texte' => $puces ? 'Voici ce que votre bibliothèque contient sur ce sujet. Ouvrez les éléments ci-dessous' . ($phv ? ' ; les couleurs tiennent compte de la fiche de ' . rtrim(brNomCliente($phv), '.') . '.' : '.')
                 : 'Rien dans votre bibliothèque ne correspond à cette question. Essayez d\'autres mots.'];
     };
@@ -464,7 +524,9 @@ function baQuestion(PDO $db, int $userId, string $question, ?array $phv): array
         }
     }
     iaDebiter($db, $userId, 'biblio_question', $cout, $phv['consultation_id'] ?? null, 'Question à la bibliothèque');
-    return ['question' => $question, 'source' => 'ia', 'texte' => $reponse, 'puces' => $puces ?: array_map(fn($e) => baPuce($e, $phv), array_slice($extraits, 0, 5)),
+    $puces = $puces ?: array_map(fn($e) => baPuce($e, $phv), array_slice($extraits, 0, 5));
+    return ['question' => $question, 'source' => 'ia', 'texte' => $reponse, 'puces' => $puces,
+        'produits' => baProduitsConseilles($db, $userId, $reponse, $puces, $phv),
         'prudence' => trim((string)($json['prudence'] ?? '')), 'credits' => $cout,
         'note' => $phv ? ($avecProfil ? 'Contexte de ' . rtrim(brNomCliente($phv), '.') . ' pris en compte, sans son nom.' : 'Sans le contexte de ' . rtrim(brNomCliente($phv), '.') . ' (accord non recueilli en séance).') : ''];
 }

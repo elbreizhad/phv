@@ -33,6 +33,10 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
                 Consultations
             </a>
+            <a href="<?= url('bibliotheque') ?>" class="nav-link <?= in_array($page, ['bibliotheque', 'fiches', 'fiche-view', 'fiche-edit', 'fiche-import', 'ressources', 'ressource-view', 'produits', 'produit-edit', 'protocoles', 'protocole-edit', 'recettes', 'recette-edit', 'phv-templates', 'phv-template-edit'], true) ? 'active' : '' ?>">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                Bibliothèque
+            </a>
             <?php
             require_once __DIR__ . '/../data/formules.php';
             $menuPro = formuleAuMoins(currentUserId(), 'pro'); // page praticien et demandes : Pro et Premium
@@ -64,32 +68,6 @@
             <a href="<?= url('statistiques') ?>" class="nav-link <?= $page === 'statistiques' ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
                 Statistiques
-            </a>
-
-            <div class="nav-section" style="margin-top: 1rem;">Bibliothèque</div>
-            <a href="<?= url('fiches') ?>" class="nav-link <?= (in_array($page, ['fiches','fiche-view']) || (in_array($page, ['fiche-edit','fiche-import']) && getGet('type') === 'pathologie')) ? 'active' : '' ?>">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                Fiches pathologies
-            </a>
-            <a href="<?= url('produits') ?>" class="nav-link <?= in_array($page, ['produits','produit-edit']) ? 'active' : '' ?>">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="15" rx="2"/><path d="M8 7V4h8v3"/><line x1="6" y1="12" x2="18" y2="12"/></svg>
-                Mes produits
-            </a>
-            <a href="<?= url('protocoles') ?>" class="nav-link <?= in_array($page, ['protocoles','protocole-edit']) ? 'active' : '' ?>">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-                Protocoles
-            </a>
-            <a href="<?= url('recettes') ?>" class="nav-link <?= in_array($page, ['recettes','recette-edit']) ? 'active' : '' ?>">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
-                Recettes
-            </a>
-            <a href="<?= url('ressources') ?>" class="nav-link <?= in_array($page, ['ressources','ressource-view']) || ($page === 'fiche-edit' && getGet('type') !== 'pathologie') || ($page === 'fiche-import' && getGet('type') !== 'pathologie') ? 'active' : '' ?>">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                Ressources
-            </a>
-            <a href="<?= url('phv-templates') ?>" class="nav-link nav-link-ajout <?= in_array($page, ['phv-templates','phv-template-edit']) ? 'active' : '' ?>">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-                Ajouter à ma bibliothèque
             </a>
 
             <div class="nav-section" style="margin-top: 1rem;">Mon compte</div>
@@ -179,7 +157,10 @@ if ($flash): ?>
         <div class="alert alert-<?= e($flash['type']) ?> animate-in" role="status"><span style="white-space:pre-line"><?= e(trim($flash['message'])) ?></span></div>
     </div>
 <?php endif; ?>
-<?php if (isLoggedIn() && in_array($page, ['fiches', 'fiche-view', 'ressources', 'ressource-view', 'produits', 'produit-edit', 'protocoles', 'protocole-edit', 'recettes', 'recette-edit', 'phv-templates', 'phv-template-edit'], true)) {
+<?php if (isLoggedIn() && in_array($page, ['bibliotheque', 'fiches', 'fiche-view', 'fiche-edit', 'fiche-import', 'ressources', 'ressource-view', 'produits', 'produit-edit', 'protocoles', 'protocole-edit', 'recettes', 'recette-edit', 'phv-templates', 'phv-template-edit'], true)) {
+    require __DIR__ . '/../pages/partials/biblio-menu.php';
+}
+if (isLoggedIn() && in_array($page, ['bibliotheque', 'fiches', 'fiche-view', 'ressources', 'ressource-view', 'produits', 'produit-edit', 'protocoles', 'protocole-edit', 'recettes', 'recette-edit', 'phv-templates', 'phv-template-edit'], true)) {
     require __DIR__ . '/../pages/partials/biblio-phv-bandeau.php';
     require __DIR__ . '/../pages/partials/biblio-assistant-panneau.php';
     require __DIR__ . '/../pages/partials/biblio-phv-tiroir.php';
