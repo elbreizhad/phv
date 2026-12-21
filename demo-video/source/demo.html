@@ -182,6 +182,38 @@ label.l{display:block;font-size:15px;font-weight:600;color:var(--ink-soft);margi
 .validated{display:inline-flex;gap:8px;align-items:center;background:var(--sage);color:#fff;border-radius:999px;padding:8px 16px;font-weight:600;font-size:17px;opacity:0}
 .excl{margin:4px 0 0 40px;font-size:15.5px;color:#8a4830;background:var(--clay-tint);display:inline-block;border-radius:8px;padding:2px 10px}
 
+
+/* S5b constructeur */
+#s5b .main{background:var(--bg);padding:24px 32px}
+.seg{display:inline-flex;background:var(--bg-alt);border-radius:999px;padding:4px;gap:2px}
+.seg span{padding:8px 18px;border-radius:999px;font-weight:600;font-size:17px;color:var(--ink-soft)}
+.seg span.on{background:#fff;color:var(--sage-deep);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.mbar{display:flex;align-items:center;gap:18px;padding:12px 18px;margin-top:14px}
+.palette{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:16px}
+.palette .btn{padding:7px 14px;font-size:16px}
+.expl{font-size:16px;color:var(--ink-soft);margin:8px 2px 0}
+.bkzone{position:absolute;left:32px;top:214px;width:820px;height:560px}
+.bk{position:absolute;left:0;right:0;height:80px;background:#fff;border:1.5px solid var(--line);border-radius:14px;display:flex;align-items:center;gap:14px;padding:0 16px}
+.bk.cons{border-style:dashed;border-color:#cbbfa8;background:#fffdf9}
+.bk .ico{width:40px;height:40px;border-radius:10px;background:var(--sage-tint);display:grid;place-items:center;font-size:20px;flex:none}
+.bk .bt{flex:1;min-width:0}
+.bk .ttl{font:600 20px Fraunces,serif;color:var(--sage-deep);display:inline-block;padding:0 4px;border-radius:6px}
+.bk .ttl.focus{background:var(--warn-tint);box-shadow:0 0 0 2px #ecd3a3}
+.bk .bx{font-size:16px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
+.bk .tools{display:flex;gap:6px}
+.bk .tools b{border:1.5px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-size:15px;font-weight:600;color:var(--ink-soft)}
+.bk .masq{position:absolute;right:16px;top:-11px;background:var(--bg-alt);color:var(--muted);font-size:13px;font-weight:700;border-radius:999px;padding:1px 10px;opacity:0}
+.bk.cit .ico{background:var(--clay-tint);color:var(--clay);font:700 26px Fraunces,serif}
+.bk.cit .bx{font-style:italic;color:var(--ink)}
+.prev{position:absolute;right:32px;top:214px;width:420px;height:560px;padding:16px 18px}
+.mini{position:relative;margin:10px auto 0;width:330px;height:470px;background:#fff;border-radius:4px;box-shadow:0 10px 30px rgba(30,43,27,.16);overflow:hidden}
+.mini .band{height:58px;background:var(--sage);color:#fff;padding:10px 16px;font:600 15px Fraunces,serif}
+.mini .band small{display:block;font:400 11px "Source Sans 3";opacity:.85}
+.me2{position:absolute;left:16px;right:16px;height:52px}
+.me2 h6{margin:0 0 5px;font:600 13px Fraunces,serif;color:var(--sage-deep);border-bottom:1px solid var(--sage-2);padding-bottom:2px}
+.me2 i{display:block;height:6px;border-radius:4px;background:#e8e1d2;margin-bottom:5px}
+.me2.cq{border-left:3px solid var(--clay);padding-left:8px;font:italic 12.5px/1.35 "Source Sans 3";color:var(--ink)}
+
 /* S6 PDF */
 .s6{display:flex;gap:60px;align-items:center;justify-content:center;height:100%;background:linear-gradient(160deg,var(--bg),var(--bg-alt))}
 .pdf{width:520px;height:720px;background:#fff;border-radius:6px;box-shadow:0 24px 60px rgba(30,43,27,.22);overflow:hidden;font-size:13.5px;line-height:1.4;position:relative}
@@ -431,6 +463,16 @@ label.l{display:block;font-size:15px;font-weight:600;color:var(--ink-soft);margi
         <div class="ghost prod" id="ghost" style="width:330px"><div class="img" style="background:#e4ebe0"></div><div><b>Magnésium bisglycinate</b></div></div>
       </div></section>
 
+
+      <!-- S5b constructeur -->
+      <section class="sc" id="s5b"><div class="main">
+        <div><span class="eyebrow" style="margin:0">Programme d'hygiène vitale</span><h2 style="font-size:32px">Julie D. · 17 décembre</h2></div>
+        <div class="card mbar"><div class="seg"><span id="segL">📋 Classique</span><span id="segC">🧩 Constructeur</span></div>
+          <div class="palette" id="palette"><b>Ajouter un bloc :</b><span class="btn btn-g">📝 Texte libre</span><span class="btn btn-g" id="addCit">❝ Citation</span></div></div>
+        <p class="expl" id="explC">Composez le document comme vous voulez : ajoutez des blocs, montez-les, renommez-les, masquez ceux qui ne servent pas.</p>
+        <div class="bkzone" id="bkzone"><div class="bk cit" id="bk-cit"><span class="ico">❝</span><div class="bt"><div class="ttl">Citation</div><div class="bx" id="citTxt" data-text="« Un petit pas chaque jour vaut mieux qu'un grand bond une fois. »"></div></div><span class="tools"><b class="up">↑</b><b class="dn">↓</b><b>Dupliquer</b></span></div><div class="bk" id="bk-obj"><span class="ico">🎯</span><div class="bt"><div class="ttl">Objectifs</div><div class="bx">Mieux dormir et retrouver de l'énergie au réveil.</div></div><span class="tools"><b class="up">↑</b><b class="dn">↓</b><b class="hide">Masquer</b></span><span class="masq">Masqué dans le document</span></div><div class="bk" id="bk-alim"><span class="ico">🥗</span><div class="bt"><div class="ttl">Alimentation</div><div class="bx">Dîner plus tôt et plus léger · café limité au matin</div></div><span class="tools"><b class="up">↑</b><b class="dn">↓</b><b class="hide">Masquer</b></span><span class="masq">Masqué dans le document</span></div><div class="bk" id="bk-som"><span class="ico">🌙</span><div class="bt"><div class="ttl">Sommeil</div><div class="bx">Coucher à 22 h 30, écrans coupés à 21 h 30 · rituel du soir</div></div><span class="tools"><b class="up">↑</b><b class="dn">↓</b><b class="hide">Masquer</b></span><span class="masq">Masqué dans le document</span></div><div class="bk" id="bk-stress"><span class="ico">🌿</span><div class="bt"><div class="ttl">Gestion du stress</div><div class="bx">Cohérence cardiaque · marche de 20 minutes</div></div><span class="tools"><b class="up">↑</b><b class="dn">↓</b><b class="hide">Masquer</b></span><span class="masq">Masqué dans le document</span></div><div class="bk" id="bk-compl"><span class="ico">💧</span><div class="bt"><div class="ttl">Compléments et plantes</div><div class="bx">Infusion mélisse–passiflore · magnésium bisglycinate</div></div><span class="tools"><b class="up">↑</b><b class="dn">↓</b><b class="hide">Masquer</b></span><span class="masq">Masqué dans le document</span></div></div>
+        <div class="card prev"><h4 style="font-size:19px">Aperçu du document</h4><div class="mini"><div class="band">Programme d'hygiène vitale<small>Préparé pour Julie par Claire Martin</small></div><div class="me2 cq" id="pv-cit"></div><div class="me2" id="pv-obj"><h6>Objectifs</h6><i style="width:92%"></i><i style="width:70%"></i></div><div class="me2" id="pv-alim"><h6>Alimentation</h6><i style="width:92%"></i><i style="width:70%"></i></div><div class="me2" id="pv-som"><h6>Sommeil</h6><i style="width:92%"></i><i style="width:70%"></i></div><div class="me2" id="pv-stress"><h6>Gestion du stress</h6><i style="width:92%"></i><i style="width:70%"></i></div><div class="me2" id="pv-compl"><h6>Compléments et plantes</h6><i style="width:92%"></i><i style="width:70%"></i></div></div></div>
+      </div></section>
       <!-- S7 suivi -->
       <section class="sc" id="s7"><div class="main">
         <span class="eyebrow">Suivi</span><h2 style="font-size:36px">L'évolution de Julie</h2>
@@ -535,7 +577,7 @@ function show(el,p,dy=24,sc=0){if(typeof el==='string')el=$(el);el.style.opacity
 function vis(el,on){el.style.visibility=on?'visible':'hidden'}
 function typ(el,t,a,b,caret=true){if(typeof el==='string')el=$(el);const s=el.dataset.text||'';const n=Math.round(s.length*lin(t,a,b));el.textContent=s.slice(0,n);el.classList.toggle('caret',caret&&t>=a-.4&&t<b+.6&&Math.floor(t*2.4)%2===0||caret&&t>=a&&t<b);}
 
-const TOTAL=119;
+const TOTAL=119;const OLD_TOTAL=119;
 // Scènes : [id, début, fin]
 const SC={intro:[0,6.5],s1:[6,20],s2:[20,32],s3:[32,41.5],s4:[41.5,66],s5:[66,84],s6:[84,94.5],s7:[94.5,104.5],s8:[104.5,111.5],outro:[111.5,TOTAL]};
 const URLS={s1:['naturovisio.fr','/naturopathe/claire-martin'],s2:['app.naturovisio.fr','/tableau-de-bord'],s3:['app.naturovisio.fr','/clientes/julie-d'],s4:['app.naturovisio.fr','/consultation'],s5:['app.naturovisio.fr','/phv/redaction'],s6:['app.naturovisio.fr','/phv/apercu'],s7:['app.naturovisio.fr','/clientes/julie-d/suivi'],s8:['app.naturovisio.fr','/cabinet']};
@@ -574,13 +616,13 @@ function cursor(t){
  let k=curCache.findIndex(k=>k[0]>t);let x,y;
  if(k===-1)[x,y]=curCache[curCache.length-1][1];else if(k===0)[x,y]=curCache[0][1];else{const A=curCache[k-1],B=curCache[k];const p=P(t,A[0],B[0]);x=lerp(A[1][0],B[1][0],p);y=lerp(A[1][1],B[1][1],p);}
  let press=0,rip=-1;curCache.forEach(k=>{if(k[2]){const d=t-k[0];if(d>=0&&d<.6)rip=d;if(Math.abs(d)<.12)press=1}});
- c.style.transform=`translate(${x-6}px,${y-3}px) scale(${press?.85:1})`;
+ window.__cxy=[x,y];c.style.transform=`translate(${x-6}px,${y-3}px) scale(${press?.85:1})`;
  if(rip>=0&&on){r.style.opacity=1-rip/.6;r.style.left=x+'px';r.style.top=y+'px';r.style.transform=`scale(${.3+rip*1.6})`}else r.style.opacity=0;
 }
 // Caméra (zoom doux) : [temps, échelle, fx, fy] en coordonnées de la fenêtre
 const CAM=[[6,1,780,392],[8,1,780,392],[9.6,1.16,1180,470],[16.6,1.16,1180,470],[18.4,1,780,392],
  [41.5,1,780,392],[52,1,780,392],[54,1.22,1300,470],[59.5,1.22,1300,470],[61.5,1,780,392],
- [66,1,780,392],[77.6,1,780,392],[78.6,1.18,600,300],[80.6,1.18,600,300],[81.8,1,780,392],[119,1,780,392]];
+ [66,1,780,392],[77.6,1,780,392],[78.6,1.18,600,300],[80.0,1.18,600,300],[81.2,1,780,392],[119,1,780,392]];
 function camera(t){let k=CAM.findIndex(k=>k[0]>t);let s=1,fx=780,fy=392;if(k>0){const A=CAM[k-1],B=CAM[k],p=P(t,A[0],B[0]);s=lerp(A[1],B[1],p);fx=lerp(A[2],B[2],p);fy=lerp(A[3],B[3],p)}
  // translation pour amener le point focal vers le centre de la fenêtre
  const z=s-1, tx=-(fx-780)*z, ty=-(fy-392)*z;return {s,tx,ty};}
@@ -685,8 +727,61 @@ function S8(l){
  const sp=$('#spark');const L=sp.getTotalLength?sp.getTotalLength():600;sp.style.strokeDasharray=L;sp.style.strokeDashoffset=L*(1-P(l,1.2,3.4));
  $('#stN').textContent=Math.round(18*P(l,1,2.8));
 }
-window.render=render;window.TOTAL=TOTAL;
+
+/* ---- Séquence ajoutée : constructeur de PHV, insérée dans la scène 5 ---- */
+const INS=81.3, DB=13;
+const BK=['obj','alim','som','stress','compl'];
+const EV=[3.2,5.0,10.4];
+function bState(l){let order=[...BK],hid=[];if(l>=EV[0])order=['obj','som','alim','stress','compl'];if(l>=EV[1])order=['cit',...order];if(l>=EV[2])hid=['obj'];return {order,hid}}
+function ys(st,h,gap,collapse){const y={};let c=0;st.order.forEach(id=>{y[id]=c;if(!(collapse&&st.hid.includes(id)))c+=h+gap});return y}
+function layout(l,h,gap,collapse){const e=[...EV].reverse().find(x=>l>=x);const cur=ys(bState(l),h,gap,collapse);if(e===undefined)return {y:cur,p:1,prev:cur};const prev=ys(bState(e-.001),h,gap,collapse);const p=P(l,e,e+.5);const y={};for(const k in cur)y[k]=k in prev?lerp(prev[k],cur[k],p):cur[k];return {y,p,prev,e}}
+const BCUR=[[0,null],[0.9,'#segC'],[1.2,'#segC',1],[2.6,'#bk-som .up'],[3.2,'#bk-som .up',1],[4.3,'#addCit'],[4.9,'#addCit',1],[7.2,'#bk-stress .ttl'],[7.7,'#bk-stress .ttl',1],[9.6,'#bk-obj .hide'],[10.2,'#bk-obj .hide',1],[11.6,[1080,700]],[12.6,null]];
+function B(l){
+ const sec=$('#s5b');
+ if(l<0){vis(sec,false);sec.style.opacity=0;return}
+ const o=Math.min(lin(l,0,.45),1-lin(l,DB-.45,DB));vis(sec,o>0);sec.style.opacity=o;
+ const cons=l>=1.2;$('#segC').classList.toggle('on',cons);$('#segL').classList.toggle('on',!cons);
+ const pc=P(l,1.2,1.7);$('#palette').style.opacity=pc;$('#explC').style.opacity=pc;
+ const L=layout(l,80,12,false);
+ ['cit',...BK].forEach(id=>{const el=$('#bk-'+id);el.classList.toggle('cons',cons);el.querySelector('.tools').style.opacity=pc;
+   const y=L.y[id];if(y===undefined){el.style.opacity=0;el.style.top='0px';return}
+   el.style.top=y+'px';el.style.opacity=id==='cit'?P(l,EV[1],EV[1]+.5):(id==='obj'&&l>=EV[2]?lerp(1,.5,P(l,EV[2],EV[2]+.4)):1);});
+ $('#bk-obj .masq').style.opacity=P(l,EV[2],EV[2]+.4);
+ const ct2=$('#citTxt');typ(ct2,l,5.4,7.2,l>5.2&&l<7.5);
+ // renommer
+ const tt=$('#bk-stress .ttl'),a="Gestion du stress",b="Mon temps pour moi";
+ tt.classList.toggle('focus',l>=7.7&&l<9.6);
+ let titre=a;if(l>=7.8&&l<8.3)titre=a.slice(0,Math.round(a.length*(1-lin(l,7.8,8.25))));else if(l>=8.3)titre=b.slice(0,Math.round(b.length*lin(l,8.3,9.3)));
+ tt.textContent=titre;tt.classList.toggle('caret',l>=7.7&&l<9.6);
+ $('#pv-stress h6').textContent=l>=9.3?b:a;
+ // aperçu
+ const V=layout(l,52,10,true);
+ ['cit',...BK].forEach(id=>{const el=$('#pv-'+id);const y=V.y[id];if(y===undefined){el.style.opacity=0;return}el.style.top=(70+y)+'px';
+   let op=1;if(id==='cit')op=P(l,EV[1],EV[1]+.5);if(id==='obj')op=1-P(l,EV[2],EV[2]+.4);el.style.opacity=op;});
+ $('#pv-cit').textContent=ct2.textContent;
+ // curseur
+ const c=$('#cur'),r=$('#ripple');const keys=BCUR.map(k=>[k[0],k[1]===null?window.__cxy:posOf(k[1]),k[2]]);
+ let k=keys.findIndex(q=>q[0]>l),x,y;if(k===-1)[x,y]=keys[keys.length-1][1];else{const A=keys[k-1],Bq=keys[k],pp=P(l,A[0],Bq[0]);x=lerp(A[1][0],Bq[1][0],pp);y=lerp(A[1][1],Bq[1][1],pp)}
+ let press=0,rip=-1;keys.forEach(q=>{if(q[2]){const d=l-q[0];if(d>=0&&d<.6)rip=d;if(Math.abs(d)<.12)press=1}});
+ c.style.opacity=1;c.style.transform=`translate(${x-6}px,${y-3}px) scale(${press?.85:1})`;
+ if(rip>=0){r.style.opacity=1-rip/.6;r.style.left=x+'px';r.style.top=y+'px';r.style.transform=`scale(${.3+rip*1.6})`}else r.style.opacity=0;
+ $$('#nav li').forEach(li=>li.classList.toggle('on',li.dataset.k==='phv'));
+ // légende
+ const old=[$('#capTitle').textContent,$('#capText').textContent];
+ const txt=l<6.5?"Passez en mode constructeur : le PHV se compose bloc par bloc, à votre façon.":"Montez, renommez, masquez, ajoutez une citation : le document suit l'ordre choisi.";
+ const T=$('#capTexts');
+ if(l<.35){T.style.opacity=1-l/.35}
+ else if(l>DB-.35){T.style.opacity=(l-(DB-.35))/.35}
+ else{$('#capTitle').textContent="Le constructeur de PHV";$('#capText').textContent=txt;T.style.opacity=Math.min(lin(l,.35,.85),l>6.2&&l<6.5?1-lin(l,6.2,6.5):1,l>=6.5?lin(l,6.5,6.9):1,1-lin(l,DB-.7,DB-.35));T.style.transform='none'}
+}
+/* ---- accélérations pour rester sous 2 minutes ---- */
+const SEG=[[0,6.5,1.15],[6.5,41.5,1.25],[41.5,INS,1],[INS,INS+DB,1],[INS+DB,107.5,1.1],[107.5,124.5,1.3],[124.5,119+DB,1]];
+const OUT=[];{let u=0;SEG.forEach(([a,b,v])=>{OUT.push([u,a,v]);u+=(b-a)/v});window.TOTAL_OUT=u}
+function warp(u){let i=OUT.length-1;while(i>0&&OUT[i][0]>u)i--;const [u0,a,v]=OUT[i];return a+(u-u0)*v}
+function renderOut(u){const s=warp(u);if(s<INS){renderOld(s);B(-1)}else if(s<INS+DB){renderOld(INS);B(s-INS)}else{renderOld(s-DB);B(-1)}$('#prog').style.width=(u/window.TOTAL_OUT*1920)+'px'}
+window.renderOld=render;
 render(0);
+window.render=renderOut;window.TOTAL=Math.floor(window.TOTAL_OUT*30)/30;
 </script>
 </body>
 </html>
