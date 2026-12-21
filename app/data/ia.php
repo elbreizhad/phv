@@ -39,7 +39,7 @@ function iaModeles(): array
 function iaModele(string $usage): string
 {
     // la synthèse d'ouverture est une petite tâche : même modèle (économique) que les questions
-    return iaConfig()[['questions' => 'modele_questions', 'synthese' => 'modele_questions', 'correction' => 'modele_corrections', 'import_fiche' => 'modele_import', 'import_fiche_long' => 'modele_import_long'][$usage] ?? 'modele_brouillon'];
+    return iaConfig()[['questions' => 'modele_questions', 'synthese' => 'modele_questions', 'biblio_question' => 'modele_questions', 'correction' => 'modele_corrections', 'import_fiche' => 'modele_import', 'import_fiche_long' => 'modele_import_long'][$usage] ?? 'modele_brouillon'];
 }
 
 /** Libellé lisible d'un identifiant de modèle. */

@@ -192,6 +192,9 @@ h3.pb-t-libre{flex:1 1 auto}
             <a href="<?= url('phv-beta-print', ['id' => $consultId]) ?>" class="btn btn-terra" target="_blank" rel="noopener">Aperçu / PDF</a>
         <?php endif; ?>
         <a href="<?= url('phv-style', ['retour' => $consultId]) ?>" class="btn btn-outline" title="Modèle, logo, couleurs du document remis à la cliente">Mise en page</a>
+        <?php require_once __DIR__ . '/../data/formules.php'; if (!$contenu['nouveau'] && (isAdmin() || formuleAuMoins((int)$userId, 'pro'))): ?>
+            <a href="<?= url('biblio-assistant') ?>" class="btn btn-outline" title="Contre-indications selon la fiche de la cliente, posologies, formulations. Enregistrez d'abord vos modifications.">Vérifier</a>
+        <?php endif; ?>
     </div>
 </div>
 
