@@ -145,6 +145,7 @@ $avecProduits = array_filter(array_intersect_key($produits, $titresProduits));
 <title>PHV — <?= e($consultation['client_prenom']) ?></title>
 <style>
 <?= phvStyleCss($style) ?>
+<?= phvBetaCssBlocs() ?>
 </style>
 </head>
 <body class="m-<?= e($style['modele']) ?> logo-<?= e($style['logo_position']) ?> logo-<?= e($style['logo_taille']) ?>">
@@ -198,6 +199,10 @@ $avecProduits = array_filter(array_intersect_key($produits, $titresProduits));
                 }
                 echo pbListe($sec[$k]);
             }
+        } elseif (!empty($m['masque'])) {
+            continue;
+        } elseif (!in_array($m['type'], ['citation', 'texte'], true)) {
+            echo phvBetaRenduBloc($m);
         } elseif ($m['type'] === 'citation') {
             if ($m['texte'] === '') {
                 continue;

@@ -82,7 +82,7 @@ function phvStyleDefaut(): array
         'signature' => '',
         'pied' => '',
         'titres' => phvStyleTitresDefaut(),
-        'editeur' => 'classique', // façon de rédiger un nouveau PHV : classique ou constructeur
+        'modele_defaut' => 'base', // modèle de départ d'un nouveau PHV : base, vide ou identifiant d'un modèle enregistré
     ];
 }
 
@@ -122,8 +122,8 @@ function phvStyleNettoyer(array $in, ?array $base = null): array
     if (array_key_exists('citation_afficher', $in)) {
         $s['citation_afficher'] = !empty($in['citation_afficher']) ? 1 : 0;
     }
-    if (isset($in['editeur']) && in_array($in['editeur'], ['classique', 'constructeur'], true)) {
-        $s['editeur'] = $in['editeur'];
+    if (isset($in['modele_defaut']) && is_string($in['modele_defaut']) && preg_match('/^(base|vide|\d{1,10})$/', $in['modele_defaut'])) {
+        $s['modele_defaut'] = $in['modele_defaut'];
     }
     if (isset($in['logo_position']) && in_array($in['logo_position'], ['gauche', 'centre', 'droite'], true)) {
         $s['logo_position'] = $in['logo_position'];

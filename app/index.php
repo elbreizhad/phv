@@ -487,6 +487,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/phv-style-save.php';
             break;
 
+        case 'phv-modele':
+            require __DIR__ . '/pages/actions/phv-modele.php';
+            break;
+
         case 'produit-save':
             require __DIR__ . '/pages/actions/produit-save.php';
             break;

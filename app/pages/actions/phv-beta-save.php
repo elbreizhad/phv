@@ -55,18 +55,57 @@ if (!empty($avant['ia']) && is_array($avant['ia'])) {
         $donnees['ia']['valide_at'] = date('Y-m-d H:i:s');
     }
 }
-// Ordre et modules libres (envoyés par l'éditeur ; absents = inchangés)
+// Ordre et blocs du document (envoyés par le constructeur ; absents = inchangés)
 $modulesJson = (string)getPost('modules_json', '');
-if ($modulesJson !== '') {
+if ($modulesJson !== '' && strlen($modulesJson) < 400000) {
     $modules = json_decode($modulesJson, true);
     if (is_array($modules)) {
+        // Brouillon IA validé : les marques « IA » des blocs disparaissent
+        if (isset($donnees['ia']) && empty($donnees['ia']['a_verifier'])) {
+            $modules = array_map(fn($m) => is_array($m) ? array_merge($m, ['ia' => false]) : $m, $modules);
+        }
         $donnees['modules'] = $modules;
     }
 }
-if (in_array(getPost('mode'), ['classique', 'constructeur'], true)) {
-    $donnees['mode'] = getPost('mode');
-}
 phvBetaEnregistrer($db, $consultId, $userId, $donnees);
+
+// Générateur IA du constructeur : le PHV vient d'être enregistré, la génération le remplace (version d'avant gardée)
+if (getPost('ia_generer') === '1') {
+    require __DIR__ . '/phv-beta-ia.php';
+}
+
+// Modèles : enregistrer la composition, en appliquer un, ou revenir à la version d'avant
+$opModele = getPost('modele_op');
+if (in_array($opModele, ['enregistrer', 'appliquer', 'revenir'], true)) {
+    try {
+        $actuel = phvBetaContenu($db, $consultId);
+        if ($opModele === 'enregistrer') {
+            $remplacer = (int)getPost('modele_remplacer');
+            $nom = trim((string)getPost('modele_nom'));
+            if ($remplacer && $nom === '') {
+                $nom = phvModeleCharger($db, $userId, (string)$remplacer)['nom'] ?? '';
+            }
+            phvModeleEnregistrer($db, $userId, $nom, $actuel, getPost('modele_textes') === '1', $remplacer ?: null);
+            flashSet('success', 'PHV enregistré. Modèle « ' . (mb_substr($nom, 0, 120) ?: 'Mon modèle') . " » enregistré : il est dans la liste « Modèle » de tous vos PHV.");
+        } elseif ($opModele === 'appliquer') {
+            $modele = phvModeleCharger($db, $userId, (string)getPost('modele_cle'));
+            if (!$modele) {
+                flashSet('error', 'Modèle introuvable.');
+            } else {
+                phvBetaEnregistrer($db, $consultId, $userId, phvModeleAppliquer($actuel, $modele, true));
+                flashSet('success', 'Modèle « ' . $modele['nom'] . " » appliqué. Vous pouvez revenir à la version d'avant (en haut à droite).");
+            }
+        } elseif (!empty($actuel['precedent'])) {
+            $p = $actuel['precedent'];
+            phvBetaEnregistrer($db, $consultId, $userId, ['modules' => (array)$p['modules'], 'sections' => (array)$p['sections'],
+                'produits' => (array)$p['produits'], 'precedent' => null]);
+            flashSet('success', "Version d'avant rétablie.");
+        }
+    } catch (PDOException $e) {
+        flashSet('error', 'PHV enregistré. Les modèles seront disponibles après le prochain déploiement.');
+    }
+    redirect($pageRetour, ['id' => $consultId]);
+}
 
 if (getPost('apres') === 'partager') {
     // Enregistrer puis partager : impossible si le brouillon de l'IA n'est pas validé
@@ -81,7 +120,7 @@ if (getPost('apres') === 'partager') {
             flashSet('error', 'PHV enregistré, mais le partage sera disponible après le prochain déploiement.');
         }
     }
-        redirect($pageRetour, ['id' => $consultId]);
+    redirect($pageRetour, ['id' => $consultId]);
 }
 flashSet('success', 'PHV enregistré.');
 if (getPost('apres') === 'apercu') {

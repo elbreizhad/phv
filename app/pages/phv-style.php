@@ -221,17 +221,30 @@ details.card:not([open])>summary::after{content:"▸"}
         </div>
     </details>
 
-    <details class="card mb-2">
-        <summary>8. Façon de rédiger le PHV</summary>
+    <?php require_once __DIR__ . '/../data/phv-beta.php'; $mesModeles = phvModeles($db, $userId); ?>
+    <details class="card mb-2" id="modeles"<?= getGet('ouvrir') === 'modeles' ? ' open' : '' ?>>
+        <summary>8. Modèles de PHV</summary>
         <div class="card-body" style="padding-top:0">
-            <p class="text-sm text-muted" style="margin-top:0">Proposée à l'ouverture d'un PHV. Vous pouvez toujours changer sur chaque PHV, sans rien perdre.</p>
-            <?php foreach (['classique' => ['📋 Classique', "Les parties habituelles, dans l'ordre habituel : on remplit et c'est prêt."],
-                            'constructeur' => ['🧩 Constructeur', "On compose le document bloc par bloc : ordre, titres, textes libres, citations."]] as $v => [$lib, $expl]): ?>
-                <label style="display:flex;gap:.6rem;align-items:flex-start;margin:.5rem 0;cursor:pointer">
-                    <input type="radio" name="editeur" value="<?= $v ?>" <?= ($s['editeur'] ?? 'classique') === $v ? 'checked' : '' ?> style="width:20px;height:20px;margin-top:.15rem">
-                    <span><strong><?= $lib ?></strong><br><span class="text-sm text-muted"><?= e($expl) ?></span></span>
-                </label>
-            <?php endforeach; ?>
+            <div class="form-group">
+                <label class="form-label" for="psModeleDefaut">Modèle de départ d'un nouveau PHV</label>
+                <select name="modele_defaut" id="psModeleDefaut" class="form-control">
+                    <?php foreach (phvModelesFixes() as $k => $lib): ?><option value="<?= $k ?>" <?= ($s['modele_defaut'] ?? 'base') === $k ? 'selected' : '' ?>><?= e($lib) ?></option><?php endforeach; ?>
+                    <?php if ($mesModeles): ?><optgroup label="Mes modèles">
+                        <?php foreach ($mesModeles as $id => $nom): ?><option value="<?= (int)$id ?>" <?= (string)($s['modele_defaut'] ?? '') === (string)$id ? 'selected' : '' ?>><?= e($nom) ?></option><?php endforeach; ?>
+                    </optgroup><?php endif; ?>
+                </select>
+                <small class="text-muted">Le « Modèle de base » contient les parties habituelles (objectifs, alimentation, menu, activité, stress, compléments, autres conseils).</small>
+            </div>
+            <p class="form-label" style="margin-bottom:.35rem">Mes modèles</p>
+            <?php if (!$mesModeles): ?>
+                <p class="text-sm text-muted" style="margin:0">Aucun pour l'instant. Dans un PHV, composez le document puis cliquez sur « Enregistrer comme modèle » : vous le retrouverez ici et dans la liste « Modèle » du PHV.</p>
+            <?php else: foreach ($mesModeles as $id => $nom): ?>
+                <div class="d-flex gap-1" style="flex-wrap:wrap;align-items:center;margin:.35rem 0">
+                    <input class="form-control" name="nom" form="pmRen<?= (int)$id ?>" value="<?= e($nom) ?>" maxlength="120" aria-label="Nom du modèle" style="flex:1;min-width:180px">
+                    <button type="submit" class="btn btn-secondary btn-sm" form="pmRen<?= (int)$id ?>">Renommer</button>
+                    <button type="submit" class="btn btn-outline btn-sm" form="pmSup<?= (int)$id ?>" onclick="return confirm('Supprimer ce modèle ? Les PHV déjà faits avec ne changent pas.')">Supprimer</button>
+                </div>
+            <?php endforeach; endif; ?>
         </div>
     </details>
 
@@ -241,6 +254,10 @@ details.card:not([open])>summary::after{content:"▸"}
     </div>
 </form>
 
+<?php foreach ($mesModeles as $id => $nom): ?>
+    <form method="POST" id="pmRen<?= (int)$id ?>" action="<?= url('phv-style') ?>" hidden><input type="hidden" name="action" value="phv-modele"><input type="hidden" name="op" value="renommer"><input type="hidden" name="id" value="<?= (int)$id ?>"></form>
+    <form method="POST" id="pmSup<?= (int)$id ?>" action="<?= url('phv-style') ?>" hidden><input type="hidden" name="action" value="phv-modele"><input type="hidden" name="op" value="supprimer"><input type="hidden" name="id" value="<?= (int)$id ?>"></form>
+<?php endforeach; ?>
 <div class="ps-apercu">
     <iframe id="psApercu" title="Aperçu du PHV" src="<?= url('phv-style-apercu') ?>"></iframe>
     <p class="ps-leg">Aperçu sur un exemple fictif. Les changements s'affichent tout de suite ; pensez à enregistrer.</p>

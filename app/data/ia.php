@@ -560,8 +560,13 @@ function iaSynthese(int $userId, array $consultation, array $prec): array
  * À la fin : brouillon du PHV bêta d'après les notes et les fiches retenues.
  * @return array contenu au format phv_beta (sections, produits, fiches, ia)
  */
-function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance): array
+function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance, array $options = []): array
 {
+    // $options (générateur du constructeur) : style illustre|sobre, longueur essentiel|complet, ton vous|tu, notes (précisions)
+    $composer = !empty($options);
+    $tu = ($options['ton'] ?? 'vous') === 'tu';
+    $illustre = ($options['style'] ?? 'illustre') !== 'sobre';
+    $essentiel = ($options['longueur'] ?? 'complet') === 'essentiel';
     $sections = phvBetaSections();
     $champs = ['description' => 'Description', 'conseils_alimentation' => 'Conseils alimentation', 'aliments_eviter' => 'Aliments à éviter',
         'aliments_privilegier' => 'Aliments à privilégier', 'conseils_activite' => 'Activité', 'conseils_stress' => 'Stress',
@@ -629,10 +634,23 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
         . ($refTxt ? "Matière médicale de la naturopathe (contre-indications et posologies de référence, à respecter) :\n" . implode("\n", $refTxt) . "\n\n" : '')
         . "Sections du programme d'hygiène de vie (PHV) :\n" . implode("\n", $descSections) . "\n\n"
         . "Rédige le brouillon du PHV de cette cliente, à partir des notes de séance et des fiches retenues, adapté à sa situation (pas une copie des fiches), en partant d'abord des moments clés ★ s'il y en a. "
-        . "Chaque section est une liste de lignes courtes (une ligne = une puce), adressées à la cliente en la vouvoyant, concrètes et réalistes ; une section peut rester vide. "
+        . (!empty($options['notes']) ? "Précisions de la naturopathe pour ce programme :\n" . iaPseudonymiser(mb_substr((string)$options['notes'], 0, 3000), $consultation) . "\n\n" : '')
+        . "Chaque section est une liste de lignes courtes (une ligne = une puce), adressées à la cliente en la " . ($tu ? 'tutoyant' : 'vouvoyant') . ", concrètes et réalistes ; une section peut rester vide. "
+        . ($essentiel ? "Version essentielle : 3 lignes au plus par section, seulement l'essentiel ; laisse le menu type vide sauf s'il est indispensable. " : '')
         . "Les menus types sont des exemples de repas. "
         . "Produits : 0 à 5 produits du catalogue, choisis pour le motif et compatibles avec les alertes ; reprends ou adapte la posologie habituelle ; si rien ne convient, aucun produit. "
-        . "Dans points_a_verifier, liste ce que la naturopathe doit vérifier avant de remettre le document (interactions, informations manquantes, choix incertains).";
+        . "Dans points_a_verifier, liste ce que la naturopathe doit vérifier avant de remettre le document (interactions, informations manquantes, choix incertains)."
+        . ($composer ? "\n\nMise en page (composition) : donne l'ordre du document, élément par élément. Les parties habituelles sont : " . implode(', ', array_keys(phvBetaGroupes()))
+            . " (leur contenu vient des sections ; n'inclus une partie que si ses sections ne sont pas vides, et « produits » seulement s'il y a des produits). "
+            . ($illustre
+                ? "Tu peux ajouter quelques blocs visuels, UNIQUEMENT s'ils servent vraiment cette cliente d'après les notes (2 à 5 au total, jamais tous) : "
+                  . "priorites (3 éléments courts dans a : ses 3 priorités) ; journee (journée type : a = heure comme « 7 h 30 », b = ce qu'elle fait) ; "
+                  . "assiette (a = famille d'aliments, n = pourcentage, total 100) ; eau (nombre = verres par jour conseillés, note = conseil progressif) ; "
+                  . "cure (nombre = semaines, éléments : a = produit choisi ci-dessus ou « Pause », n = semaine de début, m = semaine de fin) ; "
+                  . "suivi (nombre = semaines, 2 à 4 semaines ; a = habitude à cocher chaque jour) ; remplacer (a = habitude actuelle, b = remplacement) ; "
+                  . "courses (a = aliment à acheter, d'après les conseils et le menu). Les champs inutilisés d'un élément restent vides (\"\") ou à 0. "
+                : "Style sobre : aucun bloc visuel, seulement les parties habituelles. ")
+            . "Pour une partie habituelle, laisse titre, elements, nombre et note vides." : '');
 
     $propsSections = [];
     foreach (array_keys($sections) as $k) {
@@ -656,6 +674,27 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
         'required' => ['sections', 'produits', 'points_a_verifier'],
         'additionalProperties' => false,
     ];
+    $typesVisuels = ['priorites', 'journee', 'assiette', 'eau', 'cure', 'suivi', 'remplacer', 'courses'];
+    if ($composer) {
+        $schema['properties']['composition'] = [
+            'type' => 'array',
+            'items' => [
+                'type' => 'object',
+                'properties' => [
+                    'type' => ['type' => 'string', 'enum' => array_merge(array_keys(phvBetaGroupes()), $illustre ? $typesVisuels : [])],
+                    'titre' => ['type' => 'string'],
+                    'elements' => ['type' => 'array', 'items' => ['type' => 'object',
+                        'properties' => ['a' => ['type' => 'string'], 'b' => ['type' => 'string'], 'n' => ['type' => 'integer'], 'm' => ['type' => 'integer']],
+                        'required' => ['a', 'b', 'n', 'm'], 'additionalProperties' => false]],
+                    'nombre' => ['type' => 'integer'],
+                    'note' => ['type' => 'string'],
+                ],
+                'required' => ['type', 'titre', 'elements', 'nombre', 'note'],
+                'additionalProperties' => false,
+            ],
+        ];
+        $schema['required'][] = 'composition';
+    }
 
     $res = iaAppeler($userId, (int)$consultation['id'], 'brouillon_phv', $consigne, $schema, 'medium', 16000, $modeleUtilise);
 
@@ -691,7 +730,60 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
         }
     }
     $out['ia'] = ['genere_at' => date('Y-m-d H:i:s'), 'modele' => $modeleUtilise, 'a_verifier' => true, 'points' => $points];
+    if ($composer) {
+        $out['modules'] = iaCompositionModules((array)($res['composition'] ?? []), $illustre ? $typesVisuels : []);
+    }
     return $out;
+}
+
+/** Composition proposée par l'IA => modules du PHV (blocs marqués « IA », données nettoyées). */
+function iaCompositionModules(array $composition, array $visuelsAutorises): array
+{
+    $groupes = phvBetaGroupes();
+    $modules = [];
+    $vus = [];
+    foreach (array_slice($composition, 0, 30) as $c) {
+        $type = (string)($c['type'] ?? '');
+        $el = array_values(array_filter((array)($c['elements'] ?? []), 'is_array'));
+        $a = fn($x) => (string)($x['a'] ?? '');
+        if (isset($groupes[$type])) {
+            if (!isset($vus[$type])) {
+                $modules[] = ['type' => 'std', 'cle' => $type, 'ia' => true];
+                $vus[$type] = true;
+            }
+            continue;
+        }
+        if (!in_array($type, $visuelsAutorises, true) || isset($vus[$type])) {
+            continue; // un seul bloc de chaque sorte
+        }
+        $d = match ($type) {
+            'journee' => ['items' => array_map(fn($x) => ['h' => $a($x), 't' => (string)($x['b'] ?? '')], $el)],
+            'assiette' => ['parts' => array_map(fn($x) => ['n' => $a($x), 'p' => (int)($x['n'] ?? 0)], $el)],
+            'eau' => ['verres' => (int)($c['nombre'] ?? 8), 'note' => (string)($c['note'] ?? '')],
+            'cure' => ['semaines' => (int)($c['nombre'] ?? 4), 'items' => array_map(fn($x) => ['n' => $a($x), 'de' => (int)($x['n'] ?? 1), 'a' => (int)($x['m'] ?? 1)], $el)],
+            'suivi' => ['semaines' => (int)($c['nombre'] ?? 4), 'items' => array_map($a, $el)],
+            'remplacer' => ['items' => array_map(fn($x) => [$a($x), (string)($x['b'] ?? '')], $el)],
+            default => ['items' => array_map($a, $el)], // priorites, courses
+        };
+        $d = phvBetaNettoyerDonnees($type, $d);
+        $vide = match ($type) {
+            'assiette' => !$d['parts'],
+            'eau' => false,
+            default => empty($d['items']),
+        };
+        if ($vide) {
+            continue;
+        }
+        $vus[$type] = true;
+        $modules[] = ['type' => $type, 'titre' => mb_substr(trim((string)($c['titre'] ?? '')), 0, 150), 'd' => $d, 'ia' => true];
+    }
+    // Parties habituelles non citées : gardées, mais masquées (le texte reste modifiable)
+    foreach (array_keys($groupes) as $cle) {
+        if (!isset($vus[$cle])) {
+            $modules[] = ['type' => 'std', 'cle' => $cle, 'masque' => true];
+        }
+    }
+    return $modules;
 }
 
 /**

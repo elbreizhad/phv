@@ -6,7 +6,7 @@
     <title><?= e(APP_NAME) ?></title>
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../assets/css/style.css') ?: time() ?>">
 </head>
-<body>
+<body<?= $page === 'phv-beta' ? ' class="plein-ecran"' : '' ?>>
 <div class="app-layout">
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
@@ -151,7 +151,7 @@
             <span class="mobile-topbar-brand"><?= e(APP_NAME) ?></span>
         </div>
 <?php
-$flash = flashGet();
+$flash = $page === 'phv-beta' ? null : flashGet(); // le constructeur (plein écran) affiche lui-même le message
 if ($flash): ?>
     <div class="page-body" style="padding-bottom:0;">
         <div class="alert alert-<?= e($flash['type']) ?> animate-in" role="status"><span style="white-space:pre-line"><?= e(trim($flash['message'])) ?></span></div>
