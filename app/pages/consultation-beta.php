@@ -117,7 +117,8 @@ body.cb-focus .main-content{margin-left:0!important}
 .cb-motif{display:inline-block;max-width:28rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;background:#f4f7f2;color:#3b5234;border-radius:999px;padding:0 .6rem;margin-left:.3rem}
 .cb-accord-zone{display:flex;align-items:center;gap:.5rem;position:relative}
 .cb-accord-zone[hidden]{display:none}
-.cb-aide summary{list-style:none;cursor:pointer;font-size:.8rem;color:#4a6741;text-decoration:underline;padding:.3rem .2rem}
+.cb-aide summary{list-style:none;cursor:pointer;width:22px;height:22px;border-radius:50%;border:1.5px solid #4a6741;color:#4a6741;font:italic 700 .8rem/19px Georgia,serif;text-align:center}
+.cb-aide[open] summary,.cb-aide summary:hover{background:#4a6741;color:#fff}
 .cb-aide summary::-webkit-details-marker{display:none}
 .cb-aide-pop{position:absolute;z-index:60;top:calc(100% + .4rem);left:0;width:min(440px,88vw);background:#fff;border:1px solid #d9e2d4;border-radius:12px;box-shadow:0 10px 30px rgba(30,43,27,.16);padding:.8rem .9rem;font-size:.88rem;line-height:1.5}
 .cb-aide-pop p{margin:0}
@@ -137,7 +138,9 @@ a.cb-quota.fini:hover{text-decoration:underline}
 .cb-accord{display:flex;gap:.5rem;align-items:center;font-size:.9rem;cursor:pointer;white-space:nowrap}
 .cb-accord input{width:22px;height:22px;flex:none;margin-top:.1rem}
 .cb-accord small{display:block;color:#2d5a3d;font-weight:600;font-size:.8rem}
-.cb-statut{margin-left:auto;font-size:.85rem;padding:.3rem .7rem;border-radius:999px;background:#eef4ec;color:#2d5a3d;white-space:nowrap}
+.cb-large .cb-accord small{display:inline;margin-left:.35rem;font-size:0}
+.cb-large .cb-accord small:not(:empty)::after{content:"✓";font-size:.85rem}
+.cb-statut{font-size:.78rem;padding:.05rem .55rem;margin-left:.3rem;border-radius:999px;background:#eef4ec;color:#2d5a3d;white-space:nowrap;vertical-align:1px}
 .cb-statut.attente{background:#f3f4f6;color:#4b5563}
 .cb-statut.erreur{background:#fdecea;color:#9b1c1c}
 .cb-zone{container:cb/inline-size}
@@ -336,6 +339,8 @@ body.cb-large .main-content{min-height:0}
 .cb-large .cb-page-header .subtitle{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cb-large .cb-actions{flex-wrap:nowrap!important;flex:none}
 .cb-large .cb-actions .btn{padding:.4rem .8rem;font-size:.85rem;white-space:nowrap}
+.cb-large .cb-ident{flex:1 1 auto;min-width:0;contain:inline-size}.cb-large .cb-deroule{flex:1 1 auto;min-width:0}
+@media (max-width:1320px){.cb-large .cb-quota{display:none}.cb-large .cb-actions .btn{padding:.4rem .6rem;font-size:.82rem}}
 .cb-large .cb-corps{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 1rem .75rem}
 .cb-large .cb-barre{flex-wrap:nowrap;gap:1rem;margin:0 0 .6rem;padding:.35rem 0 .45rem;border-bottom:1px solid #e4ebe0}
 .cb-large .cb-deroule{flex:1 1 auto;flex-wrap:nowrap;min-width:0}
@@ -393,8 +398,7 @@ body.cb-large .main-content{min-height:0}
 .cb-large .cb-grid.visio .cb-gauche>.cb-tabs{display:none}
 .cb-large .cb-grid.visio #cbReperesCard{flex:1 1 auto;min-height:150px}
 /* Vue simple (par défaut) : notes au centre, fiches à droite ; le reste dans « Plus d'outils » */
-.cb-outils{border:1px solid #cfd8cc;background:#fff;color:#2d5a3d;font-weight:600;border-radius:999px;padding:.4rem .9rem;cursor:pointer;font-size:.88rem;white-space:nowrap;min-height:36px}
-.cb-outils[aria-pressed="true"]{background:#eef4ec}
+.cb-outils{white-space:nowrap}
 .cb-mode-expl{margin:-.4rem 0 .8rem;font-size:.9rem;color:#4b5563;line-height:1.45}
 .cb-mode-expl strong{color:#2d5a3d}
 /* grand écran : ces explications passent en infobulle sur les boutons de mode et d'étape */
@@ -450,9 +454,10 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
 <div class="page-header cb-page-header">
     <div class="cb-ident">
         <h1><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?></h1>
-        <p class="subtitle">Séance en cours<?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?><?php if (!empty($consultation['motif'])): ?> <span class="cb-motif" title="<?= e($consultation['motif']) ?>"><?= e($consultation['motif']) ?></span><?php endif; ?></p>
+        <p class="subtitle">Séance en cours<?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?><?php if (!empty($consultation['motif'])): ?> <span class="cb-motif" title="<?= e($consultation['motif']) ?>"><?= e($consultation['motif']) ?></span><?php endif; ?> <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span></p>
     </div>
     <div class="d-flex gap-1 cb-actions" style="flex-wrap:wrap">
+        <button type="button" class="btn btn-secondary cb-outils" id="cbOutils" aria-pressed="false">Plus d'outils</button>
         <button type="button" class="btn btn-secondary" id="cbFocus">Plein écran</button>
         <?php if ($visioDispo): ?><button type="button" class="btn btn-secondary" id="cbVisioBtn" title="Démarrer l'appel vidéo avec la cliente">📹 Appel vidéo</button><?php endif; ?>
         <?php if ($iaBrouillon): ?>
@@ -488,7 +493,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                 <span>Accord de la cliente<small id="cbAccordDate"></small></span>
             </label>
             <details class="cb-aide" id="cbAide">
-                <summary title="Texte de l'accord à lire à la cliente">Texte</summary>
+                <summary title="Texte de l'accord à lire à la cliente" aria-label="Texte de l'accord à lire à la cliente">i</summary>
                 <div class="cb-aide-pop">
                     <p id="cbAccordTxt"></p>
                     <div class="cb-info" id="cbInfoTranscription" hidden>
@@ -499,8 +504,6 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                 </div>
             </details>
         </div>
-        <button type="button" class="cb-outils" id="cbOutils" aria-pressed="false">Plus d'outils</button>
-        <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span>
     </div>
     <p class="cb-mode-expl" id="cbModeExpl"<?= $sansIa ? ' hidden' : '' ?>></p>
     <p class="cb-etape" id="cbEtape" hidden></p>
@@ -758,7 +761,8 @@ function rendreMode(){
   $('#cbModeExpl').innerHTML=MODE_EXPL[state.mode]||'';
   $('#cbAccordTxt').textContent=txt||'';
   $('#cbAccord').checked=!!state.consentement;
-  $('#cbAccordDate').textContent=state.consentement?'Accord recueilli '+dateFr(state.consentementAt||maintenant()):'';
+  const dAcc=state.consentement?'Accord recueilli '+dateFr(state.consentementAt||maintenant()):'';
+  $('#cbAccordDate').textContent=dAcc;$('.cb-accord').title=dAcc;
   $('#cbInfoTranscription').hidden=state.mode!=='transcription';
   $('#cbSansAccord').hidden=!!state.consentement;
   rendreMicro();
@@ -1063,11 +1067,12 @@ function montrerEtape(){
 function duree(ms){const m=Math.floor(ms/60000);return m>=60?`${Math.floor(m/60)} h ${pad(m%60)}`:`${m} min`}
 function rendreChrono(){
   const c=$('#cbChrono');
-  if(!state.debut){c.textContent='Séance pas encore commencée';c.classList.remove('depasse');return}
+  if(!state.debut){c.textContent='Pas commencée';c.title='Le chrono démarre à la première note ou au premier clic sur une étape';c.classList.remove('depasse');return}
   const d=new Date(state.debut.replace(' ','T'));
   let txt=duree(Date.now()-d), depasse=false;
-  if(state.phase&&state.debutPhase){const ms=Date.now()-state.debutPhase;depasse=ms>PHASES[state.phase][1]*60000;txt+=` · ${PHASES[state.phase][0].toLowerCase()} ${duree(ms)}`}
-  c.textContent=txt;c.classList.toggle('depasse',depasse);
+  let titre='Séance : '+txt;
+  if(state.phase&&state.debutPhase){const ms=Date.now()-state.debutPhase;depasse=ms>PHASES[state.phase][1]*60000;titre+=` · ${PHASES[state.phase][0]} : ${duree(ms)} (prévu ${PHASES[state.phase][1]} min)`}
+  c.textContent='⏱ '+txt;c.title=titre;c.classList.toggle('depasse',depasse);
 }
 setInterval(rendreChrono,30000);
 $('#cbPhases').addEventListener('click',e=>{
