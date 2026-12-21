@@ -57,11 +57,6 @@ define('SITE_APP_URL', 'https://app.naturovisio.fr');
 // Expéditeur des e-mails de notification envoyés aux praticiens.
 define('SITE_MAIL_FROM', 'NaturoVisio <ne-pas-repondre@naturovisio.fr>');
 
-// Mentions légales. L'éditeur (Pertec, créateur et gérant) est écrit dans
-// data/editeur.php ; SITE_EDITEUR ajoute la ligne légale détaillée : forme,
-// capital, adresse, SIRET, directeur de la publication. Un texte entre
-// crochets n'est jamais affiché.
-define('SITE_EDITEUR', '[Forme, capital, adresse, SIRET, directeur de la publication]');
+// Mentions légales : éditeur (Pertec) et hébergeur sont écrits dans
+// data/editeur.php. SITE_EDITEUR et SITE_HEBERGEUR ne sont plus lus.
 define('SITE_CONTACT', 'contact@naturovisio.fr');
-// Hébergeur (sans réglage : « PlanetHoster »).
-define('SITE_HEBERGEUR', '[Hébergeur : raison sociale, adresse, téléphone]');

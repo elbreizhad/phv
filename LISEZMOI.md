@@ -79,8 +79,8 @@ dans le dossier `site/` de l'appli (ex. `naturo.pertec.fr/site`, avec
 - Contenus signés « L'équipe NaturoVisio » (`data/editeur.php`), date de mise
   à jour par question (champ `maj` dans `data/questions.php`, sinon
   `SITE_CONTENU_MAJ` dans `includes/bootstrap.php`).
-- Éditeur : Pertec (`data/editeur.php`) ; la ligne légale détaillée vient de
-  `SITE_EDITEUR` dans `config/site-config.php`.
+- Éditeur (Pertec : statut, SIRET, directeur de la publication) et hébergeur
+  (PlanetHoster) : `data/editeur.php`.
 - Polices, icônes et image de partage servies par le site (`assets/`) : aucun
   appel à un service tiers.
 
