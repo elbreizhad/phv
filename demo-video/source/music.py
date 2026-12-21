@@ -1,5 +1,5 @@
-import numpy as np, wave
-sr=44100; D=119.0; n=int(sr*D); t=np.arange(n)/sr
+import numpy as np, wave, os
+sr=44100; D=float(os.environ.get("D","119")); n=int(sr*D); t=np.arange(n)/sr
 def f(m): return 440*2**((m-69)/12)
 # Fmaj7 - Am7 - Dm9 - Bbmaj7 (Fa majeur, doux)
 chords=[[53,60,64,69],[57,60,64,67],[50,57,62,65],[46,57,62,65]]

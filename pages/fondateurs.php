@@ -76,7 +76,7 @@ require __DIR__ . '/../includes/header.php';
 <section class="fd-plain fd-video-band" id="demo">
   <div class="wrap">
     <h2 class="fd-h2">L'appli en 2 minutes</h2>
-    <p class="fd-sub">Dossier client, consultation, programme d'hygiène de vie, bibliothèque IA : un tour rapide de ce que vous aurez entre les mains. La démo montre une séance en visio ; tout fonctionne aussi au cabinet.</p>
+    <p class="fd-sub">De la demande de rendez-vous au programme d'hygiène vitale : une séance au cabinet transcrite par Mistral, puis le constructeur de PHV. En visio, c'est le même écran.</p>
     <figure class="fd-video">
       <video controls playsinline preload="none" width="1280" height="720" poster="/assets/video/naturovisio-demo.jpg">
         <source src="/assets/video/naturovisio-demo.mp4" type="video/mp4">
