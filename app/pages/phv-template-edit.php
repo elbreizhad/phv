@@ -12,7 +12,7 @@ if ($templateId) {
     $stmt->execute([$templateId, $userId]);
     $template = $stmt->fetch();
     if (!$template) {
-        flashSet('error', 'Modèle introuvable.');
+        flashSet('error', 'Ensemble de conseils introuvable.');
         redirect('phv-templates');
     }
 }
@@ -22,8 +22,8 @@ $isEdit = $template !== null;
 
 <div class="page-header">
     <div>
-        <h1><?= $isEdit ? 'Modifier le modèle de contenu' : 'Nouveau modèle de contenu' ?></h1>
-        <p class="subtitle"><?= $isEdit ? e($template['nom']) : 'Créez un modèle réutilisable' ?></p>
+        <h1><?= $isEdit ? 'Modifier l\'ensemble de conseils' : 'Nouvel ensemble de conseils' ?></h1>
+        <p class="subtitle"><?= $isEdit ? e($template['nom']) : 'Des conseils que vous donnez souvent, à insérer en un clic dans le PHV' ?></p>
     </div>
     <a href="<?= url('phv-templates') ?>" class="btn btn-secondary">Retour</a>
 </div>
@@ -40,7 +40,7 @@ $isEdit = $template !== null;
             <div class="card-body">
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Nom du modèle <span class="required">*</span></label>
+                        <label class="form-label">Nom de l'ensemble <span class="required">*</span></label>
                         <input type="text" name="nom" class="form-control" required value="<?= e($template['nom'] ?? '') ?>" placeholder="Ex: Template troubles digestifs">
                     </div>
                     <div class="form-group">
@@ -55,7 +55,7 @@ $isEdit = $template !== null;
                 </div>
                 <div class="form-group">
                     <label class="form-label">Description</label>
-                    <textarea name="description" class="form-control" rows="2" placeholder="Description du modèle..."><?= e($template['description'] ?? '') ?></textarea>
+                    <textarea name="description" class="form-control" rows="2" placeholder="Ex. : conseils de base pour la fatigue saisonnière"><?= e($template['description'] ?? '') ?></textarea>
                 </div>
             </div>
         </div>
@@ -212,7 +212,7 @@ try {
 
         <div class="form-actions d-flex justify-between">
             <a href="<?= url('phv-templates') ?>" class="btn btn-secondary">Annuler</a>
-            <button type="submit" class="btn btn-primary"><?= $isEdit ? 'Enregistrer les modifications' : 'Créer le modèle' ?></button>
+            <button type="submit" class="btn btn-primary"><?= $isEdit ? 'Enregistrer les modifications' : 'Ajouter à ma bibliothèque' ?></button>
         </div>
     </form>
 </div>

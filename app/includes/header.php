@@ -75,10 +75,6 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="7" width="12" height="15" rx="2"/><path d="M8 7V4h8v3"/><line x1="6" y1="12" x2="18" y2="12"/></svg>
                 Mes produits
             </a>
-            <a href="<?= url('phv-templates') ?>" class="nav-link <?= in_array($page, ['phv-templates','phv-template-edit']) ? 'active' : '' ?>">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
-                Modèles de contenu
-            </a>
             <a href="<?= url('protocoles') ?>" class="nav-link <?= in_array($page, ['protocoles','protocole-edit']) ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
                 Protocoles
@@ -90,6 +86,10 @@
             <a href="<?= url('ressources') ?>" class="nav-link <?= in_array($page, ['ressources','ressource-view']) || ($page === 'fiche-edit' && getGet('type') !== 'pathologie') || ($page === 'fiche-import' && getGet('type') !== 'pathologie') ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                 Ressources
+            </a>
+            <a href="<?= url('phv-templates') ?>" class="nav-link nav-link-ajout <?= in_array($page, ['phv-templates','phv-template-edit']) ? 'active' : '' ?>">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                Ajouter à ma bibliothèque
             </a>
 
             <div class="nav-section" style="margin-top: 1rem;">Mon compte</div>
@@ -179,3 +179,6 @@ if ($flash): ?>
         <div class="alert alert-<?= e($flash['type']) ?> animate-in" role="status"><span style="white-space:pre-line"><?= e(trim($flash['message'])) ?></span></div>
     </div>
 <?php endif; ?>
+<?php if (isLoggedIn() && in_array($page, ['fiches', 'fiche-view', 'ressources', 'ressource-view', 'produits', 'produit-edit', 'protocoles', 'protocole-edit', 'recettes', 'recette-edit', 'phv-templates', 'phv-template-edit'], true)) {
+    require __DIR__ . '/../pages/partials/biblio-phv-bandeau.php';
+} ?>

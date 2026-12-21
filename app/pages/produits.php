@@ -30,6 +30,8 @@ try {
 } catch (PDOException $e) {
     // Table pas encore créée : elle le sera au prochain déploiement
 }
+require_once __DIR__ . '/../data/biblio-reliee.php';
+$brPhvListe = brPhvEnCours(getDB(), (int)currentUserId());
 ?>
 <style>
 .produits-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem}
@@ -110,6 +112,7 @@ try {
                             <?php if ($p['posologie']): ?><div class="text-sm"><?= e($p['posologie']) ?></div><?php endif; ?>
                             <?php if ($fiches): ?><div class="text-sm text-muted">Fiches : <?= e(implode(', ', array_slice($fiches, 0, 3))) ?><?= count($fiches) > 3 ? '…' : '' ?></div><?php endif; ?>
                             <div class="actions">
+                                <?php if ($p['actif']): ?><?= brBoutonPhv($brPhvListe, 'produit', (string)$p['id'], 'produits') ?><?php endif; ?>
                                 <a href="<?= url('produit-edit', ['id' => $p['id']]) ?>" class="btn btn-secondary btn-sm">Modifier</a>
                                 <?php if ($p['lien']): ?><a href="<?= e($p['lien']) ?>" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer">Voir le lien</a><?php endif; ?>
                             </div>

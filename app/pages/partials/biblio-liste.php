@@ -60,6 +60,9 @@ $badge = static function (array $f): string {
     }
     return $h;
 };
+// PHV en cours : couleur des ressources selon la fiche de la cliente
+require_once __DIR__ . '/../../data/biblio-reliee.php';
+$blPhv = $fbType === 'matiere' ? brPhvEnCours($db, (int)$uid) : null;
 $resume = static function (array $f) use ($fbType): string {
     $t = $fbType === 'matiere' ? ($f['indication'] ?: ($f['description'] ?? '')) : ($f['description'] ?? '');
     return mb_strimwidth((string)$t, 0, 130, '…');
@@ -96,18 +99,23 @@ $resume = static function (array $f) use ($fbType): string {
     <div class="mb-3" id="fbResultats" hidden>
         <p class="text-sm text-muted" id="fbResNb" style="margin:0 0 .8rem"></p>
         <div id="fbResGrille" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem"></div>
+        <div id="fbAilleurs" hidden style="margin-top:1.2rem">
+            <p class="text-sm text-muted" style="margin:0 0 .5rem"><strong>Dans le reste de votre bibliothèque</strong></p>
+            <div id="fbAilleursListe" style="display:flex;flex-wrap:wrap;gap:.4rem"></div>
+        </div>
     </div>
     <?php foreach ($parCategorie as $cat => $fiches): ?>
     <div class="mb-3 fb-groupe">
         <h2 style="font-size:1.2rem;margin-bottom:1rem"><span class="badge badge-sage" style="font-size:.85rem;padding:.3rem .8rem"><?= e($cat) ?></span></h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem">
-            <?php foreach ($fiches as $f): $lien = url($fbVue, ['cle' => $f['cle']]); ?>
-            <a class="card fb-carte" href="<?= $lien ?>" style="text-decoration:none;color:inherit" data-cle="<?= e($f['cle']) ?>">
+            <?php foreach ($fiches as $f): $lien = url($fbVue, ['cle' => $f['cle']]); $blAl = $blPhv ? brNiveauAlerte($blPhv, $f['cle']) : ''; ?>
+            <a class="card fb-carte<?= $blAl ? ' fb-al-' . $blAl : '' ?>" href="<?= $lien ?>" style="text-decoration:none;color:inherit" data-cle="<?= e($f['cle']) ?>">
                 <div class="card-body" style="display:flex;gap:.8rem;align-items:flex-start">
                     <?php if ($fbType === 'matiere'): ?><?= renderRessourceIcon($f) ?><?php endif; ?>
                     <div style="flex:1;min-width:0">
                         <h3 style="font-size:1.05rem;margin-bottom:.3rem"><?= e($f['nom']) ?><?= $badge($f) ?></h3>
                         <p class="text-sm text-muted" style="line-height:1.5;margin:0"><?= e($resume($f)) ?></p>
+                        <?php if ($blAl): ?><p class="fb-al-txt"><?= $blAl === 'fort' ? '⚠ Contre-indication possible' : 'À vérifier' ?> pour <?= e(brNomCliente($blPhv)) ?></p><?php endif; ?>
                     </div>
                 </div>
             </a>
@@ -140,12 +148,25 @@ $resume = static function (array $f) use ($fbType): string {
 const q=document.getElementById('fbFiltre');if(!q)return;
 const API=<?= json_encode(url('recherche-api')) ?>,TYPE=<?= json_encode($fbType === 'matiere' ? 'ressource' : 'fiche') ?>,MES=<?= $mes ? 'true' : 'false' ?>,GROUPE=<?= json_encode((string)$groupeFiltre) ?>;
 const zone=document.getElementById('fbResultats'),grille=document.getElementById('fbResGrille'),nb=document.getElementById('fbResNb');
+const ailleurs=document.getElementById('fbAilleurs'),ailleursListe=document.getElementById('fbAilleursListe');
+const AUTRES=['fiche','ressource','protocole','recette','produit','modele'].filter(t=>t!==TYPE).join(',');
+const LIENS=<?= json_encode(['fiche' => url('fiche-view', ['cle' => '_C_']), 'ressource' => url('ressource-view', ['cle' => '_C_']), 'protocole' => url('protocole-edit', ['id' => '_C_']), 'recette' => url('recette-edit', ['id' => '_C_']), 'produit' => url('produit-edit', ['id' => '_C_']), 'modele' => url('phv-template-edit', ['id' => '_C_'])]) ?>;
+const CID=<?= (int)($blPhv['consultation_id'] ?? 0) ?>;
+async function chercherAilleurs(v,n){
+  const u=new URL(API,location.href);u.searchParams.set('quoi','chercher');u.searchParams.set('q',v);u.searchParams.set('types',AUTRES);u.searchParams.set('max','16');if(CID)u.searchParams.set('consultation_id',CID);
+  const d=await fetch(u,{credentials:'same-origin'}).then(r=>r.json()).catch(()=>null);if(n!==demande||!d?.ok)return;
+  ailleursListe.replaceChildren(...d.resultats.map(r=>{const a=document.createElement('a');a.href=LIENS[r.type].replace('_C_',encodeURIComponent(r.cle));
+    a.className='br-puce'+(r.alerte?' br-puce-'+r.alerte:'');a.title=r.info||'';
+    const t=document.createElement('small');t.textContent=r.type_lib+' · ';t.style.opacity='.7';a.append(t,document.createTextNode((r.alerte==='fort'?'⚠ ':'')+r.nom));return a;}));
+  ailleurs.hidden=!d.resultats.length;
+}
 const cartes=new Map([...document.querySelectorAll('.fb-groupe .fb-carte')].map(c=>[c.dataset.cle,c]));
 let minuteur,demande=0;
 async function chercher(){
   const v=q.value.trim(),n=++demande;
   document.querySelectorAll('.fb-groupe').forEach(g=>g.hidden=!!v);zone.hidden=!v;
-  if(!v){grille.replaceChildren();return}
+  if(!v){grille.replaceChildren();ailleurs.hidden=true;return}
+  chercherAilleurs(v,n);
   const u=new URL(API,location.href);u.searchParams.set('quoi','chercher');u.searchParams.set('q',v);u.searchParams.set('types',TYPE);u.searchParams.set('max','60');
   const d=await fetch(u,{credentials:'same-origin'}).then(r=>r.json()).catch(()=>null);if(n!==demande||!d?.ok)return;
   // seulement les fiches de la liste affichée (filtres « Mes fiches » ou par groupe)
@@ -156,3 +177,13 @@ async function chercher(){
 q.addEventListener('input',()=>{clearTimeout(minuteur);minuteur=setTimeout(chercher,200)});
 })();
 </script>
+<style>
+.fb-carte.fb-al-fort { border-left:4px solid #b23b2e; }
+.fb-carte.fb-al-info { border-left:4px solid #c98a1a; }
+.fb-al-txt { margin:.35rem 0 0; font-size:.8rem; font-weight:600; color:#7d2219; }
+.fb-al-info .fb-al-txt { color:#6b4a0c; }
+.br-puce { display:inline-block; padding:.2rem .6rem; border-radius:999px; background:var(--cream-100, #f6f1e7); color:inherit; text-decoration:none; font-size:.88rem; border:1px solid transparent; }
+.br-puce:hover { border-color:var(--sage-400, #8faa83); }
+.br-puce-fort { background:#fbeae7; color:#7d2219; }
+.br-puce-info { background:#fdf3df; color:#6b4a0c; }
+</style>

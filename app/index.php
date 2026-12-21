@@ -537,14 +537,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('protocoles');
             break;
 
-        // Templates PHV
+        // Bibliothèque reliée au PHV en cours
+        case 'biblio-phv':
+            require __DIR__ . '/pages/actions/biblio-phv.php';
+            break;
+
+        // Ensembles de conseils (anciens « modèles de contenu »)
         case 'phv-template-delete':
             $templateId = (int)getPost('template_id');
             $db = getDB();
             $del = $db->prepare("DELETE FROM phv_templates WHERE id = ? AND user_id = ?");
             $del->execute([$templateId, currentUserId()]);
             if ($del->rowCount() > 0) {
-                flashSet('success', 'Modèle de contenu supprimé.');
+                flashSet('success', 'Ensemble de conseils supprimé.');
             } else {
                 flashSet('error', "Élément introuvable, ou élément de la bibliothèque commune (non supprimable).");
             }

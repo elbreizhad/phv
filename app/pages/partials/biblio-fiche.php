@@ -85,6 +85,8 @@ $form = static function (string $action, array $champs, string $libelle, string 
         <?php endif; ?>
     </div></div>
 
+    <?php if (!$voirCommune) { $brType = $fbType === 'matiere' ? 'ressource' : 'fiche'; $brCle = $cle; $brPartie = 'phv'; require __DIR__ . '/biblio-relie.php'; } ?>
+
     <?php $source = trim((string)($fiche['source'] ?? '')); ?>
     <p class="text-sm <?= $source === '' ? '' : 'text-muted' ?>" style="margin:0 0 1rem<?= $source === '' ? ';color:#9a6b12' : '' ?>">
         <?= $source === '' ? 'Source non indiquée : fiche à vérifier avant de vous en servir. Ajoutez la référence en modifiant la fiche.' : '<strong>Source :</strong> ' . e($source) ?>
@@ -95,4 +97,6 @@ $form = static function (string $action, array $champs, string $libelle, string 
         <div class="card-body" style="white-space:pre-wrap;line-height:1.6"><?= e($fiche[$k]) ?></div>
     </div>
     <?php endforeach; ?>
+
+    <?php if (!$voirCommune) { $brPartie = 'liens'; require __DIR__ . '/biblio-relie.php'; } ?>
 </div>

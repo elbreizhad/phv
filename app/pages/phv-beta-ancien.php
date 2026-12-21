@@ -16,6 +16,9 @@ try {
         flashSet('error', 'Consultation introuvable.');
         redirect('consultations');
     }
+    // La bibliothèque se relie à ce PHV (bandeau, alertes selon la cliente, « Ajouter au PHV »)
+    require_once __DIR__ . '/../data/biblio-reliee.php';
+    brDefinirPhvEnCours($consultId);
     $contenu = phvBetaContenu($db, $consultId);
     $partage = null;
     try {
