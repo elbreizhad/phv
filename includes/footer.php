@@ -11,6 +11,7 @@
         <a href="<?= h(siteUrl('/naturopathes')) ?>">Trouver un naturopathe en visio</a><br>
         <a href="<?= h(siteUrl('/praticiens')) ?>">Vous êtes naturopathe ?</a><br>
         <a href="<?= h(SITE_APP_URL) ?>" rel="nofollow">Espace praticien</a><br>
+        <a href="<?= h(siteUrl('/a-propos')) ?>">Qui sommes-nous</a><br>
         <a href="<?= h(siteUrl('/mentions-legales')) ?>">Mentions légales et confidentialité</a>
       </p>
     </div>

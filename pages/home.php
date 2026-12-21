@@ -12,8 +12,7 @@ $meta = [
     'canonical' => siteUrl('/'),
     'jsonld' => [
         ['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => 'NaturoVisio', 'url' => siteUrl('/'), 'inLanguage' => 'fr-FR'],
-        ['@context' => 'https://schema.org', '@type' => 'Organization', 'name' => 'NaturoVisio', 'url' => siteUrl('/'),
-         'description' => 'Plateforme de consultations de naturopathie en visio.'],
+        ['@context' => 'https://schema.org'] + siteOrganisationLd() + ['description' => 'Plateforme de consultations de naturopathie en visio.'],
     ],
 ];
 require __DIR__ . '/../includes/header.php';

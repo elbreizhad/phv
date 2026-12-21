@@ -65,6 +65,25 @@ dans le dossier `site/` de l'appli (ex. `naturo.pertec.fr/site`, avec
 - `SITE_SUBDOMAINS` à `true` dans `site-config.php` **et**
   `SITE_PUBLIC_SUBDOMAINS` à `true` dans `app/config/app.php`.
 
+## Référencement (Google)
+
+- **Site public** (naturovisio.fr) : toujours référencé. Le réglage est
+  automatique : seule l'adresse `https://naturovisio.fr` est ouverte à Google ;
+  toute autre installation (test, ex. naturo.pertec.fr/site) est en `noindex`.
+  Pour fermer temporairement le site : `define('SITE_NOINDEX_FORCE', true);`
+  dans `config/site-config.php` (l'ancien `SITE_NOINDEX` n'est plus lu).
+- **Appli** (app.naturovisio.fr) : jamais référencée (`X-Robots-Tag: noindex,
+  nofollow` envoyé par `app/.htaccess` et `app/index.php`, PDF compris).
+- Une seule adresse par page : `www.` et le `/` final redirigent (301) vers
+  l'adresse sans ; `/naturopathes?theme=x` vers `/naturopathes/x`.
+- Contenus signés « L'équipe NaturoVisio » (`data/editeur.php`), date de mise
+  à jour par question (champ `maj` dans `data/questions.php`, sinon
+  `SITE_CONTENU_MAJ` dans `includes/bootstrap.php`).
+- Éditeur : Pertec (`data/editeur.php`) ; la ligne légale détaillée vient de
+  `SITE_EDITEUR` dans `config/site-config.php`.
+- Polices, icônes et image de partage servies par le site (`assets/`) : aucun
+  appel à un service tiers.
+
 ## Contenu
 
 Les questions sont dans `data/questions.php`. Règles : pas de promesse de

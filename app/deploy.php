@@ -196,7 +196,7 @@ function deployRun(string $targetDir, bool $complet = false): array {
         $ancienneOrganisation = $zip->locateName($racine . 'site/includes/bootstrap.php') !== false;
         $sitePrefixe = $ancienneOrganisation ? $racine . 'site/' : $racine;
         $siteExclus = $ancienneOrganisation ? ['config/site-config.php']
-            : ['config/site-config.php', 'app', '.git', '.github', '.gitignore', '.gitattributes'];
+            : ['config/site-config.php', 'app', '.git', '.github', '.gitignore', '.gitattributes', 'demo-video'];
         if (!is_dir($siteTarget)) {
             @mkdir($siteTarget, 0755, true);
         }

@@ -1,4 +1,9 @@
 Options -Indexes
+
+# L'appli n'est jamais référencée par les moteurs de recherche (pages, PDF, exports).
+<IfModule mod_headers.c>
+  Header always set X-Robots-Tag "noindex, nofollow"
+</IfModule>
 DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>

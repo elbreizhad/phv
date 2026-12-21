@@ -10,6 +10,7 @@ if (!file_exists($configFile)) {
 }
 require $configFile;
 require __DIR__ . '/../data/questions.php';
+require __DIR__ . '/../data/editeur.php';
 
 function db(): PDO
 {
@@ -41,10 +42,59 @@ function siteBasePath(): string
     return rtrim((string) parse_url(SITE_URL, PHP_URL_PATH), '/');
 }
 
-/** Pages exclues de Google tant que le site est en test (SITE_NOINDEX). */
+/** Seul le site de production est référencé ; une installation de test (autre adresse) ne l'est jamais. */
+const SITE_HOTE_PRODUCTION = 'naturovisio.fr';
+
+/**
+ * Pages exclues de Google : toute installation dont SITE_URL n'est pas
+ * naturovisio.fr (ex. naturo.pertec.fr/site), ou si SITE_NOINDEX_FORCE vaut true.
+ * L'ancien réglage SITE_NOINDEX n'est plus lu : le site de production est
+ * toujours référencé, l'appli (app.naturovisio.fr) jamais.
+ */
 function siteNoindex(): bool
 {
-    return defined('SITE_NOINDEX') && SITE_NOINDEX;
+    if (defined('SITE_NOINDEX_FORCE') && SITE_NOINDEX_FORCE) {
+        return true;
+    }
+    $hote = strtolower((string) parse_url(SITE_URL, PHP_URL_HOST));
+    return preg_replace('/^www\./', '', $hote) !== SITE_HOTE_PRODUCTION;
+}
+
+/** Date de dernière révision des pages fixes (accueil, praticiens, à propos…), AAAA-MM-JJ. */
+const SITE_CONTENU_MAJ = '2026-12-21';
+
+/** Date AAAA-MM-JJ en toutes lettres : « 21 décembre 2026 ». */
+function dateFr(string $iso): string
+{
+    $mois = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    [$a, $m, $j] = array_map('intval', explode('-', $iso));
+    return ($j === 1 ? '1er' : $j) . ' ' . $mois[$m] . ' ' . $a;
+}
+
+/** Date de dernière révision d'une question (champ « maj », sinon la date des pages fixes). */
+function questionMaj(array $q): string
+{
+    return $q['maj'] ?? SITE_CONTENU_MAJ;
+}
+
+/** L'organisation NaturoVisio, pour les données structurées (auteur, éditeur des pages). */
+function siteOrganisationLd(): array
+{
+    $ed = siteEditeur();
+    return [
+        '@type' => 'Organization',
+        'name' => 'NaturoVisio',
+        'url' => siteUrl('/'),
+        'logo' => ['@type' => 'ImageObject', 'url' => siteUrl('/assets/logo-naturovisio.png'), 'width' => 512, 'height' => 512],
+        'email' => SITE_CONTACT,
+        'parentOrganization' => ['@type' => 'Organization', 'name' => $ed['nom'], 'url' => $ed['site']],
+    ];
+}
+
+/** Auteur des contenus du site. */
+function siteAuteurLd(): array
+{
+    return ['@type' => 'Organization', 'name' => SITE_AUTEUR, 'url' => siteUrl('/a-propos')];
 }
 
 function siteUrl(string $path = '/'): string

@@ -1,7 +1,6 @@
 <?php
 $themes = siteThemes();
-$theme = $_GET['theme'] ?? '';
-$theme = array_key_exists($theme, $themes) ? $theme : null;
+/** @var string|null $theme (routeur : /naturopathes ou /naturopathes/{theme}) */
 
 try {
     $praticiens = getPraticiens($theme);
@@ -13,7 +12,9 @@ $titre = $theme ? 'Naturopathe en visio : ' . mb_strtolower($themes[$theme], 'UT
 $meta = [
     'title' => $titre . ' | NaturoVisio',
     'description' => 'Choisissez un naturopathe certifié et réservez une séance en visio' . ($theme ? ' (' . mb_strtolower($themes[$theme], 'UTF-8') . ')' : '') . ', partout en France, sans déplacement.',
-    'canonical' => siteUrl('/naturopathes') . ($theme ? '?theme=' . $theme : ''),
+    'canonical' => siteUrl('/naturopathes' . ($theme ? '/' . $theme : '')),
+    // Une liste vide n'apporte rien à Google : la page reste visible mais n'est pas référencée.
+    'noindex' => !$praticiens,
 ];
 require __DIR__ . '/../includes/header.php';
 ?>
@@ -25,7 +26,7 @@ require __DIR__ . '/../includes/header.php';
     <div class="chips" aria-label="Filtrer par thème">
       <a class="chip" aria-pressed="<?= $theme ? 'false' : 'true' ?>" href="<?= h(siteUrl('/naturopathes')) ?>" style="text-decoration:none">Tous</a>
       <?php foreach ($themes as $k => $label): ?>
-        <a class="chip" aria-pressed="<?= $theme === $k ? 'true' : 'false' ?>" href="<?= h(siteUrl('/naturopathes?theme=' . $k)) ?>" style="text-decoration:none"><?= h($label) ?></a>
+        <a class="chip" aria-pressed="<?= $theme === $k ? 'true' : 'false' ?>" href="<?= h(siteUrl('/naturopathes/' . $k)) ?>" style="text-decoration:none"><?= h($label) ?></a>
       <?php endforeach; ?>
     </div>
     <?php if ($praticiens): ?>

@@ -5,10 +5,12 @@
  * /                         accueil
  * /questions                toutes les questions
  * /questions/{slug}         une question
- * /naturopathes             annuaire des praticiens (?theme=...)
+ * /naturopathes             annuaire des praticiens
+ * /naturopathes/{theme}     annuaire par thème (?theme=... redirige ici)
  * /naturopathe/{slug}       page d'un praticien (ou {slug}.naturovisio.fr)
  * /demande                  POST : demande de rendez-vous
  * /praticiens               page pour les naturopathes
+ * /a-propos                 qui sommes-nous, charte éditoriale
  * /mentions-legales
  * /sitemap.xml, /robots.txt
  */
@@ -22,6 +24,20 @@ $path = '/' . trim(rawurldecode($path), '/');
 $base = siteBasePath();
 if ($base !== '' && ($path === $base || strpos($path, $base . '/') === 0)) {
     $path = '/' . trim(substr($path, strlen($base)), '/');
+}
+
+// Une seule adresse par page pour Google : sans « www » et sans « / » final.
+$query = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_QUERY);
+$hoteDemande = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
+$methode = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if (in_array($methode, ['GET', 'HEAD'], true)) {
+    $uriBrute = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $avecSlash = $path !== '/' && substr($uriBrute, -1) === '/';
+    $hoteWww = strpos($hoteDemande, 'www.') === 0 && !SITE_SUBDOMAINS;
+    if ($avecSlash || $hoteWww) {
+        header('Location: ' . siteUrl($path === '/' ? '/' : $path) . ($query ? '?' . $query : ''), true, 301);
+        exit;
+    }
 }
 
 // Sous-domaine praticien : stephanie-perrin.naturovisio.fr
@@ -57,6 +73,14 @@ if ($path === '/') {
     $slug = $m[1];
     require __DIR__ . '/pages/question.php';
 } elseif ($path === '/naturopathes') {
+    if (isset($_GET['theme']) && array_key_exists($_GET['theme'], siteThemes())) {
+        header('Location: ' . siteUrl('/naturopathes/' . $_GET['theme']), true, 301);
+        exit;
+    }
+    $theme = null;
+    require __DIR__ . '/pages/naturopathes.php';
+} elseif (preg_match('#^/naturopathes/([a-z]+)$#', $path, $m) && array_key_exists($m[1], siteThemes())) {
+    $theme = $m[1];
     require __DIR__ . '/pages/naturopathes.php';
 } elseif (preg_match('#^/naturopathe/([a-z0-9-]+)$#', $path, $m)) {
     $slug = $m[1];
@@ -69,6 +93,8 @@ if ($path === '/') {
     require __DIR__ . '/pages/demande.php';
 } elseif ($path === '/praticiens') {
     require __DIR__ . '/pages/praticiens.php';
+} elseif ($path === '/a-propos') {
+    require __DIR__ . '/pages/a-propos.php';
 } elseif ($path === '/mentions-legales') {
     require __DIR__ . '/pages/mentions.php';
 } elseif ($path === '/sitemap.xml') {

@@ -38,9 +38,12 @@ if ($appDbConfig) {
 //   'https://naturo.pertec.fr/site'  (site dans le dossier de l'appli)
 define('SITE_URL', 'https://naturovisio.fr');
 
-// true : le site n'est pas référencé par Google (phase de test). À passer à
-// false une fois le site validé, sinon Google ne l'indexera pas.
-define('SITE_NOINDEX', true);
+// Référencement : automatique. Le site est référencé par Google seulement
+// quand SITE_URL est https://naturovisio.fr ; toute autre adresse (test,
+// ex. naturo.pertec.fr/site) est en noindex. L'appli ne l'est jamais.
+// Pour fermer temporairement le site de production à Google :
+// define('SITE_NOINDEX_FORCE', true);
+// (L'ancien réglage SITE_NOINDEX n'est plus lu.)
 
 // true  : pages praticiens en sous-domaine (stephanie-perrin.naturovisio.fr)
 //         nécessite un DNS *.naturovisio.fr et un certificat HTTPS couvrant
@@ -54,7 +57,11 @@ define('SITE_APP_URL', 'https://app.naturovisio.fr');
 // Expéditeur des e-mails de notification envoyés aux praticiens.
 define('SITE_MAIL_FROM', 'NaturoVisio <ne-pas-repondre@naturovisio.fr>');
 
-// Éditeur du site (mentions légales).
-define('SITE_EDITEUR', '[Nom / raison sociale, adresse, SIRET]');
+// Mentions légales. L'éditeur (Pertec, créateur et gérant) est écrit dans
+// data/editeur.php ; SITE_EDITEUR ajoute la ligne légale détaillée : forme,
+// capital, adresse, SIRET, directeur de la publication. Un texte entre
+// crochets n'est jamais affiché.
+define('SITE_EDITEUR', '[Forme, capital, adresse, SIRET, directeur de la publication]');
 define('SITE_CONTACT', 'contact@naturovisio.fr');
+// Hébergeur (sans réglage : « PlanetHoster »).
 define('SITE_HEBERGEUR', '[Hébergeur : raison sociale, adresse, téléphone]');

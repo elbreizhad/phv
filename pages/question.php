@@ -7,6 +7,7 @@ if (!$question) {
 $cats = siteCategories();
 $cat = $cats[$question['cat']];
 $answerText = strip_tags(implode(' ', $question['r']));
+$maj = questionMaj($question);
 
 $related = array_values(array_filter(siteQuestions(), fn($q) => $q['cat'] === $question['cat'] && $q['slug'] !== $question['slug']));
 
@@ -23,6 +24,11 @@ $meta = [
     'canonical' => questionUrl($question['slug']),
     'og_type' => 'article',
     'jsonld' => [
+        ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $question['q'],
+         'description' => mb_strimwidth($answerText, 0, 155, '…', 'UTF-8'), 'inLanguage' => 'fr-FR',
+         'dateModified' => $maj, 'author' => siteAuteurLd(), 'publisher' => siteOrganisationLd(),
+         'image' => siteUrl('/assets/og-naturovisio.png'),
+         'mainEntityOfPage' => questionUrl($question['slug']), 'articleSection' => $cat['label']],
         ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => [[
             '@type' => 'Question', 'name' => $question['q'],
             'acceptedAnswer' => ['@type' => 'Answer', 'text' => $answerText],
@@ -41,6 +47,7 @@ require __DIR__ . '/../includes/header.php';
     <nav class="crumbs" aria-label="Fil d'Ariane"><a href="<?= h(siteUrl('/')) ?>">Accueil</a> › <a href="<?= h(siteUrl('/questions')) ?>">Questions</a> › <?= h($cat['label']) ?></nav>
     <span class="eyebrow"><?= $cat['icon'] ?> <?= h($cat['label']) ?></span>
     <h1 style="font-size:clamp(1.8rem,4.5vw,2.6rem)"><?= h($question['q']) ?></h1>
+    <p class="byline">Par <a href="<?= h(siteUrl('/a-propos')) ?>"><?= h(SITE_AUTEUR) ?></a> · Mis à jour le <time datetime="<?= h($maj) ?>"><?= h(dateFr($maj)) ?></time></p>
     <div class="ans">
       <?php foreach ($question['r'] as $p): ?>
         <p><?= $p /* contenu rédigé dans data/questions.php */ ?></p>

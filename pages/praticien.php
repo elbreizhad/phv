@@ -29,6 +29,12 @@ $service = [
     'areaServed' => ['@type' => 'Country', 'name' => 'France'],
     'parentOrganization' => ['@type' => 'Organization', 'name' => 'NaturoVisio', 'url' => siteUrl('/')],
 ];
+if ($p['ville']) {
+    $service['address'] = ['@type' => 'PostalAddress', 'addressLocality' => $p['ville'], 'addressCountry' => 'FR'];
+}
+if (!empty($p['certification'])) {
+    $service['hasCredential'] = ['@type' => 'EducationalOccupationalCredential', 'name' => $p['certification']];
+}
 if ($p['prix_premiere']) {
     $service['priceRange'] = $p['prix_premiere'];
 }
@@ -50,6 +56,7 @@ require __DIR__ . '/../includes/header.php';
       <span class="eyebrow"><?= h($p['titre']) ?> · en visio<?= $p['ville'] ? ' · ' . h($p['ville']) : '' ?></span>
       <h1><?= h($p['nom_affiche']) ?></h1>
       <?php if ($p['accroche']): ?><p class="lead"><?= h($p['accroche']) ?></p><?php endif; ?>
+      <?php if (!empty($p['certification'])): ?><p class="cred">Certification : <?= h($p['certification']) ?></p><?php endif; ?>
       <?php if ($pThemes): ?>
         <div class="tagline"><?php foreach ($pThemes as $t): ?><span><?= h($themes[$t]) ?></span><?php endforeach; ?></div>
       <?php endif; ?>

@@ -1,3 +1,7 @@
+/* Polices servies par le site (licence SIL OFL, voir assets/fonts/) : aucun appel à un service tiers. */
+@font-face{font-family:"Fraunces";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/fraunces-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Fraunces";font-style:italic;font-weight:100 900;font-display:swap;src:url(fonts/fraunces-latin-wght-italic.woff2) format("woff2")}
+@font-face{font-family:"Source Sans 3";font-style:normal;font-weight:200 900;font-display:swap;src:url(fonts/source-sans-3-latin-wght-normal.woff2) format("woff2")}
 :root{
   color-scheme:light dark;
   --bg:light-dark(#f7f3ec,#141a16);
@@ -201,3 +205,8 @@ footer .wrap{display:grid;grid-template-columns:1.3fr 1fr;gap:28px}
 .compare .non{color:var(--ink-soft)}
 .hero-actions{display:flex;flex-wrap:wrap;gap:.8rem}
 @media (max-width:560px){.compare{min-width:0;font-size:.9rem}.compare th,.compare td{padding:.6em .45em}.compare th[scope=row],.compare thead th:first-child{padding-left:.9em}.compare caption{padding-left:.75em}}
+
+/* Signature et date des contenus */
+.byline{color:var(--ink-soft);font-size:.95rem;margin:-.2em 0 1.4em}
+.byline a{color:inherit}
+.cred{color:var(--ink-soft);font-size:.98rem;margin-top:.6em}
