@@ -234,20 +234,41 @@ h3.pb-t-libre{flex:1 1 auto}
         });
         document.getElementById('pbCopierProg')?.addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(b.dataset.message)}catch(_){const i=document.getElementById('pbLienProg');i.select();document.execCommand('copy')}b.textContent='Copié ✓';setTimeout(()=>b.textContent='Copier',2000)});</script>
     <?php endif; ?>
-    <?php if (!empty($contenu['ia'])): $ia = $contenu['ia']; ?>
-        <div class="card mb-2" style="border:2px solid <?= !empty($ia['a_verifier']) ? '#e08a00' : '#2d5a3d' ?>"><div class="card-body">
-            <strong><?= !empty($ia['a_verifier']) ? "✨ Brouillon rédigé par l'IA — à vérifier" : "✨ Brouillon IA relu et validé" ?></strong>
-            <span class="text-sm text-muted"> · rédigé le <?= e(date('d/m/Y à H:i', strtotime($ia['genere_at'] ?? 'now'))) ?></span>
+    <?php if (!empty($contenu['ia'])): $ia = $contenu['ia']; $iaAVerif = !empty($ia['a_verifier']); ?>
+        <details class="card mb-2 pb-ia<?= $iaAVerif ? '' : ' pb-ia-ok' ?>" id="pbIa"<?= $iaAVerif ? ' open' : '' ?>>
+            <summary>
+                <strong class="pb-ia-titre"><?= $iaAVerif ? "✨ Brouillon rédigé par l'IA — à vérifier" : '✓ Brouillon IA relu et validé' ?></strong>
+                <span class="text-sm text-muted"> · rédigé le <?= e(date('d/m/Y à H:i', strtotime($ia['genere_at'] ?? 'now'))) ?></span>
+                <span class="pb-ia-voir text-sm"><?= !empty($ia['points']) ? 'Revoir les ' . count($ia['points']) . ' points' : 'Détails' ?></span>
+            </summary>
+            <div class="pb-ia-corps">
             <?php if (!empty($ia['points'])): ?>
                 <p style="margin:.5rem 0 .25rem;font-weight:600">Points à vérifier :</p>
                 <ul style="margin:0 0 .5rem 1.2rem"><?php foreach ($ia['points'] as $pt): ?><li><?= e($pt) ?></li><?php endforeach; ?></ul>
             <?php endif; ?>
             <p class="text-sm text-muted" style="margin:.25rem 0 .5rem">L'IA ne pose pas de diagnostic et peut se tromper : relisez chaque section, les produits et leurs posologies.</p>
             <label style="display:flex;gap:.5rem;align-items:center;font-weight:600;cursor:pointer">
-                <input type="checkbox" name="ia_valide" value="1" form="pbForm" style="width:20px;height:20px" <?= empty($ia['a_verifier']) ? 'checked' : '' ?>>
+                <input type="checkbox" name="ia_valide" value="1" form="pbForm" style="width:20px;height:20px" <?= $iaAVerif ? '' : 'checked' ?>>
                 J'ai relu et validé ce brouillon
             </label>
-        </div></div>
+            </div>
+        </details>
+        <style>
+        .pb-ia, .pb-ia:hover { border:2px solid #e08a00; }
+        .pb-ia > summary { list-style:none; cursor:pointer; padding:1rem 1.25rem; display:flex; flex-wrap:wrap; align-items:baseline; gap:.25rem; }
+        .pb-ia > summary::-webkit-details-marker { display:none; }
+        .pb-ia-voir { margin-left:auto; color:var(--sage-700, #48663f); text-decoration:underline; }
+        .pb-ia[open] .pb-ia-voir { display:none; }
+        .pb-ia-corps { padding:0 1.25rem 1rem; }
+        .pb-ia.pb-ia-ok, .pb-ia.pb-ia-ok:hover { border:1px solid var(--sage-300, #a6bc9b); background:var(--sage-50, #f4f7f2); }
+        .pb-ia-ok > summary { padding:.55rem 1.25rem; }
+        .pb-ia-ok .pb-ia-titre { color:var(--sage-800, #2f4a2a); font-weight:600; }
+        </style>
+        <script>
+        // Cocher « relu et validé » replie l'encadré sur une ligne ; décocher le rouvre
+        (()=>{const d=document.getElementById('pbIa'),cb=d?.querySelector('input[name=ia_valide]'),t=d?.querySelector('.pb-ia-titre');if(!cb)return;
+          cb.addEventListener('change',()=>{d.classList.toggle('pb-ia-ok',cb.checked);t.textContent=cb.checked?'✓ Brouillon IA relu et validé':"✨ Brouillon rédigé par l'IA — à vérifier";d.open=!cb.checked;});})();
+        </script>
     <?php endif; ?>
     <?php if ($contenu['nouveau']): ?>
         <div class="alert alert-info mb-2">
