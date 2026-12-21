@@ -56,44 +56,85 @@ $meta = [
 ];
 require __DIR__ . '/../includes/header.php';
 ?>
-<section class="ask">
-  <div class="wrap article" style="max-width:820px">
-    <span class="eyebrow">Invitation · naturopathes</span>
-    <h1>Devenez naturopathe fondateur de NaturoVisio</h1>
-    <p class="lead">NaturoVisio met en relation des personnes qui cherchent un naturopathe avec des praticiens qui consultent en visio. Nous ouvrons avec <strong>20 naturopathes fondateurs</strong> au maximum, qui construisent le site avec nous et en profitent en premier.</p>
+<section class="fd-hero">
+  <div class="wrap fd-hero-in">
+    <div>
+      <span class="fd-tag">Invitation · 20 places</span>
+      <h1>Devenez naturopathe fondateur de NaturoVisio</h1>
+      <p class="fd-lead">Des personnes cherchent un naturopathe, vous consultez en visio : NaturoVisio fait le lien. Nous ouvrons avec un petit groupe de fondateurs, qui construisent le site avec nous et en profitent en premier.</p>
+      <p class="fd-cta"><a class="btn fd-btn" href="#candidature">Je candidate</a><a class="fd-link" href="#echange">Voir l'offre</a></p>
+    </div>
+    <ul class="fd-keys">
+      <li><b>0 €</b><span>jusqu'à l'ouverture des rendez-vous, puis encore 3 mois</span></li>
+      <li><b>À vie</b><span>un tarif fondateur réduit, tant que vous restez abonné(e)</span></li>
+      <li><b>Votre nom</b><span>sur les articles que vous relisez, avec un lien vers votre fiche</span></li>
+    </ul>
+  </div>
+</section>
 
-    <h2 style="font-size:1.6rem;margin-top:2rem">Le principe</h2>
-    <div class="cols-2">
-      <div>
-        <h3>Ce que vous apportez</h3>
-        <ul>
-          <li>La relecture de quelques articles (environ 5 à 10), sur les thèmes que vous connaissez le mieux, pour vérifier le fond et la prudence.</li>
-          <li>Une fiche praticien soignée : présentation, approche, formation.</li>
-          <li>Un lien vers votre fiche depuis votre site ou vos réseaux, et le partage des articles que vous avez relus.</li>
-        </ul>
+<section class="fd-band" id="echange">
+  <div class="wrap">
+    <h2 class="fd-h2">Un échange simple</h2>
+    <p class="fd-sub">Vous nous aidez à rendre le site crédible ; le site vous amène des clients.</p>
+    <div class="fd-deal">
+      <div class="fd-card">
+        <h3>Vous apportez</h3>
+        <ol>
+          <li><strong>Quelques relectures</strong> (environ 5 à 10 articles), sur les thèmes que vous connaissez le mieux.</li>
+          <li><strong>Une fiche soignée</strong> : présentation, approche, formation.</li>
+          <li><strong>Un lien vers votre fiche</strong> depuis votre site ou vos réseaux, et le partage des articles relus.</li>
+        </ol>
       </div>
-      <div>
-        <h3>Ce que vous recevez</h3>
-        <ul>
-          <li>Votre nom sur les articles relus : « Relu par … », avec un lien vers votre fiche.</li>
-          <li>Une fiche mise en avant dès l'ouverture des rendez-vous, sur les thèmes que vous accompagnez.</li>
-          <li><strong>L'appli offerte</strong> jusqu'à l'ouverture des rendez-vous, puis encore 3 mois : vous ne payez rien tant que le site ne vous envoie pas de clients.</li>
-          <li><strong>Un tarif fondateur réduit</strong> sur la formule Pro (fiche publique et demandes de rendez-vous), garanti à vie tant que vous restez abonné(e).</li>
-        </ul>
+      <div class="fd-card fd-card-get">
+        <h3>Vous recevez</h3>
+        <ol>
+          <li><strong>L'appli offerte</strong> jusqu'à l'ouverture des rendez-vous, puis encore 3 mois : rien à payer tant que le site ne vous envoie pas de clients.</li>
+          <li><strong>Un tarif fondateur réduit</strong> sur la formule Pro (fiche publique et demandes de rendez-vous), garanti à vie.</li>
+          <li><strong>« Relu par » votre nom</strong> sur les articles, avec un lien vers votre fiche.</li>
+          <li><strong>Une fiche mise en avant</strong> dès l'ouverture, sur les thèmes que vous accompagnez.</li>
+        </ol>
       </div>
     </div>
+  </div>
+</section>
 
-    <h2 style="font-size:1.6rem;margin-top:2rem">20 places, généralistes bienvenus</h2>
-    <p>Les places sont limitées pour que chaque fondateur ait une vraie visibilité. Pas besoin d'être spécialisé : la plupart des naturopathes accompagnent un peu de tout, et c'est très bien. Nous vous demandons simplement les thèmes qui vous parlent le plus, pour répartir les relectures et vous présenter aux bonnes personnes. Sans engagement : vous pouvez arrêter quand vous voulez. Le statut fondateur suppose en revanche de jouer le jeu (relectures, fiche complète, lien vers votre fiche).</p>
+<section class="fd-plain">
+  <div class="wrap">
+    <h2 class="fd-h2">Comment ça se passe</h2>
+    <ol class="fd-steps">
+      <li><b>Vous candidatez</b><span>Le formulaire en bas de page, en deux minutes.</span></li>
+      <li><b>On fait connaissance</b><span>Un échange rapide pour vous présenter l'appli et l'offre.</span></li>
+      <li><b>Vous démarrez</b><span>Accès offert, fiche à compléter, premières relectures.</span></li>
+      <li><b>Ouverture</b><span>Les rendez-vous s'ouvrent, votre fiche est mise en avant.</span></li>
+    </ol>
+  </div>
+</section>
 
-    <h2 style="font-size:1.6rem;margin-top:2rem">L'appli, en bref</h2>
-    <p>Dossiers clients et bilan de vitalité, constructeur de programme d'hygiène de vie, bibliothèque de fiches avec assistant IA, visio intégrée, agenda, demandes de rendez-vous et facturation : tout l'outil de travail d'un cabinet en ligne.</p>
+<section class="fd-band">
+  <div class="wrap">
+    <h2 class="fd-h2">L'appli : tout votre cabinet en ligne</h2>
+    <div class="fd-tools"><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6"/><path d="M8 14h8M8 17h5"/></svg><h3>Dossiers et bilan de vitalité</h3><p>Anamnèse, questionnaire avant séance, suivi des mesures.</p></div><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><h3>Programme d'hygiène de vie</h3><p>Un constructeur pour remettre un programme écrit, clair et à vos couleurs.</p></div><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6v15H4zM10 5h4v15h-4z"/><path d="M15 6l4-1 2 14-4 1z"/></svg><h3>Bibliothèque et assistant IA</h3><p>Plus de 100 fiches pathologies, matière médicale, interactions.</p></div><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg><h3>Visio intégrée</h3><p>Un lien dans le navigateur, sans compte ni logiciel pour le client.</p></div><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><h3>Agenda et demandes</h3><p>Vos rendez-vous et les demandes reçues depuis votre fiche.</p></div><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><h3>Facturation</h3><p>Factures conformes et suivi des paiements.</p></div></div>
+  </div>
+</section>
 
-    <h2 style="font-size:1.6rem;margin-top:2rem">Notre ligne</h2>
-    <p>La naturopathie y est présentée comme une approche d'hygiène de vie, <strong>complémentaire du suivi médical</strong> : aucune promesse de guérison, aucun arrêt de traitement, des compléments proposés avec mesure. Les articles du site informent sans donner de protocole clé en main : l'accompagnement personnalisé reste le vôtre.</p>
+<section class="fd-plain">
+  <div class="wrap fd-two">
+    <div>
+      <h2 class="fd-h3">Généralistes bienvenus</h2>
+      <p>Pas besoin d'être spécialisé : la plupart des naturopathes accompagnent un peu de tout, et c'est très bien. Indiquez simplement les thèmes qui vous parlent le plus, pour répartir les relectures et vous présenter aux bonnes personnes. Les 20 places sont limitées pour que chacun ait une vraie visibilité.</p>
+    </div>
+    <div>
+      <h2 class="fd-h3">Notre ligne</h2>
+      <p>Une naturopathie d'hygiène de vie, <strong>complémentaire du suivi médical</strong> : aucune promesse de guérison, aucun arrêt de traitement, des compléments proposés avec mesure. Les articles informent sans donner de protocole clé en main : l'accompagnement personnalisé reste le vôtre. Sans engagement ; le statut fondateur suppose de jouer le jeu.</p>
+    </div>
+  </div>
+</section>
 
-    <div class="callout" id="candidature">
-      <h2 style="font-size:1.5rem">Proposer ma candidature</h2>
+<section class="fd-form-band">
+  <div class="wrap">
+    <div class="fd-form" id="candidature">
+      <h2 class="fd-h2">Proposer ma candidature</h2>
+      <p class="fd-sub">Nous vous répondons par e-mail, rapidement.</p>
       <?php if ($etat === 'ok'): ?>
         <p class="attente-ok" role="status">Merci ! Votre candidature est bien arrivée. Nous revenons vers vous rapidement par e-mail.</p>
       <?php else: ?>
