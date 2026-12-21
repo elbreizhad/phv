@@ -227,3 +227,33 @@ du site et/ou dans la bulle « Aide ». Fichier : `includes/tchat-ia.php`.
   l'IA enregistrés avec `de = 'ia'`.
 - Anthropic reçoit le prénom et le texte de la discussion, jamais l'e-mail ni
   le téléphone (mentions légales, section « Bulle « Une question ? » »).
+
+## Page praticien : constructeur par modules
+
+Menu de l'appli « Mon compte › Ma page publique » : le praticien compose sa
+page comme un PHV, avec un aperçu en direct à droite.
+
+- Modules : présentation, approche, ce que j'accompagne, séances et tarifs
+  (formats libres : durée, tarif, visio / cabinet, mise en avant), déroulé,
+  formation, cabinet (adresse, accès, horaires, photo, lien carte
+  OpenStreetMap), infos pratiques, questions fréquentes (données FAQPage pour
+  Google), citation, texte libre, articles relus, contact et réseaux, et la
+  prise de rendez-vous (toujours présente, place au choix).
+- Apparence : 6 couleurs (clair et sombre), 3 en-têtes, 2 styles de titres.
+  Portrait et photos : `app/uploads/page/{id}/`, réduites à 1200 px et
+  réenregistrées en JPEG (métadonnées GPS retirées) ; affichées par le site via
+  `SITE_APP_URL/uploads/…`.
+- Consultation : visio, cabinet ou les deux ; en mixte le visiteur choisit, et
+  la demande enregistre le format et le lieu (`demandes_rdv.offre`, `.lieu`).
+- Code partagé : `includes/page-praticien.php` (liste des modules, champs,
+  nettoyage), utilisé par l'affichage (`pages/praticien.php`, styles
+  `assets/praticien.css`), l'aperçu (`pages/apercu-praticien.php`, POST avec
+  le jeton secret de la page, noindex, affichable seulement dans l'appli via
+  `frame-ancestors`) et l'enregistrement (`app/pages/actions/page-publique-save.php`).
+  Ajouter un module = l'ajouter dans `ppModules()` et `ppChamps()`, puis son
+  affichage dans `pages/praticien.php`.
+- Colonnes ajoutées au déploiement : `praticien_pages.blocs`, `apparence`,
+  `photo`, `modalites`, `apercu_jeton`. Les pages existantes reçoivent une
+  composition de départ tirée de leurs anciens champs ; les anciennes colonnes
+  (présentation, tarifs) restent tenues à jour.
+
