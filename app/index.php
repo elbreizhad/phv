@@ -170,6 +170,7 @@ $validPages = [
     'produits',
     'produit-edit',
     'phv-beta',
+    'phv-beta-ancien',
     'phv-beta-print',
     'phv-style',
     'phv-style-apercu',

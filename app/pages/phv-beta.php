@@ -63,7 +63,18 @@ $rqSections = [];
 foreach (phvBetaSections() as $k => [$titre, $sous]) {
     $rqSections[$k] = $sous ? $titre . ' — ' . $sous : $titre;
 }
-$titreCourant = null;
+
+// Modules du document (ordre, titres, blocs libres) et façon de rédiger
+require_once __DIR__ . '/../data/phv-style.php';
+$titresStyle = phvStyleCharger($db, $userId)['titres'];
+$groupes = phvBetaGroupes();
+$icones = ['objectifs' => '🎯', 'alimentation' => '🥗', 'menu' => '🍽️', 'activite' => '🚶', 'stress' => '🌿', 'produits' => '💊', 'autres' => '✨'];
+$modulesStd = [];
+foreach ($groupes as $cle => $_) {
+    $modulesStd[$cle] = ['titre' => $titresStyle[$cle] ?? $cle, 'ico' => $icones[$cle] ?? '•'];
+}
+$modules = $contenu['modules'];
+$modeEditeur = in_array($contenu['mode'] ?? '', ['classique', 'constructeur'], true) ? $contenu['mode'] : phvBetaModeDefaut($db, $userId);
 
 // Notes et fiches de la consultation bêta (écran de séance), s'il y en a une
 $seance = null;
@@ -115,6 +126,51 @@ if ($seance) {
 .pb-table img{width:44px;height:44px;object-fit:contain;border-radius:6px;background:#f5f7f4}
 .pb-table input{width:100%}
 .pb-idees{white-space:pre-wrap;font-size:.8rem;color:#4b5563;background:#f8faf7;border-radius:8px;padding:.5rem;margin-top:.4rem;max-height:180px;overflow:auto}
+/* ---- blocs du document : mode classique / constructeur ---- */
+.pb-barre-mode .card-body{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center}
+.pb-seg{display:inline-flex;border:1px solid #cfd8cc;border-radius:10px;overflow:hidden;flex:none}
+.pb-seg button{border:0;background:#fff;padding:.5rem .9rem;min-height:44px;font-weight:600;cursor:pointer;color:inherit}
+.pb-seg button+button{border-left:1px solid #cfd8cc}
+.pb-seg button[aria-pressed=true]{background:var(--primary,#2d5a3d);color:#fff}
+.pb-expl{flex:1 1 260px;margin:0}
+.pb-mod .card-body,.pb-mod-corps{padding:0 1.1rem 1rem}
+.pb-mod-tete{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .6rem;padding:.8rem 1.1rem .4rem}
+.pb-mod-tete h3{margin:0;color:var(--primary,#2d5a3d);font-size:1.1rem;flex:1 1 auto}
+.pb-ico{font-size:1.15rem;flex:none}
+.pb-t-edit,.pb-t-libre{flex:1 1 200px;font-weight:600}
+h3.pb-t-libre{flex:1 1 auto}
+.pb-mod-corps h4{margin:.8rem 0 .3rem;font-size:.95rem}
+.pb-mod-corps textarea{min-height:90px;font-size:.95rem;line-height:1.5}
+.pb-outils{display:none;gap:.3rem;flex-wrap:wrap}
+.pb-note-masque{display:none;font-size:.8rem;font-weight:700;background:#f1f1ef;color:#555;border-radius:999px;padding:.1rem .6rem}
+.pb-masque .pb-note-masque{display:inline-block}
+.pb-masque{opacity:.7}
+.pb-masque .pb-mod-corps{display:none}
+.pb-l-afficher{display:none}.pb-masque .pb-l-afficher{display:inline}.pb-masque .pb-l-masquer{display:none}
+.pb-expl[data-pour]{display:none}
+.pb-palette{display:none}
+.pb-palette [hidden]{display:none!important}
+.pb-palette .card-body{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+/* classique : parties fixes, titre non modifiable, blocs libres en bas */
+.pb-m-classique .pb-expl[data-pour=classique]{display:block}
+.pb-m-classique .pb-t-edit{display:none}
+.pb-m-classique .pb-libre .pb-outils{display:flex}
+.pb-m-classique .pb-libre .pb-o-dep{display:none}
+.pb-m-classique .pb-masque .pb-outils{display:flex}
+.pb-m-classique .pb-masque .pb-o-dep{display:none}
+.pb-m-classique .pb-autres .pb-mod{box-shadow:none;border:1px solid #e5e7eb}
+/* constructeur : le document se compose bloc par bloc */
+.pb-m-constructeur .pb-expl[data-pour=constructeur]{display:block}
+.pb-m-constructeur .pb-palette{display:block}
+.pb-m-constructeur .pb-autres{display:none}
+.pb-m-constructeur .pb-t-fixe{display:none}
+.pb-m-constructeur .pb-outils{display:flex}
+.pb-m-constructeur #pbMods{background:#fffdf9;border:1px solid #e8e1d2;border-radius:12px;padding:.8rem;box-shadow:0 8px 30px rgba(60,45,20,.08)}
+.pb-m-constructeur .pb-mod{border:1.5px dashed transparent;box-shadow:none;background:transparent;margin-bottom:.4rem}
+.pb-m-constructeur .pb-mod:hover,.pb-m-constructeur .pb-mod:focus-within{border-color:#d9cfbb;background:#fff}
+.pb-m-constructeur .pb-mod.pb-flash{animation:pbFlash 1.2s}
+@keyframes pbFlash{0%{background:#fff3c4}100%{background:#fff}}
+.pb-autres:not(:has(#pbAutresListe .pb-mod)) #pbAutresListe{display:none}
 .pb-beta{display:inline-block;font-size:.72rem;font-weight:700;background:#fff1e3;color:#8a3a0f;border-radius:999px;padding:.1rem .55rem;vertical-align:middle;margin-left:.4rem}
 </style>
 
@@ -194,56 +250,118 @@ if ($seance) {
         </div>
     <?php endif; ?>
 
-    <form method="POST" action="<?= url('phv-beta', ['id' => $consultId]) ?>" id="pbForm">
+    <form method="POST" action="<?= url('phv-beta', ['id' => $consultId]) ?>" id="pbForm" class="pb-m-<?= e($modeEditeur) ?>">
         <input type="hidden" name="action" value="phv-beta-save">
         <input type="hidden" name="consultation_id" value="<?= $consultId ?>">
         <input type="hidden" name="apres" id="pbApres" value="">
 
         <div class="pb-grid">
             <div>
-                <div class="card mb-2 pb-sec"><div class="card-body">
-                    <p class="text-sm text-muted" style="margin-top:0">Une ligne = une puce dans le document. Une ligne qui finit par « : » devient un petit titre.</p>
-                    <?php foreach (phvBetaSections() as $k => [$titre, $sous, $aide]): ?>
-                        <?php if ($titre !== $titreCourant): $titreCourant = $titre; ?>
-                            <h3 style="margin:1.25rem 0 .25rem;color:var(--primary,#2d5a3d)"><?= e($titre) ?></h3>
-                        <?php endif; ?>
-                        <?php if ($sous): ?><h4><?= e($sous) ?></h4><?php endif; ?>
-                        <textarea class="form-control" name="sec[<?= $k ?>]" id="sec-<?= $k ?>" placeholder="<?= e($aide) ?>"><?= e($contenu['sections'][$k] ?? '') ?></textarea>
+                <div class="pb-barre-mode card mb-2"><div class="card-body">
+                    <div class="pb-seg" role="group" aria-label="Façon de rédiger">
+                        <button type="button" data-mode="classique" aria-pressed="<?= $modeEditeur === 'classique' ? 'true' : 'false' ?>">📋 Classique</button>
+                        <button type="button" data-mode="constructeur" aria-pressed="<?= $modeEditeur === 'constructeur' ? 'true' : 'false' ?>">🧩 Constructeur</button>
+                    </div>
+                    <p class="text-sm text-muted pb-expl" data-pour="classique">Les parties habituelles, dans l'ordre habituel. Une ligne = une puce dans le document ; une ligne qui finit par « : » devient un petit titre.</p>
+                    <p class="text-sm text-muted pb-expl" data-pour="constructeur">Composez le document comme vous voulez : ajoutez des blocs, montez-les ou descendez-les, renommez-les, masquez ceux qui ne servent pas. Rien n'est perdu si vous revenez en classique.</p>
+                    <a class="text-sm" href="<?= url('phv-beta-ancien', ['id' => $consultId]) ?>" style="flex:none">Ancienne présentation</a>
+                    <input type="hidden" name="mode" id="pbMode" value="<?= e($modeEditeur) ?>">
+                    <input type="hidden" name="modules_json" id="pbModulesJson" value="">
+                </div></div>
+
+                <div class="pb-palette card mb-2"><div class="card-body">
+                    <strong>Ajouter un bloc :</strong>
+                    <button type="button" class="btn btn-secondary btn-sm" data-ajout="texte">📝 Texte libre</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-ajout="citation">❝ Citation</button>
+                    <?php foreach ($modulesStd as $cle => $info): ?>
+                        <button type="button" class="btn btn-secondary btn-sm" data-reafficher="<?= e($cle) ?>" hidden><?= $info['ico'] ?> <?= e($info['titre']) ?></button>
                     <?php endforeach; ?>
                 </div></div>
 
-                <div class="card mb-2"><div class="card-header"><h3>Produits conseillés</h3></div><div class="card-body">
-                    <?php if (!$catalogue): ?>
-                        <p class="text-muted pb-catvide">Votre catalogue est vide. <a href="<?= url('produit-edit') ?>">Ajoutez vos produits</a> (photo, lien, posologie) pour les insérer ici.</p>
-                    <?php else: ?>
-                        <div class="d-flex gap-1 flex-wrap align-center mb-2">
-                            <select id="pbAddSel" class="form-control" style="flex:1;min-width:220px">
-                                <?php foreach ($categories as $ck => $cl): ?>
-                                    <optgroup label="<?= e($cl) ?>">
-                                        <?php foreach ($catalogue as $p): if ($p['cat'] !== $ck) { continue; } ?>
-                                            <option value="<?= $p['id'] ?>"><?= e($p['nom'] . ($p['labo'] ? ' (' . $p['labo'] . ')' : '')) ?></option>
-                                        <?php endforeach; ?>
-                                    </optgroup>
-                                <?php endforeach; ?>
-                            </select>
-                            <button type="button" class="btn btn-secondary" id="pbAddBtn">Ajouter</button>
+                <div id="pbMods">
+                <?php foreach ($modules as $m):
+                    $estStd = $m['type'] === 'std';
+                    $info = $estStd ? $modulesStd[$m['cle']] : null; ?>
+                    <section class="pb-mod card mb-2<?= $estStd ? '' : ' pb-libre' ?><?= !empty($m['masque']) ? ' pb-masque' : '' ?>" data-id="<?= e($m['id']) ?>" data-type="<?= e($m['type']) ?>"<?= $estStd ? ' data-cle="' . e($m['cle']) . '"' : '' ?>>
+                        <div class="pb-mod-tete">
+                            <span class="pb-ico" aria-hidden="true"><?= $estStd ? $info['ico'] : ($m['type'] === 'citation' ? '❝' : '📝') ?></span>
+                            <?php if ($estStd): ?>
+                                <h3 class="pb-t-fixe"><?= e($m['titre'] !== '' ? $m['titre'] : $info['titre']) ?></h3>
+                                <input class="form-control pb-t-edit" data-champ="titre" value="<?= e($m['titre']) ?>" placeholder="<?= e($info['titre']) ?>" aria-label="Titre de la partie dans le document">
+                            <?php elseif ($m['type'] === 'citation'): ?>
+                                <h3 class="pb-t-libre">Citation</h3>
+                            <?php else: ?>
+                                <input class="form-control pb-t-libre" data-champ="titre" value="<?= e($m['titre']) ?>" placeholder="Titre (facultatif)" aria-label="Titre du bloc">
+                            <?php endif; ?>
+                            <span class="pb-note-masque">Masqué dans le document</span>
+                            <span class="pb-outils">
+                                <button type="button" class="btn btn-secondary btn-sm pb-o-dep" data-op="haut" title="Monter" aria-label="Monter">↑</button>
+                                <button type="button" class="btn btn-secondary btn-sm pb-o-dep" data-op="bas" title="Descendre" aria-label="Descendre">↓</button>
+                                <?php if ($estStd): ?>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-op="masquer"><span class="pb-l-masquer">Masquer</span><span class="pb-l-afficher">Afficher</span></button>
+                                <?php else: ?>
+                                    <button type="button" class="btn btn-secondary btn-sm pb-o-dep" data-op="dupliquer" title="Dupliquer">Dupliquer</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" data-op="supprimer" title="Supprimer ce bloc">Supprimer</button>
+                                <?php endif; ?>
+                            </span>
                         </div>
-                    <?php endif; ?>
-                    <?php
-                    require_once __DIR__ . '/../data/catalogue-complements.php';
-                    if (catNombre($db) > 0):
-                    ?>
-                        <details class="mb-2" open>
-                            <summary style="cursor:pointer;font-weight:600">Idées et recherche dans le catalogue officiel des compléments</summary>
-                            <p class="text-sm text-muted" style="margin:.3rem 0">Les vigilances tiennent compte de la fiche de la cliente (grossesse, allaitement, âge, traitements) et des médicaments cités en séance. Le produit choisi est copié dans vos produits : ajoutez-y ensuite photo et lien.</p>
-                            <?php $catMode = 'phv'; $catConsultId = $consultId; include __DIR__ . '/../includes/catalogue-recherche.php'; ?>
-                        </details>
-                    <?php endif; ?>
-                    <div style="overflow-x:auto">
-                        <table class="pb-table"><thead><tr><th></th><th>Produit</th><th>Posologie</th><th>Durée / remarques</th><th></th></tr></thead>
-                            <tbody id="pbProds"></tbody></table>
-                    </div>
-                    <p class="text-sm text-muted" id="pbProdsVide">Aucun produit pour l'instant.</p>
+                        <div class="pb-mod-corps">
+                        <?php if ($estStd && $m['cle'] === 'produits'): ?>
+
+                            <?php if (!$catalogue): ?>
+                                <p class="text-muted pb-catvide">Votre catalogue est vide. <a href="<?= url('produit-edit') ?>">Ajoutez vos produits</a> (photo, lien, posologie) pour les insérer ici.</p>
+                            <?php else: ?>
+                                <div class="d-flex gap-1 flex-wrap align-center mb-2">
+                                    <select id="pbAddSel" class="form-control" style="flex:1;min-width:220px">
+                                        <?php foreach ($categories as $ck => $cl): ?>
+                                            <optgroup label="<?= e($cl) ?>">
+                                                <?php foreach ($catalogue as $p): if ($p['cat'] !== $ck) { continue; } ?>
+                                                    <option value="<?= $p['id'] ?>"><?= e($p['nom'] . ($p['labo'] ? ' (' . $p['labo'] . ')' : '')) ?></option>
+                                                <?php endforeach; ?>
+                                            </optgroup>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <button type="button" class="btn btn-secondary" id="pbAddBtn">Ajouter</button>
+                                </div>
+                            <?php endif; ?>
+                            <?php
+                            require_once __DIR__ . '/../data/catalogue-complements.php';
+                            if (catNombre($db) > 0):
+                            ?>
+                                <details class="mb-2" open>
+                                    <summary style="cursor:pointer;font-weight:600">Idées et recherche dans le catalogue officiel des compléments</summary>
+                                    <p class="text-sm text-muted" style="margin:.3rem 0">Les vigilances tiennent compte de la fiche de la cliente (grossesse, allaitement, âge, traitements) et des médicaments cités en séance. Le produit choisi est copié dans vos produits : ajoutez-y ensuite photo et lien.</p>
+                                    <?php $catMode = 'phv'; $catConsultId = $consultId; include __DIR__ . '/../includes/catalogue-recherche.php'; ?>
+                                </details>
+                            <?php endif; ?>
+                            <div style="overflow-x:auto">
+                                <table class="pb-table"><thead><tr><th></th><th>Produit</th><th>Posologie</th><th>Durée / remarques</th><th></th></tr></thead>
+                                    <tbody id="pbProds"></tbody></table>
+                            </div>
+                            <p class="text-sm text-muted" id="pbProdsVide">Aucun produit pour l'instant.</p>
+                
+                        <?php elseif ($estStd): ?>
+                            <?php foreach ($groupes[$m['cle']] as $k => $st): [, $sous, $aide] = phvBetaSections()[$k]; ?>
+                                <?php if ($sous): ?><h4><?= e($sous) ?></h4><?php endif; ?>
+                                <textarea class="form-control" name="sec[<?= $k ?>]" id="sec-<?= $k ?>" placeholder="<?= e($aide) ?>" aria-label="<?= e($rqSections[$k]) ?>"><?= e($contenu['sections'][$k] ?? '') ?></textarea>
+                            <?php endforeach; ?>
+                        <?php elseif ($m['type'] === 'citation'): ?>
+                            <textarea class="form-control" data-champ="texte" rows="2" placeholder="La citation" aria-label="Citation"><?= e($m['texte']) ?></textarea>
+                            <input class="form-control" data-champ="auteur" value="<?= e($m['auteur']) ?>" placeholder="Auteur (facultatif)" aria-label="Auteur" style="margin-top:.4rem">
+                        <?php else: ?>
+                            <textarea class="form-control" data-champ="texte" placeholder="Votre texte. Une ligne qui commence par « - » devient une puce." aria-label="Texte du bloc"><?= e($m['texte']) ?></textarea>
+                        <?php endif; ?>
+                        </div>
+                    </section>
+                <?php endforeach; ?>
+                </div>
+
+                <div class="card mb-2 pb-autres"><div class="card-body">
+                    <h3 style="margin:0 0 .25rem">Autres blocs</h3>
+                    <p class="text-sm text-muted" style="margin:0 0 .6rem">Textes libres et citations, imprimés à l'endroit choisi en mode constructeur.</p>
+                    <div id="pbAutresListe"></div>
+                    <button type="button" class="btn btn-secondary btn-sm" data-ajout="texte">📝 Ajouter un texte libre</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-ajout="citation">❝ Ajouter une citation</button>
                 </div></div>
 
                 <div class="d-flex gap-1 flex-wrap mb-2">
@@ -385,7 +503,79 @@ window.phvDejaDansPhv=(type,nom)=>{
   const court=normTxt(nom.replace(/\s*\(.*$/,'').replace(/^he\s+(d[e'’]\s*)?/i,''));
   return court.length>1&&txt.includes(court);
 };
+/* ---- blocs : ordre, modes classique / constructeur ---- */
+const form=$('#pbForm'),zone=$('#pbMods'),autres=$('#pbAutresListe');
+let ordre=[...zone.querySelectorAll('.pb-mod')].map(m=>m.dataset.id);
+const STD_ORDRE=<?= json_encode(array_keys($groupes)) ?>;
+const mode=()=>$('#pbMode').value;
+const modEl=id=>document.querySelector(`.pb-mod[data-id="${CSS.escape(id)}"]`);
+function placer(){
+  if(mode()==='constructeur'){ordre.forEach(id=>{const m=modEl(id);if(m)zone.appendChild(m)})}
+  else{
+    STD_ORDRE.forEach(c=>{const m=modEl(c);if(m)zone.appendChild(m)});
+    ordre.forEach(id=>{const m=modEl(id);if(m&&m.classList.contains('pb-libre'))autres.appendChild(m)});
+  }
+  majPalette();
+}
+function majPalette(){
+  document.querySelectorAll('[data-reafficher]').forEach(b=>{const m=modEl(b.dataset.reafficher);b.hidden=!(m&&m.classList.contains('pb-masque'))});
+}
+function changerMode(md){
+  $('#pbMode').value=md;form.className='pb-m-'+md;
+  document.querySelectorAll('.pb-seg [data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===md?'true':'false'));
+  placer();
+}
+document.querySelectorAll('.pb-seg [data-mode]').forEach(b=>b.addEventListener('click',()=>changerMode(b.dataset.mode)));
+// titre d'une partie : l'en-tête classique suit le titre choisi
+document.addEventListener('input',e=>{if(e.target.matches('.pb-t-edit')){const h=e.target.closest('.pb-mod').querySelector('.pb-t-fixe');h.textContent=e.target.value.trim()||e.target.placeholder}});
+let nId=0;
+function nouveauBloc(type,src){
+  const id='n'+Date.now().toString(36)+(nId++);
+  const sec=document.createElement('section');
+  sec.className='pb-mod card mb-2 pb-libre';sec.dataset.id=id;sec.dataset.type=type;
+  const outils=`<span class="pb-note-masque">Masqué dans le document</span><span class="pb-outils"><button type="button" class="btn btn-secondary btn-sm pb-o-dep" data-op="haut" title="Monter" aria-label="Monter">↑</button><button type="button" class="btn btn-secondary btn-sm pb-o-dep" data-op="bas" title="Descendre" aria-label="Descendre">↓</button><button type="button" class="btn btn-secondary btn-sm pb-o-dep" data-op="dupliquer">Dupliquer</button><button type="button" class="btn btn-secondary btn-sm" data-op="supprimer">Supprimer</button></span>`;
+  sec.innerHTML=type==='citation'
+    ?`<div class="pb-mod-tete"><span class="pb-ico" aria-hidden="true">❝</span><h3 class="pb-t-libre">Citation</h3>${outils}</div><div class="pb-mod-corps"><textarea class="form-control" data-champ="texte" rows="2" placeholder="La citation" aria-label="Citation"></textarea><input class="form-control" data-champ="auteur" placeholder="Auteur (facultatif)" aria-label="Auteur" style="margin-top:.4rem"></div>`
+    :`<div class="pb-mod-tete"><span class="pb-ico" aria-hidden="true">📝</span><input class="form-control pb-t-libre" data-champ="titre" placeholder="Titre (facultatif)" aria-label="Titre du bloc">${outils}</div><div class="pb-mod-corps"><textarea class="form-control" data-champ="texte" placeholder="Votre texte. Une ligne qui commence par « - » devient une puce." aria-label="Texte du bloc"></textarea></div>`;
+  if(src)src.querySelectorAll('[data-champ]').forEach(c=>{const d=sec.querySelector(`[data-champ="${c.dataset.champ}"]`);if(d)d.value=c.value});
+  return sec;
+}
+function ajouterBloc(type,apres){
+  const sec=nouveauBloc(type,apres);
+  const i=apres?ordre.indexOf(apres.dataset.id)+1:ordre.length;
+  ordre.splice(i,0,sec.dataset.id);
+  (mode()==='constructeur'?zone:autres).appendChild(sec);placer();
+  sec.classList.add('pb-flash');sec.scrollIntoView({behavior:'smooth',block:'center'});
+  sec.querySelector('textarea,input')?.focus({preventScroll:true});
+  window.relierLibelles?.(sec);
+}
+document.querySelectorAll('[data-ajout]').forEach(b=>b.addEventListener('click',()=>ajouterBloc(b.dataset.ajout)));
+document.querySelectorAll('[data-reafficher]').forEach(b=>b.addEventListener('click',()=>{const m=modEl(b.dataset.reafficher);m.classList.remove('pb-masque');m.classList.add('pb-flash');m.scrollIntoView({behavior:'smooth',block:'center'});majPalette()}));
+form.addEventListener('click',e=>{
+  const b=e.target.closest('[data-op]');if(!b)return;
+  const m=b.closest('.pb-mod'),id=m.dataset.id,i=ordre.indexOf(id),op=b.dataset.op;
+  if(op==='haut'||op==='bas'){
+    const j=op==='haut'?i-1:i+1;if(j<0||j>=ordre.length)return;
+    [ordre[i],ordre[j]]=[ordre[j],ordre[i]];placer();b.focus();
+    m.classList.remove('pb-flash');void m.offsetWidth;m.classList.add('pb-flash');
+  }else if(op==='masquer'){m.classList.toggle('pb-masque');majPalette()}
+  else if(op==='dupliquer'){ajouterBloc(m.dataset.type,m)}
+  else if(op==='supprimer'){
+    const vide=[...m.querySelectorAll('[data-champ]')].every(c=>!c.value.trim());
+    if(!vide&&!confirm('Supprimer ce bloc et son texte ?'))return;
+    ordre.splice(i,1);m.remove();
+  }
+});
+form.addEventListener('submit',()=>{
+  $('#pbModulesJson').value=JSON.stringify(ordre.map(id=>{
+    const m=modEl(id);if(!m)return null;
+    const val=c=>m.querySelector(`[data-champ="${c}"]`)?.value||'';
+    if(m.dataset.cle)return {type:'std',cle:m.dataset.cle,titre:val('titre'),masque:m.classList.contains('pb-masque')};
+    return {id:/^n/.test(id)?'':id,type:m.dataset.type,titre:val('titre'),texte:val('texte'),auteur:val('auteur')};
+  }).filter(Boolean));
+});
+placer();
 /* ---- matière médicale : insertion et contrôle du programme ---- */
-window.mmTextePhv=()=>[...document.querySelectorAll('textarea[id^="sec-"]')].map(t=>t.value).join('\n')+'\n'+($('#pbProds')?.innerText||'');
+window.mmTextePhv=()=>[...document.querySelectorAll('textarea[id^="sec-"],.pb-libre [data-champ]')].map(t=>t.value).join('\n')+'\n'+($('#pbProds')?.innerText||'');
 })();
 </script>

@@ -13,6 +13,9 @@ if (!phvBetaConsultation($db, $consultId, $userId)) {
     redirect('consultations');
 }
 
+// Ancienne présentation de la page (gardée quelques semaines) : on y revient après l'enregistrement
+$pageRetour = getPost('retour') === 'ancien' ? 'phv-beta-ancien' : 'phv-beta';
+
 $sections = [];
 foreach (array_keys(phvBetaSections()) as $k) {
     $sections[$k] = mb_substr(trim((string)($_POST['sec'][$k] ?? '')), 0, 20000);
@@ -60,6 +63,9 @@ if ($modulesJson !== '') {
         $donnees['modules'] = $modules;
     }
 }
+if (in_array(getPost('mode'), ['classique', 'constructeur'], true)) {
+    $donnees['mode'] = getPost('mode');
+}
 phvBetaEnregistrer($db, $consultId, $userId, $donnees);
 
 if (getPost('apres') === 'partager') {
@@ -75,10 +81,10 @@ if (getPost('apres') === 'partager') {
             flashSet('error', 'PHV enregistré, mais le partage sera disponible après le prochain déploiement.');
         }
     }
-    redirect('phv-beta', ['id' => $consultId]);
+        redirect($pageRetour, ['id' => $consultId]);
 }
 flashSet('success', 'PHV enregistré.');
 if (getPost('apres') === 'apercu') {
     redirect('phv-beta-print', ['id' => $consultId]);
 }
-redirect('phv-beta', ['id' => $consultId]);
+redirect($pageRetour, ['id' => $consultId]);

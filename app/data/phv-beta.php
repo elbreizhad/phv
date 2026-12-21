@@ -135,6 +135,13 @@ function phvBetaModules(array $contenu): array
     return $out;
 }
 
+/** Façon de rédiger proposée par défaut (réglage « Modèles de PHV »). */
+function phvBetaModeDefaut(PDO $db, int $userId): string
+{
+    require_once __DIR__ . '/phv-style.php';
+    return phvStyleCharger($db, $userId)['editeur'] ?? 'classique';
+}
+
 /**
  * Enregistre le contenu du PHV. Les clés non fournies (ordre des modules,
  * brouillon IA…) sont conservées : un enregistrement partiel (fiches retenues

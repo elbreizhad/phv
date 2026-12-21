@@ -221,6 +221,20 @@ details.card:not([open])>summary::after{content:"▸"}
         </div>
     </details>
 
+    <details class="card mb-2">
+        <summary>8. Façon de rédiger le PHV</summary>
+        <div class="card-body" style="padding-top:0">
+            <p class="text-sm text-muted" style="margin-top:0">Proposée à l'ouverture d'un PHV. Vous pouvez toujours changer sur chaque PHV, sans rien perdre.</p>
+            <?php foreach (['classique' => ['📋 Classique', "Les parties habituelles, dans l'ordre habituel : on remplit et c'est prêt."],
+                            'constructeur' => ['🧩 Constructeur', "On compose le document bloc par bloc : ordre, titres, textes libres, citations."]] as $v => [$lib, $expl]): ?>
+                <label style="display:flex;gap:.6rem;align-items:flex-start;margin:.5rem 0;cursor:pointer">
+                    <input type="radio" name="editeur" value="<?= $v ?>" <?= ($s['editeur'] ?? 'classique') === $v ? 'checked' : '' ?> style="width:20px;height:20px;margin-top:.15rem">
+                    <span><strong><?= $lib ?></strong><br><span class="text-sm text-muted"><?= e($expl) ?></span></span>
+                </label>
+            <?php endforeach; ?>
+        </div>
+    </details>
+
     <div class="ps-actions">
         <button type="submit" class="btn btn-primary">Enregistrer la mise en page</button>
         <button type="submit" name="reinitialiser" value="1" class="btn btn-outline" id="psReinit">Tout remettre par défaut</button>
