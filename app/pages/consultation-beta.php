@@ -351,8 +351,8 @@ body.cb-large .main-content{min-height:0}
 .cb-large .cb-statut{margin-left:0;font-size:.8rem}
 .cb-large .cb-zone{flex:1;min-height:0}
 .cb-large .cb-onglets{display:none}
-.cb-large .cb-grid{height:100%;align-items:stretch;gap:.75rem;grid-template-columns:minmax(230px,290px) minmax(0,1fr) minmax(260px,340px);grid-template-areas:"gauche notes droite"}
-.cb-large .cb-grid.visio{grid-template-columns:minmax(290px,370px) minmax(0,1fr) minmax(250px,310px)}
+.cb-large .cb-grid{height:100%;align-items:stretch;gap:.75rem;grid-template-columns:minmax(230px,290px) minmax(0,1.25fr) minmax(320px,1fr);grid-template-areas:"gauche notes droite"}
+.cb-large .cb-grid.visio{grid-template-columns:minmax(290px,370px) minmax(0,1.1fr) minmax(320px,1fr)}
 .cb-large .cb-gauche,.cb-large .cb-side{position:static;min-height:0;gap:.75rem;overflow-y:auto;overscroll-behavior:contain}
 .cb-large .cb-notes-card{min-height:0;height:100%}
 .cb-large .cb-notes-card .card-header{padding:.55rem .9rem}
@@ -397,14 +397,15 @@ body.cb-large .main-content{min-height:0}
 .cb-outils[aria-pressed="true"]{background:#eef4ec}
 .cb-mode-expl{margin:-.4rem 0 .8rem;font-size:.9rem;color:#4b5563;line-height:1.45}
 .cb-mode-expl strong{color:#2d5a3d}
-.cb-large .cb-mode-expl{margin:-.3rem 0 .5rem;font-size:.85rem}
+/* grand écran : ces explications passent en infobulle sur les boutons de mode et d'étape */
+.cb-large .cb-mode-expl,.cb-large .cb-etape{display:none!important}
 .cb-note .cb-acts button{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;padding:.2rem .3rem}
 .cb-note .cb-acts button small{font-size:.75rem;margin-top:2px;color:#6b7280}
 /* Colonnes réduites (placé en dernier pour l'emporter) */
 @container cb (max-width:900px){.cb-grid,.cb-grid.visio{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"notes droite" "notes gauche"}}
 .cb-onglets{display:none}
 /* Téléphone : une seule colonne, dans l'ordre d'usage pendant la séance */
-body.cb-simple .cb-grid:not(.visio){grid-template-columns:minmax(0,1fr) minmax(270px,360px)!important;grid-template-areas:"notes droite"!important}
+body.cb-simple .cb-grid:not(.visio){grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr)!important;grid-template-areas:"notes droite"!important}
 body.cb-simple .cb-grid:not(.visio) .cb-gauche{display:none!important}
 body.cb-simple .cb-grid.visio .cb-gauche>:not(#cbVisio){display:none!important}
 body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a[href="#cbCtxCard"]{display:none}
@@ -751,7 +752,7 @@ function reperesEtat(){
 
 /* ---- affichage ---- */
 function rendreMode(){
-  document.querySelectorAll('#cbModes button').forEach(b=>{const on=b.dataset.mode===state.mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
+  document.querySelectorAll('#cbModes button').forEach(b=>{const on=b.dataset.mode===state.mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);const d=document.createElement('div');d.innerHTML=MODE_EXPL[b.dataset.mode]||'';b.title=d.textContent});
   const txt=MODES[state.mode][1];
   $('#cbAccordBox').hidden=!txt;
   $('#cbModeExpl').innerHTML=MODE_EXPL[state.mode]||'';
@@ -1040,7 +1041,7 @@ const ETAPES={
 };
 function rendrePhases(){
   const i=clesPhases.indexOf(state.phase);
-  $('#cbPhases').innerHTML=clesPhases.map((k,j)=>`<button type="button" data-phase="${k}" class="${j<i?'fait':j===i?'on':''}" aria-pressed="${j===i}" title="${esc(PHASES[k][0])} (environ ${PHASES[k][1]} min) : l'écran affiche les outils de cette étape"><i></i>${esc(PHASES[k][0])}</button>`).join('');
+  $('#cbPhases').innerHTML=clesPhases.map((k,j)=>`<button type="button" data-phase="${k}" class="${j<i?'fait':j===i?'on':''}" aria-pressed="${j===i}" title="${esc(PHASES[k][0])} (environ ${PHASES[k][1]} min)${ETAPES[k]?' : '+esc(ETAPES[k].txt):''}"><i></i>${esc(PHASES[k][0])}</button>`).join('');
   const et=ETAPES[state.phase], ligne=$('#cbEtape');
   ligne.hidden=!et;
   if(et)ligne.innerHTML=`<strong>${esc(PHASES[state.phase][0])}</strong>${esc(et.txt)}`;
