@@ -317,7 +317,9 @@ $('#bActiver').addEventListener('click',()=>{recoGeste=true;recoBloquee='';recoE
 $('#bMicro').addEventListener('click',()=>{micro=!micro;if(flux)flux.getAudioTracks().forEach(t=>t.enabled=micro);$('#bMicro').setAttribute('aria-pressed',!micro);$('#bMicro').textContent=micro?'Couper le micro':'Réactiver le micro';majTrans()});
 $('#bCam').addEventListener('click',()=>{cam=!cam;if(flux)flux.getVideoTracks().forEach(t=>t.enabled=cam);$('#bCam').setAttribute('aria-pressed',!cam);$('#bCam').textContent=cam?'Couper la caméra':'Réactiver la caméra'});
 $('#bPause').addEventListener('click',()=>{pause=!pause;lien.envoyer({t:'pause',on:pause});majTrans()});
-$('#bQuitter').addEventListener('click',()=>{lien&&lien.signal('bye');terminer()});
+$('#bQuitter').addEventListener('click',()=>{if(!confirm('Quitter la visio ? L\'appel sera coupé pour vous deux.'))return;lien&&lien.signal('bye');terminer()});
+// Pas de départ par erreur (onglet fermé, retour arrière) tant que l'appel est en cours ou en salle d'attente
+window.addEventListener('beforeunload',e=>{if(lien&&!quitte){e.preventDefault();e.returnValue=''}});
 function terminer(){
   if(quitte)return;quitte=true;arreterReco();
   if(lien)lien.fermer();if(flux)flux.getTracks().forEach(t=>t.stop());

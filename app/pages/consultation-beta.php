@@ -191,6 +191,11 @@ a.cb-quota.fini:hover{text-decoration:underline}
 .cb-fdlg{width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 32px);margin:auto;inset:0;border:0;border-radius:16px;padding:0;box-shadow:0 20px 60px #0004;display:none;flex-direction:column}
 .cb-fdlg[open]{display:flex}
 .cb-fdlg::backdrop{background:#1f2a2299}
+.cb-vq{width:min(440px,calc(100vw - 24px));border:0;border-radius:16px;padding:1.2rem 1.3rem;box-shadow:0 20px 60px #0004}
+.cb-vq::backdrop{background:#1f2a2299}
+.cb-vq h3{margin:0 0 .4rem;font-size:1.15rem}
+.cb-vq p{margin:0 0 1rem;color:#4a5240;line-height:1.5}
+.cb-vq-act{display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap}
 .cb-fdlg-tete{display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem .5rem}
 .cb-fdlg-tete h2{margin:0;font-size:1.2rem}
 .cb-fdlg-x{border:0;background:#f3f4f6;border-radius:999px;width:36px;height:36px;font-size:1rem;cursor:pointer}
@@ -651,6 +656,16 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
 </div>
 </div>
 
+<?php if ($visioDispo): ?>
+<dialog id="cbVisioQuitter" class="cb-vq" aria-labelledby="cbVqT">
+    <h3 id="cbVqT">Vous êtes encore en visio</h3>
+    <p>Raccrochez avant de quitter cette page : sinon l'appel se coupe d'un coup pour la cliente, sans qu'elle sache pourquoi.</p>
+    <div class="cb-vq-act">
+        <button type="button" class="btn btn-secondary" data-rester>Rester dans l'appel</button>
+        <button type="button" class="btn btn-terra" data-raccrocher>Raccrocher et continuer</button>
+    </div>
+</dialog>
+<?php endif; ?>
 <form method="POST" action="<?= url('consultation-beta', ['id' => $consultId]) ?>" id="cbFinForm" hidden>
     <input type="hidden" name="action" value="consultation-beta-finish">
     <input type="hidden" name="consultation_id" value="<?= $consultId ?>">
@@ -1275,6 +1290,28 @@ async function visioMontrerFiche(nom){
 async function visioTerminer(){
   if(!visio)return;
   if(!confirm('Terminer la visio pour vous deux ?'))return;
+  await visioRaccrocher();
+}
+/** En visio, empêche de quitter la page sans raccrocher : propose de raccrocher puis de continuer. */
+function gardeVisio(suite){
+  const d=$('#cbVisioQuitter');
+  if(!visio||!d)return false;
+  d.querySelector('[data-raccrocher]').onclick=async()=>{d.close();await visioRaccrocher();suite()};
+  d.querySelector('[data-rester]').onclick=()=>d.close();
+  d.showModal();d.querySelector('[data-rester]').focus();
+  return true;
+}
+document.addEventListener('click',e=>{
+  if(!visio)return;
+  const a=e.target.closest('a[href]');
+  if(!a||a.target==='_blank'||a.hasAttribute('download'))return;
+  const h=a.getAttribute('href')||'';
+  if(!h||h[0]==='#'||/^(javascript|mailto|tel|sms):/i.test(h))return;
+  e.preventDefault();e.stopPropagation();
+  gardeVisio(()=>{location.href=a.href});
+},true);
+async function visioRaccrocher(){
+  if(!visio)return;
   visio.signal('bye');
   try{await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({consultation_id:CID,action:'terminer'})})}catch(e){}
   visio.fermer();visio=null;vEtat=null;
@@ -1399,7 +1436,7 @@ function envoiDeSortie(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')envoiDeSortie()});
 window.addEventListener('pagehide',envoiDeSortie);
-window.addEventListener('beforeunload',e=>{if(!depart&&rev!==revEnregistree){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(!depart&&(rev!==revEnregistree||visio)){e.preventDefault();e.returnValue=''}});
 window.addEventListener('online',()=>enregistrer());
 
 /* ---- interactions ---- */
@@ -1532,6 +1569,7 @@ dlg.addEventListener('click',e=>{
 });
 dlg.addEventListener('close',rendreFicheRes);
 async function finir(avecIa){
+  if(gardeVisio(()=>finir(avecIa)))return;
   if(avecIa&&PHV_EXISTE&&!confirm("Cette consultation a déjà un PHV : le brouillon de l'IA remplacera son contenu. Continuer ?"))return;
   if(ecoute)arreterMicro();
   const b=$(avecIa?'#cbFinirIa':'#cbFinir'), texte=b.textContent;b.disabled=true;b.textContent='Enregistrement…';
