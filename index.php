@@ -11,6 +11,7 @@
  * /naturopathe/{slug}       page d'un praticien (ou {slug}.naturovisio.fr)
  * /demande                  POST : demande de rendez-vous
  * /praticiens               page pour les naturopathes
+ * /plan-du-site             plan du site lisible (version Google : /sitemap.xml)
  * /a-propos                 qui sommes-nous, charte éditoriale
  * /mentions-legales
  * /sitemap.xml, /robots.txt
@@ -103,6 +104,8 @@ if ($path === '/') {
     require __DIR__ . '/pages/a-propos.php';
 } elseif ($path === '/mentions-legales') {
     require __DIR__ . '/pages/mentions.php';
+} elseif ($path === '/plan-du-site') {
+    require __DIR__ . '/pages/plan-du-site.php';
 } elseif ($path === '/sitemap.xml') {
     require __DIR__ . '/pages/sitemap.php';
 } elseif ($path === '/robots.txt') {

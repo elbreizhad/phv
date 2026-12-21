@@ -3,7 +3,7 @@ header('Content-Type: application/xml; charset=utf-8');
 
 // [adresse, date de dernière modification AAAA-MM-JJ]
 $urls = [];
-foreach (['/', '/questions', '/praticiens', '/a-propos', '/mentions-legales'] as $chemin) {
+foreach (['/', '/questions', '/praticiens', '/a-propos', '/plan-du-site', '/mentions-legales'] as $chemin) {
     $urls[] = [siteUrl($chemin), SITE_CONTENU_MAJ];
 }
 foreach (array_keys(siteCategories()) as $cat) {
