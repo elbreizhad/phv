@@ -62,7 +62,7 @@ require __DIR__ . '/../includes/header.php';
       <span class="fd-tag">Invitation · 20 places</span>
       <h1>Devenez naturopathe fondateur de NaturoVisio</h1>
       <p class="fd-lead">Des personnes cherchent un naturopathe, vous consultez en visio : NaturoVisio fait le lien. Nous ouvrons avec un petit groupe de fondateurs, qui construisent le site avec nous et en profitent en premier.</p>
-      <p class="fd-cta"><a class="btn fd-btn" href="#candidature">Je candidate</a><a class="fd-link" href="#demo">▶ Voir la démo</a><a class="fd-link" href="#echange">Voir l'offre</a></p>
+      <p class="fd-cta"><a class="btn fd-btn" href="#candidature">Je candidate</a><a class="fd-link" href="#demo">▶ Voir la démo</a><a class="fd-link" href="#fonctions">Les fonctions</a><a class="fd-link" href="#echange">Voir l'offre</a></p>
     </div>
     <ul class="fd-keys">
       <li><b>0 €</b><span>jusqu'à l'ouverture des rendez-vous, puis encore 3 mois</span></li>
@@ -124,10 +124,76 @@ require __DIR__ . '/../includes/header.php';
   </div>
 </section>
 
-<section class="fd-band">
+<section class="fd-band" id="gains">
   <div class="wrap">
-    <h2 class="fd-h2">L'appli : tout votre cabinet en ligne</h2>
-    <div class="fd-tools"><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6"/><path d="M8 14h8M8 17h5"/></svg><h3>Dossiers et bilan de vitalité</h3><p>Anamnèse, questionnaire avant séance, suivi des mesures.</p></div><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><h3>Programme d'hygiène de vie</h3><p>Un constructeur pour remettre un programme écrit, clair et à vos couleurs.</p></div><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6v15H4zM10 5h4v15h-4z"/><path d="M15 6l4-1 2 14-4 1z"/></svg><h3>Bibliothèque et assistant IA</h3><p>Plus de 100 fiches pathologies, matière médicale, interactions.</p></div><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg><h3>Visio intégrée</h3><p>Un lien dans le navigateur, sans compte ni logiciel pour le client.</p></div><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><h3>Agenda et demandes</h3><p>Vos rendez-vous et les demandes reçues depuis votre fiche.</p></div><div class="fd-tool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><h3>Facturation</h3><p>Factures conformes et suivi des paiements.</p></div></div>
+    <h2 class="fd-h2">Ce que l'appli vous fait gagner</h2>
+    <p class="fd-sub">Un seul outil, du premier contact à la facture. Moins d'administratif, plus de temps pour vos clientes.</p>
+    <div class="fd-gains">
+      <div class="fd-gain"><b>Du temps</b><p>Les notes de séance se prennent seules, le PHV part d'un brouillon, les rappels et les suivis s'envoient sans vous, la facture se fait en quelques clics.</p></div>
+      <div class="fd-gain"><b>Des clientes</b><p>Votre fiche sur un site qui répond aux questions que les gens tapent dans Google, des demandes de rendez-vous qui arrivent chez vous, et la visio pour consulter partout en France.</p></div>
+      <div class="fd-gain"><b>De la sérénité</b><p>Les alertes plantes / médicaments sous les yeux, une IA qui propose sans jamais décider, l'audio jamais conservé, l'export RGPD prêt si une cliente le demande.</p></div>
+      <div class="fd-gain"><b>Une image pro</b><p>Un PHV en PDF à vos couleurs et avec votre logo, un espace en ligne pour la cliente, des factures numérotées, des paiements par carte.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="fd-plain" id="fonctions">
+  <div class="wrap">
+    <h2 class="fd-h2">Toutes les fonctions, étape par étape</h2>
+    <p class="fd-sub">Ce que vous avez entre les mains, au fil d'un accompagnement.</p>
+
+    <div class="fd-moment">
+      <h3><span>1</span>Avant la séance</h3>
+      <ul class="fd-feats">
+        <li><b>Votre fiche praticien sur naturovisio.fr</b><span>Présentation, approche, formation, séances et tarifs. Elle apparaît sur les thèmes que vous accompagnez.</span><em>Gain : être trouvé(e) sans payer de publicité.</em></li>
+        <li><b>Les demandes de rendez-vous</b><span>La personne vous écrit depuis votre fiche, avec son motif et ses disponibilités. Tout arrive dans l'appli, avec la possibilité de joindre un lien de règlement.</span><em>Gain : toutes vos demandes au même endroit, rien ne se perd.</em></li>
+        <li><b>L'agenda</b><span>Séances en cabinet et en visio, notes de rendez-vous, vues jour, semaine et mois.</span><em>Gain : un seul agenda pour tout.</em></li>
+        <li><b>Le questionnaire avant séance</b><span>Vous lui envoyez un lien ; elle le remplit en ligne, sans compte. Ses réponses s'affichent dans votre écran de consultation.</span><em>Gain : vous arrivez en séance en connaissant déjà son contexte.</em></li>
+        <li><b>Le rappel la veille</b><span>Un e-mail à votre nom, avec le lien de la visio si la séance est à distance.</span><em>Gain : moins d'oublis et de retards.</em></li>
+      </ul>
+    </div>
+
+    <div class="fd-moment">
+      <h3><span>2</span>Pendant la séance</h3>
+      <ul class="fd-feats">
+        <li><b>La visio intégrée</b><span>Un lien, sans compte ni logiciel pour la cliente. Liaison directe entre vous deux, salle d'attente, partage d'une fiche à l'écran. Rien n'est enregistré.</span><em>Gain : plus besoin de Zoom ou de WhatsApp, et une image sérieuse.</em></li>
+        <li><b>La consultation guidée</b><span>Un écran en trois colonnes : vos notes, les repères de l'anamnèse et des questionnaires, les fiches. Les cinq temps de la séance et un chrono pour tenir le cadre.</span><em>Gain : rien n'est oublié, même en fin de journée.</em></li>
+        <li><b>La transcription de la séance</b><span>Avec l'accord de la cliente, donné à chaque séance, ce qui est dit devient du texte dans vos notes. L'audio n'est pas conservé.</span><em>Gain : vous écoutez au lieu d'écrire.</em></li>
+        <li><b>Les alertes de sécurité</b><span>Si la cliente prend un traitement qui demande de la prudence avec une plante ou un complément envisagé, une alerte s'affiche.</span><em>Gain : vous conseillez en sécurité.</em></li>
+        <li><b>Les fiches et questions suggérées</b><span>Selon ce qui se dit, l'appli remonte les fiches utiles ; en formule Premium, elle propose aussi des questions à poser.</span><em>Gain : la bonne information au bon moment.</em></li>
+      </ul>
+    </div>
+
+    <div class="fd-moment">
+      <h3><span>3</span>Après la séance</h3>
+      <ul class="fd-feats">
+        <li><b>Le constructeur de PHV</b><span>Vos parties habituelles, vos modèles, vos blocs de conseils à glisser. L'IA peut rédiger un premier brouillon à partir de vos notes : rien ne part sans votre relecture.</span><em>Gain : le programme d'hygiène de vie en quelques minutes au lieu d'une soirée.</em></li>
+        <li><b>Un PHV à votre image</b><span>Logo, couleurs, polices, coordonnées, mot de fin : un PDF soigné, et un lien pour que la cliente le retrouve en ligne.</span><em>Gain : un document que la cliente garde et montre.</em></li>
+        <li><b>Votre catalogue de produits</b><span>Vos laboratoires et références, avec photos et liens, à ajouter au programme en un clic ; en formule Premium, l'IA en suggère selon les notes.</span><em>Gain : plus de recopie de noms et de liens.</em></li>
+        <li><b>Les suivis à J+7 et J+21</b><span>Les questionnaires de suivi partent tout seuls après le partage du PHV ; les réponses s'affichent en courbes.</span><em>Gain : vous voyez ce qui marche et ce qui coince avant la séance suivante.</em></li>
+      </ul>
+    </div>
+
+    <div class="fd-moment">
+      <h3><span>4</span>Dans la durée</h3>
+      <ul class="fd-feats">
+        <li><b>Le dossier de chaque cliente</b><span>Anamnèse, historique des séances, chronologie, objectifs, mesures (poids, sommeil, énergie…) en courbes.</span><em>Gain : tout le suivi au même endroit, retrouvé en quelques secondes.</em></li>
+        <li><b>La bibliothèque</b><span>Plus de 100 fiches pathologies, protocoles, recettes, ressources, ensembles de conseils et vos produits, dans une seule recherche. Vous pouvez y ajouter vos propres fiches.</span><em>Gain : vos connaissances rangées et réutilisables.</em></li>
+        <li><b>L'assistant de la bibliothèque</b><span>Posez une question, il répond à partir de vos fiches en citant ses sources. Il peut aussi préparer le PHV depuis vos notes, en écartant ce qui est contre-indiqué, le vérifier et le réécrire en langage simple. Vous validez chaque ligne.</span><em>Gain : une recherche qui prend des secondes, pas des heures.</em></li>
+        <li><b>Les interactions plantes / médicaments</b><span>Une base à consulter à tout moment, en plus des alertes en séance.</span><em>Gain : une vérification rapide avant de conseiller.</em></li>
+      </ul>
+    </div>
+
+    <div class="fd-moment">
+      <h3><span>5</span>La gestion du cabinet</h3>
+      <ul class="fd-feats">
+        <li><b>Les factures</b><span>Numérotées, avec vos mentions légales, prêtes à imprimer ou à envoyer.</span><em>Gain : une comptabilité propre sans autre logiciel.</em></li>
+        <li><b>Les paiements</b><span>Carte bancaire en ligne (Apple Pay, Google Pay), votre propre lien de paiement, virement ou règlement au cabinet : vous choisissez.</span><em>Gain : moins d'impayés et de relances.</em></li>
+        <li><b>Les statistiques</b><span>Chiffre d'affaires du mois, consultations, motifs les plus fréquents, fidélisation.</span><em>Gain : vous savez où en est votre activité.</em></li>
+        <li><b>Prestations, tarifs et envois automatiques</b><span>Vos séances et leurs prix, et le choix des e-mails qui partent à votre nom.</span><em>Gain : l'appli s'adapte à votre façon de travailler.</em></li>
+        <li><b>Les données de vos clientes protégées</b><span>Textes pseudonymisés avant l'IA (ni nom, ni coordonnées), audio non conservé, export du dossier si une cliente le demande.</span><em>Gain : les bons réflexes RGPD, sans y passer de temps.</em></li>
+      </ul>
+    </div>
   </div>
 </section>
 
