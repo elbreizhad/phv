@@ -124,15 +124,91 @@ require __DIR__ . '/../includes/header.php';
   </div>
 </section>
 
+<?php
+// Icônes (traits 24×24, couleur héritée)
+$ico = [
+    'temps'    => '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
+    'clientes' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-6 6.5-6s5.9 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.6.2 4.4 2.2 5 5"/>',
+    'serenite' => '<path d="M12 3l8 3v6c0 4.6-3.4 8-8 9-4.6-1-8-4.4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
+    'pro'      => '<path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/>',
+    'fiche'    => '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6.5 8-6.5s7.2 2.5 8 6.5"/>',
+    'demande'  => '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+    'agenda'   => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    'quest'    => '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    'rappel'   => '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+    'visio'    => '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/>',
+    'guide'    => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>',
+    'micro'    => '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+    'alerte'   => '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/>',
+    'idee'     => '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+    'phv'      => '<path d="M5 3h14v18H5z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    'style'    => '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="16" cy="10" r="1.3"/><path d="M12 21c-1.5-2 0-4 2-4h3"/>',
+    'produit'  => '<path d="M9 3h6v4l3 3v11H6V10l3-3z"/><path d="M6 14h12"/>',
+    'suivi'    => '<path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/>',
+    'dossier'  => '<path d="M3 6h7l2 2h9v11H3z"/>',
+    'biblio'   => '<path d="M4 5h6v15H4zM10 5h4v15h-4z"/><path d="M15 6l4-1 2 14-4 1z"/>',
+    'ia'       => '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
+    'plante'   => '<path d="M5 20c0-9 6-15 15-16-1 9-7 15-15 16z"/><path d="M5 20l8-8"/>',
+    'facture'  => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+    'carte'    => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+    'stats'    => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    'reglages' => '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    'cadenas'  => '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+];
+$svg = fn(string $k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $ico[$k] . '</svg>';
+
+$gains = [
+    ['temps', 'Du temps', ['Les notes de séance se prennent seules', 'Le PHV part d\'un brouillon', 'Rappels et suivis envoyés sans vous', 'La facture en quelques clics']],
+    ['clientes', 'Des clientes', ['Votre fiche sur un site qui répond aux questions tapées dans Google', 'Les demandes de rendez-vous arrivent chez vous', 'La visio pour consulter partout en France']],
+    ['serenite', 'De la sérénité', ['Les alertes plantes / médicaments sous les yeux', 'Une IA qui propose, jamais ne décide', 'L\'audio n\'est jamais conservé', 'L\'export RGPD prêt si on vous le demande']],
+    ['pro', 'Une image pro', ['Un PHV en PDF à vos couleurs, avec votre logo', 'Un espace en ligne pour la cliente', 'Des factures numérotées', 'Le paiement par carte']],
+];
+
+$moments = [
+    'Avant la séance' => [
+        ['fiche', 'Votre fiche praticien', ['Présentation, approche, formation', 'Séances et tarifs', 'Visible sur les thèmes que vous accompagnez'], 'être trouvé(e) sans payer de publicité'],
+        ['demande', 'Les demandes de rendez-vous', ['Envoyées depuis votre fiche', 'Avec le motif et les disponibilités', 'Lien de règlement à joindre si vous le souhaitez'], 'toutes vos demandes au même endroit'],
+        ['agenda', 'L\'agenda', ['Séances en cabinet et en visio', 'Notes de rendez-vous', 'Vues jour, semaine et mois'], 'un seul agenda pour tout'],
+        ['quest', 'Le questionnaire avant séance', ['Un lien à envoyer à la cliente', 'Rempli en ligne, sans compte', 'Réponses affichées dans votre écran de consultation'], 'vous arrivez en connaissant son contexte'],
+        ['rappel', 'Le rappel la veille', ['Un e-mail envoyé à votre nom', 'Avec le lien de la visio si la séance est à distance'], 'moins d\'oublis et de retards'],
+    ],
+    'Pendant la séance' => [
+        ['visio', 'La visio intégrée', ['Un lien, sans compte ni logiciel pour la cliente', 'Salle d\'attente et partage d\'une fiche à l\'écran', 'Liaison directe : rien n\'est enregistré'], 'plus besoin de Zoom ni de WhatsApp'],
+        ['guide', 'La consultation guidée', ['Trois colonnes : notes, repères, fiches', 'Les cinq temps de la séance', 'Un chrono pour tenir le cadre'], 'rien n\'est oublié, même en fin de journée'],
+        ['micro', 'La transcription', ['Avec l\'accord de la cliente, à chaque séance', 'La parole devient du texte dans vos notes', 'L\'audio n\'est pas conservé'], 'vous écoutez au lieu d\'écrire'],
+        ['alerte', 'Les alertes de sécurité', ['Traitement en cours de la cliente pris en compte', 'Alerte si une plante ou un complément demande de la prudence'], 'vous conseillez en sécurité'],
+        ['idee', 'Fiches et questions suggérées', ['Les fiches utiles remontent selon ce qui se dit', 'Questions à poser proposées (formule Premium)'], 'la bonne information au bon moment'],
+    ],
+    'Après la séance' => [
+        ['phv', 'Le constructeur de PHV', ['Vos parties habituelles et vos modèles', 'Des blocs de conseils à glisser', 'Brouillon rédigé par l\'IA depuis vos notes', 'Rien ne part sans votre relecture'], 'le PHV en quelques minutes, pas en une soirée'],
+        ['style', 'Un PHV à votre image', ['Logo, couleurs, polices', 'Vos coordonnées et votre mot de fin', 'Un PDF et un lien en ligne pour la cliente'], 'un document que la cliente garde et montre'],
+        ['produit', 'Votre catalogue de produits', ['Vos laboratoires et références', 'Photos et liens', 'Ajout au PHV en un clic', 'Suggestions par l\'IA (formule Premium)'], 'plus de recopie de noms et de liens'],
+        ['suivi', 'Les suivis à J+7 et J+21', ['Questionnaires envoyés automatiquement', 'Après le partage du PHV', 'Réponses affichées en courbes'], 'vous voyez ce qui marche et ce qui coince'],
+    ],
+    'Dans la durée' => [
+        ['dossier', 'Le dossier de chaque cliente', ['Anamnèse et historique des séances', 'Chronologie et objectifs', 'Mesures et bien-être en courbes'], 'tout le suivi retrouvé en quelques secondes'],
+        ['biblio', 'La bibliothèque', ['Plus de 100 fiches pathologies', 'Protocoles, recettes, ressources', 'Ensembles de conseils et vos produits', 'Une seule recherche, et vos propres fiches'], 'vos connaissances rangées et réutilisables'],
+        ['ia', 'L\'assistant IA', ['Répond à partir de vos fiches, sources citées', 'Prépare le PHV depuis vos notes', 'Écarte ce qui est contre-indiqué', 'Vérifie et réécrit en langage simple'], 'une recherche en secondes, pas en heures'],
+        ['plante', 'Les interactions', ['Base plantes / médicaments', 'Consultable à tout moment', 'En plus des alertes en séance'], 'une vérification rapide avant de conseiller'],
+    ],
+    'La gestion du cabinet' => [
+        ['facture', 'Les factures', ['Numérotées automatiquement', 'Avec vos mentions légales', 'Prêtes à imprimer ou à envoyer'], 'une comptabilité propre sans autre logiciel'],
+        ['carte', 'Les paiements', ['Carte en ligne, Apple Pay, Google Pay', 'Ou votre propre lien de paiement', 'Virement ou règlement au cabinet'], 'moins d\'impayés et de relances'],
+        ['stats', 'Les statistiques', ['Chiffre d\'affaires du mois', 'Consultations et motifs fréquents', 'Fidélisation'], 'vous savez où en est votre activité'],
+        ['reglages', 'Prestations et envois', ['Vos séances et leurs prix', 'Le choix des e-mails envoyés à votre nom'], 'l\'appli s\'adapte à votre façon de travailler'],
+        ['cadenas', 'Les données protégées', ['Textes pseudonymisés avant l\'IA', 'Audio jamais conservé', 'Export du dossier sur demande'], 'les bons réflexes RGPD sans y passer de temps'],
+    ],
+];
+?>
 <section class="fd-band" id="gains">
   <div class="wrap">
     <h2 class="fd-h2">Ce que l'appli vous fait gagner</h2>
-    <p class="fd-sub">Un seul outil, du premier contact à la facture. Moins d'administratif, plus de temps pour vos clientes.</p>
+    <p class="fd-sub">Un seul outil, du premier contact à la facture.</p>
     <div class="fd-gains">
-      <div class="fd-gain"><b>Du temps</b><p>Les notes de séance se prennent seules, le PHV part d'un brouillon, les rappels et les suivis s'envoient sans vous, la facture se fait en quelques clics.</p></div>
-      <div class="fd-gain"><b>Des clientes</b><p>Votre fiche sur un site qui répond aux questions que les gens tapent dans Google, des demandes de rendez-vous qui arrivent chez vous, et la visio pour consulter partout en France.</p></div>
-      <div class="fd-gain"><b>De la sérénité</b><p>Les alertes plantes / médicaments sous les yeux, une IA qui propose sans jamais décider, l'audio jamais conservé, l'export RGPD prêt si une cliente le demande.</p></div>
-      <div class="fd-gain"><b>Une image pro</b><p>Un PHV en PDF à vos couleurs et avec votre logo, un espace en ligne pour la cliente, des factures numérotées, des paiements par carte.</p></div>
+      <?php foreach ($gains as [$i, $t, $pts]): ?>
+      <div class="fd-gain"><span class="fd-ico"><?= $svg($i) ?></span><b><?= h($t) ?></b>
+        <ul class="fd-pts"><?php foreach ($pts as $pt): ?><li><?= h($pt) ?></li><?php endforeach; ?></ul></div>
+      <?php endforeach; ?>
     </div>
   </div>
 </section>
@@ -141,59 +217,20 @@ require __DIR__ . '/../includes/header.php';
   <div class="wrap">
     <h2 class="fd-h2">Toutes les fonctions, étape par étape</h2>
     <p class="fd-sub">Ce que vous avez entre les mains, au fil d'un accompagnement.</p>
-
+    <?php $n = 0; foreach ($moments as $moment => $feats): $n++; ?>
     <div class="fd-moment">
-      <h3><span>1</span>Avant la séance</h3>
+      <h3><span><?= $n ?></span><?= h($moment) ?></h3>
       <ul class="fd-feats">
-        <li><b>Votre fiche praticien sur naturovisio.fr</b><span>Présentation, approche, formation, séances et tarifs. Elle apparaît sur les thèmes que vous accompagnez.</span><em>Gain : être trouvé(e) sans payer de publicité.</em></li>
-        <li><b>Les demandes de rendez-vous</b><span>La personne vous écrit depuis votre fiche, avec son motif et ses disponibilités. Tout arrive dans l'appli, avec la possibilité de joindre un lien de règlement.</span><em>Gain : toutes vos demandes au même endroit, rien ne se perd.</em></li>
-        <li><b>L'agenda</b><span>Séances en cabinet et en visio, notes de rendez-vous, vues jour, semaine et mois.</span><em>Gain : un seul agenda pour tout.</em></li>
-        <li><b>Le questionnaire avant séance</b><span>Vous lui envoyez un lien ; elle le remplit en ligne, sans compte. Ses réponses s'affichent dans votre écran de consultation.</span><em>Gain : vous arrivez en séance en connaissant déjà son contexte.</em></li>
-        <li><b>Le rappel la veille</b><span>Un e-mail à votre nom, avec le lien de la visio si la séance est à distance.</span><em>Gain : moins d'oublis et de retards.</em></li>
+        <?php foreach ($feats as [$i, $t, $pts, $gain]): ?>
+        <li>
+          <div class="fd-feat-h"><span class="fd-ico"><?= $svg($i) ?></span><b><?= h($t) ?></b></div>
+          <ul class="fd-pts"><?php foreach ($pts as $pt): ?><li><?= h($pt) ?></li><?php endforeach; ?></ul>
+          <em>Gain : <?= h($gain) ?></em>
+        </li>
+        <?php endforeach; ?>
       </ul>
     </div>
-
-    <div class="fd-moment">
-      <h3><span>2</span>Pendant la séance</h3>
-      <ul class="fd-feats">
-        <li><b>La visio intégrée</b><span>Un lien, sans compte ni logiciel pour la cliente. Liaison directe entre vous deux, salle d'attente, partage d'une fiche à l'écran. Rien n'est enregistré.</span><em>Gain : plus besoin de Zoom ou de WhatsApp, et une image sérieuse.</em></li>
-        <li><b>La consultation guidée</b><span>Un écran en trois colonnes : vos notes, les repères de l'anamnèse et des questionnaires, les fiches. Les cinq temps de la séance et un chrono pour tenir le cadre.</span><em>Gain : rien n'est oublié, même en fin de journée.</em></li>
-        <li><b>La transcription de la séance</b><span>Avec l'accord de la cliente, donné à chaque séance, ce qui est dit devient du texte dans vos notes. L'audio n'est pas conservé.</span><em>Gain : vous écoutez au lieu d'écrire.</em></li>
-        <li><b>Les alertes de sécurité</b><span>Si la cliente prend un traitement qui demande de la prudence avec une plante ou un complément envisagé, une alerte s'affiche.</span><em>Gain : vous conseillez en sécurité.</em></li>
-        <li><b>Les fiches et questions suggérées</b><span>Selon ce qui se dit, l'appli remonte les fiches utiles ; en formule Premium, elle propose aussi des questions à poser.</span><em>Gain : la bonne information au bon moment.</em></li>
-      </ul>
-    </div>
-
-    <div class="fd-moment">
-      <h3><span>3</span>Après la séance</h3>
-      <ul class="fd-feats">
-        <li><b>Le constructeur de PHV</b><span>Vos parties habituelles, vos modèles, vos blocs de conseils à glisser. L'IA peut rédiger un premier brouillon à partir de vos notes : rien ne part sans votre relecture.</span><em>Gain : le programme d'hygiène de vie en quelques minutes au lieu d'une soirée.</em></li>
-        <li><b>Un PHV à votre image</b><span>Logo, couleurs, polices, coordonnées, mot de fin : un PDF soigné, et un lien pour que la cliente le retrouve en ligne.</span><em>Gain : un document que la cliente garde et montre.</em></li>
-        <li><b>Votre catalogue de produits</b><span>Vos laboratoires et références, avec photos et liens, à ajouter au programme en un clic ; en formule Premium, l'IA en suggère selon les notes.</span><em>Gain : plus de recopie de noms et de liens.</em></li>
-        <li><b>Les suivis à J+7 et J+21</b><span>Les questionnaires de suivi partent tout seuls après le partage du PHV ; les réponses s'affichent en courbes.</span><em>Gain : vous voyez ce qui marche et ce qui coince avant la séance suivante.</em></li>
-      </ul>
-    </div>
-
-    <div class="fd-moment">
-      <h3><span>4</span>Dans la durée</h3>
-      <ul class="fd-feats">
-        <li><b>Le dossier de chaque cliente</b><span>Anamnèse, historique des séances, chronologie, objectifs, mesures (poids, sommeil, énergie…) en courbes.</span><em>Gain : tout le suivi au même endroit, retrouvé en quelques secondes.</em></li>
-        <li><b>La bibliothèque</b><span>Plus de 100 fiches pathologies, protocoles, recettes, ressources, ensembles de conseils et vos produits, dans une seule recherche. Vous pouvez y ajouter vos propres fiches.</span><em>Gain : vos connaissances rangées et réutilisables.</em></li>
-        <li><b>L'assistant de la bibliothèque</b><span>Posez une question, il répond à partir de vos fiches en citant ses sources. Il peut aussi préparer le PHV depuis vos notes, en écartant ce qui est contre-indiqué, le vérifier et le réécrire en langage simple. Vous validez chaque ligne.</span><em>Gain : une recherche qui prend des secondes, pas des heures.</em></li>
-        <li><b>Les interactions plantes / médicaments</b><span>Une base à consulter à tout moment, en plus des alertes en séance.</span><em>Gain : une vérification rapide avant de conseiller.</em></li>
-      </ul>
-    </div>
-
-    <div class="fd-moment">
-      <h3><span>5</span>La gestion du cabinet</h3>
-      <ul class="fd-feats">
-        <li><b>Les factures</b><span>Numérotées, avec vos mentions légales, prêtes à imprimer ou à envoyer.</span><em>Gain : une comptabilité propre sans autre logiciel.</em></li>
-        <li><b>Les paiements</b><span>Carte bancaire en ligne (Apple Pay, Google Pay), votre propre lien de paiement, virement ou règlement au cabinet : vous choisissez.</span><em>Gain : moins d'impayés et de relances.</em></li>
-        <li><b>Les statistiques</b><span>Chiffre d'affaires du mois, consultations, motifs les plus fréquents, fidélisation.</span><em>Gain : vous savez où en est votre activité.</em></li>
-        <li><b>Prestations, tarifs et envois automatiques</b><span>Vos séances et leurs prix, et le choix des e-mails qui partent à votre nom.</span><em>Gain : l'appli s'adapte à votre façon de travailler.</em></li>
-        <li><b>Les données de vos clientes protégées</b><span>Textes pseudonymisés avant l'IA (ni nom, ni coordonnées), audio non conservé, export du dossier si une cliente le demande.</span><em>Gain : les bons réflexes RGPD, sans y passer de temps.</em></li>
-      </ul>
-    </div>
+    <?php endforeach; ?>
   </div>
 </section>
 
