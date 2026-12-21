@@ -13,6 +13,10 @@ if (!$p) {
 }
 
 $back = praticienUrl($p['slug']) . '#reserver';
+if (!rdvOuvert()) {
+    header('Location: ' . $back, true, 303);
+    exit;
+}
 $fail = function (string $msg) use ($back): void {
     $_SESSION['demande_flash'] = ['ok' => false, 'msg' => $msg];
     $_SESSION['demande_old'] = array_intersect_key($_POST, array_flip(['prenom', 'nom', 'email', 'telephone', 'type_seance', 'theme', 'disponibilites', 'message']));

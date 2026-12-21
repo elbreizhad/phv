@@ -22,7 +22,7 @@ require __DIR__ . '/../includes/header.php';
     <?= questionsList($questions) ?>
     <div class="noresult" id="noresult">
       <strong>Votre question n'est pas dans la liste ?</strong>
-      <p style="margin:.4em 0 0"><a href="<?= h(siteUrl('/naturopathes')) ?>">Posez-la directement à un naturopathe en visio</a>.</p>
+      <p style="margin:.4em 0 0"><?= rdvOuvert() ? '<a href="' . h(siteUrl('/naturopathes')) . '">Posez-la directement à un naturopathe en visio</a>' : 'Bientôt, vous pourrez la poser directement à un naturopathe en visio' ?>.</p>
     </div>
   </div>
 </section>

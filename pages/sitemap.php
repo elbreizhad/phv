@@ -3,14 +3,17 @@ header('Content-Type: application/xml; charset=utf-8');
 
 // [adresse, date de dernière modification AAAA-MM-JJ]
 $urls = [];
-foreach (['/', '/questions', '/naturopathes', '/praticiens', '/a-propos', '/mentions-legales'] as $chemin) {
+foreach (['/', '/questions', '/praticiens', '/a-propos', '/mentions-legales'] as $chemin) {
     $urls[] = [siteUrl($chemin), SITE_CONTENU_MAJ];
 }
 foreach (siteQuestions() as $q) {
     $urls[] = [questionUrl($q['slug']), questionMaj($q)];
 }
 try {
-    foreach (siteThemes() as $theme => $label) {
+    if (SITE_RDV_OUVERT && getPraticiens()) {
+        $urls[] = [siteUrl('/naturopathes'), SITE_CONTENU_MAJ];
+    }
+    foreach (SITE_RDV_OUVERT ? siteThemes() : [] as $theme => $label) {
         // Un thème sans naturopathe n'est pas référencé (page en noindex) : pas dans le plan.
         if (getPraticiens($theme)) {
             $urls[] = [siteUrl('/naturopathes/' . $theme), SITE_CONTENU_MAJ];

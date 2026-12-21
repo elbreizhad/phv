@@ -60,7 +60,7 @@ require __DIR__ . '/../includes/header.php';
       <?php if ($pThemes): ?>
         <div class="tagline"><?php foreach ($pThemes as $t): ?><span><?= h($themes[$t]) ?></span><?php endforeach; ?></div>
       <?php endif; ?>
-      <div class="actions"><a class="btn btn-primary" href="#reserver">Réserver une séance en visio</a></div>
+      <?php if (rdvOuvert()): ?><div class="actions"><a class="btn btn-primary" href="#reserver">Réserver une séance en visio</a></div><?php endif; ?>
     </div>
   </div>
 </section>
@@ -90,7 +90,7 @@ require __DIR__ . '/../includes/header.php';
           <li>Vos objectifs et vos priorités</li>
           <li>Programme d'hygiène vitale personnalisé et écrit</li>
         </ul>
-        <a class="btn btn-primary" href="#reserver" data-type-pick="premiere">Réserver une première séance</a>
+        <?php if (rdvOuvert()): ?><a class="btn btn-primary" href="#reserver" data-type-pick="premiere">Réserver une première séance</a><?php endif; ?>
       </div>
       <div class="offer">
         <span class="dur">Environ <?= h($p['duree_suivi']) ?></span>
@@ -101,13 +101,16 @@ require __DIR__ . '/../includes/header.php';
           <li>Ajustement du programme</li>
           <li>Nouvelles étapes adaptées</li>
         </ul>
-        <a class="btn btn-ghost" href="#reserver" data-type-pick="suivi">Réserver un suivi</a>
+        <?php if (rdvOuvert()): ?><a class="btn btn-ghost" href="#reserver" data-type-pick="suivi">Réserver un suivi</a><?php endif; ?>
       </div>
     </div>
     <p class="note">Facture remise après chaque séance. Renseignez-vous auprès de votre mutuelle pour une éventuelle prise en charge.</p>
   </div>
 </section>
 
+<?php if (!rdvOuvert()): ?>
+<section class="ask" id="reserver"><div class="wrap"><?= rdvBientot('La prise de rendez-vous avec ' . $p['nom_affiche'] . ' ouvre bientôt') ?></div></section>
+<?php else: ?>
 <section class="book ask" id="reserver">
   <div class="wrap">
     <div>
@@ -158,4 +161,5 @@ require __DIR__ . '/../includes/header.php';
     </form>
   </div>
 </section>
+<?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

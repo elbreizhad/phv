@@ -42,6 +42,9 @@ $cssV = @filemtime(__DIR__ . '/../assets/site.css') ?: 1;
 <?php endforeach; ?>
 </head>
 <body>
+<?php if (!SITE_RDV_OUVERT && apercuAdmin()): ?>
+<div class="apercu-bar">Aperçu administrateur : la prise de rendez-vous est visible pour vous seul. Les visiteurs voient « bientôt ». <a href="<?= h(siteUrl('/apercu?quitter=1')) ?>">Quitter l'aperçu</a></div>
+<?php endif; ?>
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="<?= h(siteUrl('/')) ?>">
@@ -54,7 +57,11 @@ $cssV = @filemtime(__DIR__ . '/../assets/site.css') ?: 1;
       <li><a href="<?= h(siteUrl('/#visio')) ?>">Comment ça marche</a></li>
       <li><a href="<?= h(siteUrl('/praticiens')) ?>">Vous êtes naturopathe ?</a></li>
     </ul></nav>
+    <?php if (rdvOuvert()): ?>
     <a class="btn btn-primary" href="<?= h(siteUrl('/naturopathes')) ?>">Prendre RDV</a>
+    <?php else: ?>
+    <a class="btn btn-soon" href="<?= h(siteUrl('/naturopathes')) ?>"><b>Bientôt</b> RDV en visio</a>
+    <?php endif; ?>
   </div>
 </header>
 <main>

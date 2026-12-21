@@ -60,6 +60,101 @@ function siteNoindex(): bool
     return preg_replace('/^www\./', '', $hote) !== SITE_HOTE_PRODUCTION;
 }
 
+/**
+ * Prise de rendez-vous en ligne : fermée tant que l'ouverture n'est pas annoncée.
+ * Fermée : boutons « Prendre RDV », annuaire et formulaires remplacés par un
+ * message « bientôt » ; l'annuaire n'est pas référencé. Passer à true pour ouvrir.
+ */
+const SITE_RDV_OUVERT = false;
+
+function rdvOuvert(): bool
+{
+    return SITE_RDV_OUVERT || apercuAdmin();
+}
+
+/*
+ * Aperçu administrateur : un admin connecté à l'appli clique sur « Voir le
+ * site (aperçu) » ; l'appli l'envoie sur /apercu avec un jeton signé valable
+ * 5 minutes. Le site pose alors un cookie de 30 jours qui lui montre le site
+ * comme s'il était ouvert (prise de RDV comprise). La signature utilise
+ * l'empreinte du mot de passe de l'admin (table users, lue par les deux
+ * côtés) : changer de mot de passe ou retirer le rôle admin coupe l'aperçu.
+ */
+const APERCU_COOKIE = 'NV_APERCU';
+
+function apercuSignature(int $id, int $expire, string $empreinte): string
+{
+    return hash_hmac('sha256', 'apercu-site|' . $id . '|' . $expire, $empreinte);
+}
+
+/** Vérifie un jeton « id.expiration.signature » ; renvoie l'id de l'admin ou null. */
+function apercuVerifier(string $jeton): ?int
+{
+    if (!preg_match('/^(\d{1,10})\.(\d{10})\.([a-f0-9]{64})$/', $jeton, $m) || (int) $m[2] < time()) {
+        return null;
+    }
+    try {
+        // SELECT * : reste valable si la colonne « actif » n'existe pas encore.
+        $st = db()->prepare('SELECT * FROM users WHERE id = ?');
+        $st->execute([(int) $m[1]]);
+        $u = $st->fetch();
+        $empreinte = ($u && ($u['role'] ?? '') === 'admin' && (!isset($u['actif']) || $u['actif'])) ? $u['password_hash'] : null;
+    } catch (Throwable $e) {
+        return null;
+    }
+    if (!$empreinte || !hash_equals(apercuSignature((int) $m[1], (int) $m[2], (string) $empreinte), $m[3])) {
+        return null;
+    }
+    return (int) $m[1];
+}
+
+function apercuAdmin(): bool
+{
+    static $actif = null;
+    if ($actif === null) {
+        $jeton = (string) ($_COOKIE[APERCU_COOKIE] ?? '');
+        $actif = $jeton !== '' && apercuVerifier($jeton) !== null;
+        if ($actif && !headers_sent()) {
+            // Page propre à l'admin : ni mise en cache partagée, ni indexation.
+            header('Cache-Control: private, no-store');
+            header('X-Robots-Tag: noindex, nofollow', true);
+        }
+    }
+    return $actif;
+}
+
+/** Ouvre (jeton de l'appli) ou ferme (?quitter) l'aperçu, puis renvoie à l'accueil. */
+function apercuTraiter(): void
+{
+    $cookie = ['path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])];
+    if (isset($_GET['quitter'])) {
+        setcookie(APERCU_COOKIE, '', ['expires' => time() - 3600] + $cookie);
+        header('Location: ' . siteUrl('/'), true, 303);
+        exit;
+    }
+    $id = apercuVerifier((string) ($_GET['t'] ?? ''));
+    if ($id === null) {
+        header('Location: ' . siteUrl('/'), true, 303);
+        exit;
+    }
+    $st = db()->prepare('SELECT password_hash FROM users WHERE id = ?');
+    $st->execute([$id]);
+    $expire = time() + 30 * 86400;
+    $jeton = $id . '.' . $expire . '.' . apercuSignature($id, $expire, (string) $st->fetchColumn());
+    setcookie(APERCU_COOKIE, $jeton, ['expires' => $expire] + $cookie);
+    header('Cache-Control: no-store');
+    header('Location: ' . siteUrl('/'), true, 303);
+    exit;
+}
+
+/** Encadré affiché à la place de la prise de rendez-vous tant qu'elle est fermée. */
+function rdvBientot(string $titre = 'La prise de rendez-vous en visio ouvre bientôt'): string
+{
+    return '<div class="soon" role="status"><span class="soon-badge">Bientôt</span>'
+        . '<strong>' . h($titre) . '</strong>'
+        . '<p>Nous préparons l\'arrivée des premiers naturopathes sur NaturoVisio. En attendant, les réponses à vos questions restent en accès libre.</p></div>';
+}
+
 /** Date de dernière révision des pages fixes (accueil, praticiens, à propos…), AAAA-MM-JJ. */
 const SITE_CONTENU_MAJ = '2026-12-21';
 

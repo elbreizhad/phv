@@ -1,7 +1,7 @@
 <?php
 $questions = siteQuestions();
 try {
-    $praticiens = array_slice(getPraticiens(), 0, 6);
+    $praticiens = rdvOuvert() ? array_slice(getPraticiens(), 0, 6) : [];
 } catch (Throwable $e) {
     $praticiens = [];
 }
@@ -24,8 +24,13 @@ require __DIR__ . '/../includes/header.php';
       <h1>Naturopathe en visio : ballonnements, fatigue, stress, sommeil… <em>et si on en parlait ?</em></h1>
       <p class="lead">Trouvez des réponses à vos questions d'hygiène de vie, puis échangez en visio avec un naturopathe certifié, depuis chez vous, partout en France.</p>
       <div class="actions">
+        <?php if (rdvOuvert()): ?>
         <a class="btn btn-primary" href="<?= h(siteUrl('/naturopathes')) ?>">Trouver un naturopathe</a>
         <a class="btn btn-ghost" href="#questions">Trouver ma question</a>
+        <?php else: ?>
+        <a class="btn btn-primary" href="#questions">Trouver ma question</a>
+        <span class="btn btn-soon" aria-disabled="true"><b>Bientôt</b> rendez-vous en visio</span>
+        <?php endif; ?>
       </div>
       <ul class="reassure">
         <li>Sans déplacement</li>
@@ -59,7 +64,7 @@ require __DIR__ . '/../includes/header.php';
     <?= questionsList($questions) ?>
     <div class="noresult" id="noresult">
       <strong>Votre question n'est pas dans la liste ?</strong>
-      <p style="margin:.4em 0 0">Chaque situation est unique : <a href="<?= h(siteUrl('/naturopathes')) ?>">posez-la directement à un naturopathe</a>.</p>
+      <p style="margin:.4em 0 0">Chaque situation est unique : <?= rdvOuvert() ? '<a href="' . h(siteUrl('/naturopathes')) . '">posez-la directement à un naturopathe</a>' : 'bientôt, vous pourrez la poser directement à un naturopathe en visio' ?>.</p>
     </div>
   </div>
 </section>
@@ -69,6 +74,7 @@ require __DIR__ . '/../includes/header.php';
     <span class="eyebrow">Comment ça se passe</span>
     <h2>Une séance en visio, en 4 étapes</h2>
     <p class="lead">Un ordinateur, une tablette ou un téléphone avec une connexion internet suffit.</p>
+    <?php if (!rdvOuvert()): ?><?= rdvBientot() ?><?php endif; ?>
     <ol class="steps">
       <li><h3>Vous choisissez</h3><p>Un naturopathe, le type de séance et vos disponibilités.</p></li>
       <li><h3>Vous recevez le lien</h3><p>Le naturopathe confirme le créneau et vous envoie un lien de visio, sans logiciel à installer.</p></li>

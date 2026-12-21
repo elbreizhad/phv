@@ -3,7 +3,7 @@ $themes = siteThemes();
 /** @var string|null $theme (routeur : /naturopathes ou /naturopathes/{theme}) */
 
 try {
-    $praticiens = getPraticiens($theme);
+    $praticiens = rdvOuvert() ? getPraticiens($theme) : [];
 } catch (Throwable $e) {
     $praticiens = [];
 }
@@ -22,7 +22,11 @@ require __DIR__ . '/../includes/header.php';
   <div class="wrap">
     <nav class="crumbs" aria-label="Fil d'Ariane"><a href="<?= h(siteUrl('/')) ?>">Accueil</a> › Naturopathes</nav>
     <h1><?= h($titre) ?></h1>
-    <p class="lead">Tous nos naturopathes consultent en visio : choisissez celui ou celle qui vous correspond et indiquez vos disponibilités.</p>
+    <p class="lead">Tous nos naturopathes consultent en visio<?= rdvOuvert() ? ' : choisissez celui ou celle qui vous correspond et indiquez vos disponibilités' : '' ?>.</p>
+    <?php if (!rdvOuvert()): ?>
+    <?= rdvBientot() ?>
+    <p><a class="btn btn-primary" href="<?= h(siteUrl('/questions')) ?>">Voir les questions</a></p>
+    <?php else: ?>
     <div class="chips" aria-label="Filtrer par thème">
       <a class="chip" aria-pressed="<?= $theme ? 'false' : 'true' ?>" href="<?= h(siteUrl('/naturopathes')) ?>" style="text-decoration:none">Tous</a>
       <?php foreach ($themes as $k => $label): ?>
@@ -38,6 +42,7 @@ require __DIR__ . '/../includes/header.php';
         <strong>Aucun naturopathe n'est encore inscrit<?= $theme ? ' sur ce thème' : '' ?>.</strong>
         <p style="margin:.4em 0 0">Revenez très bientôt<?= $theme ? ', ou <a href="' . h(siteUrl('/naturopathes')) . '">voyez tous les naturopathes</a>' : '' ?>.</p>
       </div>
+    <?php endif; ?>
     <?php endif; ?>
   </div>
 </section>

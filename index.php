@@ -93,6 +93,8 @@ if ($path === '/') {
     require __DIR__ . '/pages/demande.php';
 } elseif ($path === '/praticiens') {
     require __DIR__ . '/pages/praticiens.php';
+} elseif ($path === '/apercu') {
+    apercuTraiter();
 } elseif ($path === '/a-propos') {
     require __DIR__ . '/pages/a-propos.php';
 } elseif ($path === '/mentions-legales') {

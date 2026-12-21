@@ -206,6 +206,16 @@ footer .wrap{display:grid;grid-template-columns:1.3fr 1fr;gap:28px}
 .hero-actions{display:flex;flex-wrap:wrap;gap:.8rem}
 @media (max-width:560px){.compare{min-width:0;font-size:.9rem}.compare th,.compare td{padding:.6em .45em}.compare th[scope=row],.compare thead th:first-child{padding-left:.9em}.compare caption{padding-left:.75em}}
 
+/* Prise de rendez-vous bientôt ouverte */
+.apercu-bar{background:var(--sage-deep);color:#fff;text-align:center;font-size:.9rem;padding:.45rem 1rem}
+.apercu-bar a{color:#fff;font-weight:700;margin-left:.5rem}
+.soon{background:var(--sage-tint);border:1px solid color-mix(in srgb,var(--sage) 25%,transparent);border-radius:var(--radius);padding:1.2rem 1.4rem;margin:1rem 0}
+.soon strong{display:block;font-family:"Fraunces",serif;font-size:1.2rem;color:var(--sage-deep);margin:.4rem 0 .3rem}
+.soon p{margin:0;color:var(--ink-soft)}
+.soon-badge{display:inline-block;background:var(--clay);color:var(--on-accent);font-weight:700;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:.2em .8em}
+.btn-soon{border-color:var(--line);color:var(--ink-soft);background:transparent}
+.btn-soon b{color:var(--clay);font-weight:700}
+
 /* Signature et date des contenus */
 .byline{color:var(--ink-soft);font-size:.95rem;margin:-.2em 0 1.4em}
 .byline a{color:inherit}

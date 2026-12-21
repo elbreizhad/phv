@@ -13,7 +13,7 @@ $related = array_values(array_filter(siteQuestions(), fn($q) => $q['cat'] === $q
 
 try {
     $themeKey = array_key_exists($question['cat'], siteThemes()) ? $question['cat'] : null;
-    $praticiens = array_slice(getPraticiens($themeKey), 0, 3);
+    $praticiens = rdvOuvert() ? array_slice(getPraticiens($themeKey), 0, 3) : [];
 } catch (Throwable $e) {
     $praticiens = [];
 }
@@ -58,7 +58,9 @@ require __DIR__ . '/../includes/header.php';
     <div class="callout">
       <h2 style="font-size:1.5rem">En parler avec un naturopathe, en visio</h2>
       <p>Chaque situation est différente. En séance, on regarde votre quotidien en détail et vous repartez avec un programme d'hygiène de vie personnalisé.</p>
-      <?php if ($praticiens): ?>
+      <?php if (!rdvOuvert()): ?>
+        <p style="margin:0"><span class="soon-badge">Bientôt</span> La prise de rendez-vous en visio ouvre prochainement.</p>
+      <?php elseif ($praticiens): ?>
         <div class="cards" style="margin-top:1rem">
           <?php foreach ($praticiens as $p): ?><?= praticienCard($p) ?><?php endforeach; ?>
         </div>

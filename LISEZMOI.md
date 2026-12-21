@@ -106,3 +106,18 @@ Tout se crée au déploiement (lancer `deploy.php` **deux fois**) : tables
 - **Interactions plantes / médicaments** : règles fixes et sourcées dans
   `app/data/interactions.php`, consultables dans l'appli (page
   « interactions ») ; à faire relire par une professionnelle de santé.
+
+## Prise de rendez-vous : « bientôt »
+
+La prise de rendez-vous du site public est fermée par un seul interrupteur,
+`SITE_RDV_OUVERT` dans `includes/bootstrap.php` (`false` = fermée). Fermée :
+boutons « Prendre RDV », annuaire, cartes praticiens et formulaires remplacés
+par un message « La prise de rendez-vous en visio ouvre bientôt » ; les
+demandes envoyées à `/demande` sont refusées ; l'annuaire sort du plan du site.
+Passer la constante à `true` pour ouvrir.
+
+**Aperçu administrateur** : dans l'appli, menu Administration → « Voir le site
+(aperçu) ». Le site s'ouvre avec la prise de rendez-vous visible pour vous seul
+(bandeau en haut, lien « Quitter l'aperçu »), pendant 30 jours sur ce
+navigateur. L'aperçu s'arrête si le mot de passe de l'admin change ou s'il perd
+le rôle admin.

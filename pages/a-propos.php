@@ -40,7 +40,11 @@ require __DIR__ . '/../includes/header.php';
 
     <h2>Les naturopathes de la plateforme</h2>
     <p>Les naturopathes présents sur NaturoVisio exercent en indépendants et restent responsables de leurs consultations. Chacun rédige lui-même sa page de présentation.</p>
+    <?php if (rdvOuvert()): ?>
     <p><a class="btn btn-primary" href="<?= h(siteUrl('/naturopathes')) ?>">Trouver un naturopathe en visio</a></p>
+    <?php else: ?>
+    <?= rdvBientot() ?>
+    <?php endif; ?>
   </div>
 </section>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
