@@ -163,8 +163,8 @@ $dash = 'https://dashboard.stripe.com/' . ($mode === 'test' ? 'test/' : '');
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Lien de vos conditions générales (https://…)</label>
-                        <input type="url" name="url_conditions" class="form-control" value="<?= e($cfg['url_conditions']) ?>" placeholder="https://naturovisio.fr/cgv">
-                        <p class="form-hint">À accepter pour créer un compte. Vide : la case renvoie aux mentions légales du site.</p>
+                        <input type="url" name="url_conditions" class="form-control" value="<?= e($cfg['url_conditions']) ?>" placeholder="https://naturovisio.fr/conditions">
+                        <p class="form-hint">À accepter pour créer un compte. Vide : la page « Conditions » du site est utilisée.</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Message d'accueil (facultatif)</label>

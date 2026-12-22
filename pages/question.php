@@ -118,7 +118,7 @@ require __DIR__ . '/../includes/header.php';
 
     <div class="callout" id="liste-attente">
       <h2 style="font-size:1.5rem">En parler avec un naturopathe, en visio</h2>
-      <p>Chaque situation est différente. En séance, on regarde votre quotidien en détail et vous repartez avec un programme d'hygiène de vie personnalisé.</p>
+      <p>Chaque situation est différente. En séance, on regarde votre quotidien en détail et vous repartez avec un programme d'hygiène vitale personnalisé.</p>
       <?php if (!rdvOuvert()): ?>
         <p><span class="soon-badge">Bientôt</span> La prise de rendez-vous en visio ouvre prochainement. Laissez votre e-mail : nous vous prévenons dès l'ouverture, une seule fois.</p>
         <?= listeAttenteForm($question['cat']) ?>

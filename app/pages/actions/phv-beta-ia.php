@@ -16,7 +16,7 @@ if (!iaAccesBrouillon($userId) && !(isAdmin() && iaCle() !== null && iaConfig()[
 }
 $seance = consultBetaCharger($db, $consultId, $userId);
 if (($refus = iaRefusSeance($seance)) !== null) {
-    flashSet('error', 'PHV enregistré, mais pas généré : ' . $refus . " Recueillez l'accord de la cliente sur l'écran de séance pour utiliser l'IA.");
+    flashSet('error', 'PHV enregistré, mais pas généré : ' . $refus . " Recueillez l'accord du client sur l'écran de séance pour utiliser l'IA.");
     redirect('phv-beta', ['id' => $consultId]);
 }
 if (!iaSeanceDejaComptee($db, $userId, $consultId) && !iaPeutDebiter($db, $userId, iaPrixAction('seance'))) {

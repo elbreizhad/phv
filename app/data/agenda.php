@@ -81,7 +81,7 @@ function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modifica
     $st->execute([$rdvId, $userId]);
     $rdv = $st->fetch();
     if (!$rdv || !emailAdresseValide((string)$rdv['client_email'])) {
-        return "La confirmation n'a pas été envoyée : la cliente n'a pas d'adresse e-mail valide dans sa fiche.";
+        return "La confirmation n'a pas été envoyée : le client n'a pas d'adresse e-mail valide dans sa fiche.";
     }
     $st = $db->prepare("SELECT prenom, nom, email FROM users WHERE id = ?");
     $st->execute([$userId]);

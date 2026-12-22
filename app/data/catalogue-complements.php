@@ -548,7 +548,7 @@ function catAlertes(array $r, array $client): array
         $out[] = ['stop', 'Déconseillé aux enfants ou adolescents (déclaration du fabricant).'];
     }
     if (trim((string)($client['traitements'] ?? '')) !== '' && preg_match('/traitement|medicament/u', $risques)) {
-        $out[] = ['vigilance', 'La cliente a un traitement en cours : le fabricant demande un avis médical.'];
+        $out[] = ['vigilance', 'Le client a un traitement en cours : le fabricant demande un avis médical.'];
     }
 
     // Populations à risque déclarées par le fabricant × situation de la cliente
@@ -614,7 +614,7 @@ function catRisquesClient(): array
         ['ulcere', 'ulcere',
             'Déconseillé en cas d\'ulcère (déclaration du fabricant).'],
         ['salicyl', 'allergi[^.\n]{0,30}(aspirine|salicyl)|(aspirine|salicyl)[^.\n]{0,30}allergi',
-            'Contient des dérivés salicylés : la cliente y est allergique.'],
+            'Contient des dérivés salicylés : le client y est allergique.'],
     ];
 }
 
@@ -851,9 +851,9 @@ function catSuggestionsIa(PDO $db, int $userId, array $consultation, array $sean
             . ($r['dose'] ? ' ; dose : ' . catDose($r) : '');
     }
     $consigne = iaContexteSeance($consultation, $seance, 8000) . "\n\n"
-        . "Présélection de compléments alimentaires du catalogue officiel français (les SEULS que tu peux proposer, par leur id ; déjà filtrés pour écarter les contre-indications connues de la cliente) :\n"
+        . "Présélection de compléments alimentaires du catalogue officiel français (les SEULS que tu peux proposer, par leur id ; déjà filtrés pour écarter les contre-indications connues du client) :\n"
         . implode("\n", $liste) . "\n\n"
-        . "Choisis de 3 à 5 produits de cette liste les plus adaptés à la situation de la cliente, en évitant les doublons (deux produits pour le même besoin). "
+        . "Choisis de 3 à 5 produits de cette liste les plus adaptés à la situation du client, en évitant les doublons (deux produits pour le même besoin). "
         . "Pour chacun, une phrase courte à l'intention de la naturopathe : pourquoi ce produit, et la précaution éventuelle. "
         . "Si aucun ne convient, renvoie une liste vide. Dans points_a_verifier, ce que la naturopathe doit vérifier avant de conseiller ces produits.";
     $schema = [

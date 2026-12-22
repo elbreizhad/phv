@@ -36,13 +36,13 @@ $mmRecherche = $mmRecherche ?? true; // false : seulement le contrôle du progra
 </style>
 <div class="card" id="mmCarte" data-onglet="Ressources"><div class="card-header"><h3><?= $mmRecherche ? 'Ressources' : 'Vérifier le programme' ?></h3></div><div class="card-body">
     <?php if ($mmRecherche): ?>
-    <p class="text-sm text-muted" style="margin-top:0">Plantes, huiles essentielles, compléments… Les contre-indications sont croisées avec la fiche de la cliente (grossesse, âge, traitements, antécédents, allergies) : repères à vérifier, pas un avis médical.</p>
+    <p class="text-sm text-muted" style="margin-top:0">Plantes, huiles essentielles, compléments… Les contre-indications sont croisées avec la fiche du client (grossesse, âge, traitements, antécédents, allergies) : repères à vérifier, pas un avis médical.</p>
     <?php if ($mmRetenir): ?><div class="mm-retenues" id="mmRetenues" hidden></div><?php endif; ?>
     <input type="search" id="mmQ" class="form-control" placeholder="Rechercher : aubépine, sommeil, magnésium…" autocomplete="off">
     <ul class="mm-res" id="mmRes"></ul>
     <div class="mm-fiche" id="mmFiche" hidden></div>
     <?php else: ?>
-    <p class="text-sm text-muted" style="margin-top:0">Repère les plantes et compléments cités dans le PHV et les croise avec la fiche de la cliente : repères à vérifier, pas un avis médical.</p>
+    <p class="text-sm text-muted" style="margin-top:0">Repère les plantes et compléments cités dans le PHV et les croise avec la fiche du client : repères à vérifier, pas un avis médical.</p>
     <?php endif; ?>
     <?php if ($mmVerifier): ?>
     <div style="margin-top:.6rem;border-top:1px solid #eee;padding-top:.5rem">
@@ -67,7 +67,7 @@ async function chercher(){
   if(!d.resultats.length){res.append(el('li','', 'Aucune fiche trouvée.'));return}
   for(const r of d.resultats){
     const li=el('li');li.tabIndex=0;const g=el('span');
-    if(r.alerte){const p=el('span','mm-pastille '+r.alerte);p.title=r.alerte==='fort'?'Contre-indication possible pour cette cliente':'Précaution à vérifier';g.append(p)}
+    if(r.alerte){const p=el('span','mm-pastille '+r.alerte);p.title=r.alerte==='fort'?'Contre-indication possible pour ce client':'Précaution à vérifier';g.append(p)}
     g.append(r.nom);li.append(g,el('small','',r.section));
     li.addEventListener('click',()=>ouvrir(r.cle));li.addEventListener('keydown',e=>{if(e.key==='Enter')ouvrir(r.cle)});
     res.append(li);
@@ -88,7 +88,7 @@ async function ouvrir(cle){
   if(INS&&f.insertion){
     const b=el('button','btn btn-secondary btn-sm','Insérer dans le PHV');b.type='button';b.style.marginTop='.5rem';
     b.addEventListener('click',()=>{
-      if(f.alertes.some(a=>a.niveau==='fort')&&!confirm('Cette fiche signale une contre-indication possible pour cette cliente :\n\n'+f.alertes.filter(a=>a.niveau==='fort').map(a=>'• '+a.texte).join('\n')+'\n\nInsérer quand même ?'))return;
+      if(f.alertes.some(a=>a.niveau==='fort')&&!confirm('Cette fiche signale une contre-indication possible pour ce client :\n\n'+f.alertes.filter(a=>a.niveau==='fort').map(a=>'• '+a.texte).join('\n')+'\n\nInsérer quand même ?'))return;
       const n=window.mmInserer?window.mmInserer(f.insertion):0;b.textContent=n?'Insérée dans « Autres conseils » : à adapter':'Déjà insérée';
     });
     box.append(b);
@@ -111,7 +111,7 @@ async function verifier(){
   const d=await fetch(u,{method:'POST',body:fd,credentials:'same-origin'}).then(r=>r.json()).catch(()=>null);
   out.replaceChildren();if(!d?.ok){out.textContent='Vérification impossible pour le moment.';return}
   if(!d.citees){out.textContent='Aucune plante ni aucun complément des ressources repéré dans le programme.';return}
-  if(!d.alertes.length){out.textContent=d.citees+' plante(s) / complément(s) repéré(s) : aucune contre-indication trouvée avec la fiche de la cliente.';return}
+  if(!d.alertes.length){out.textContent=d.citees+' plante(s) / complément(s) repéré(s) : aucune contre-indication trouvée avec la fiche du client.';return}
   for(const a of d.alertes){const x=el('div','mm-alerte '+a.niveau);x.append(el('strong','',a.nom+' — '),a.texte);out.append(x)}
 }
 verif?.addEventListener('click',verifier);

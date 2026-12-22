@@ -23,7 +23,7 @@ try {
             $msgRetour = ['error', $e->getMessage()];
         }
         if (getGet('stripe') === 'retour' && $p) {
-            $msgRetour = $p['pret'] ? ['success', 'Votre compte Stripe est prêt : vos clientes peuvent payer par carte.']
+            $msgRetour = $p['pret'] ? ['success', 'Votre compte Stripe est prêt : vos clients peuvent payer par carte.']
                 : ['info', 'Inscription Stripe enregistrée. Stripe vérifie encore vos informations : l\'état se mettra à jour tout seul.'];
         }
         if (getGet('stripe') === 'relancer') {
@@ -50,7 +50,7 @@ $euros = fn($v) => number_format((float)$v, 2, ',', ' ') . ' €';
 <div class="page-header">
     <div>
         <h1>Paiements</h1>
-        <p class="subtitle">Choisissez comment vos clientes vous règlent : vous pouvez en proposer plusieurs, elles choisiront</p>
+        <p class="subtitle">Choisissez comment vos clients vous règlent : vous pouvez en proposer plusieurs, ils choisiront</p>
     </div>
 </div>
 
@@ -103,7 +103,7 @@ $euros = fn($v) => number_format((float)$v, 2, ',', ' ') . ' €';
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Quand vos clientes peuvent-elles payer par carte ?</label>
+                        <label class="form-label">Quand vos clients peuvent-ils payer par carte ?</label>
                         <?php foreach (payMoments() as $k => [$lib, $desc]): ?>
                             <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.35rem 0;cursor:pointer">
                                 <input type="checkbox" name="moments[]" value="<?= e($k) ?>" <?= in_array($k, $p['moments'], true) ? 'checked' : '' ?> style="width:20px;height:20px;margin-top:.15rem">
@@ -111,7 +111,7 @@ $euros = fn($v) => number_format((float)$v, 2, ',', ' ') . ' €';
                             </label>
                         <?php endforeach; ?>
                     </div>
-                    <p class="form-hint" style="margin:0">Frais : Stripe prélève environ 1,5 % + 0,25 € par carte européenne<?php if ($cfg['commission_site'] > 0 || $cfg['commission_autres'] > 0): ?>, et NaturoVisio <?= e($pct($cfg['commission_site'])) ?> sur les clientes venues par naturovisio.fr<?= $cfg['commission_autres'] > 0 ? ', ' . e($pct($cfg['commission_autres'])) . ' sur vos autres clientes' : ' (rien sur vos propres clientes)' ?><?php endif; ?>. Le reste arrive sur votre compte.</p>
+                    <p class="form-hint" style="margin:0">Frais : Stripe prélève environ 1,5 % + 0,25 € par carte européenne<?php if ($cfg['commission_site'] > 0 || $cfg['commission_autres'] > 0): ?>, et NaturoVisio <?= e($pct($cfg['commission_site'])) ?> sur les clients venus par naturovisio.fr<?= $cfg['commission_autres'] > 0 ? ', ' . e($pct($cfg['commission_autres'])) . ' sur vos autres clients' : ' (rien sur vos propres clients)' ?><?php endif; ?>. Le reste arrive sur votre compte.</p>
                 <?php endif; ?>
             </div>
         </div>
@@ -149,7 +149,7 @@ $euros = fn($v) => number_format((float)$v, 2, ',', ' ') . ' €';
                     <div class="form-group"><label class="form-label">BIC <span class="text-muted">(facultatif)</span></label>
                         <input type="text" name="virement_bic" class="form-control" maxlength="11" value="<?= e($p['bic']) ?>"></div>
                 </div>
-                <p class="form-hint" style="margin:0">Montré à la cliente avec le montant et la référence de sa séance. Pensez à pointer les virements reçus sur vos factures.</p>
+                <p class="form-hint" style="margin:0">Montré au client avec le montant et la référence de sa séance. Pensez à pointer les virements reçus sur vos factures.</p>
             </div>
         </div>
         <?php endif; ?>
@@ -174,7 +174,7 @@ $euros = fn($v) => number_format((float)$v, 2, ',', ' ') . ' €';
         <?php endif; ?>
 
         <div class="card mb-2">
-            <div class="card-header"><h3>Pour vos clientes</h3></div>
+            <div class="card-header"><h3>Pour vos clients</h3></div>
             <div class="card-body">
                 <div class="form-group">
                     <label class="form-label">Message affiché avec les moyens de paiement <span class="text-muted">(facultatif)</span></label>

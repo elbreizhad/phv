@@ -5,6 +5,9 @@
  *  - questionnaires de suivi à J+7 et J+21 : les liens sont créés quand le
  *    PHV a été partagé avec la cliente, puis envoyés le jour venu.
  *
+ *  - rappels de fin d'essai au praticien (7 jours avant, 2 jours avant, et à la fin).
+ * Il efface aussi, une fois par jour, ce dont la durée de conservation annoncée est passée.
+ *
  * Déclenchement : une tâche planifiée de l'hébergeur appelle
  * index.php?page=automatismes&cle=… (conseillé, toutes les heures) ; à
  * défaut, l'appli fait le tour elle-même au plus toutes les 30 minutes quand
@@ -87,6 +90,7 @@ function autoComptePro(array $u): bool
  */
 function autoExecuter(PDO $db, bool $force = false): array
 {
+    autoPurger($db);
     if (!emailPret()) {
         return ['saute' => 'envoi d\'e-mails non configuré'];
     }
@@ -98,7 +102,7 @@ function autoExecuter(PDO $db, bool $force = false): array
     if (!(int)$db->query("SELECT GET_LOCK('naturovisio_automatismes', 0)")->fetchColumn()) {
         return ['saute' => 'passage déjà en cours'];
     }
-    $cr = ['rappels' => 0, 'suivis' => 0, 'liens' => 0, 'echecs' => 0];
+    $cr = ['rappels' => 0, 'suivis' => 0, 'liens' => 0, 'essais' => 0, 'echecs' => 0];
     try {
         autoNoterEtat($db, 'dernier_passage', '');
         $heure = (int)date('G');
@@ -107,6 +111,7 @@ function autoExecuter(PDO $db, bool $force = false): array
         if ($journee) {
             autoEnvoyerRappels($db, $cr);
             autoEnvoyerSuivis($db, $cr);
+            autoRappelerFinEssai($db, $cr);
         }
         autoNoterEtat($db, 'dernier_compte_rendu', json_encode($cr));
     } finally {
@@ -196,6 +201,83 @@ function autoEnvoyerSuivis(PDO $db, array &$cr): void
             'repondre_a' => (string)$q['p_email'],
         ]);
         $ok ? $cr['suivis']++ : $cr['echecs']++;
+    }
+}
+
+/**
+ * Durées de conservation annoncées dans les mentions légales du site :
+ * demandes de rendez-vous et candidatures 12 mois, liste d'attente 3 mois
+ * après l'e-mail d'ouverture.
+ */
+function autoPurger(PDO $db, bool $force = false): void
+{
+    $dernier = autoEtat($db, 'purge');
+    if (!$force && $dernier && strtotime($dernier['maj_at']) > time() - 86400) {
+        return;
+    }
+    foreach ([
+        "DELETE FROM demandes_rdv WHERE created_at < NOW() - INTERVAL 12 MONTH",
+        "DELETE FROM candidatures_fondateurs WHERE statut <> 'acceptee' AND created_at < NOW() - INTERVAL 12 MONTH",
+        "DELETE FROM liste_attente WHERE prevenu_at IS NOT NULL AND prevenu_at < NOW() - INTERVAL 3 MONTH",
+    ] as $sql) {
+        try {
+            $db->exec($sql);
+        } catch (PDOException $e) {
+            // table du site pas encore créée
+        }
+    }
+    try {
+        autoNoterEtat($db, 'purge', '');
+    } catch (PDOException $e) {
+    }
+}
+
+/**
+ * Fin d'essai : prévenir le praticien 7 jours avant, 2 jours avant, puis quand
+ * l'essai sans carte est terminé. Un seul message par étape et par essai.
+ */
+function autoRappelerFinEssai(PDO $db, array &$cr): void
+{
+    require_once __DIR__ . '/abonnements.php';
+    $st = $db->query("SELECT s.user_id, s.date_debut, s.statut, u.prenom, u.nom, u.email,
+            (s.stripe_statut = 'trialing') AS stripe,
+            CASE WHEN s.stripe_statut = 'trialing' THEN s.prochain_prelevement ELSE s.date_fin END AS fin
+        FROM subscriptions s JOIN users u ON u.id = s.user_id
+        WHERE u.actif = 1 AND u.role <> 'admin' AND u.email <> '' AND s.fin_programmee = 0
+          AND ((s.stripe_statut = 'trialing' AND s.prochain_prelevement BETWEEN CURDATE() AND CURDATE() + INTERVAL 7 DAY)
+            OR (s.stripe_abonnement IS NULL AND s.statut IN ('essai','expire') AND s.date_fin BETWEEN CURDATE() - INTERVAL 3 DAY AND CURDATE() + INTERVAL 7 DAY))
+        LIMIT 200");
+    foreach ($st->fetchAll() as $s) {
+        $jours = (int)round((strtotime($s['fin']) - strtotime(date('Y-m-d'))) / 86400);
+        if ($jours < 0 && $s['stripe']) {
+            continue;
+        }
+        $etape = $jours < 0 ? 'fin' : ($jours <= 2 ? '2' : '7');
+        if ($etape === '7' && strtotime((string)$s['date_debut']) > strtotime($s['fin'] . ' -10 days')) {
+            continue; // essai très court : le rappel de l'avant-veille suffit
+        }
+        $cle = 'essai-' . (int)$s['user_id'];
+        if ((autoEtat($db, $cle)['valeur'] ?? '') === $s['fin'] . '|' . $etape) {
+            continue;
+        }
+        autoNoterEtat($db, $cle, $s['fin'] . '|' . $etape);
+        $date = date('d/m/Y', strtotime($s['fin']));
+        $carte = $s['stripe'] && aboConfig()['carte_a_l_essai'];
+        if ($etape === 'fin') {
+            $titre = 'Votre essai est terminé';
+            $textes = ["Votre essai de " . APP_NAME . " s'est terminé le $date.",
+                'Vos dossiers sont conservés : vous pouvez toujours les consulter et les exporter, ainsi que vos factures. Pour ajouter ou modifier, choisissez une formule.'];
+        } else {
+            $titre = 'Votre essai se termine le ' . $date;
+            $textes = [$carte
+                ? "Votre abonnement commencera ce jour-là, avec le premier prélèvement. Vous préférez arrêter ? Résiliez avant cette date depuis la page « Abonnement » : rien ne sera prélevé."
+                : ($s['stripe'] ? "Pour continuer sans coupure, ajoutez votre carte depuis la page « Abonnement »." : "Pour continuer sans coupure, choisissez votre formule depuis la page « Abonnement »."),
+                "Sans abonnement, vos dossiers et vos factures restent consultables et exportables, mais vous ne pourrez plus les modifier."];
+        }
+        $ok = emailEnvoyer((string)$s['email'], $titre, emailGabarit($titre, array_merge(['Bonjour ' . $s['prenom'] . ','], $textes),
+            ['texte' => 'Ouvrir mon abonnement', 'url' => rtrim(compteUrlBaseAuto(), '/') . '/index.php?page=abonnement']),
+            ['nom_destinataire' => trim($s['prenom'] . ' ' . $s['nom'])]);
+        $ok ? $cr['essais']++ : $cr['echecs']++;
     }
 }
 

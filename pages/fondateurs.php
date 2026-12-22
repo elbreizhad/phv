@@ -161,9 +161,9 @@ $svg = fn(string $k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 
 $gains = [
     ['temps', 'Du temps', ['Les notes de séance se prennent seules, au cabinet comme en visio', 'Le PHV part d\'un brouillon', 'Rappels et suivis envoyés sans vous', 'La facture en quelques clics']],
-    ['clientes', 'Des clientes', ['Votre fiche sur un site qui répond aux questions tapées dans Google', 'Les demandes de rendez-vous arrivent chez vous', 'Au cabinet, et en visio partout en France']],
+    ['clientes', 'Des clients', ['Votre fiche sur un site qui répond aux questions tapées dans Google', 'Les demandes de rendez-vous arrivent chez vous', 'Au cabinet, et en visio partout en France']],
     ['serenite', 'De la sérénité', ['Les alertes plantes / médicaments sous les yeux', 'Une IA qui propose, jamais ne décide', 'L\'audio n\'est jamais conservé', 'L\'export RGPD prêt si on vous le demande']],
-    ['pro', 'Une image pro', ['Un PHV en PDF à vos couleurs, avec votre logo', 'Un espace en ligne pour la cliente', 'Des factures numérotées', 'Le paiement par carte']],
+    ['pro', 'Une image pro', ['Un PHV en PDF à vos couleurs, avec votre logo', 'Un espace en ligne pour le client', 'Des factures numérotées', 'Le paiement par carte']],
 ];
 
 $moments = [
@@ -171,25 +171,25 @@ $moments = [
         ['fiche', 'Votre fiche praticien', ['Présentation, approche, formation', 'Séances et tarifs', 'Visible sur les thèmes que vous accompagnez'], 'être trouvé(e) sans payer de publicité'],
         ['demande', 'Les demandes de rendez-vous', ['Envoyées depuis votre fiche', 'Avec le motif et les disponibilités', 'Lien de règlement à joindre si vous le souhaitez'], 'toutes vos demandes au même endroit'],
         ['agenda', 'L\'agenda', ['Séances en cabinet et en visio', 'Notes de rendez-vous', 'Vues jour, semaine et mois'], 'un seul agenda pour tout'],
-        ['quest', 'Le questionnaire avant séance', ['Un lien à envoyer à la cliente', 'Rempli en ligne, sans compte', 'Réponses affichées dans votre écran de consultation'], 'vous arrivez en connaissant son contexte'],
+        ['quest', 'Le questionnaire avant séance', ['Un lien à envoyer au client', 'Rempli en ligne, sans compte', 'Réponses affichées dans votre écran de consultation'], 'vous arrivez en connaissant son contexte'],
         ['rappel', 'Le rappel la veille', ['Un e-mail envoyé à votre nom', 'Avec le lien de la visio si la séance est à distance'], 'moins d\'oublis et de retards'],
     ],
     'Pendant la séance, au cabinet ou en visio' => [
-        ['cabinet', 'La séance au cabinet', ['Le même écran de consultation, sur ordinateur ou tablette', 'Le micro de l\'appareil capte la séance dans la pièce', 'Vous restez face à votre cliente, sans clavier entre vous'], 'une vraie écoute, et des notes complètes'],
-        ['visio', 'La visio intégrée', ['Un lien, sans compte ni logiciel pour la cliente', 'Salle d\'attente et partage d\'une fiche à l\'écran', 'Liaison directe : rien n\'est enregistré'], 'plus besoin de Zoom ni de WhatsApp'],
+        ['cabinet', 'La séance au cabinet', ['Le même écran de consultation, sur ordinateur ou tablette', 'Le micro de l\'appareil capte la séance dans la pièce', 'Vous restez face à votre client, sans clavier entre vous'], 'une vraie écoute, et des notes complètes'],
+        ['visio', 'La visio intégrée', ['Un lien, sans compte ni logiciel pour le client', 'Salle d\'attente et partage d\'une fiche à l\'écran', 'Liaison directe : rien n\'est enregistré'], 'plus besoin de Zoom ni de WhatsApp'],
         ['guide', 'La consultation guidée', ['Trois colonnes : notes, repères, fiches', 'Les cinq temps de la séance', 'Un chrono pour tenir le cadre'], 'rien n\'est oublié, même en fin de journée'],
-        ['micro', 'La transcription par Mistral', ['Transcrite par Mistral (modèle Voxtral), l\'IA française', 'Au cabinet : chaque phrase est attribuée à vous ou à la cliente, un toucher corrige', 'En visio : vos deux voix arrivent séparément', 'Avec l\'accord de la cliente ; l\'audio n\'est pas conservé'], 'vous écoutez au lieu d\'écrire'],
-        ['alerte', 'Les alertes de sécurité', ['Traitement en cours de la cliente pris en compte', 'Alerte si une plante ou un complément demande de la prudence'], 'vous conseillez en sécurité'],
+        ['micro', 'La transcription par Mistral', ['Transcrite par Mistral (modèle Voxtral), l\'IA française', 'Au cabinet : chaque phrase est attribuée à vous ou au client, un toucher corrige', 'En visio : vos deux voix arrivent séparément', 'Avec l\'accord du client ; l\'audio n\'est pas conservé'], 'vous écoutez au lieu d\'écrire'],
+        ['alerte', 'Les alertes de sécurité', ['Traitement en cours du client pris en compte', 'Alerte si une plante ou un complément demande de la prudence'], 'vous conseillez en sécurité'],
         ['idee', 'Fiches et questions suggérées', ['Les fiches utiles remontent selon ce qui se dit', 'Questions à poser proposées (formule Premium)'], 'la bonne information au bon moment'],
     ],
     'Après la séance' => [
         ['phv', 'Le constructeur de PHV', ['Vos parties habituelles et vos modèles', 'Des blocs de conseils à glisser', 'Brouillon rédigé par l\'IA depuis vos notes', 'Rien ne part sans votre relecture'], 'le PHV en quelques minutes, pas en une soirée'],
-        ['style', 'Un PHV à votre image', ['Logo, couleurs, polices', 'Vos coordonnées et votre mot de fin', 'Un PDF et un lien en ligne pour la cliente'], 'un document que la cliente garde et montre'],
+        ['style', 'Un PHV à votre image', ['Logo, couleurs, polices', 'Vos coordonnées et votre mot de fin', 'Un PDF et un lien en ligne pour le client'], 'un document que le client garde et montre'],
         ['produit', 'Votre catalogue de produits', ['Vos laboratoires et références', 'Photos et liens', 'Ajout au PHV en un clic', 'Suggestions par l\'IA (formule Premium)'], 'plus de recopie de noms et de liens'],
         ['suivi', 'Les suivis à J+7 et J+21', ['Questionnaires envoyés automatiquement', 'Après le partage du PHV', 'Réponses affichées en courbes'], 'vous voyez ce qui marche et ce qui coince'],
     ],
     'Dans la durée' => [
-        ['dossier', 'Le dossier de chaque cliente', ['Anamnèse et historique des séances', 'Chronologie et objectifs', 'Mesures et bien-être en courbes'], 'tout le suivi retrouvé en quelques secondes'],
+        ['dossier', 'Le dossier de chaque client', ['Anamnèse et historique des séances', 'Chronologie et objectifs', 'Mesures et bien-être en courbes'], 'tout le suivi retrouvé en quelques secondes'],
         ['biblio', 'La bibliothèque', ['Plus de 100 fiches pathologies', 'Protocoles, recettes, ressources', 'Ensembles de conseils et vos produits', 'Une seule recherche, et vos propres fiches'], 'vos connaissances rangées et réutilisables'],
         ['ia', 'L\'assistant IA', ['Répond à partir de vos fiches, sources citées', 'Prépare le PHV depuis vos notes', 'Écarte ce qui est contre-indiqué', 'Vérifie et réécrit en langage simple'], 'une recherche en secondes, pas en heures'],
         ['plante', 'Les interactions', ['Base plantes / médicaments', 'Consultable à tout moment', 'En plus des alertes en séance'], 'une vérification rapide avant de conseiller'],
@@ -272,10 +272,10 @@ $faqFondateurs = [
     ['Est-ce que je m\'engage à quelque chose ?', ['Non. Vous pouvez arrêter quand vous voulez.', 'Rien n\'est prélevé pendant la période offerte ; à la fin, vous choisissez de vous abonner ou non.']],
     ['Quand ouvrent les rendez-vous ?', ['Bientôt. Nous construisons d\'abord la visibilité du site, avec des articles qui répondent aux questions que les gens se posent.', 'Les fondateurs sont prévenus en premier, et leur fiche est mise en avant dès l\'ouverture.']],
     ['Que demandent les relectures ?', ['Environ 5 à 10 articles grand public, dans les thèmes que vous connaissez le mieux, à votre rythme.', 'Vous vérifiez l\'exactitude, la prudence et le ton. En échange, « Relu par » votre nom s\'affiche sur l\'article, avec un lien vers votre fiche.']],
-    ['Faut-il installer un logiciel ?', ['Non. Tout se passe dans le navigateur, sur ordinateur, tablette ou téléphone.', 'Vos clientes n\'installent rien non plus : elles cliquent sur un lien pour la visio, les questionnaires ou leur programme.']],
-    ['Je consulte surtout en cabinet : est-ce pour moi ?', ['Oui. L\'appli est pensée autant pour le cabinet que pour la visio.', 'Posez l\'ordinateur ou la tablette sur le bureau : le micro capte la séance, Mistral la transcrit et l\'appli distingue ce que vous dites de ce que dit la cliente. Vous corrigez d\'un toucher si besoin.', 'L\'agenda, les dossiers, le constructeur de PHV, les factures et la bibliothèque servent de la même façon.']],
+    ['Faut-il installer un logiciel ?', ['Non. Tout se passe dans le navigateur, sur ordinateur, tablette ou téléphone.', 'Vos clients n\'installent rien non plus : ils cliquent sur un lien pour la visio, les questionnaires ou leur programme.']],
+    ['Je consulte surtout en cabinet : est-ce pour moi ?', ['Oui. L\'appli est pensée autant pour le cabinet que pour la visio.', 'Posez l\'ordinateur ou la tablette sur le bureau : le micro capte la séance, Mistral la transcrit et l\'appli distingue ce que vous dites de ce que dit le client. Vous corrigez d\'un toucher si besoin.', 'L\'agenda, les dossiers, le constructeur de PHV, les factures et la bibliothèque servent de la même façon.']],
     ['L\'IA fait-elle le travail à ma place ?', ['Non. Elle propose (un brouillon de PHV, des fiches, une reformulation), vous décidez : rien ne part sans votre validation.', 'Elle ne pose aucun diagnostic et ne remplace pas un avis médical.']],
-    ['Et les données de mes clientes ?', ['La transcription ne se fait qu\'avec l\'accord de la cliente, à chaque séance, et l\'audio n\'est pas conservé.', 'Les textes sont pseudonymisés avant l\'IA (ni nom, ni coordonnées), et vous pouvez exporter le dossier d\'une cliente si elle le demande.']],
+    ['Et les données de mes clients ?', ['La transcription ne se fait qu\'avec l\'accord du client, à chaque séance, et l\'audio n\'est pas conservé.', 'Les textes sont pseudonymisés avant l\'IA (ni nom, ni coordonnées), et vous pouvez exporter le dossier d\'un client s\'il le demande.']],
     ['Pourquoi seulement 10 places ?', ['Pour prendre le temps avec chacun : faire connaissance, vous accompagner dans l\'appli et construire les prochaines fonctions avec vos retours.']],
 ];
 ?>

@@ -31,7 +31,7 @@ function voxFournisseurs(): array
 {
     return [
         'navigateur' => "Navigateur (gratuit) : dépend de l'appareil de chacun (réglages Dictée sur iPhone, micro partagé avec la visio…)",
-        'voxtral'    => 'Mistral Voxtral (serveur) : rien à régler chez la cliente, voix séparées, meilleure qualité, payant à la minute',
+        'voxtral'    => 'Mistral Voxtral (serveur) : rien à régler chez le client, voix séparées, meilleure qualité, payant à la minute',
     ];
 }
 

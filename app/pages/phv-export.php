@@ -703,7 +703,7 @@ if (!empty($pathologiesIds)) {
 <body>
     <?php $autoPrint = isset($_GET['auto']) || !isset($_GET['preview']); ?>
     <div class="print-bar no-print">
-        <span>Programme d'Hygiène de Vie - <?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?></span>
+        <span>Programme d'Hygiène Vitale - <?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?></span>
         <div>
             <button type="button" onclick="window.print()">📄 Ré-ouvrir le dialogue PDF</button>
             <a href="<?= url('consultation-step6', ['id' => $consultId]) ?>" style="margin-left:.5rem;color:#fff;text-decoration:underline;">← Retour</a>
@@ -724,7 +724,7 @@ if (!empty($pathologiesIds)) {
     <div class="page">
         <!-- Header -->
         <div class="phv-header">
-            <h1>Programme d'Hygiène de Vie</h1>
+            <h1>Programme d'Hygiène Vitale</h1>
             <div class="subtitle">Conseils personnalisés en naturopathie</div>
         </div>
 

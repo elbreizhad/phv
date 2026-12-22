@@ -53,6 +53,12 @@ if (!in_array($statut, ['brouillon', 'envoyee'], true)) {
     $statut = 'brouillon';
 }
 
+// Émettre demande une identité complète : sinon la saisie est gardée en brouillon
+$manqueFacture = $statut === 'brouillon' ? null : factureManque($db, $userId);
+if ($manqueFacture !== null) {
+    $statut = 'brouillon';
+}
+
 // Les totaux sont recalculés ici à partir des lignes : on ne fait pas
 // confiance aux montants calculés par le navigateur.
 $lignesValides = [];
@@ -120,7 +126,11 @@ try {
     }
 
     $db->commit();
-    flashSet('success', getPost('facture_id') ? 'Facture modifiée.' : 'Facture créée avec succès.');
+    if ($manqueFacture !== null) {
+        flashSet('error', 'Facture gardée en brouillon. ' . $manqueFacture);
+    } else {
+        flashSet('success', getPost('facture_id') ? 'Facture modifiée.' : 'Facture créée avec succès.');
+    }
     redirect('facture-view', ['id' => $factureId]);
 
 } catch (Exception $e) {

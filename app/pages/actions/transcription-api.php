@@ -62,7 +62,7 @@ try {
     }
     $seance = consultBetaCharger($db, $consultId, $userId);
     if (($seance['mode'] ?? '') !== 'transcription' || empty($seance['consentement_at'])) {
-        transFin(403, ['ok' => false, 'erreur' => "Transcription non autorisée : mode Transcription et accord de la cliente nécessaires."]);
+        transFin(403, ['ok' => false, 'erreur' => "Transcription non autorisée : mode Transcription et accord du client nécessaires."]);
     }
     $duree = voxDureeWav($f['tmp_name']);
     if ($duree < 0.3 || $duree > 60) {

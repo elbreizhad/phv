@@ -59,6 +59,9 @@ $consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
 </div>
 
 <div class="page-body animate-in">
+    <?php if ($manqueFacture = factureManque($db, $userId)): ?>
+    <div class="alert alert-warning mb-2"><?= e($manqueFacture) ?> <a href="<?= url('parametres') ?>">Ouvrir les paramètres</a></div>
+    <?php endif; ?>
     <form method="POST" action="<?= url('factures') ?>" id="facture-form">
         <input type="hidden" name="action" value="facture-save">
         <input type="hidden" name="facture_id" value="<?= (int) $editId ?>">
@@ -89,7 +92,7 @@ $consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
                     <div class="form-row">
                         <div class="form-group">
                             <label class="form-label">Date d'échéance</label>
-                            <input type="date" name="date_echeance" class="form-control" value="<?= e($facture['date_echeance'] ?? date('Y-m-d', strtotime('+30 days'))) ?>">
+                            <input type="date" name="date_echeance" class="form-control" value="<?= e($facture['date_echeance'] ?? date('Y-m-d')) ?>">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Mode de paiement</label>

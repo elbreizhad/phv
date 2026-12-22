@@ -1,13 +1,8 @@
 <?php
 /**
- * Étape 6 : Programme d'Hygiène de Vie (PHV)
+ * Étape 6 : Programme d'Hygiène Vitale (PHV)
  * SYSTÈME CONTEXTUEL : suggestions adaptées au profil + liberté totale du praticien
  */
-
-// DEBUG - Afficher les erreurs
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
 
 // Vérifier que le fichier knowledge-base existe
 $kbPath = __DIR__ . '/../data/knowledge-base.php';
@@ -193,7 +188,7 @@ $suggestionsHydrologie = getSuggestionsCategorie($tagsProfil, 'hydrologie');
 
 <div class="page-header">
     <div>
-        <h1>Programme d'Hygiène de Vie</h1>
+        <h1>Programme d'Hygiène Vitale</h1>
         <p class="subtitle"><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?></p>
         <?= renderTagsBadges($tagsProfil) ?>
     </div>
@@ -1493,7 +1488,7 @@ $suggestionsHydrologie = getSuggestionsCategorie($tagsProfil, 'hydrologie');
                 <a href="<?= url('phv-pdf', ['id' => $consultId]) ?>" class="btn btn-terra btn-lg">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                     PDF Client
-                    <small style="display:block; font-weight:normal; opacity:.85; font-size:11px;">Programme d'hygiène de vie à remettre au consultant</small>
+                    <small style="display:block; font-weight:normal; opacity:.85; font-size:11px;">Programme d'hygiène vitale à remettre au consultant</small>
                 </a>
                 <?php endif; ?>
 

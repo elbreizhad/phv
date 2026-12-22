@@ -11,6 +11,12 @@ switch ($action) {
         redirect('admin-site', ['onglet' => 'attente']);
         break;
 
+    case 'admin-attente-prevenue':
+        $n = $db->exec("UPDATE liste_attente SET prevenu_at = NOW() WHERE prevenu_at IS NULL");
+        flashSet('success', "$n adresse(s) marquée(s) : elles s'effaceront seules dans 3 mois.");
+        redirect('admin-site', ['onglet' => 'attente']);
+        break;
+
     case 'admin-candidature-statut':
         $statut = getPost('statut');
         if (in_array($statut, ['nouvelle', 'contactee', 'acceptee', 'refusee'], true)) {

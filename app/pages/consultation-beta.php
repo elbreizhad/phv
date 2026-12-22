@@ -70,9 +70,6 @@ try {
 } catch (PDOException $e) {
 }
 $modes = consultBetaModes();
-if (voxAcces($userId)) {
-    $modes['transcription'][1] = "La cliente accepte que la séance soit transcrite par un service de transcription sécurisé (Mistral AI, société française ; l'audio n'est pas conservé par le cabinet) et que le texte soit traité, pseudonymisé, par l'IA.";
-}
 // Transcription : formules Pro et Premium (Essentiel : notes rapides ou sans IA)
 // Transcription : par le serveur (Mistral) en Pro ; Premium garde le repli sur le navigateur
 if (!formuleAuMoins($userId, 'pro') || (!$voxDispo && !formuleAuMoins($userId, 'premium'))) {
@@ -464,7 +461,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
     <div class="d-flex gap-1 cb-actions" style="flex-wrap:wrap">
         <button type="button" class="btn btn-secondary cb-outils" id="cbOutils" aria-pressed="false">Plus d'outils</button>
         <button type="button" class="btn btn-secondary" id="cbFocus">Plein écran</button>
-        <?php if ($visioDispo): ?><button type="button" class="btn btn-secondary" id="cbVisioBtn" title="Démarrer l'appel vidéo avec la cliente">📹 Appel vidéo</button><?php endif; ?>
+        <?php if ($visioDispo): ?><button type="button" class="btn btn-secondary" id="cbVisioBtn" title="Démarrer l'appel vidéo avec le client">📹 Appel vidéo</button><?php endif; ?>
         <?php if ($iaBrouillon): ?>
             <button type="button" class="btn btn-secondary" id="cbFinirIa" title="Brouillon du PHV rédigé par l'IA, à relire et valider">✨ Brouillon IA du PHV</button>
             <?php if ($iaSolde): $prixS = iaPrixAction('seance'); $dispo = (int)$iaSolde['disponibles']; ?>
@@ -495,16 +492,16 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
         <div class="cb-accord-zone" id="cbAccordBox">
             <label class="cb-accord">
                 <input type="checkbox" id="cbAccord">
-                <span>Accord de la cliente<small id="cbAccordDate"></small></span>
+                <span>Accord du client<small id="cbAccordDate"></small></span>
             </label>
             <details class="cb-aide" id="cbAide">
-                <summary title="Texte de l'accord à lire à la cliente" aria-label="Texte de l'accord à lire à la cliente">i</summary>
+                <summary title="Texte de l'accord à lire au client" aria-label="Texte de l'accord à lire au client">i</summary>
                 <div class="cb-aide-pop">
                     <p id="cbAccordTxt"></p>
                     <div class="cb-info" id="cbInfoTranscription" hidden>
                         Touchez « 🎙 Transcrire » au-dessus des notes : le texte s'ajoute au fil pendant que vous parlez, et vous pouvez toujours taper vos propres notes à côté.
-                        La reconnaissance vocale est faite par le navigateur (Apple sous Safari, Google sous Chrome) : l'audio part chez eux pour être converti, rien n'est enregistré sur notre serveur à part le texte.
-                        <strong id="cbSansAccord" hidden>Sans l'accord de la cliente, ne transcrivez pas la séance.</strong>
+                        <?= $voxDispo ? "La voix est transcrite par Mistral, société française : l'audio lui est envoyé pour être converti, puis il n'est pas conservé. Seul le texte est enregistré." : "La reconnaissance vocale est faite par le navigateur (Apple sous Safari, Google sous Chrome) : l'audio part chez eux pour être converti, rien n'est enregistré sur notre serveur à part le texte." ?>
+                        <strong id="cbSansAccord" hidden>Sans l'accord du client, ne transcrivez pas la séance.</strong>
                     </div>
                 </div>
             </details>
@@ -521,18 +518,18 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
             <div class="card cb-visio" id="cbVisio" hidden><div class="card-header"><h3>Appel vidéo</h3><span class="cb-pastille" id="vPastille">Pas de transcription</span></div>
                 <div class="card-body">
                     <div id="vAttente">
-                        <p class="cb-vinfo" id="vStatut">Envoyez ce lien à la cliente : elle teste sa caméra, donne ses accords et attend dans la salle d'attente.</p>
+                        <p class="cb-vinfo" id="vStatut">Envoyez ce lien au client : il teste sa caméra, donne ses accords et attend dans la salle d'attente.</p>
                         <div class="cb-q"><div id="vLien"></div></div>
-                        <button type="button" class="btn btn-primary" id="vAdmettre" hidden style="margin-top:.5rem;width:100%">Faire entrer la cliente</button>
+                        <button type="button" class="btn btn-primary" id="vAdmettre" hidden style="margin-top:.5rem;width:100%">Faire entrer le client</button>
                     </div>
                     <div class="cb-ecran"><video id="vDistant" autoplay playsinline></video><video id="vLocal" autoplay playsinline muted></video>
-                        <span class="cb-vtag">Cliente</span><div class="cb-cap" id="vCap" hidden></div><div class="cb-co" id="vCo">En attente de la cliente</div>
-                        <div class="cb-vpop" id="vFichePop" hidden><strong>Montrer une fiche à la cliente</strong>
+                        <span class="cb-vtag">Client</span><div class="cb-cap" id="vCap" hidden></div><div class="cb-co" id="vCo">En attente du client</div>
+                        <div class="cb-vpop" id="vFichePop" hidden><strong>Montrer une fiche au client</strong>
                             <div class="cb-vfiche"><select id="vFicheSel" class="form-control" aria-label="Fiche à montrer"><option value="">Montrer une fiche…</option></select>
                             <button type="button" class="btn btn-primary btn-sm" id="vFicheBtn">Montrer</button></div></div>
                         <?php if ($payActif): ?>
                         <div class="cb-vpop cb-vpaie" id="vPaie" hidden><strong>Demander un règlement</strong>
-                            <p class="cb-vinfo" id="vPaieEtat">Règlement : la cliente peut payer dans la salle d'attente.</p>
+                            <p class="cb-vinfo" id="vPaieEtat">Règlement : le client peut payer dans la salle d'attente.</p>
                             <div class="cb-vfiche">
                                 <?php if ($payPrestations): ?>
                                     <select id="vPaieSel" class="form-control" aria-label="Prestation à régler">
@@ -568,7 +565,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                     <dt>Antécédents (fiche client)</dt><dd><?= e(($consultation['client_antecedents'] ?? '') ?: '—') ?></dd>
                 </dl></div></div>
             <?php if ($questionnaires !== null): ?>
-            <div class="card cb-q" id="cbQuestCard" data-onglet="Questionnaire"><div class="card-header"><h3>Questionnaires cliente</h3></div>
+            <div class="card cb-q" id="cbQuestCard" data-onglet="Questionnaire"><div class="card-header"><h3>Questionnaires du client</h3></div>
                 <div class="card-body" id="cbQuest"></div></div>
             <?php endif; ?>
             <?php if ($precedente): $p = $precedente; ?>
@@ -640,7 +637,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                             <h2 id="cbFicheDlgT">Choisir des fiches</h2>
                             <button type="button" class="cb-fdlg-x" data-fermer aria-label="Fermer">✕</button>
                         </div>
-                        <input type="search" id="cbFdQ" class="form-control" placeholder="Symptôme, organe, mot de la cliente : « dors mal », « ventre gonflé »…" autocomplete="off" aria-label="Chercher une fiche">
+                        <input type="search" id="cbFdQ" class="form-control" placeholder="Symptôme, organe, mot du client : « dors mal », « ventre gonflé »…" autocomplete="off" aria-label="Chercher une fiche">
                         <div class="cb-fdlg-chips" id="cbFdSys" role="group" aria-label="Filtrer par système"></div>
                         <p class="cb-fdlg-nb" id="cbFdNb" aria-live="polite"></p>
                         <div class="cb-fdlg-liste" id="cbFdListe"></div>
@@ -648,7 +645,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                     </dialog>
                 </div></div>
                 <?php $mmConsultId = $consultId; $mmInsertion = false; $mmVerifier = false; $mmRetenir = true; include __DIR__ . '/partials/matiere-medicale.php'; ?>
-            <div class="card" id="cbClienteCard" data-onglet="Cliente" hidden><div class="card-header"><h3>Cliente</h3></div><div class="cb-cliente" id="cbCliente"></div></div>
+            <div class="card" id="cbClienteCard" data-onglet="Client" hidden><div class="card-header"><h3>Client</h3></div><div class="cb-cliente" id="cbCliente"></div></div>
             </div>
 
         </aside>
@@ -659,7 +656,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
 <?php if ($visioDispo): ?>
 <dialog id="cbVisioQuitter" class="cb-vq" aria-labelledby="cbVqT">
     <h3 id="cbVqT">Vous êtes encore en visio</h3>
-    <p>Raccrochez avant de quitter cette page : sinon l'appel se coupe d'un coup pour la cliente, sans qu'elle sache pourquoi.</p>
+    <p>Raccrochez avant de quitter cette page : sinon l'appel se coupe d'un coup pour le client, sans qu'il sache pourquoi.</p>
     <div class="cb-vq-act">
         <button type="button" class="btn btn-secondary" data-rester>Rester dans l'appel</button>
         <button type="button" class="btn btn-terra" data-raccrocher>Raccrocher et continuer</button>
@@ -689,8 +686,8 @@ const API=<?= json_encode(url('consultation-beta-api'), $jsonOpts) ?>;
 const CLE='phv-cb-'+<?= (int)$userId ?>+'-'+CID;
 const MODES=<?= json_encode($modes, $jsonOpts) ?>;
 const MODE_EXPL={
-  transcription:"<strong>Transcription :</strong> l'appli écrit ce qui se dit pendant la séance (bouton « 🎙 Transcrire » au-dessus des notes). Cochez d'abord l'accord de la cliente.",
-  notes:"<strong>Notes rapides :</strong> vous tapez vos notes pendant l'échange ; l'IA vous aide ensuite à préparer le PHV. Cochez l'accord de la cliente.",
+  transcription:"<strong>Transcription :</strong> l'appli écrit ce qui se dit pendant la séance (bouton « 🎙 Transcrire » au-dessus des notes). Cochez d'abord l'accord du client.",
+  notes:"<strong>Notes rapides :</strong> vous tapez vos notes pendant l'échange ; l'IA vous aide ensuite à préparer le PHV. Cochez l'accord du client.",
   sans_ia:"<strong>Sans IA :</strong> vous tapez vos notes, rien n'est envoyé à l'IA. Vous rédigez le PHV vous-même."
 };
 const PHASES=<?= json_encode($phases, $jsonOpts) ?>;
@@ -801,7 +798,7 @@ function rendreMicro(){
   if(!visible||!state.consentement){if(ecoute)arreterMicro();}
   let msg='';
   if(visible&&!Reco&&!VOX)msg="Ce navigateur ne fait pas la reconnaissance vocale : utilisez Safari (iPad) ou Chrome, ou le micro du clavier.";
-  else if(visible&&!state.consentement)msg="Cochez l'accord de la cliente pour lancer la transcription.";
+  else if(visible&&!state.consentement)msg="Cochez l'accord du client pour lancer la transcription.";
   if(msg||!info.dataset.erreur){info.hidden=!msg;info.textContent=msg}
   b.disabled=(!Reco&&!VOX)||!state.consentement;
   b.classList.toggle('on',ecoute);b.textContent=ecoute?'Arrêter':'🎙 Transcrire';
@@ -898,7 +895,7 @@ function arreterMicro(sansRelecture){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ecoute){garderEcran();if(!reco&&!VOX)lancerReco()}});
 
 /* ---- transcription par le serveur (Mistral Voxtral) ----
-   Deux pistes en visio (votre micro / le son reçu de la cliente), le micro de la salle en cabinet.
+   Deux pistes en visio (votre micro / le son reçu du client), le micro de la salle en cabinet.
    Seuls les passages parlés partent, en WAV ; le texte revient horodaté et se range dans l'ordre. */
 function voxCapter(piste,flux){
   if(voxCaps[piste]){voxCaps[piste].arreter();delete voxCaps[piste]}
@@ -919,7 +916,7 @@ function voxArreter(){
 }
 function voxStatut(){
   if(!VOX||!ecoute)return;
-  const p=Object.keys(voxCaps).map(k=>({naturo:'votre voix',cliente:'la cliente',salle:'la salle'}[k]));
+  const p=Object.keys(voxCaps).map(k=>({naturo:'votre voix',cliente:'le client',salle:'la salle'}[k]));
   $('#cbDirect').textContent='🎙 Transcription Mistral : '+(p.length?p.join(' + '):'démarrage…')+(voxEnvois+voxFile.length?' · '+(voxEnvois+voxFile.length)+' passage(s) en cours…':'');
 }
 function voxEnvoyer(m){if(voxFile.length<60)voxFile.push(m);voxPomper()}
@@ -951,7 +948,7 @@ function ressemble(a,b){const A=motsDe(a),B=motsDe(b);if(!A.size||!B.size)return
 function voxEcho(texte,qui,ts){
   const proches=state.notes.filter(n=>n.source==='voix'&&n.vox&&Math.abs(n.vox-ts)<8000&&n.qui!==qui&&ressemble(n.texte,texte));
   if(!proches.length)return false;
-  if(qui==='naturo')return true;                                  // c'était l'écho de la cliente
+  if(qui==='naturo')return true;                                  // c'était l'écho du client
   proches.filter(n=>n.qui==='naturo').forEach(n=>{state.notes=state.notes.filter(x=>x!==n);state.supprimees.push(n.id)});
   return false;
 }
@@ -1020,7 +1017,7 @@ if(IA){
 }
 function iaRaison(){
   if(state.mode==='sans_ia')return 'séance en mode « Sans IA ».';
-  if(!state.consentement)return "cochez l'accord de la cliente (en haut).";
+  if(!state.consentement)return "cochez l'accord du client (en haut).";
   return '';
 }
 function rendreNotes(){
@@ -1030,7 +1027,7 @@ function rendreNotes(){
       <time>${esc(heure(n.t))}</time>${n.source==='voix'?`<button type="button" class="cb-qui" data-qui title="Toucher pour changer qui parle">${n.qui==='naturo'?'Vous':'Cliente'}</button>`:''}
       <div class="cb-txt">${n.theme?`<span class="cb-tag">${esc(libelle[n.theme]||n.theme)}</span>`:''}${esc(n.texte)}</div>
       <div class="cb-acts"><button type="button" class="${n.cle?'etoile':''}" title="${n.cle?'Moment clé (toucher pour retirer)':'Marquer comme moment clé'}" aria-pressed="${n.cle?'true':'false'}" data-cle>${n.cle?'★':'☆'}<small>Clé</small></button><button type="button" title="Modifier" data-modif>✎<small>Modifier</small></button><button type="button" title="Supprimer" data-suppr>✕<small>Retirer</small></button></div>
-    </div>`).join(''):'<p class="cb-vide">Notez ici, en quelques mots, ce que la cliente vous confie. Les repères et les alertes se mettent à jour tout seuls.</p>';
+    </div>`).join(''):'<p class="cb-vide">Notez ici, en quelques mots, ce que le client vous confie. Les repères et les alertes se mettent à jour tout seuls.</p>';
   $('#cbNb').textContent=state.notes.length?`· ${state.notes.length} note${state.notes.length>1?'s':''}`:'';
   if(bas)fil.scrollTop=fil.scrollHeight;
 }
@@ -1052,7 +1049,7 @@ function phaseCourante(){return state.phase||''}
 function demarrerSeance(){if(!state.debut){state.debut=maintenant()}if(!state.phase){state.phase=clesPhases[0];state.debutPhase=Date.now();rendrePhases()}}
 // Ce que montre l'écran à chaque étape : onglet de gauche, onglet de droite, conseil, élément à signaler
 const ETAPES={
-  accueil:{g:['cbPrecCard','cbCtxCard'],d:['cbAlertesCard'],txt:SANS_IA?"Accueillez la cliente et faites le point depuis la dernière séance.":"Accueillez la cliente, recueillez son accord si vous prenez des notes avec l'IA ou la transcription, et faites le point depuis la dernière séance.",cible:SANS_IA?null:'#cbAccordBox'},
+  accueil:{g:['cbPrecCard','cbCtxCard'],d:['cbAlertesCard'],txt:SANS_IA?"Accueillez le client et faites le point depuis la dernière séance.":"Accueillez le client, recueillez son accord si vous prenez des notes avec l'IA ou la transcription, et faites le point depuis la dernière séance.",cible:SANS_IA?null:'#cbAccordBox'},
   anamnese:{g:['cbReperesCard','cbQuestCard'],d:['cbIaCard','cbFichesCard'],txt:"Laissez-la raconter : les repères se cochent au fil des notes."+(IA?" L'onglet « Questions IA » propose des questions sur ce qui n'a pas été abordé.":"")},
   bilan:{g:['cbReperesCard','cbCtxCard'],d:['cbFichesCard'],txt:"Reformulez ce que vous avez compris et retenez les fiches qui correspondent. Vérifiez les sujets « pas encore abordés »."},
   conseils:{g:['cbCtxCard'],d:['mmCarte','cbFichesCard'],txt:"Construisez vos conseils : l'onglet « Ressources » vérifie les contre-indications avec ses traitements et ses allergies."},
@@ -1136,7 +1133,7 @@ function rendreQuest(){
   const z=$('#cbQuest');if(!z||!QUEST)return;
   const a=QUEST.avant, h=[];
   h.push('<h4>Avant la séance</h4>');
-  if(!a||a.expire)h.push(`<p class="cb-etat">Quelques questions à envoyer à la cliente avant le rendez-vous : ses réponses arrivent ici.</p><button type="button" class="btn btn-secondary btn-sm" data-qcreer="avant">Créer le lien</button>`);
+  if(!a||a.expire)h.push(`<p class="cb-etat">Quelques questions à envoyer au client avant le rendez-vous : ses réponses arrivent ici.</p><button type="button" class="btn btn-secondary btn-sm" data-qcreer="avant">Créer le lien</button>`);
   else if(!a.reponses)h.push(`<p class="cb-etat">En attente de réponse.</p>`+blocLien(a,`Bonjour ${CLIENT.prenom}, voici un court questionnaire à remplir avant notre séance (2 minutes) :`));
   else{
     const r=a.reponses, dejaAjoute=state.notes.some(n=>n.id.startsWith('qavant-'));
@@ -1220,20 +1217,20 @@ function visioEtat(e){
   $('#vAttente').hidden=!!e.admise;
   $('#vAdmettre').hidden=!(e.client_present&&!e.admise);
   st.className='cb-vinfo'+(e.client_present?' ok':'');
-  st.textContent=e.client_present?`La cliente est dans la salle d'attente · transcription ${acc?'acceptée':'refusée'}.`:"Envoyez ce lien à la cliente : elle teste sa caméra, donne ses accords et attend dans la salle d'attente.";
+  st.textContent=e.client_present?`Le client est dans la salle d'attente · transcription ${acc?'acceptée':'refusée'}.`:"Envoyez ce lien au client : il teste sa caméra, donne ses accords et attend dans la salle d'attente.";
   // Accord donné par la cliente elle-même dans la salle d'attente
   if(e.client_present&&acc!==null&&(!avant||avant.accord_transcription!==acc||!avant.client_present)){
     if(acc&&state.mode!=='sans_ia'&&!(state.mode==='transcription'&&state.consentement)){state.mode='transcription';state.consentement=true;state.consentementAt=maintenant();rendreMode();modifie(true)}
     if(!acc&&ecoute)arreterMicro();
   }
-  if(e.admise&&!e.client_present)$('#vCo').hidden=false,$('#vCo').textContent='La cliente a quitté la visio ou sa connexion est coupée.';
+  if(e.admise&&!e.client_present)$('#vCo').hidden=false,$('#vCo').textContent='Le client a quitté la visio ou sa connexion est coupée.';
   rendreVisioTrans();
   visioPaiementEtat(e.paiement);
 }
 const PAIE_LIB={a_payer:'en attente',paye:'✓ réglé',rembourse:'remboursé',annule:'annulé'};
 function visioPaiementEtat(p){
   const el=$('#vPaieEtat');if(!el)return;
-  if(!p){el.className='cb-vinfo';el.textContent="Règlement : la cliente peut payer dans la salle d'attente.";$('#vPaieBtn').textContent='💳 Demander';return}
+  if(!p){el.className='cb-vinfo';el.textContent="Règlement : le client peut payer dans la salle d'attente.";$('#vPaieBtn').textContent='💳 Demander';return}
   el.className='cb-vinfo'+(p.statut==='paye'?' ok':'');
   el.textContent='Règlement '+p.montant+' ('+p.libelle+') : '+(PAIE_LIB[p.statut]||p.statut)+'.';
   $('#vPaieBtn').textContent=p.statut==='a_payer'?'Modifier':'💳 Redemander';
@@ -1246,20 +1243,20 @@ function visioConnexion(s){
     else if(visioTransPermise()&&!ecoute&&!visioPause&&vMicro&&vEtat.accord_transcription)demarrerMicro()}
   else if(s==='reprise'){co.hidden=false;co.textContent='Connexion coupée : reprise automatique…'}
   else if(s==='disconnected'||s==='failed'){co.hidden=false;co.textContent='Connexion instable…'}
-  else if(s==='fin'&&visio){co.hidden=false;co.textContent='La cliente a quitté la séance.'}
+  else if(s==='fin'&&visio){co.hidden=false;co.textContent='Le client a quitté la séance.'}
 }
 function visioMessage(m){
-  if(m.t==='txt'&&m.texte){if(visioTransPermise()&&!visioPause){ajouterOral(String(m.texte).slice(0,2000),'cliente');dbg('texte cliente ajouté aux notes','ok')}else dbg('texte cliente IGNORÉ : mode '+state.mode+', accord '+state.consentement+', pause '+visioPause,'err');$('#vCap').hidden=true}
+  if(m.t==='txt'&&m.texte){if(visioTransPermise()&&!visioPause){ajouterOral(String(m.texte).slice(0,2000),'cliente');dbg('texte client ajouté aux notes','ok')}else dbg('texte client IGNORÉ : mode '+state.mode+', accord '+state.consentement+', pause '+visioPause,'err');$('#vCap').hidden=true}
   else if(m.t==='int'){const c=$('#vCap');c.hidden=!m.texte;c.textContent=String(m.texte||'').slice(-220);clearTimeout(c._t);c._t=setTimeout(()=>c.hidden=true,6000)}
-  else if(m.t==='pause'){visioPause=!!m.on;appliquerPause();vInfo(m.on?'La cliente a mis la transcription en pause.':'')}
-  else if(m.t==='reco'&&VOX){/* transcription faite ici : le navigateur de la cliente n'intervient pas */}
+  else if(m.t==='pause'){visioPause=!!m.on;appliquerPause();vInfo(m.on?'Le client a mis la transcription en pause.':'')}
+  else if(m.t==='reco'&&VOX){/* transcription faite ici : le navigateur du client n'intervient pas */}
   else if(m.t==='reco'){
     vClientReco=!!m.dispo;
     if(m.actif)vInfo('');
-    else if(m.bloquee==='geste')vInfo("La transcription de la cliente attend qu'elle touche « Activer la transcription » sur son écran.");
-    else if(m.bloquee==='micro')vInfo("Sur l'appareil de la cliente, le micro est pris par la visio : sa voix ne peut pas être transcrite. Seule la vôtre l'est.");
-    else if(m.bloquee)vInfo("La transcription ne fonctionne pas sur l'appareil de la cliente : seule votre voix est transcrite.");
-    else if(!m.dispo&&m.accord)vInfo("Le navigateur de la cliente ne transcrit pas la voix : seule la vôtre est transcrite.");
+    else if(m.bloquee==='geste')vInfo("La transcription du client attend qu'il touche « Activer la transcription » sur son écran.");
+    else if(m.bloquee==='micro')vInfo("Sur l'appareil du client, le micro est pris par la visio : sa voix ne peut pas être transcrite. Seule la vôtre l'est.");
+    else if(m.bloquee)vInfo("La transcription ne fonctionne pas sur l'appareil du client : seule votre voix est transcrite.");
+    else if(!m.dispo&&m.accord)vInfo("Le navigateur du client ne transcrit pas la voix : seule la vôtre est transcrite.");
   }
   rendreVisioTrans();
 }
@@ -1284,7 +1281,7 @@ async function visioMontrerFiche(nom){
     const r=await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({consultation_id:CID,action:'fiche',nom})});
     const d=await r.json();if(!d.ok)throw new Error(d.erreur||'erreur');
     visio.envoyer({t:'fiche',fiche:d.fiche});vFicheMontree=nom;
-    $('#vFicheBtn').textContent='Retirer';vInfo('La cliente voit les conseils de la fiche « '+nom+' ».');
+    $('#vFicheBtn').textContent='Retirer';vInfo('Le client voit les conseils de la fiche « '+nom+' ».');
   }catch(e){vInfo('Fiche : '+(e.message||'erreur'))}
 }
 async function visioTerminer(){
@@ -1328,7 +1325,7 @@ if($('#cbVisio')){
       const r=await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({consultation_id:CID,action:'admettre'})});
       const d=await r.json();if(!d.ok)throw new Error(d.erreur||'erreur');
       visioEtat(d.etat);$('#vCo').textContent='Connexion…';visio.appeler();demarrerSeance();rendrePhases();modifie(false);
-    }catch(e){vInfo('Impossible de faire entrer la cliente : '+(e.message||'erreur'))}
+    }catch(e){vInfo('Impossible de faire entrer le client : '+(e.message||'erreur'))}
     b.disabled=false;
   });
   if($('#vPaieBtn'))$('#vPaieBtn').addEventListener('click',async()=>{
@@ -1338,7 +1335,7 @@ if($('#cbVisio')){
     try{
       const r=await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify(corps)});
       const d=await r.json();if(!d.ok)throw new Error(d.erreur||'erreur');
-      visioEtat(d.etat);vInfo('Demande de règlement envoyée : la cliente la voit dans sa salle d\'attente.');
+      visioEtat(d.etat);vInfo('Demande de règlement envoyée : le client la voit dans sa salle d\'attente.');
     }catch(e){vInfo('Règlement : '+(e.message||'erreur'))}
     b.disabled=false;
   });
@@ -1447,13 +1444,16 @@ function ajouterNote(){
   voixId=null;
   demarrerSeance();
   state.notes.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:maintenant(),texte,theme,phase:phaseCourante()});
-  ta.value='';theme='';ajusterSaisie();
+  ta.value='';theme='';ajusterSaisie();garderSaisie();
   const fil=$('#cbFil');rendreNotes();fil.scrollTop=fil.scrollHeight;rendreReperes();rendreAlertes();rendreChips();
   ta.focus();
   modifie(true);
 }
 function ajusterSaisie(){const ta=$('#cbSaisie');ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,160)+'px'}
-$('#cbSaisie').addEventListener('input',ajusterSaisie);
+// Texte en cours de frappe : gardé sur l'appareil si la page est quittée, rendu à la réouverture
+function garderSaisie(){try{const v=$('#cbSaisie').value;v.trim()?localStorage.setItem(CLE+':saisie',v):localStorage.removeItem(CLE+':saisie')}catch(e){}}
+try{const v=localStorage.getItem(CLE+':saisie');if(v&&!$('#cbSaisie').value){$('#cbSaisie').value=v;ajusterSaisie()}}catch(e){}
+$('#cbSaisie').addEventListener('input',()=>{ajusterSaisie();garderSaisie()});
 $('#cbSaisie').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ajouterNote()}});
 $('#cbAjouter').addEventListener('click',ajouterNote);
 $('#cbMicro').addEventListener('click',()=>ecoute?arreterMicro():demarrerMicro());
@@ -1573,6 +1573,7 @@ async function finir(avecIa){
   if(gardeVisio(()=>finir(avecIa)))return;
   if(avecIa&&PHV_EXISTE&&!confirm("Cette consultation a déjà un PHV : le brouillon de l'IA remplacera son contenu. Continuer ?"))return;
   if(ecoute)arreterMicro();
+  ajouterNote(); // texte encore dans le champ, pas « ajouté » : il part avec le reste
   const b=$(avecIa?'#cbFinirIa':'#cbFinir'), texte=b.textContent;b.disabled=true;b.textContent='Enregistrement…';
   clearTimeout(relance);
   const ok=await enregistrer();

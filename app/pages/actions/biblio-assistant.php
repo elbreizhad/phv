@@ -18,7 +18,7 @@ $pro = baAcces($userId);
 
 try {
     if (!$phv && !in_array($op, ['question', 'effacer_q'], true)) {
-        throw new RuntimeException('Aucun PHV en cours : ouvrez d\'abord le PHV de votre cliente.');
+        throw new RuntimeException('Aucun PHV en cours : ouvrez d\'abord le PHV de votre client.');
     }
     if (!$pro && $op !== 'retirer') {
         redirect($pageRetour, $params);
@@ -68,7 +68,7 @@ try {
             }
             $n = baAppliquerSimple($db, $userId, $phv, $s['items']);
             unset($_SESSION['ba_simple']);
-            flashSet('success', $n . ' conseil' . ($n > 1 ? 's' : '') . ' réécrit' . ($n > 1 ? 's' : '') . ' pour la cliente.');
+            flashSet('success', $n . ' conseil' . ($n > 1 ? 's' : '') . ' réécrit' . ($n > 1 ? 's' : '') . ' pour le client.');
             $_SESSION['ba_ouvrir'] = 'tiroir';
             break;
 

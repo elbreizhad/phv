@@ -40,7 +40,7 @@ function aboReglagesDefaut(): array
         'inscription_ouverte' => false,
         'formules' => ['essentiel', 'pro', 'premium'],
         'formule_conseillee' => 'pro',
-        'periodicites' => ['mensuel'],
+        'periodicites' => ['mensuel', 'annuel'],
         'essai_jours' => 30,
         'carte_a_l_essai' => true,      // carte demandée dès l'inscription (prélevée à la fin de l'essai)
         'url_conditions' => '',
@@ -506,8 +506,8 @@ function aboCreerCompte(PDO $db, array $d): int
     if ($st->fetch()) {
         throw new RuntimeException('Un compte existe déjà avec cette adresse e-mail : connectez-vous ou écrivez-nous.');
     }
-    $db->prepare("INSERT INTO users (prenom, nom, username, email, role, password_hash, actif) VALUES (?, ?, ?, ?, 'praticien', ?, 1)")
-        ->execute([$prenom, $nom, $username, $email, password_hash($mdp, PASSWORD_DEFAULT)]);
+    $db->prepare("INSERT INTO users (prenom, nom, username, email, role, password_hash, actif, conditions_version, conditions_at) VALUES (?, ?, ?, ?, 'praticien', ?, 1, ?, NOW())")
+        ->execute([$prenom, $nom, $username, $email, password_hash($mdp, PASSWORD_DEFAULT), CONDITIONS_VERSION]);
     $id = (int)$db->lastInsertId();
     $db->prepare("INSERT IGNORE INTO subscriptions (user_id, statut, source) VALUES (?, 'aucun', 'inscription')")->execute([$id]);
     return $id;

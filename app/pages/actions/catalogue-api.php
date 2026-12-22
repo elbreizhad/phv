@@ -122,7 +122,7 @@ try {
             $consultation = phvBetaConsultation($db, $consultId, $userId);
             $seance = consultBetaCharger($db, $consultId, $userId);
             if ($refus = iaRefusSeance($seance)) {
-                catApiFin(403, ['ok' => false, 'erreur' => $refus . " L'IA n'est donc pas utilisée pour cette cliente."]);
+                catApiFin(403, ['ok' => false, 'erreur' => $refus . " L'IA n'est donc pas utilisée pour ce client."]);
             }
             if (!$candidats) {
                 catApiFin(200, ['ok' => true, 'themes' => $themes, 'resultats' => [], 'message' => 'Aucun produit sans contre-indication trouvé pour ces besoins.']);

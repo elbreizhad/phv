@@ -23,7 +23,7 @@ require __DIR__ . '/../includes/header.php';
 
     <h2>Ce que fait NaturoVisio</h2>
     <p>Le site répond aux questions les plus fréquentes sur la digestion, la fatigue, le sommeil, le stress, la santé féminine, la peau ou l'immunité, et permet de demander un rendez-vous en visio avec un naturopathe.</p>
-    <p>Pour les naturopathes, NaturoVisio est aussi un outil de travail : consultation guidée, visio intégrée, programme d'hygiène vitale et suivi des clientes. <a href="<?= h(siteUrl('/praticiens')) ?>">En savoir plus</a>.</p>
+    <p>Pour les naturopathes, NaturoVisio est aussi un outil de travail : consultation guidée, visio intégrée, programme d'hygiène vitale et suivi des clients. <a href="<?= h(siteUrl('/praticiens')) ?>">En savoir plus</a>.</p>
     <p>NaturoVisio est créé et géré par <a href="<?= h($ed['site']) ?>" rel="noopener"><?= h($ed['nom']) ?></a>.</p>
 
     <h2>Qui rédige nos contenus</h2>

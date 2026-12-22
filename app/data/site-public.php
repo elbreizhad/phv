@@ -58,3 +58,13 @@ function siteThemeLibelle(string $cle): string
     }
     return function_exists('siteCategories') ? (siteCategories()[$cle]['label'] ?? $cle) : $cle;
 }
+
+/** La prise de rendez-vous est-elle ouverte sur le site public (data/ouverture.php du site) ? */
+function siteRdvOuvert(): bool
+{
+    $f = (siteDossierPublic() ?? '') . '/data/ouverture.php';
+    if (!defined('SITE_RDV_OUVERT') && is_file($f)) {
+        require_once $f;
+    }
+    return defined('SITE_RDV_OUVERT') && SITE_RDV_OUVERT;
+}

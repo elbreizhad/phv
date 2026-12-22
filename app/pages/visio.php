@@ -125,6 +125,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
         <?php else: ?>
         <small>Pour que <?= e($praticienne) ?> garde des notes fidèles, ce que vous dites peut être transcrit en texte par votre navigateur. Seul le texte, relu par votre naturopathe, est conservé dans votre dossier. Vous pouvez mettre la transcription en pause à tout moment.</small>
         <?php endif; ?>
+        <small>Le texte peut ensuite être traité par l'IA d'Anthropic (société américaine), sans votre nom ni vos coordonnées, pour aider à préparer votre programme : votre naturopathe relit tout. Sans votre accord, rien n'est transcrit. <?= lienDonneesClient() ?></small>
         <label><input type="radio" name="transcription" value="1"> <span>J'accepte la transcription</span></label>
         <label><input type="radio" name="transcription" value="0"> <span>Je préfère sans transcription</span></label>
         <small id="sansReco" hidden>Votre navigateur ne sait pas transcrire la voix : seule la voix de votre naturopathe serait transcrite. Pour la transcription, utilisez Safari, Chrome ou Edge.</small>
@@ -217,16 +218,19 @@ function afficherPaiement(p){
 afficherPaiement(<?= json_encode($paieInit, $jsonOpts) ?>);
 
 /* ---- séance ---- */
+// Toujours pas de liaison après 15 s : dire quoi faire plutôt que laisser attendre
+let aideMin=null;
+function aideCo(){aideMin=aideMin||setTimeout(()=>{const co=$('#etatCo');if(!co.hidden)co.textContent='La connexion ne se fait pas. Passez du Wi-Fi à la 4G (ou l\'inverse), puis rechargez cette page. Si cela continue, prévenez '+NOM_NATURO+' par téléphone.'},15000)}
 function demarrerLien(d){
   lien=new VisioLien({api:API,cote:'c',ident:{t:T},ice:d.ice,depuis:d.dernier,flux,
     onEtat:e=>{afficherPaiement(e.paiement);if(e.admise&&!$('#attente').hidden){$('#attente').hidden=true;$('#seance').hidden=false;$('#local').srcObject=flux}},
     onFlux:s=>{$('#distant').srcObject=s},
     onConnexion:s=>{
       const co=$('#etatCo');
-      if(s==='connected'){co.hidden=true}
+      if(s==='connected'){co.hidden=true;clearTimeout(aideMin);aideMin=null}
       else if(s==='fin'){terminer()}
-      else if(s==='disconnected'||s==='failed'){co.hidden=false;co.textContent='Connexion interrompue, reprise en cours…'}
-      else if(s==='connecting'){co.hidden=false;co.textContent='Connexion en cours…'}
+      else if(s==='disconnected'||s==='failed'){co.hidden=false;co.textContent='Connexion interrompue, reprise en cours…';aideCo()}
+      else if(s==='connecting'){co.hidden=false;co.textContent='Connexion en cours…';aideCo()}
     },
     onCanal:ouvert=>{if(ouvert){lien.envoyer({t:'reco',dispo:!!Reco&&(!recoBloquee||recoBloquee==='geste'),accord:accordTrans,bloquee:recoBloquee,actif:recoDemarre});lien.envoyer({t:'pause',on:pause});majTrans()}},
     onMessage:m=>{

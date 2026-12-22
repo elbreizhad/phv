@@ -160,6 +160,7 @@ dt{color:var(--doux)}dd{margin:0;font-weight:600;word-break:break-all}
         <div class="carte"><p class="instr"><?= e($p['instructions']) ?></p></div>
     <?php endif; ?>
 <?php endif; ?>
+<p style="text-align:center;font-size:.85rem;margin:1.2rem 0"><?= lienDonneesClient('color:inherit') ?></p>
 </main>
 <script>
 document.querySelectorAll('[data-copier]').forEach(b=>b.addEventListener('click',()=>{

@@ -80,7 +80,7 @@ async function chercher(){
   for(const r of d.resultats){
     const li=el('li');li.tabIndex=0;
     const nom=el('span','rq-nom');
-    if(r.alerte){const p=el('span','mm-pastille '+r.alerte);p.title=r.alerte==='fort'?'Contre-indication possible pour cette cliente':'Précaution à vérifier';nom.append(p)}
+    if(r.alerte){const p=el('span','mm-pastille '+r.alerte);p.title=r.alerte==='fort'?'Contre-indication possible pour ce client':'Précaution à vérifier';nom.append(p)}
     nom.append(r.nom);if(r.info)nom.append(el('small','',r.info));
     li.append(el('span','rq-badge '+r.type,r.type_lib),nom);
     const ouvrirIci=()=>{res.querySelectorAll('li.on').forEach(x=>x.classList.remove('on'));li.classList.add('on');ouvrir(r.type,r.cle)};
@@ -108,7 +108,7 @@ async function ouvrir(t,cle){
   for(const a of f.alertes||[])box.append(el('div','mm-alerte '+a.niveau,(a.niveau==='fort'?'⚠ ':'ℹ ')+a.texte));
   const ins=el('div','rq-ins'),bouton=el('button','btn btn-primary btn-sm');bouton.type='button';
   const fort=(f.alertes||[]).filter(a=>a.niveau==='fort');
-  const confirmer=()=>!fort.length||confirm('Contre-indication possible pour cette cliente :\n\n'+fort.map(a=>'• '+a.texte).join('\n')+'\n\nInsérer quand même ?');
+  const confirmer=()=>!fort.length||confirm('Contre-indication possible pour ce client :\n\n'+fort.map(a=>'• '+a.texte).join('\n')+'\n\nInsérer quand même ?');
   const secs=Object.entries(f.insertion||{});
   if(t==='produit'){
     bouton.textContent='Ajouter aux produits conseillés';

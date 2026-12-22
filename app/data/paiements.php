@@ -21,9 +21,9 @@ const STRIPE_VERSION_V2 = '2026-12-16.endive'; // version imposée par l'API v2 
 function payModes(): array
 {
     return [
-        'stripe'    => ['Carte bancaire en ligne', 'La cliente paie par carte, Apple Pay ou Google Pay. L\'argent arrive sur votre compte Stripe.'],
+        'stripe'    => ['Carte bancaire en ligne', 'Le client paie par carte, Apple Pay ou Google Pay. L\'argent arrive sur votre compte Stripe.'],
         'lien'      => ['Mon lien de paiement', 'Un lien que vous avez déjà (SumUp, PayPal, Lydia Pro, lien Stripe…).'],
-        'virement'  => ['Virement bancaire', 'La cliente reçoit votre IBAN et fait le virement elle-même.'],
+        'virement'  => ['Virement bancaire', 'Le client reçoit votre IBAN et fait le virement lui-même.'],
         'sur_place' => ['Au cabinet', 'Espèces, chèque ou carte sur votre terminal, lors d\'une séance en présentiel.'],
     ];
 }
@@ -32,7 +32,7 @@ function payModes(): array
 function payMoments(): array
 {
     return [
-        'reservation' => ['À la réservation', 'Quand elle demande un rendez-vous sur votre page : moins de rendez-vous manqués.'],
+        'reservation' => ['À la réservation', 'Quand il demande un rendez-vous sur votre page : moins de rendez-vous manqués.'],
         'avant_visio' => ['Avant d\'entrer en visio', 'Dans la salle d\'attente : rien à rembourser si la séance est déplacée.'],
         'apres'       => ['Après la séance', 'Vous lui envoyez un lien de paiement avec sa facture.'],
     ];
@@ -54,8 +54,8 @@ function payReglagesDefaut(): array
         'mode' => 'test',                       // test | reel
         'cle_secrete_test' => '', 'cle_publique_test' => '', 'webhook_test' => '',
         'cle_secrete_reel' => '', 'cle_publique_reel' => '', 'webhook_reel' => '',
-        'commission_site' => 0.0,               // % sur les clientes venues par naturovisio.fr
-        'commission_autres' => 0.0,             // % sur les autres clientes du praticien
+        'commission_site' => 0.0,               // % sur les clients venus par naturovisio.fr
+        'commission_autres' => 0.0,             // % sur les autres clients du praticien
         'modes_autorises' => ['stripe', 'lien', 'virement', 'sur_place'],
     ];
 }
@@ -289,7 +289,7 @@ function stripeAppel(string $methode, string $chemin, array $donnees = [], ?stri
         $opts[CURLOPT_URL] = $url . ($corps !== '' ? '?' . $corps : '');
     } else {
         $opts[CURLOPT_URL] = $url;
-        $opts[CURLOPT_POST] = true;
+        $methode === 'POST' ? $opts[CURLOPT_POST] = true : $opts[CURLOPT_CUSTOMREQUEST] = $methode;
         $opts[CURLOPT_POSTFIELDS] = $corps;
     }
     curl_setopt_array($ch, $opts);

@@ -13,6 +13,9 @@ define('APP_URL_ABSOLUE', 'https://app.naturovisio.fr');
 // Site public NaturoVisio (dossier site/ du dépôt) : utilisé pour afficher
 // aux praticiens l'adresse de leur page publique.
 define('SITE_PUBLIC_URL', 'https://naturovisio.fr');
+// Date de la version des conditions et du contrat sur les données acceptée à l'inscription
+// (à changer en même temps que SITE_JURIDIQUE_MAJ dans data/editeur.php du site)
+define('CONDITIONS_VERSION', '2026-12-22');
 define('SITE_PUBLIC_SUBDOMAINS', false); // doit correspondre à SITE_SUBDOMAINS du site
 
 // Catégories de motifs de consultation

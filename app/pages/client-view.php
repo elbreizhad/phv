@@ -179,7 +179,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                                         $continueUrl = url('consultation-step' . max(1, min(6, (int)$c['current_step'])), ['id' => $c['id']]);
                                     }
                                     if (isset($betaIds[(int)$c['id']])) {
-                                        $continueUrl = url('consultation-beta', ['id' => $c['id']]);
+                                        $continueUrl = url($c['statut'] === 'terminee' ? 'phv-beta' : 'consultation-beta', ['id' => $c['id']]);
                                     }
                                     ?>
                                     <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm">
@@ -204,9 +204,9 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
         <div class="card-body" style="display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap">
             <div>
                 <strong>Effacer ce dossier</strong>
-                <p class="text-sm text-muted" style="margin:.2rem 0 0">À faire seulement si la cliente le demande. Les factures sont conservées (obligation légale). Pensez à télécharger son dossier avant.</p>
+                <p class="text-sm text-muted" style="margin:.2rem 0 0">À faire seulement si le client le demande. Les factures sont conservées (obligation légale). Pensez à télécharger son dossier avant.</p>
             </div>
-            <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="margin:0;" onsubmit="return confirm('Effacer définitivement le dossier de <?= e(addslashes($client['prenom'] . ' ' . $client['nom'])) ?> (<?= count($consultations) ?> consultation<?= count($consultations) > 1 ? 's' : '' ?>, programmes, questionnaires, mesures, rendez-vous) ?\n\nLes factures émises sont conservées 10 ans (obligation légale), avec seulement le nom et l\'adresse.\nPensez à télécharger son dossier avant si la cliente le demande.\n\nCette action est irréversible.');">
+            <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="margin:0;" onsubmit="return confirm('Effacer définitivement le dossier de <?= e(addslashes($client['prenom'] . ' ' . $client['nom'])) ?> (<?= count($consultations) ?> consultation<?= count($consultations) > 1 ? 's' : '' ?>, programmes, questionnaires, mesures, rendez-vous) ?\n\nLes factures émises sont conservées 10 ans (obligation légale), avec seulement le nom et l\'adresse.\nPensez à télécharger son dossier avant si le client le demande.\n\nCette action est irréversible.');">
                 <input type="hidden" name="action" value="client-delete">
                 <input type="hidden" name="client_id" value="<?= $clientId ?>">
                 <button type="submit" class="btn btn-sm" style="background:#fee;color:#a83a20;border:1px solid #f5c5b8;">🗑 Effacer le dossier</button>

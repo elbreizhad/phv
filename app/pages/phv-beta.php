@@ -380,7 +380,7 @@ body.plein-ecran .main-content{margin-left:0!important}
         </div>
         <?php else: ?>
         <div class="pc-titre">
-            <h1>Programme d'hygiène de vie</h1>
+            <h1>Programme d'hygiène vitale</h1>
             <p><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?> · consultation du <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
         </div>
         <?php endif; ?>
@@ -437,7 +437,7 @@ body.plein-ecran .main-content{margin-left:0!important}
                 <div class="card mb-2"><div class="card-header"><h3>Notes de séance</h3></div><div class="card-body">
                     <div style="max-height:260px;overflow:auto;font-size:.85rem;line-height:1.45">
                         <?php foreach ($seance['notes'] as $n): ?>
-                            <p style="margin:0 0 .45rem;white-space:pre-wrap"><span class="text-muted"><?= e(substr((string)($n['t'] ?? ''), 11, 5)) ?></span> <?php if (($n['source'] ?? '') === 'voix'): ?><strong class="text-muted"><?= ($n['qui'] ?? '') === 'naturo' ? 'Vous :' : 'Cliente :' ?></strong> <?php endif; ?><?= e((string)($n['texte'] ?? '')) ?></p>
+                            <p style="margin:0 0 .45rem;white-space:pre-wrap"><span class="text-muted"><?= e(substr((string)($n['t'] ?? ''), 11, 5)) ?></span> <?php if (($n['source'] ?? '') === 'voix'): ?><strong class="text-muted"><?= ($n['qui'] ?? '') === 'naturo' ? 'Vous :' : 'Client :' ?></strong> <?php endif; ?><?= e((string)($n['texte'] ?? '')) ?></p>
                         <?php endforeach; ?>
                     </div>
                 </div></div>
@@ -467,7 +467,7 @@ body.plein-ecran .main-content{margin-left:0!important}
                 <?php $mmConsultId = $consultId; $mmInsertion = false; $mmVerifier = true; $mmRecherche = false; include __DIR__ . '/partials/matiere-medicale.php'; ?>
             </div>
             <div id="pcTabStyle" class="pc-st" hidden>
-                <p class="pc-note" style="margin-top:0">Votre préconfiguration : elle s'applique à <strong>tous vos PHV</strong>, au PDF et au programme en ligne de la cliente. Enregistrée à chaque changement.</p>
+                <p class="pc-note" style="margin-top:0">Votre préconfiguration : elle s'applique à <strong>tous vos PHV</strong>, au PDF et au programme en ligne du client. Enregistrée à chaque changement.</p>
                 <p class="pc-st-etat" id="pcStEtat" aria-live="polite"></p>
                 <fieldset><legend>Style du document</legend>
                     <div class="pc-mods">
@@ -586,7 +586,7 @@ body.plein-ecran .main-content{margin-left:0!important}
                             if (catNombre($db) > 0): ?>
                                 <details class="mb-2">
                                     <summary style="cursor:pointer;font-weight:600">Idées et recherche dans le catalogue officiel des compléments</summary>
-                                    <p class="text-sm text-muted" style="margin:.3rem 0">Les vigilances tiennent compte de la fiche de la cliente (grossesse, allaitement, âge, traitements) et des médicaments cités en séance. Le produit choisi est copié dans vos produits : ajoutez-y ensuite photo et lien.</p>
+                                    <p class="text-sm text-muted" style="margin:.3rem 0">Les vigilances tiennent compte de la fiche du client (grossesse, allaitement, âge, traitements) et des médicaments cités en séance. Le produit choisi est copié dans vos produits : ajoutez-y ensuite photo et lien.</p>
                                     <?php $catMode = 'phv'; $catConsultId = $consultId; include __DIR__ . '/../includes/catalogue-recherche.php'; ?>
                                 </details>
                             <?php endif; ?>
@@ -629,14 +629,14 @@ body.plein-ecran .main-content{margin-left:0!important}
                 $stc->execute([(int)$consultation['client_id'], $userId]);
                 $coord = $stc->fetch() ?: [];
                 $lienProg = appUrlAbsolue() . '/index.php?page=programme&t=' . $partage['partage_token'];
-                $message = 'Bonjour ' . $consultation['client_prenom'] . ", voici votre programme d'hygiène de vie, à garder sous la main :\n" . $lienProg; ?>
+                $message = 'Bonjour ' . $consultation['client_prenom'] . ", voici votre programme d'hygiène vitale, à garder sous la main :\n" . $lienProg; ?>
                 <div class="pc-carte" style="border:2px solid #7d9b6f">
-                    <strong>Programme envoyable à la cliente</strong>
-                    <p class="text-sm text-muted" style="margin:.2rem 0 .5rem"><?= !empty($partage['partage_at']) ? 'Validé le ' . e(date('d/m/Y à H:i', strtotime($partage['partage_at']))) . '. ' : '' ?>Elle voit toujours la dernière version enregistrée.</p>
+                    <strong>Programme envoyable au client</strong>
+                    <p class="text-sm text-muted" style="margin:.2rem 0 .5rem"><?= !empty($partage['partage_at']) ? 'Validé le ' . e(date('d/m/Y à H:i', strtotime($partage['partage_at']))) . '. ' : '' ?>Le lien montre toujours la dernière version enregistrée.</p>
                     <div class="d-flex gap-1"><input class="form-control" readonly value="<?= e($lienProg) ?>" id="pbLienProg" style="flex:1;min-width:0;font-size:.8rem" aria-label="Lien du programme">
                         <button type="button" class="btn btn-secondary btn-sm" id="pbCopierProg" data-message="<?= e($message) ?>">Copier</button></div>
                     <div class="text-sm" style="margin-top:.4rem;display:flex;gap:.8rem;flex-wrap:wrap">
-                        <?php if (!empty($coord['email'])): ?><a href="mailto:<?= e($coord['email']) ?>?subject=<?= rawurlencode("Votre programme d'hygiène de vie") ?>&body=<?= rawurlencode($message) ?>">Par e-mail</a><?php endif; ?>
+                        <?php if (!empty($coord['email'])): ?><a href="mailto:<?= e($coord['email']) ?>?subject=<?= rawurlencode("Votre programme d'hygiène vitale") ?>&body=<?= rawurlencode($message) ?>">Par e-mail</a><?php endif; ?>
                         <?php if (!empty($coord['telephone'])): ?><a href="sms:<?= e(preg_replace('/[^0-9+]/', '', $coord['telephone'])) ?>?&body=<?= rawurlencode($message) ?>">Par SMS</a><?php endif; ?>
                         <button type="submit" form="pbRetirer" class="btn btn-secondary btn-sm" onclick="return confirm('Le lien ne fonctionnera plus. Continuer ?')">Retirer le partage</button>
                     </div>
@@ -665,15 +665,14 @@ body.plein-ecran .main-content{margin-left:0!important}
             <?php else: ?>
             <h2 class="pc-h">Modèle</h2>
             <button type="button" class="btn btn-secondary" id="pcGarderModele" style="width:100%">Enregistrer comme modèle</button>
-            <p class="pc-note">Réutilisez cette composition pour vos prochaines clientes. Le modèle de départ se choisit dans l'onglet <a href="#" data-ouvrir-style>Mise en page</a>.</p>
+            <p class="pc-note">Réutilisez cette composition pour vos prochains clients. Le modèle de départ se choisit dans l'onglet <a href="#" data-ouvrir-style>Mise en page</a>.</p>
 
             <h2 class="pc-h">Aussi</h2>
             <div class="pc-liens text-sm">
                 <a href="#" data-ouvrir-style>Mise en page (logo, couleurs, titres)</a>
                 <?php require_once __DIR__ . '/../data/formules.php'; if (!$contenu['nouveau'] && (isAdmin() || formuleAuMoins((int)$userId, 'pro'))): ?>
-                    <a href="<?= url('ressources', ['tiroir' => 1]) ?>" title="Contre-indications selon la fiche de la cliente, posologies, formulations. Enregistrez d'abord vos modifications.">Vérifier le programme</a>
+                    <a href="<?= url('ressources', ['tiroir' => 1]) ?>" title="Contre-indications selon la fiche du client, posologies, formulations. Enregistrez d'abord vos modifications.">Vérifier le programme</a>
                 <?php endif; ?>
-                <a href="<?= url('phv-beta-ancien', ['id' => $consultId]) ?>">Ancienne présentation</a>
                 <?php if (!$seance): ?><a href="<?= url('consultation-step6', ['id' => $consultId]) ?>">Ancien PHV</a><?php endif; ?>
             </div>
             <?php endif; ?>
@@ -685,7 +684,7 @@ body.plein-ecran .main-content{margin-left:0!important}
         <h3 id="pcDlgModeleT">Enregistrer comme modèle</h3>
         <p class="m">La composition du document (ordre, titres, blocs visuels) sera proposée dans la liste « Modèle » de tous vos PHV.</p>
         <div class="pc-champ"><label for="pcModeleNom">Nom du modèle</label><input type="text" name="modele_nom" id="pcModeleNom" maxlength="120" placeholder="Ex. : Sommeil et stress"></div>
-        <label style="display:flex;gap:.5rem;align-items:flex-start;font-size:.9rem;margin:.4rem 0"><input type="checkbox" name="modele_textes" value="1" checked style="width:18px;height:18px;margin-top:.15rem"> <span>Garder aussi les textes et les produits<br><small class="text-muted">Décochez pour ne garder que la mise en page. Si vous gardez les textes, vérifiez qu'ils ne contiennent rien de personnel à cette cliente.</small></span></label>
+        <label style="display:flex;gap:.5rem;align-items:flex-start;font-size:.9rem;margin:.4rem 0"><input type="checkbox" name="modele_textes" value="1" checked style="width:18px;height:18px;margin-top:.15rem"> <span>Garder aussi les textes et les produits<br><small class="text-muted">Décochez pour ne garder que la mise en page. Si vous gardez les textes, vérifiez qu'ils ne contiennent rien de personnel à ce client.</small></span></label>
         <?php if ($mesModeles): ?>
             <div class="pc-champ"><label for="pcModeleRemplacer">Ou remplacer un modèle existant</label>
                 <select name="modele_remplacer" id="pcModeleRemplacer"><option value="">— Nouveau modèle —</option><?php foreach ($mesModeles as $id => $nom): ?><option value="<?= (int)$id ?>"><?= e($nom) ?></option><?php endforeach; ?></select></div>
@@ -706,10 +705,10 @@ body.plein-ecran .main-content{margin-left:0!important}
             <label>Ton<select name="ia_ton"><option value="vous">Vouvoiement</option><option value="tu">Tutoiement</option></select></label>
         </div>
         <div class="pc-garde">
-            <?php if ($iaRefus === null): ?><span>✓ Accord de la cliente recueilli en séance</span><?php else: ?><span class="non">✗ <?= e($iaRefus) ?> Recueillez-le sur l'écran de séance.</span><?php endif; ?>
-            <span>✓ Nom et prénom remplacés par « la cliente » avant l'envoi</span>
+            <?php if ($iaRefus === null): ?><span>✓ Accord du client recueilli en séance</span><?php else: ?><span class="non">✗ <?= e($iaRefus) ?> Recueillez-le sur l'écran de séance.</span><?php endif; ?>
+            <span>✓ Nom et prénom remplacés par « le client » avant l'envoi</span>
             <span>✓ Uniquement vos fiches, votre matière médicale et votre catalogue de produits</span>
-            <span>✓ Contre-indications vérifiées avec la fiche de la cliente</span>
+            <span>✓ Contre-indications vérifiées avec la fiche du client</span>
         </div>
         <p class="m" style="margin:0">Le brouillon remplace le document actuel (vos modifications sont enregistrées avant, et la version d'avant reste récupérable). Coût : <?= e($iaCout) ?></p>
         <div class="pc-act"><button type="button" class="btn btn-secondary" data-fermer>Annuler</button>
@@ -953,7 +952,7 @@ function rInsp(){
   if(b.type==='cure')h+=d.items.map((it,i)=>`<div class="pc-champ"><label>${esc(it.n||'Ligne '+(i+1))}</label><span style="display:flex;gap:.4rem;align-items:center;font-size:.85rem">de S<input type="number" min="1" max="${d.semaines}" value="${it.de}" data-cure="${i}.de" style="width:4.2em" aria-label="Semaine de début"> à S<input type="number" min="1" max="${d.semaines}" value="${it.a}" data-cure="${i}.a" style="width:4.2em" aria-label="Semaine de fin"></span></div>`).join('');
   if(b.type==='assiette')h+=`<div class="pc-champ"><label for="fAss">Répartition</label><select id="fAss"><option value="">Choisir…</option><option value="50,25,25">½ légumes · ¼ protéines · ¼ féculents</option><option value="60,25,15">Allégée en féculents</option><option value="40,30,30">Sportive</option></select></div><p class="pc-note">Les pourcentages se modifient aussi dans le document.</p>`;
   if(b.type==='rdv'&&RDV_AGENDA.quand)h+=`<p><button type="button" class="btn btn-secondary btn-sm" id="fRdv">Reprendre le prochain rendez-vous de l'agenda</button></p>`;
-  if(b.type==='rdv'&&!RDV_AGENDA.quand)h+=`<p class="pc-note">Aucun rendez-vous à venir dans l'agenda pour cette cliente : écrivez la date dans le document.</p>`;
+  if(b.type==='rdv'&&!RDV_AGENDA.quand)h+=`<p class="pc-note">Aucun rendez-vous à venir dans l'agenda pour ce client : écrivez la date dans le document.</p>`;
   if(LISTES[b.type])h+=`<p class="pc-note">Entrée ajoute une ligne. Coller plusieurs lignes crée une ligne par élément.</p>`;
   if(b.type==='std'&&b.cle!=='produits')h+=`<p class="pc-note">Une ligne = une puce ; une ligne qui finit par « : » devient un petit titre.</p>`;
   h+=`<div class="pc-btns"><button type="button" class="btn btn-secondary btn-sm" data-op="haut">↑ Monter</button><button type="button" class="btn btn-secondary btn-sm" data-op="bas">↓ Descendre</button>`+
@@ -1179,7 +1178,7 @@ $$('[data-fermer]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog'
 $('#pcIaOuvrir')?.addEventListener('click',()=>dlgIa.showModal());
 $('#pcIaGo')?.addEventListener('click',()=>{
   $('#pcIaGenerer').value='1';dlgIa.close();
-  const etapes=['Enregistrement de vos modifications','Nom et prénom remplacés par « la cliente »','Lecture de vos fiches et de votre catalogue','Rédaction des conseils et choix des blocs','Contrôle des contre-indications'];
+  const etapes=['Enregistrement de vos modifications','Nom et prénom remplacés par « le client »','Lecture de vos fiches et de votre catalogue','Rédaction des conseils et choix des blocs','Contrôle des contre-indications'];
   const z=$('#pcProgEtapes');z.innerHTML='';$('#pcProg').hidden=false;let i=0;
   (function pas(){z.querySelectorAll('p').forEach(p=>p.classList.add('f'));if(i<etapes.length){const p=document.createElement('p');p.textContent=etapes[i++];z.append(p);if(i<etapes.length)setTimeout(pas,i<2?500:4000)}})();
   form.requestSubmit();

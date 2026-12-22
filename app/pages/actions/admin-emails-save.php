@@ -10,7 +10,7 @@ if (getPost('lancer_auto') === '1') {
     try {
         $cr = autoExecuter(getDB(), true);
         flashSet('success', isset($cr['saute']) ? 'Rien lancé : ' . $cr['saute'] . '.'
-            : 'Passage effectué : ' . $cr['rappels'] . ' rappel(s), ' . $cr['suivis'] . ' suivi(s), ' . $cr['liens'] . ' lien(s) créé(s), ' . $cr['echecs'] . ' échec(s).');
+            : 'Passage effectué : ' . $cr['rappels'] . ' rappel(s), ' . $cr['suivis'] . ' suivi(s), ' . $cr['essais'] . ' rappel(s) de fin d\'essai, ' . $cr['liens'] . ' lien(s) créé(s), ' . $cr['echecs'] . ' échec(s).');
     } catch (PDOException $e) {
         flashSet('error', 'Relancez le déploiement pour activer les envois automatiques.');
     }

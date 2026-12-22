@@ -68,5 +68,28 @@ switch (getPost('action')) {
         totpDesactiver($db, $userId);
         flashSet('success', 'Double authentification désactivée.');
         break;
+
+    case 'compte-supprimer':
+        $verifierMdp();
+        if (mb_strtoupper((string)getPost('confirmation')) !== 'SUPPRIMER') {
+            $refuser('Écrivez SUPPRIMER pour confirmer.');
+        }
+        try {
+            compteSupprimer($db, $userId);
+        } catch (RuntimeException $e) {
+            $refuser($e->getMessage());
+        }
+        require_once __DIR__ . '/../../data/email.php';
+        if (emailPret() && $compte['email']) {
+            emailEnvoyer((string)$compte['email'], 'Votre compte est supprimé', emailGabarit('Votre compte est supprimé', [
+                'Bonjour ' . $compte['prenom'] . ',',
+                'Votre compte ' . APP_NAME . ' et toutes ses données ont été supprimés à votre demande. Les copies de sauvegarde du serveur sont remplacées dans les prochains jours.',
+                "Vous n'êtes pas à l'origine de cette demande ? Répondez vite à ce message.",
+            ]));
+        }
+        logout();
+        session_start();
+        flashSet('success', 'Votre compte et toutes ses données sont supprimés.');
+        redirect('login');
 }
 redirect('securite');

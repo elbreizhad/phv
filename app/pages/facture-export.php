@@ -43,6 +43,7 @@ $settings = $settingsStmt->fetch() ?: [];
 $userStmt = $db->prepare("SELECT * FROM users WHERE id = ?");
 $userStmt->execute([$userId]);
 $praticien = $userStmt->fetch();
+$emetteur = factureEmetteur($db, $userId);
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -188,9 +189,9 @@ $praticien = $userStmt->fetch();
             <h1><?= e($settings['nom_cabinet'] ?? 'Cabinet de Naturopathie') ?></h1>
             <p>
                 <?= e($praticien['prenom'] . ' ' . $praticien['nom']) ?><br>
-                <?= nl2br(e($settings['adresse_cabinet'] ?? $praticien['adresse'] ?? '')) ?>
+                <?= nl2br(e($emetteur['adresse'])) ?>
                 <?php if ($praticien['telephone']): ?><br>Tél: <?= e($praticien['telephone']) ?><?php endif; ?>
-                <?php if ($praticien['siret']): ?><br>SIRET: <?= e($praticien['siret']) ?><?php endif; ?>
+                <?php if ($emetteur['siret']): ?><br>SIRET: <?= e($emetteur['siret']) ?><?php endif; ?>
             </p>
         </div>
         <div class="facture-title">

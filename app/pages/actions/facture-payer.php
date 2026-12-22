@@ -11,6 +11,13 @@ $modePaiement = getPost('mode_paiement', 'especes');
 $datePaiement = getPost('date_paiement', date('Y-m-d'));
 $reference = getPost('reference_paiement', '');
 
+$st = $db->prepare("SELECT numero_facture FROM factures WHERE id = ? AND user_id = ?");
+$st->execute([$factureId, $userId]);
+if (factureEstProvisoire((string)$st->fetchColumn()) && ($manque = factureManque($db, $userId)) !== null) {
+    flashSet('error', $manque);
+    redirect('facture-view', ['id' => $factureId]);
+}
+
 // une facture encaissée est émise : numéro définitif si elle était encore en brouillon
 try {
     factureAttribuerNumero($db, $factureId, $userId);

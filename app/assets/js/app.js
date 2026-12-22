@@ -1,5 +1,5 @@
 /**
- * PHV Naturo - JavaScript interactif
+ * NaturoVisio - JavaScript interactif
  */
 
 // Toggle collapse pour les sections du bilan

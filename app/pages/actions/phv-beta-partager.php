@@ -16,13 +16,14 @@ $contenu = phvBetaContenu($db, $consultId);
 if ($contenu['nouveau']) {
     flashSet('error', "Enregistrez d'abord le PHV.");
 } elseif (getPost('op') === 'retirer') {
-    $db->prepare("UPDATE phv_beta SET partage_token = NULL, partage_at = NULL WHERE consultation_id = ? AND user_id = ?")->execute([$consultId, $userId]);
+    phvBetaRetirerPartage($db, $consultId, $userId);
     flashSet('success', 'Partage retiré : le lien ne fonctionne plus.');
 } elseif (!empty($contenu['ia']['a_verifier'])) {
-    flashSet('error', "Le brouillon de l'IA doit d'abord être relu et validé avant d'être envoyé à la cliente.");
+    flashSet('error', "Le brouillon de l'IA doit d'abord être relu et validé avant d'être envoyé au client.");
+} elseif (phvBetaVide($contenu)) {
+    flashSet('error', 'Pas partagé : ' . PHV_MESSAGE_VIDE);
 } else {
-    $db->prepare("UPDATE phv_beta SET partage_token = COALESCE(partage_token, ?), partage_at = NOW() WHERE consultation_id = ? AND user_id = ?")
-        ->execute([bin2hex(random_bytes(16)), $consultId, $userId]);
-    flashSet('success', 'Programme validé : envoyez le lien à la cliente.');
+    phvBetaPartager($db, $consultId, $userId);
+    flashSet('success', 'Programme validé : envoyez le lien au client.');
 }
 redirect('phv-beta', ['id' => $consultId]);

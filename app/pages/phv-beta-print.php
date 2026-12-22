@@ -155,7 +155,7 @@ $avecProduits = array_filter(array_intersect_key($produits, $titresProduits));
 </div><?php endif; ?>
 <?php if (!empty($contenu['ia']['a_verifier'])): ?>
 <div style="max-width:210mm;margin:0 auto 1rem;background:#fdecea;border:2px solid #c62828;color:#7f1d1d;padding:.75rem 1rem;border-radius:8px;font-family:sans-serif">
-    <strong>BROUILLON RÉDIGÉ PAR L'IA — NON VALIDÉ.</strong> Relisez-le et cochez « J'ai relu et validé » dans le PHV avant de le remettre à la cliente.
+    <strong>BROUILLON RÉDIGÉ PAR L'IA — NON VALIDÉ.</strong> Relisez-le et cochez « J'ai relu et validé » dans le PHV avant de le remettre au client.
 </div>
 <?php endif; ?>
 <div class="page">
@@ -220,5 +220,6 @@ $avecProduits = array_filter(array_intersect_key($produits, $titresProduits));
 
     <?= phvStyleRenduFin($style) ?>
 </div>
+<?php if (isset($programmePartage)): ?><style>@media print{.nv-donnees{display:none}}</style><p class="nv-donnees" style="text-align:center;font:13px system-ui,sans-serif;margin:16px 0 24px"><?= lienDonneesClient('color:#5c6553') ?></p><?php endif; ?>
 </body>
 </html>

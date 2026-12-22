@@ -216,7 +216,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
                     </div>
                 <?php endforeach; ?>
             </div>
-            <p class="text-sm text-muted mt-2">Prix TTC. Paiement sécurisé par Stripe. <a href="https://naturovisio.fr/praticiens#formules" target="_blank" rel="noopener">Comparer les formules</a></p>
+            <p class="text-sm text-muted mt-2">TVA non applicable (art. 293 B du CGI). Paiement sécurisé par Stripe. <a href="<?= SITE_PUBLIC_URL ?>/praticiens#formules" target="_blank" rel="noopener">Comparer les formules</a> · <a href="<?= e($cfgAbo['url_conditions'] ?: SITE_PUBLIC_URL . '/conditions') ?>" target="_blank" rel="noopener">Conditions</a> · <a href="<?= SITE_PUBLIC_URL ?>/contrat-donnees" target="_blank" rel="noopener">Contrat sur les données</a></p>
         </div>
     </div>
     <?php elseif (!$stripeOk && !$isActive): ?>
@@ -239,6 +239,25 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
                 </div>
                 <button type="submit" class="btn btn-primary">Activer</button>
             </form>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <?php if (!isAdmin()): ?>
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-header"><h3>Vos données</h3></div>
+        <div class="card-body">
+            <p style="margin-top:0"><?= $isActive
+                ? 'Elles restent à vous : exportez-les quand vous voulez. Si votre abonnement s\'arrête, vos dossiers et vos factures restent consultables et exportables.'
+                : 'Vos dossiers et vos factures sont conservés. Vous pouvez les consulter et les exporter ; pour les modifier, choisissez une formule.' ?></p>
+            <div class="d-flex gap-1" style="flex-wrap:wrap">
+                <?php if (!$isActive): ?>
+                <a href="<?= url('clients') ?>" class="btn btn-outline">Mes clients</a>
+                <a href="<?= url('factures') ?>" class="btn btn-outline">Mes factures</a>
+                <?php endif; ?>
+                <a href="<?= url('export-complet') ?>" class="btn btn-outline">Tout exporter (fichier ZIP)</a>
+                <a href="<?= url('securite') ?>#supprimer-compte" class="btn btn-secondary">Supprimer mon compte</a>
+            </div>
         </div>
     </div>
     <?php endif; ?>

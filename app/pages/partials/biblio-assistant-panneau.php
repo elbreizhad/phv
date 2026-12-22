@@ -54,12 +54,12 @@ $apPuce = static function (array $p): string {
 
         <div class="ap-pan" data-pan="phv"<?= $apOnglet === 'phv' ? '' : ' hidden' ?>>
         <?php if (!$apPhv): ?>
-            <p class="ap-mini">Ouvrez le PHV d'une cliente (depuis sa consultation) : l'assistant partira de ses notes de séance.</p>
+            <p class="ap-mini">Ouvrez le PHV d'un client (depuis sa consultation) : l'assistant partira de ses notes de séance.</p>
         <?php else: ?>
             <form method="POST" action="<?= url('ressources') ?>">
                 <input type="hidden" name="action" value="biblio-assistant"><input type="hidden" name="op" value="preparer"><input type="hidden" name="retour" value="<?= $apRetour ?>">
-                <label class="ap-mini" for="apNotes">Notes de séance de <?= e($apNomC) ?> : le prénom est remplacé par « la cliente » avant l'envoi à l'IA.</label>
-                <textarea id="apNotes" name="notes" class="form-control" rows="4" maxlength="6000" placeholder="Ce que la cliente vous a dit : sommeil, digestion, fatigue, traitements…"><?= e($apNotes) ?></textarea>
+                <label class="ap-mini" for="apNotes">Notes de séance de <?= e($apNomC) ?> : le prénom est remplacé par « le client » avant l'envoi à l'IA.</label>
+                <textarea id="apNotes" name="notes" class="form-control" rows="4" maxlength="6000" placeholder="Ce que le client vous a dit : sommeil, digestion, fatigue, traitements…"><?= e($apNotes) ?></textarea>
                 <div class="ap-act">
                     <?php if ($apIa && !$apRefus): ?>
                         <button type="submit" name="avec_ia" value="1" class="btn btn-primary btn-sm"<?= $apAssez ? '' : ' disabled' ?>>Préparer le PHV avec l'IA</button>

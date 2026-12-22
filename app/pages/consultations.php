@@ -139,7 +139,7 @@ try {
                             $continueUrl = url($stepPage, ['id' => $c['id']]);
                         }
                         if (isset($betaIds[(int)$c['id']])) {
-                            $continueUrl = url('consultation-beta', ['id' => $c['id']]);
+                            $continueUrl = url($c['statut'] === 'terminee' ? 'phv-beta' : 'consultation-beta', ['id' => $c['id']]);
                         }
                     ?>
                         <tr>

@@ -1,6 +1,6 @@
 <?php
 /**
- * PHV bêta : nouvelle mise en forme du programme d'hygiène de vie, au format
+ * PHV bêta : nouvelle mise en forme du programme d'hygiène vitale, au format
  * « document cabinet » (objectifs, conseil alimentaire, menu type, activité,
  * stress, tableaux produits avec photo et lien).
  * Totalement séparé du PHV actuel (table phv) : rien n'y est modifié.
@@ -417,6 +417,66 @@ function phvBetaEnregistrer(PDO $db, int $consultId, int $userId, array $donnees
     }
 }
 
+/**
+ * Rien à lire pour la personne qui recevrait ce PHV ? Compte les blocs
+ * visibles qui portent un contenu : ni les séparateurs, ni le rappel du
+ * prochain rendez-vous ne font un programme.
+ */
+function phvBetaVide(array $contenu): bool
+{
+    $groupes = phvBetaGroupes();
+    foreach (phvBetaModules($contenu) as $m) {
+        if ($m['masque'] || in_array($m['type'], ['sep', 'rdv'], true)) {
+            continue;
+        }
+        if ($m['type'] === 'std') {
+            if ($m['cle'] === 'produits') {
+                if (!empty($contenu['produits'])) {
+                    return false;
+                }
+                continue;
+            }
+            foreach (array_keys($groupes[$m['cle']]) as $sec) {
+                if (trim((string)($contenu['sections'][$sec] ?? '')) !== '') {
+                    return false;
+                }
+            }
+        } elseif (in_array($m['type'], ['texte', 'citation'], true)) {
+            if ($m['texte'] !== '') {
+                return false;
+            }
+        } elseif (phvBetaRenduBloc($m) !== '') {
+            return false;
+        }
+    }
+    return true;
+}
+
+const PHV_MESSAGE_VIDE = "ce PHV est vide. Écrivez au moins un conseil ou ajoutez un produit avant de l'envoyer.";
+
+/** Partage le PHV (lien à jeton) : la séance est alors terminée. */
+function phvBetaPartager(PDO $db, int $consultId, int $userId): void
+{
+    $db->prepare("UPDATE phv_beta SET partage_token = COALESCE(partage_token, ?), partage_at = NOW() WHERE consultation_id = ? AND user_id = ?")
+        ->execute([bin2hex(random_bytes(16)), $consultId, $userId]);
+    $db->prepare("UPDATE consultations SET statut = 'terminee' WHERE id = ? AND user_id = ?")->execute([$consultId, $userId]);
+}
+
+/** Retire le partage : la séance repasse à l'étape PHV. */
+function phvBetaRetirerPartage(PDO $db, int $consultId, int $userId): void
+{
+    $db->prepare("UPDATE phv_beta SET partage_token = NULL, partage_at = NULL WHERE consultation_id = ? AND user_id = ?")->execute([$consultId, $userId]);
+    $db->prepare("UPDATE consultations SET statut = 'phv' WHERE id = ? AND user_id = ? AND statut = 'terminee'")->execute([$consultId, $userId]);
+}
+
+/** Mise à niveau : les séances dont le PHV est déjà partagé passent à « Terminée ». */
+function syncStatutsPhvPartages(PDO $db): array
+{
+    $n = $db->exec("UPDATE consultations c JOIN phv_beta p ON p.consultation_id = c.id
+        SET c.statut = 'terminee', c.updated_at = c.updated_at WHERE p.partage_token IS NOT NULL AND c.statut <> 'terminee'");
+    return ["Séances au PHV partagé marquées terminées : $n."];
+}
+
 /** Charge la consultation (du praticien connecté) avec le client. */
 function phvBetaConsultation(PDO $db, int $consultId, int $userId): ?array
 {
@@ -493,7 +553,7 @@ function phvBetaTexteConsultation(PDO $db, array $consultation): array
         $st->execute([$consultation['id']]);
         foreach (json_decode((string)$st->fetchColumn(), true) ?: [] as $n) {
             if (($n['qui'] ?? '') === 'naturo') {
-                continue; // une question posée n'est pas une réponse de la cliente
+                continue; // une question posée n'est pas une réponse du client
             }
             $morceaux[] = (string)($n['texte'] ?? '');
         }

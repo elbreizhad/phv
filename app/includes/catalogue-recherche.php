@@ -57,9 +57,9 @@ if ($catMode === 'phv' && $catConsultId) {
     <div class="cat-idees">
         <div class="d-flex gap-1 flex-wrap align-center">
             <?php if ($catIdees): ?>
-                <button type="button" class="btn btn-secondary btn-sm cat-idees-btn">💡 Idées pour cette cliente</button>
+                <button type="button" class="btn btn-secondary btn-sm cat-idees-btn">💡 Idées pour ce client</button>
             <?php else: ?>
-                <span class="text-sm text-muted">💡 Idées de produits pour cette cliente : incluses dans les formules Pro et Premium.</span>
+                <span class="text-sm text-muted">💡 Idées de produits pour ce client : incluses dans les formules Pro et Premium.</span>
             <?php endif; ?>
             <?php if ($catIa): ?>
                 <button type="button" class="btn btn-secondary btn-sm cat-ia-btn">✨ Suggérer avec l'IA</button>
@@ -67,7 +67,7 @@ if ($catMode === 'phv' && $catConsultId) {
                 <span class="text-sm text-muted">✨ Suggestions par l'IA : formule Premium.</span>
             <?php endif; ?>
         </div>
-        <p class="text-sm text-muted cat-idees-msg" style="margin:.4rem 0 0"><?= $catIdees ? "D'après les fiches cochées et les notes de séance ; les produits contre-indiqués pour la cliente sont écartés." : '' ?></p>
+        <p class="text-sm text-muted cat-idees-msg" style="margin:.4rem 0 0"><?= $catIdees ? "D'après les fiches cochées et les notes de séance ; les produits contre-indiqués pour le client sont écartés." : '' ?></p>
         <ul class="cat-points" hidden></ul>
         <div class="cat-res cat-idees-res"></div>
     </div>
@@ -205,7 +205,7 @@ if ($catMode === 'phv' && $catConsultId) {
   box.addEventListener('click',async e=>{
     const b=e.target.closest('[data-add]');if(!b)return;
     const f=items[b.dataset.add];
-    if(f&&f.alertes.some(a=>a[0]==='stop')&&!confirm('Ce produit présente une contre-indication pour cette cliente. L\'ajouter quand même ?'))return;
+    if(f&&f.alertes.some(a=>a[0]==='stop')&&!confirm('Ce produit présente une contre-indication pour ce client. L\'ajouter quand même ?'))return;
     b.disabled=true;const avant=b.textContent;b.textContent='Ajout…';
     const r=await api({faire:'ajouter',id:+b.dataset.add});
     if(!r.ok){b.disabled=false;b.textContent=avant;alert(r.erreur||'Erreur.');return}

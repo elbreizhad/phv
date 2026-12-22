@@ -49,7 +49,7 @@ return [
                      'Ces examens sont aussi précieux pour suivre l\'évolution : voir ses marqueurs s\'améliorer est souvent très motivant.']],
             ['h' => 'Pourquoi un accompagnement personnalisé',
              'p' => ['Connaître les grands principes ne suffit pas toujours. La vraie question est : par où commencer, <em>dans votre vie</em> ? Votre emploi du temps, vos horaires de travail, votre rapport à la nourriture, votre niveau de stress, vos préférences et vos contraintes familiales déterminent ce qui est réaliste.',
-                     'En consultation, le naturopathe reprend votre histoire, vos analyses si vous en avez, votre alimentation réelle et votre rythme de vie. Il construit avec vous un programme d\'hygiène de vie écrit, progressif, ajusté au fil des séances de suivi. Cette démarche est complémentaire du suivi médical et ne le remplace jamais.']],
+                     'En consultation, le naturopathe reprend votre histoire, vos analyses si vous en avez, votre alimentation réelle et votre rythme de vie. Il construit avec vous un programme d\'hygiène vitale écrit, progressif, ajusté au fil des séances de suivi. Cette démarche est complémentaire du suivi médical et ne le remplace jamais.']],
         ],
         'consulter' => ['vous avez très soif, urinez beaucoup ou perdez du poids sans raison ;',
                         'votre vision se trouble ou vous ressentez des fourmillements dans les pieds ;',

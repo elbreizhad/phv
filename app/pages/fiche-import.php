@@ -86,7 +86,7 @@ $parCredit = (int)iaConfig()['import_pages_par_credit'];
                 <li>Coût : 1 crédit IA par <?= $parCredit ?> page<?= $parCredit > 1 ? 's' : '' ?>. Après l'envoi, vous verrez le prix exact avant de confirmer.</li>
                 <li>Un document peut contenir plusieurs plantes ou pathologies : une fiche est créée pour chacune.</li>
                 <li>L'IA recopie le document sans rien inventer ; les fiches sont marquées « à relire » jusqu'à ce que vous les enregistriez.</li>
-                <li>Le PDF n'est pas conservé. N'importez pas de documents contenant des données de clientes.</li>
+                <li>Le PDF n'est pas conservé. N'importez pas de documents contenant des données de clients.</li>
                 <?php if ($solde && $solde['disponibles'] !== null): ?><li>Crédits IA disponibles : <?= (int)$solde['disponibles'] ?> (<a href="<?= url('abonnement') ?>#ia-credits">en ajouter</a>).</li><?php endif; ?>
             </ul>
             <button type="submit" class="btn btn-primary" id="fiBtn">Envoyer le document</button>

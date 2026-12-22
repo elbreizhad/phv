@@ -30,7 +30,7 @@ if (!$rdv) {
 }
 $retour = ['date' => $rdv['date_rdv'], 'voir' => $rdvId];
 if (!$rdv['client_id']) {
-    flashSet('error', 'Choisissez d\'abord la cliente du rendez-vous (Modifier), la visio est rattachée à son dossier.');
+    flashSet('error', 'Choisissez d\'abord le client du rendez-vous (Modifier), la visio est rattachée à son dossier.');
     redirect('agenda', $retour);
 }
 if (in_array($rdv['statut'], ['annule', 'termine', 'no_show'], true)) {
@@ -48,5 +48,5 @@ try {
 if ($quoi === 'ouvrir') {
     redirect('consultation-beta', ['id' => $consultId]);
 }
-flashSet('success', 'Lien de visio prêt : copiez-le pour la cliente.');
+flashSet('success', 'Lien de visio prêt : copiez-le pour le client.');
 redirect('agenda', $retour);

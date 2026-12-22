@@ -171,17 +171,17 @@ function mmAlertes(array $r, array $profil): array
         $ajouter('fort', 'Allaitement noté sur sa fiche', $l);
     }
     if ($profil['age'] !== null && $profil['age'] < 16 && ($l = mmLignesConcernees($r, '/enfant|nourrisson|bebe|moins de \d+ ?ans|adolescent/'))) {
-        $ajouter('fort', 'Cliente de ' . $profil['age'] . ' ans', $l);
+        $ajouter('fort', 'Client de ' . $profil['age'] . ' ans', $l);
     }
     if ($profil['age'] !== null && $profil['age'] >= 70 && ($l = mmLignesConcernees($r, '/personne agee|sujet age|senior/'))) {
-        $ajouter('info', 'Cliente de ' . $profil['age'] . ' ans', $l);
+        $ajouter('info', 'Client de ' . $profil['age'] . ' ans', $l);
     }
     $cliente = mmSansAccents($profil['traitements'] . "\n" . $profil['antecedents']);
     $trouve = false;
     foreach (mmRegles() as [$situation, $motifCliente, $motifFiche]) {
         if ($cliente !== '' && preg_match($motifCliente, $cliente) && ($l = mmLignesConcernees($r, $motifFiche, ['contre_indications']))) {
             // traitement de la cliente cité dans les contre-indications de la fiche : interaction, toujours en alerte forte
-            $ajouter('fort', ucfirst($situation) . ' (fiche de la cliente)', $l, false);
+            $ajouter('fort', ucfirst($situation) . ' (fiche du client)', $l, false);
             $trouve = true;
         }
     }

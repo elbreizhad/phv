@@ -1,6 +1,6 @@
 <?php
 /**
- * Programme d'hygiène de vie partagé avec la cliente (lien à jeton, sans
+ * Programme d'hygiène vitale partagé avec la cliente (lien à jeton, sans
  * compte). Même mise en page que l'aperçu imprimable du PHV bêta ; la cliente
  * voit toujours la dernière version enregistrée par sa naturopathe.
  */

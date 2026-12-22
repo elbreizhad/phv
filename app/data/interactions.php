@@ -20,7 +20,7 @@ function interactionsBase(): array
         ['millepertuis-contraception', 'Millepertuis', 'millepertuis|hypericum',
             'Contraception hormonale', 'pilule|contracep|implant contracep|nexplanon|anneau vaginal|nuvaring|patch contracep|desogestrel|levonorgestrel|ethinyl|optimizette|leeloo',
             "Le millepertuis accélère l'élimination des hormones : la contraception peut devenir inefficace.",
-            "Ne pas proposer de millepertuis ; si la cliente en prend déjà, l'orienter vers son médecin ou son pharmacien.",
+            "Ne pas proposer de millepertuis ; si le client en prend déjà, l'orienter vers son médecin ou son pharmacien.",
             "ANSM, Thésaurus des interactions médicamenteuses (millepertuis) ; EMA, monographie Hypericum perforatum"],
         ['millepertuis-anticoagulants', 'Millepertuis', 'millepertuis|hypericum',
             'Anticoagulants', 'anticoagul|previscan|fluindione|coumadine|warfarin|sintrom|acenocoumarol|xarelto|rivaroxaban|eliquis|apixaban|pradaxa|dabigatran',

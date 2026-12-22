@@ -2,6 +2,7 @@
 /**
  * Paramètres du cabinet
  */
+require_once __DIR__ . '/../data/factures.php';
 $db = getDB();
 $userId = currentUserId();
 
@@ -91,7 +92,7 @@ $prestations = $prestationsStmt->fetchAll();
                     </div>
                     <div class="form-group">
                         <label class="form-label">Mentions légales sur les factures</label>
-                        <textarea name="mentions_facture" class="form-control" rows="3"><?= e($settings['mentions_facture'] ?? 'Naturopathe certifié - Non conventionné - Règlement à réception - TVA non applicable, art. 293 B du CGI') ?></textarea>
+                        <textarea name="mentions_facture" class="form-control" rows="3"><?= e(factureMentionsDefaut($settings['mentions_facture'] ?? '')) ?></textarea>
                     </div>
                 </div>
             </div>
@@ -135,9 +136,9 @@ $prestations = $prestationsStmt->fetchAll();
         <form method="POST" action="<?= url('parametres') ?>" class="mt-2">
             <input type="hidden" name="action" value="automatismes-reglages">
             <div class="card mb-2">
-                <div class="card-header"><h3>Envois automatiques à vos clientes</h3></div>
+                <div class="card-header"><h3>Envois automatiques à vos clients</h3></div>
                 <div class="card-body">
-                    <p class="text-sm text-muted" style="margin-top:0">Envoyés par e-mail à votre nom (les réponses arrivent chez vous), en journée seulement, aux clientes qui ont une adresse e-mail dans leur fiche.</p>
+                    <p class="text-sm text-muted" style="margin-top:0">Envoyés par e-mail à votre nom (les réponses arrivent chez vous), en journée seulement, aux clients qui ont une adresse e-mail dans leur fiche.</p>
                     <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.5rem 0;cursor:pointer">
                         <input type="checkbox" name="auto_rappel" value="1" <?= !empty($autoPrefs['auto_rappel']) ? 'checked' : '' ?> style="width:20px;height:20px;margin-top:.1rem">
                         <span><strong>Rappel la veille du rendez-vous</strong>, avec le lien de visio si la séance a lieu en visio.</span>

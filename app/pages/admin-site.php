@@ -57,7 +57,13 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
             <?php if ($parTheme): ?>
             <p class="text-muted text-sm" style="margin-bottom:0;">Par thème : <?= e(implode(' · ', array_map(fn($k, $n) => siteThemeLibelle($k) . ' ' . $n, array_keys($parTheme), $parTheme))) ?></p>
             <?php endif; ?>
-            <p class="text-muted text-sm" style="margin-bottom:0;">Ces personnes ont accepté un seul e-mail, à l'ouverture. Après l'envoi, supprimez la liste sous 3 mois (engagement des mentions légales).</p>
+            <p class="text-muted text-sm" style="margin-bottom:0;">Ces personnes ont accepté un seul e-mail, à l'ouverture. Une fois l'e-mail envoyé, indiquez-le ici : les adresses s'effacent seules 3 mois après.</p>
+            <?php $aPrevenir = count(array_filter($attente, fn($a) => empty($a['prevenu_at']))); if ($aPrevenir): ?>
+            <form method="POST" style="margin-top:.75rem" onsubmit="return confirm('L\'e-mail d\'ouverture a bien été envoyé à ces <?= $aPrevenir ?> personne(s) ?');">
+                <input type="hidden" name="action" value="admin-attente-prevenue">
+                <button type="submit" class="btn btn-outline btn-sm">L'e-mail d'ouverture est envoyé</button>
+            </form>
+            <?php endif; ?>
         </div>
     </div>
     <div class="card"><div class="card-body" style="padding:0;">
@@ -68,7 +74,7 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
                 <tr>
                     <td><?= e($a['email']) ?></td>
                     <td><?= e(siteThemeLibelle($a['theme'])) ?></td>
-                    <td class="text-muted"><?= formatDate($a['created_at']) ?></td>
+                    <td class="text-muted"><?= formatDate($a['created_at']) ?><?= !empty($a['prevenu_at']) ? ' · prévenue le ' . formatDate($a['prevenu_at']) : '' ?></td>
                     <td class="actions">
                         <form method="POST" style="display:inline;" onsubmit="return confirm('Supprimer cette adresse de la liste ?');">
                             <input type="hidden" name="action" value="admin-attente-supprimer">

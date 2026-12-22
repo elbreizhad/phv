@@ -17,6 +17,7 @@
  * /plan-du-site             plan du site lisible (version Google : /sitemap.xml)
  * /a-propos                 qui sommes-nous, charte éditoriale
  * /mentions-legales
+ * /conditions, /confidentialite, /contrat-donnees : textes de l'appli (praticiens et clients)
  * /sitemap.xml, /robots.txt
  */
 require __DIR__ . '/includes/bootstrap.php';
@@ -109,6 +110,15 @@ if ($path === '/') {
     require __DIR__ . '/pages/a-propos.php';
 } elseif ($path === '/mentions-legales') {
     require __DIR__ . '/pages/mentions.php';
+} elseif ($path === '/conditions') {
+    require __DIR__ . '/pages/conditions.php';
+} elseif ($path === '/confidentialite') {
+    require __DIR__ . '/pages/confidentialite.php';
+} elseif ($path === '/contrat-donnees') {
+    require __DIR__ . '/pages/contrat-donnees.php';
+} elseif (in_array($path, ['/cgv', '/cgu'], true)) {
+    header('Location: ' . siteUrl('/conditions'), true, 301);
+    exit;
 } elseif ($path === '/tchat') {
     require __DIR__ . '/pages/tchat-api.php';
 } elseif ($path === '/telegram-webhook' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {

@@ -79,7 +79,7 @@ try {
         $avertir[] = $etat['pret'] ? 'Compte Stripe : prêt à encaisser.' : 'Compte Stripe : pas encore prêt.';
     }
     if ($modes === [] && $autorises) {
-        $avertir[] = "Aucun moyen de paiement n'est proposé à vos clientes.";
+        $avertir[] = "Aucun moyen de paiement n'est proposé à vos clients.";
     }
     // saisie refusée (lien, IBAN ou BIC invalide) : message en rouge
     flashSet($iban === null || $lien === null || $bic === null ? 'error' : 'success',

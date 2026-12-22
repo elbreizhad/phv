@@ -13,7 +13,9 @@
         <a href="<?= h(SITE_APP_URL) ?>" rel="nofollow">Espace praticien</a><br>
         <a href="<?= h(siteUrl('/a-propos')) ?>">Qui sommes-nous</a><br>
         <a href="<?= h(siteUrl('/plan-du-site')) ?>">Plan du site</a><br>
-        <a href="<?= h(siteUrl('/mentions-legales')) ?>">Mentions légales et confidentialité</a>
+        <a href="<?= h(siteUrl('/mentions-legales')) ?>">Mentions légales</a><br>
+        <a href="<?= h(siteUrl('/confidentialite')) ?>">Confidentialité</a><br>
+        <a href="<?= h(siteUrl('/conditions')) ?>">Conditions de l'appli</a>
       </p>
     </div>
   </div>

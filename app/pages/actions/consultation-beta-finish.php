@@ -15,6 +15,9 @@ if (!phvBetaConsultation($db, $consultId, $userId)) {
     redirect('consultations');
 }
 
+// La séance passe à l'étape « PHV » (elle sera « Terminée » une fois le PHV partagé)
+$db->prepare("UPDATE consultations SET statut = 'phv' WHERE id = ? AND user_id = ? AND statut NOT IN ('phv', 'terminee')")->execute([$consultId, $userId]);
+
 // Brouillon rédigé par l'IA (Premium)
 if (getPost('ia') === '1') {
     $consultation = phvBetaConsultation($db, $consultId, $userId);

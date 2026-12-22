@@ -418,14 +418,14 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                 <div class="form-group" id="rdv_conf_bloc">
                     <label class="form-check">
                         <input type="checkbox" name="envoyer_confirmation" id="rdv_confirmation" value="1">
-                        <span class="form-check-label">Envoyer une confirmation par e-mail à la cliente<?= $visioPossible ? ' (avec le lien de visio si le rendez-vous est en visio)' : '' ?></span>
+                        <span class="form-check-label">Envoyer une confirmation par e-mail au client<?= $visioPossible ? ' (avec le lien de visio si le rendez-vous est en visio)' : '' ?></span>
                     </label>
                 </div>
                 <?php if ($visioPossible): ?>
                 <div class="form-group">
                     <label class="form-check">
                         <input type="checkbox" name="visio_enabled" id="rdv_visio" value="1">
-                        <span class="form-check-label">En visio (lien à envoyer à la cliente depuis le rendez-vous)</span>
+                        <span class="form-check-label">En visio (lien à envoyer au client depuis le rendez-vous)</span>
                     </label>
                 </div>
                 <?php endif; ?>
@@ -539,7 +539,7 @@ function viewRdv(id) {
                     <p><strong>Statut :</strong> <span class="badge ${escHtml(rdv.statut_badge)}">${escHtml(rdv.statut_label)}</span></p>
             `;
             if (rdv.client_nom) {
-                html += `<p><strong>Cliente :</strong> <a href="${AGENDA_URL}?page=client-view&id=${cid}">${escHtml(rdv.client_prenom)} ${escHtml(rdv.client_nom)}</a></p>`;
+                html += `<p><strong>Client :</strong> <a href="${AGENDA_URL}?page=client-view&id=${cid}">${escHtml(rdv.client_prenom)} ${escHtml(rdv.client_nom)}</a></p>`;
                 if (rdv.client_tel) {
                     html += `<p><strong>Téléphone :</strong> ${escHtml(rdv.client_tel)}</p>`;
                 }
@@ -552,12 +552,12 @@ function viewRdv(id) {
             }
             if (rdv.visio_possible && ouvert && (rdv.visio_enabled == 1 || rdv.type_rdv === 'visio')) {
                 if (rdv.visio_url) {
-                    html += `<div class="rdv-visio-lien"><p><strong>Lien de visio pour la cliente :</strong></p>
+                    html += `<div class="rdv-visio-lien"><p><strong>Lien de visio pour le client :</strong></p>
                         <div style="display:flex;gap:.4rem"><input type="text" class="form-control" readonly id="rdv-visio-url" value="${escHtml(rdv.visio_url)}">
                         <button type="button" class="btn btn-outline" onclick="copierLienVisio(this)">Copier</button></div>
-                        <p class="text-muted" style="font-size:.85em">Sans compte pour elle : elle ouvre le lien et attend que vous la fassiez entrer. Valable jusqu'au lendemain du rendez-vous.</p></div>`;
+                        <p class="text-muted" style="font-size:.85em">Sans compte : il ouvre le lien et attend que vous le fassiez entrer. Valable jusqu'au lendemain du rendez-vous.</p></div>`;
                 } else if (!cid) {
-                    html += `<p class="text-muted">Appel vidéo : choisissez la cliente du rendez-vous (Modifier) pour préparer son lien.</p>`;
+                    html += `<p class="text-muted">Appel vidéo : choisissez le client du rendez-vous (Modifier) pour préparer son lien.</p>`;
                 }
             }
             html += '</div>';
@@ -575,7 +575,7 @@ function viewRdv(id) {
             const enVisio = rdv.visio_possible && (rdv.visio_enabled == 1 || rdv.type_rdv === 'visio');
             if (cid && ouvert && enVisio) {
                 if (!rdv.visio_url) {
-                    actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-visio')}${champ('rdv_id', rid)}${champ('quoi', 'lien')}<button type="submit" class="btn btn-outline">Préparer le lien cliente</button></form>`;
+                    actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-visio')}${champ('rdv_id', rid)}${champ('quoi', 'lien')}<button type="submit" class="btn btn-outline">Préparer le lien client</button></form>`;
                 }
                 actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-visio')}${champ('rdv_id', rid)}${champ('quoi', 'ouvrir')}<button type="submit" class="btn btn-primary" style="background:#6b4a9b;">Ouvrir la séance en visio</button></form>`;
             } else if (cid && ouvert) {

@@ -105,9 +105,9 @@ small{color:#5c6553}
                 <textarea id="q-<?= $k ?>" name="<?= $k ?>" maxlength="2000"><?= e((string)($_POST[$k] ?? '')) ?></textarea></fieldset>
         <?php endforeach; ?>
         <fieldset><label class="accord"><input type="checkbox" name="accord" value="1">
-            <span>J'accepte que ces réponses soient transmises à <?= e($praticienne) ?> pour préparer et suivre mon accompagnement. Elles ne sont communiquées à personne d'autre.</span></label></fieldset>
+            <span>J'accepte que ces réponses soient transmises à <?= e($praticienne) ?> pour préparer et suivre mon accompagnement. Elles sont enregistrées dans NaturoVisio, l'application où est tenu mon dossier ; elles ne passent par une IA que si j'ai donné mon accord en séance.</span></label></fieldset>
         <button type="submit">Envoyer mes réponses</button>
-        <p><small>Ce questionnaire ne remplace pas un avis médical. En cas de symptôme inquiétant, consultez votre médecin.</small></p>
+        <p><small>Ce questionnaire ne remplace pas un avis médical. En cas de symptôme inquiétant, consultez votre médecin. <?= lienDonneesClient() ?></small></p>
     </form>
 <?php endif; ?>
 </main>

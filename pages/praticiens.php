@@ -6,9 +6,9 @@ $formules = [
             'Dossiers clients et anamnèse',
             'Consultation guidée, fiches pathologies',
             'PHV en PDF avec vos produits, photos et liens',
-            'Catalogue officiel de 137 000 compléments, avec alertes pour la cliente',
+            'Catalogue officiel de 137 000 compléments, avec alertes pour le client',
             'Questionnaires avant séance, suivis J+7 et J+21',
-            'Programme partagé avec la cliente',
+            'Programme partagé avec le client',
             'Agenda et factures',
         ],
     ],
@@ -16,15 +16,15 @@ $formules = [
         'nom' => 'Pro', 'prix' => 35, 'annuel' => 350, 'pour' => 'Pour consulter à distance et gagner du temps', 'feat' => true,
         'inclus' => [
             'Tout Essentiel',
-            'Visio intégrée, illimitée, sans compte pour la cliente',
+            'Visio intégrée, illimitée, sans compte pour le client',
             'Votre page praticien sur naturovisio.fr',
-            'Demandes de rendez-vous depuis le site',
-            'Transcription de la séance par un service français (Mistral), avec l\'accord de la cliente',
+            rdvOuvert() ? 'Demandes de rendez-vous depuis le site' : 'Demandes de rendez-vous depuis le site (bientôt)',
+            'Transcription de la séance par un service français (Mistral), avec l\'accord du client',
             'Brouillon du PHV rédigé par l\'IA, que vous corrigez et validez',
-            'Bibliothèque reliée : vérification du PHV selon le profil de la cliente',
+            'Bibliothèque reliée : vérification du PHV selon le profil du client',
             'Assistant de la bibliothèque et import de vos fiches depuis un PDF',
             '100 crédits IA inclus par mois',
-            'Idées de produits pour la cliente, d\'après la séance',
+            'Idées de produits pour le client, d\'après la séance',
         ],
     ],
     [
@@ -40,18 +40,18 @@ $formules = [
 ];
 
 $faq = [
-    ['Ma cliente doit-elle créer un compte ou installer une application ?',
-        "Non. Vous lui envoyez un lien : elle l'ouvre dans son navigateur (téléphone, tablette ou ordinateur), donne son accord et entre en salle d'attente. Vous la faites entrer quand vous êtes prête."],
+    ['Mon client doit-il créer un compte ou installer une application ?',
+        "Non. Vous lui envoyez un lien : il l'ouvre dans son navigateur (téléphone, tablette ou ordinateur), donne son accord et entre en salle d'attente. Vous le faites entrer quand vous êtes prête."],
     ['Est-ce que l\'IA fait le travail à ma place ?',
-        "Non. L'IA propose des questions et un brouillon de PHV à partir de vos notes. Elle ne pose aucun diagnostic. Vous relisez, corrigez et validez tout ce qui part chez la cliente."],
+        "Non. L'IA propose des questions et un brouillon de PHV à partir de vos notes. Elle ne pose aucun diagnostic. Vous relisez, corrigez et validez tout ce qui part chez le client."],
     ['Que deviennent l\'audio et les données de santé ?',
-        "La transcription n'a lieu qu'avec l'accord de la cliente. L'audio n'est pas conservé : seul le texte rejoint vos notes. Les textes envoyés à l'IA sont pseudonymisés (sans nom ni coordonnées)."],
+        "La transcription n'a lieu qu'avec l'accord du client. L'audio n'est pas conservé : seul le texte rejoint vos notes. Les textes envoyés à l'IA sont pseudonymisés (sans nom ni coordonnées) ; l'IA qui rédige est celle d'Anthropic, une société américaine. Le détail est dans notre page Confidentialité."],
     ['Comment fonctionnent les crédits IA ?',
         "Chaque action a un prix fixe, affiché avant de cliquer : une séance avec l'IA coûte 10 crédits, une seule fois par consultation (transcription, questions et brouillon compris) ; une question à la bibliothèque 1 crédit ; un PHV préparé depuis vos notes 3 crédits ; un import de PDF 1 crédit pour 2 pages. Les crédits de votre formule repartent chaque mois ; au-delà, vous en ajoutez à l'unité ou par pack, ou vous continuez sans IA."],
     ['Puis-je changer de formule ou arrêter ?',
         "Oui, à tout moment depuis votre espace. Sans engagement en mensuel ; l'annuel vous offre deux mois."],
     ['Puis-je essayer avant de payer ?',
-        "Oui : 30 jours d'essai gratuit, avec toutes les fonctions. Créez votre compte en ligne, l'essai commence tout de suite."],
+        "Oui : 30 jours d'essai gratuit, avec toutes les fonctions de la formule choisie. Créez votre compte en ligne, l'essai commence tout de suite. Et si vous arrêtez, vos dossiers et vos factures restent consultables et exportables."],
 ];
 
 $ldFaq = ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => array_map(fn($q) => [
@@ -116,11 +116,11 @@ require __DIR__ . '/../includes/header.php';
     <span class="eyebrow">Comment ça marche</span>
     <h2>Une séance, du premier contact au suivi</h2>
     <ol class="steps steps-6">
-      <li><h3>On vous trouve</h3><p>Votre page sur naturovisio.fr répond aux questions que les gens tapent dans Google. Ils vous envoient une demande de rendez-vous.</p></li>
-      <li><h3>Questionnaire avant</h3><p>La cliente remplit son questionnaire en ligne. Vous arrivez en séance en connaissant déjà son contexte.</p></li>
-      <li><h3>Au cabinet ou en visio</h3><p>Au cabinet, l'écran de consultation sur votre bureau. En visio, elle ouvre un lien, sans compte ni mot de passe.</p></li>
+      <li><h3>On vous trouve</h3><p>Votre page sur naturovisio.fr répond aux questions que les gens tapent dans Google. <?= rdvOuvert() ? 'Ils vous envoient une demande de rendez-vous.' : 'Bientôt, ils pourront vous y demander un rendez-vous.' ?></p></li>
+      <li><h3>Questionnaire avant</h3><p>Le client remplit son questionnaire en ligne. Vous arrivez en séance en connaissant déjà son contexte.</p></li>
+      <li><h3>Au cabinet ou en visio</h3><p>Au cabinet, l'écran de consultation sur votre bureau. En visio, il ouvre un lien, sans compte ni mot de passe.</p></li>
       <li><h3>Les notes se prennent seules</h3><p>Avec son accord, la séance est transcrite par Mistral, au cabinet comme en visio, en distinguant votre voix de la sienne. Les repères, les alertes et les fiches restent sous vos yeux.</p></li>
-      <li><h3>Le PHV en quelques minutes</h3><p>Vous partez du brouillon (ou d'une page blanche), ajoutez vos produits, et générez un PDF soigné que la cliente retrouve en ligne.</p></li>
+      <li><h3>Le PHV en quelques minutes</h3><p>Vous partez du brouillon (ou d'une page blanche), ajoutez vos produits, et générez un PDF soigné que le client retrouve en ligne.</p></li>
       <li><h3>Le suivi à J+7 et J+21</h3><p>Les questionnaires de suivi partent tout seuls. Vous voyez ce qui marche et ce qui coince avant la séance suivante.</p></li>
     </ol>
   </div>
@@ -132,9 +132,9 @@ require __DIR__ . '/../includes/header.php';
     <h2>Tout votre cabinet, au même endroit</h2>
     <div class="cards">
       <div class="card"><h3>Consultation guidée</h3><p class="meta">Un écran en trois colonnes : notes, repères de l'anamnèse, fiches. Les cinq temps de la séance, le chrono et la jauge vous aident à tenir le cadre.</p></div>
-      <div class="card"><h3>Séance au cabinet transcrite</h3><p class="meta">Le micro de votre ordinateur ou tablette capte la séance ; Mistral (Voxtral) la transcrit et chaque phrase est attribuée à vous ou à la cliente. L'audio n'est pas conservé.</p></div>
-      <div class="card"><h3>Visio intégrée</h3><p class="meta">Liaison directe entre vous et la cliente, salle d'attente, partage d'une fiche à l'écran. Fonctionne sur téléphone, tablette et ordinateur.</p></div>
-      <div class="card"><h3>Interactions plantes / médicaments</h3><p class="meta">Une alerte s'affiche si la cliente prend un traitement qui demande de la prudence avec une plante ou un complément proposé.</p></div>
+      <div class="card"><h3>Séance au cabinet transcrite</h3><p class="meta">Le micro de votre ordinateur ou tablette capte la séance ; Mistral (Voxtral) la transcrit et chaque phrase est attribuée à vous ou au client. L'audio n'est pas conservé.</p></div>
+      <div class="card"><h3>Visio intégrée</h3><p class="meta">Liaison directe entre vous et le client, salle d'attente, partage d'une fiche à l'écran. Fonctionne sur téléphone, tablette et ordinateur.</p></div>
+      <div class="card"><h3>Interactions plantes / médicaments</h3><p class="meta">Une alerte s'affiche si le client prend un traitement qui demande de la prudence avec une plante ou un complément proposé.</p></div>
       <div class="card"><h3>PHV professionnel</h3><p class="meta">Alimentation, activité, sommeil, gestion du stress, compléments : un programme clair, en PDF, avec vos produits, photos et liens.</p></div>
       <div class="card"><h3>Catalogue de vos produits</h3><p class="meta">Vos laboratoires et références habituels, prêts à glisser dans le programme en un clic.</p></div>
       <div class="card"><h3>Agenda et factures</h3><p class="meta">Les rendez-vous, les factures numérotées et vos statistiques d'activité, sans autre logiciel.</p></div>
@@ -146,7 +146,7 @@ require __DIR__ . '/../includes/header.php';
   <div class="wrap">
     <span class="eyebrow">Formules</span>
     <h2>Choisissez selon votre façon de consulter</h2>
-    <p class="lead">30 jours d'essai gratuit, avec toutes les fonctions. Sans engagement en mensuel ; l'annuel vous offre deux mois.</p>
+    <p class="lead">30 jours d'essai gratuit, avec toutes les fonctions de la formule choisie. Sans engagement en mensuel ; l'annuel vous offre deux mois.</p>
     <div class="offers offers-3">
       <?php foreach ($formules as $f): ?>
       <div class="offer<?= !empty($f['feat']) ? ' feat' : '' ?>">
@@ -162,7 +162,7 @@ require __DIR__ . '/../includes/header.php';
       </div>
       <?php endforeach; ?>
     </div>
-    <p class="note">Pro et Premium : l'IA se paie en crédits, au prix affiché avant chaque action. Une séance avec l'IA coûte 10 crédits, une seule fois par consultation, quel que soit le nombre d'appels : 100 crédits valent donc 10 séances, 300 crédits 30 séances. Au-delà : crédits supplémentaires à l'unité ou par pack, qui n'expirent pas.</p>
+    <p class="note">Pro et Premium : l'IA se paie en crédits, au prix affiché avant chaque action. Une séance avec l'IA coûte 10 crédits, une seule fois par consultation, quel que soit le nombre d'appels : 100 crédits valent donc 10 séances, 300 crédits 30 séances. Au-delà : crédits supplémentaires à l'unité ou par pack, qui n'expirent pas. TVA non applicable, art. 293 B du CGI. <a href="<?= h(siteUrl('/conditions')) ?>">Conditions</a>.</p>
 
     <div class="table-scroll">
       <table class="compare">
@@ -174,15 +174,15 @@ require __DIR__ . '/../includes/header.php';
               ['Dossiers clients, anamnèse, fiches pathologies', 1, 1, 1],
               ['Consultation guidée et alertes plantes / médicaments', 1, 1, 1],
               ['PHV en PDF, catalogue produits', 1, 1, 1],
-              ['Catalogue officiel des compléments et alertes cliente', 1, 1, 1],
+              ['Catalogue officiel des compléments et alertes client', 1, 1, 1],
               ['Questionnaires avant séance, J+7, J+21', 1, 1, 1],
               ['Agenda, factures, statistiques', 1, 1, 1],
               ['Visio intégrée illimitée', 0, 1, 1],
-              ['Page praticien et demandes de rendez-vous', 0, 1, 1],
-              ['Idées de produits pour la cliente', 0, 1, 1],
-              ['Transcription de la séance (Mistral, en France)', 0, 1, 1],
+              [rdvOuvert() ? 'Page praticien et demandes de rendez-vous' : 'Page praticien (demandes de rendez-vous : bientôt)', 0, 1, 1],
+              ['Idées de produits pour le client', 0, 1, 1],
+              ['Transcription de la séance (Mistral, société française)', 0, 1, 1],
               ['Bibliothèque reliée et envoi au PHV en cours', 1, 1, 1],
-              ['Vérification du PHV selon le profil de la cliente', 0, 1, 1],
+              ['Vérification du PHV selon le profil du client', 0, 1, 1],
               ['Brouillon du PHV par l\'IA', 0, 1, 1],
               ['Assistant de la bibliothèque, import de fiches PDF', 0, 1, 1],
               ['Crédits IA inclus', 0, '100 / mois', '300 / mois'],
@@ -213,11 +213,12 @@ require __DIR__ . '/../includes/header.php';
         </ul>
       </div>
       <div>
-        <h3>Les données de vos clientes</h3>
+        <h3>Les données de vos clients</h3>
         <ul>
-          <li>Transcription seulement avec l'accord de la cliente, donné à chaque séance.</li>
+          <li>Transcription seulement avec l'accord du client, donné à chaque séance.</li>
           <li>L'audio n'est pas conservé : seul le texte rejoint vos notes.</li>
-          <li>Textes pseudonymisés avant l'IA : ni nom, ni coordonnées.</li>
+          <li>Textes pseudonymisés avant l'IA (Anthropic, États-Unis) : ni nom, ni coordonnées.</li>
+          <li>Vos données restent à vous : export complet à tout moment. <a href="<?= h(siteUrl('/contrat-donnees')) ?>">Notre contrat</a>.</li>
         </ul>
       </div>
     </div>
@@ -237,8 +238,8 @@ require __DIR__ . '/../includes/header.php';
 <section>
   <div class="wrap">
     <div class="callout">
-      <h2>Prête à essayer ?</h2>
-      <p>Écrivez-nous : vous recevez votre code d'essai et un accès à votre espace dans la journée.</p>
+      <h2>Envie d'essayer ?</h2>
+      <p>Créez votre compte en ligne : 30 jours pour essayer la formule de votre choix.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="<?= h($contact) ?>" rel="nofollow">Créer mon compte</a>
         <a class="btn btn-ghost" href="<?= h(SITE_APP_URL) ?>" rel="nofollow">J'ai déjà un compte</a>

@@ -24,7 +24,10 @@ require __DIR__ . '/../includes/header.php';
       <li><a href="<?= h(siteUrl('/naturopathes')) ?>"><?= rdvOuvert() ? 'Trouver un naturopathe en visio' : 'Rendez-vous en visio (bientôt)' ?></a></li>
       <li><a href="<?= h(siteUrl('/praticiens')) ?>">Vous êtes naturopathe ?</a></li>
       <li><a href="<?= h(siteUrl('/a-propos')) ?>">Qui sommes-nous</a></li>
-      <li><a href="<?= h(siteUrl('/mentions-legales')) ?>">Mentions légales et confidentialité</a></li>
+      <li><a href="<?= h(siteUrl('/mentions-legales')) ?>">Mentions légales</a></li>
+      <li><a href="<?= h(siteUrl('/confidentialite')) ?>">Confidentialité</a></li>
+      <li><a href="<?= h(siteUrl('/conditions')) ?>">Conditions d'utilisation et de vente de l'appli</a></li>
+      <li><a href="<?= h(siteUrl('/contrat-donnees')) ?>">Contrat sur les données des clients</a></li>
     </ul>
 
     <?php foreach (siteCategories() as $k => $c): $qs = questionsDeCategorie($k); if (!$qs) continue; ?>

@@ -63,9 +63,9 @@ function siteNoindex(): bool
 /**
  * Prise de rendez-vous en ligne : fermée tant que l'ouverture n'est pas annoncée.
  * Fermée : boutons « Prendre RDV », annuaire et formulaires remplacés par un
- * message « bientôt » ; l'annuaire n'est pas référencé. Passer à true pour ouvrir.
+ * message « bientôt » ; l'annuaire n'est pas référencé. Se règle dans data/ouverture.php.
  */
-const SITE_RDV_OUVERT = false;
+require_once __DIR__ . '/../data/ouverture.php';
 
 function rdvOuvert(): bool
 {
@@ -145,6 +145,23 @@ function apercuTraiter(): void
     header('Cache-Control: no-store');
     header('Location: ' . siteUrl('/'), true, 303);
     exit;
+}
+
+/**
+ * E-mail envoyé avec les réglages de l'appli (Administration > E-mails) ;
+ * faux si l'envoi n'y est pas configuré.
+ */
+function siteEmail(string $a, string $sujet, array $paragraphes, ?array $bouton = null, string $pied = ''): bool
+{
+    $fichier = __DIR__ . '/../app/data/email.php';
+    if (!filter_var($a, FILTER_VALIDATE_EMAIL) || !is_file($fichier)) {
+        return false;
+    }
+    if (!defined('APP_NAME')) {
+        define('APP_NAME', 'NaturoVisio');
+    }
+    require_once $fichier;
+    return emailPret() && emailEnvoyer($a, $sujet, emailGabarit($sujet, $paragraphes, $bouton, $pied));
 }
 
 /** Encadré affiché à la place de la prise de rendez-vous tant qu'elle est fermée. */

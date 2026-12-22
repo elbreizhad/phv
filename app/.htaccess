@@ -3,6 +3,8 @@ Options -Indexes
 # L'appli n'est jamais référencée par les moteurs de recherche (pages, PDF, exports).
 <IfModule mod_headers.c>
   Header always set X-Robots-Tag "noindex, nofollow"
+  # Le navigateur retient de n'utiliser que HTTPS (6 mois)
+  Header always set Strict-Transport-Security "max-age=15552000"
 </IfModule>
 DirectoryIndex index.php
 

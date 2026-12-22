@@ -275,7 +275,7 @@ function iaRefusSeance(array $seance): ?string
         return 'Séance en mode « Sans IA ».';
     }
     if (empty($seance['consentement_at'])) {
-        return "L'accord de la cliente n'a pas été recueilli.";
+        return "L'accord du client n'a pas été recueilli.";
     }
     return null;
 }
@@ -292,7 +292,7 @@ function iaPseudonymiser(string $texte, array $consultation): string
         fn($m) => mb_strlen($m) >= 2);
     foreach ($formes as $mot) {
         $motif = preg_replace('/\s+/', '\\s+', preg_quote($mot, '/'));
-        $texte = preg_replace('/(?<![\p{L}])' . $motif . '(?![\p{L}])/iu', 'la cliente', $texte);
+        $texte = preg_replace('/(?<![\p{L}])' . $motif . '(?![\p{L}])/iu', 'le client', $texte);
     }
     return $texte;
 }
@@ -319,7 +319,7 @@ function iaContexteSeance(array $consultation, array $seance, ?int $limiteOral =
     $oral = in_array('voix', array_column($notes, 'source'), true);
     $age = phvBetaAge($consultation['client_dob'] ?? null);
     $lignes = [
-        'Cliente : ' . ($age !== null ? $age . ' ans' : 'âge non renseigné')
+        'Client : ' . ($age !== null ? $age . ' ans' : 'âge non renseigné')
             . (!empty($consultation['client_profession']) ? ', ' . $consultation['client_profession'] : ''),
         'Type de séance : ' . (($consultation['type_seance'] ?? '') === 'suivi' ? 'suivi' : 'première consultation'),
         'Motif : ' . ($consultation['motif'] ?: 'non renseigné'),
@@ -329,7 +329,7 @@ function iaContexteSeance(array $consultation, array $seance, ?int $limiteOral =
         'Notes de séance (horodatées) :',
     ];
     if ($oral) {
-        $lignes[] = '(Les lignes « oral » sont la transcription automatique de la séance. Qui parle (naturopathe ou cliente) est deviné automatiquement et peut être faux ; des mots peuvent être mal reconnus. Une question de la naturopathe n\'est pas une information sur la cliente : ne retiens que ce que la cliente dit ou confirme. Les autres lignes sont les notes tapées par la naturopathe.)';
+        $lignes[] = '(Les lignes « oral » sont la transcription automatique de la séance. Qui parle (naturopathe ou cliente) est deviné automatiquement et peut être faux ; des mots peuvent être mal reconnus. Une question de la naturopathe n\'est pas une information sur le client : ne retiens que ce que le client dit ou confirme. Les autres lignes sont les notes tapées par la naturopathe.)';
     }
     if (array_filter(array_column($notes, 'cle'))) {
         $lignes[] = '(Les lignes marquées ★ sont des moments clés signalés par la naturopathe : elles sont prioritaires.)';
@@ -491,7 +491,7 @@ function iaQuestions(int $userId, array $consultation, array $seance): array
     }
     $consigne = iaContexteSeance($consultation, $seance, 12000) . "\n\n"
         . 'Repères de l\'anamnèse pas encore abordés : ' . ($manquants ? implode(', ', $manquants) : 'aucun') . "\n\n"
-        . "Propose 2 ou 3 questions, courtes et ouvertes, que la naturopathe peut poser maintenant à la cliente pour compléter l'anamnèse. "
+        . "Propose 2 ou 3 questions, courtes et ouvertes, que la naturopathe peut poser maintenant au client pour compléter l'anamnèse. "
         . "Priorité aux repères pas encore abordés qui ont un lien avec le motif, puis aux points des notes à préciser. "
         . "Formule-les comme la naturopathe les dirait (vouvoiement). Pour chacune, indique le repère concerné (sa clé) et, en une phrase, pourquoi la poser.";
     $schema = [
@@ -548,10 +548,10 @@ function iaSynthese(int $userId, array $consultation, array $prec): array
             . (!empty($r['commentaire']) ? ' ; commentaire : « ' . $r['commentaire'] . ' »' : '');
     }
     $age = phvBetaAge($consultation['client_dob'] ?? null);
-    $consigne = 'Cliente : ' . ($age !== null ? "$age ans" : 'âge non renseigné') . (!empty($consultation['client_profession']) ? ', ' . $consultation['client_profession'] : '') . "\n"
+    $consigne = 'Client : ' . ($age !== null ? "$age ans" : 'âge non renseigné') . (!empty($consultation['client_profession']) ? ', ' . $consultation['client_profession'] : '') . "\n"
         . "Motif de la séance d'aujourd'hui : " . ($consultation['motif'] ?: 'non renseigné') . "\n\n"
         . implode("\n", $txt) . "\n\n"
-        . "Écris pour la naturopathe une synthèse d'ouverture de 3 à 5 lignes courtes : ce qui avait été conseillé, ce que la cliente a pu suivre, ce qui a évolué d'après le suivi, et un ou deux points à explorer aujourd'hui. "
+        . "Écris pour la naturopathe une synthèse d'ouverture de 3 à 5 lignes courtes : ce qui avait été conseillé, ce que le client a pu suivre, ce qui a évolué d'après le suivi, et un ou deux points à explorer aujourd'hui. "
         . "N'invente rien : si une information manque, ne la mentionne pas.";
     $schema = ['type' => 'object', 'properties' => ['lignes' => ['type' => 'array', 'items' => ['type' => 'string']]], 'required' => ['lignes'], 'additionalProperties' => false];
     $res = iaAppeler($userId, (int)$consultation['id'], 'synthese', iaPseudonymiser($consigne, $consultation), $schema, 'low', 3000);
@@ -634,10 +634,10 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
         . "Catalogue de produits de la naturopathe (les SEULS produits que tu peux proposer, par leur id) :\n" . ($catTxt ? implode("\n", $catTxt) : '(catalogue vide : ne propose aucun produit)') . "\n\n"
         . ($retTxt ? "Ressources retenues en séance par la naturopathe (à intégrer au PHV dans la section adaptée, sauf contre-indication) :\n" . implode("\n", $retTxt) . "\n\n" : '')
         . ($refTxt ? "Matière médicale de la naturopathe (contre-indications et posologies de référence, à respecter) :\n" . implode("\n", $refTxt) . "\n\n" : '')
-        . "Sections du programme d'hygiène de vie (PHV) :\n" . implode("\n", $descSections) . "\n\n"
-        . "Rédige le brouillon du PHV de cette cliente, à partir des notes de séance et des fiches retenues, adapté à sa situation (pas une copie des fiches), en partant d'abord des moments clés ★ s'il y en a. "
+        . "Sections du programme d'hygiène vitale (PHV) :\n" . implode("\n", $descSections) . "\n\n"
+        . "Rédige le brouillon du PHV de ce client, à partir des notes de séance et des fiches retenues, adapté à sa situation (pas une copie des fiches), en partant d'abord des moments clés ★ s'il y en a. "
         . (!empty($options['notes']) ? "Précisions de la naturopathe pour ce programme :\n" . iaPseudonymiser(mb_substr((string)$options['notes'], 0, 3000), $consultation) . "\n\n" : '')
-        . "Chaque section est une liste de lignes courtes (une ligne = une puce), adressées à la cliente en la " . ($tu ? 'tutoyant' : 'vouvoyant') . ", concrètes et réalistes ; une section peut rester vide. "
+        . "Chaque section est une liste de lignes courtes (une ligne = une puce), adressées au client en la " . ($tu ? 'tutoyant' : 'vouvoyant') . ", concrètes et réalistes ; une section peut rester vide. "
         . ($essentiel ? "Version essentielle : 3 lignes au plus par section, seulement l'essentiel ; laisse le menu type vide sauf s'il est indispensable. " : '')
         . "Les menus types sont des exemples de repas. "
         . "Produits : 0 à 5 produits du catalogue, choisis pour le motif et compatibles avec les alertes ; reprends ou adapte la posologie habituelle ; si rien ne convient, aucun produit. "
@@ -645,7 +645,7 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
         . ($composer ? "\n\nMise en page (composition) : donne l'ordre du document, élément par élément. Les parties habituelles sont : " . implode(', ', array_keys(phvBetaGroupes()))
             . " (leur contenu vient des sections ; n'inclus une partie que si ses sections ne sont pas vides, et « produits » seulement s'il y a des produits). "
             . ($illustre
-                ? "Tu peux ajouter quelques blocs visuels, UNIQUEMENT s'ils servent vraiment cette cliente d'après les notes (2 à 5 au total, jamais tous) : "
+                ? "Tu peux ajouter quelques blocs visuels, UNIQUEMENT s'ils servent vraiment ce client d'après les notes (2 à 5 au total, jamais tous) : "
                   . "priorites (3 éléments courts dans a : ses 3 priorités) ; journee (journée type : a = heure comme « 7 h 30 », b = ce qu'elle fait) ; "
                   . "assiette (a = famille d'aliments, n = pourcentage, total 100) ; eau (nombre = verres par jour conseillés, note = conseil progressif) ; "
                   . "cure (nombre = semaines, éléments : a = produit choisi ci-dessus ou « Pause », n = semaine de début, m = semaine de fin) ; "
@@ -855,7 +855,7 @@ function iaCorrections(PDO $db, int $userId, array $consultation, array $seance,
         . "Cette reconnaissance déforme souvent les noms de médicaments, de plantes, d'huiles essentielles, de compléments alimentaires "
         . "et les termes de santé ou de naturopathie (émonctoires, terrain, cure, drainage, microbiote, cohérence cardiaque…), "
         . "en les découpant en mots courants qui se prononcent pareil.\n\n"
-        . "Traitements notés sur la fiche de la cliente : " . (($consultation['client_traitements'] ?? '') ?: 'non renseignés') . "\n"
+        . "Traitements notés sur la fiche du client : " . (($consultation['client_traitements'] ?? '') ?: 'non renseignés') . "\n"
         . "Antécédents notés sur la fiche : " . (($consultation['client_antecedents'] ?? '') ?: 'non renseignés') . "\n"
         . "Motif : " . ($consultation['motif'] ?: 'non renseigné') . "\n\n"
         . "Produits du catalogue de la naturopathe : " . ($produits ? implode(', ', $produits) : 'aucun') . "\n"

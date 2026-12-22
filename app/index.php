@@ -13,6 +13,19 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 
 require_once __DIR__ . '/config/database.php';
+// Base injoignable : config/database.php (propre au serveur, jamais écrasé) affiche
+// l'erreur technique et s'arrête ; le visiteur voit un message simple à la place.
+ob_start(static function (string $sortie): string {
+    if (!str_starts_with($sortie, 'Erreur de connexion')) {
+        return $sortie;
+    }
+    error_log('NaturoVisio : ' . $sortie);
+    http_response_code(503);
+    return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Indisponible</title></head>'
+        . '<body style="font:17px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px"><h1>Service momentanément indisponible</h1><p>Réessayez dans quelques minutes.</p></body></html>';
+});
+getDB();
+ob_end_flush();
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/helpers.php';
@@ -23,11 +36,11 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 10;
+const SCHEMA_APPLI_VERSION = 11;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
-    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema'] as $f => $fn) {
+    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncStatutsPhvPartages'] as $f => $fn) {
         try {
             require_once __DIR__ . '/data/' . $f . '.php';
             $fn(getDB());
@@ -65,10 +78,12 @@ if (in_array($page, $adminPages)) {
 // cours) ne peut accéder qu'à la page Abonnement. Les administrateurs ne
 // sont jamais verrouillés.
 $subscriptionExemptPages = ['abonnement', 'securite', 'logout', 'aide-tchat-api', 'aide'];
-if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscriptionExemptPages)) {
-    if (!hasActiveSubscription(currentUserId())) {
-        redirect('abonnement');
-    }
+// Une fois l'essai ou l'abonnement terminé, les dossiers et les factures restent
+// consultables et exportables, sans pouvoir être modifiés.
+$pagesLecture = ['clients', 'client-view', 'client-export', 'client-timeline', 'client-evolution', 'factures', 'facture-view', 'facture-export', 'phv-beta-print', 'export-complet'];
+$lectureSeule = !in_array($page, $publicPages, true) && !isAdmin() && !hasActiveSubscription(currentUserId());
+if ($lectureSeule && !in_array($page, $subscriptionExemptPages, true) && !in_array($page, $pagesLecture, true)) {
+    redirect('abonnement');
 }
 
 // Fonctions réservées aux formules Pro et Premium (voir /praticiens)
@@ -139,6 +154,7 @@ $validPages = [
     'client-edit',
     'client-view',
     'client-export',
+    'export-complet',
     'client-evolution',
     'client-objectifs',
     'client-timeline',
@@ -254,6 +270,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = '';
     }
 
+    // Essai ou abonnement terminé : seuls le compte et l'abonnement se modifient encore
+    if ($lectureSeule && !in_array($action, ['abonnement-activer-code', 'abonnement-souscrire', 'abonnement-portail', 'securite-mdp',
+        'securite-totp-preparer', 'securite-totp-annuler', 'securite-totp-activer', 'securite-totp-desactiver', 'compte-supprimer'], true)) {
+        flashSet('error', 'Votre accès est en lecture seule : choisissez une formule pour modifier vos dossiers.');
+        redirect('abonnement');
+    }
+
     if (in_array($action, ['page-publique-save', 'demande-statut'], true) && isLoggedIn() && !isAdmin()) {
         require_once __DIR__ . '/data/formules.php';
         if (!formuleAuMoins(currentUserId(), 'pro')) {
@@ -320,6 +343,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'securite-totp-annuler':
         case 'securite-totp-activer':
         case 'securite-totp-desactiver':
+        case 'compte-supprimer':
             require __DIR__ . '/pages/actions/securite.php';
             break;
 
@@ -486,6 +510,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         case 'admin-attente-supprimer':
+        case 'admin-attente-prevenue':
         case 'admin-candidature-statut':
         case 'admin-relecteurs-save':
         case 'admin-tchat-reglages':
@@ -664,7 +689,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['double-auth', 'client-export', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['double-auth', 'client-export', 'export-complet', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

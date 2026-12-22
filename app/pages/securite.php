@@ -109,4 +109,30 @@ $restants = count(json_decode((string)($compte['totp_secours'] ?? ''), true) ?: 
         </div>
     </div>
     <?php endif; ?>
+
+    <?php if (!$impose && !isAdmin()): ?>
+    <div class="card mt-2" id="supprimer-compte">
+        <div class="card-header"><h3>Supprimer mon compte</h3></div>
+        <div class="card-body">
+            <p style="margin-top:0">Votre compte, vos dossiers clients, vos PHV, vos factures et vos photos sont effacés, et votre abonnement est résilié tout de suite. <strong>C'est définitif.</strong></p>
+            <p><strong>Exportez d'abord vos données :</strong> vous devez garder vos factures 10 ans. Les liens déjà envoyés à vos clients ne fonctionneront plus.</p>
+            <p><a href="<?= url('export-complet') ?>" class="btn btn-outline">Tout exporter (fichier ZIP)</a></p>
+            <details>
+                <summary style="cursor:pointer;padding:.5rem 0">J'ai exporté mes données, je veux supprimer mon compte</summary>
+                <form method="POST" action="<?= url('securite') ?>" style="margin-top:.75rem">
+                    <input type="hidden" name="action" value="compte-supprimer">
+                    <div class="form-group">
+                        <label class="form-label" for="mdpS">Mot de passe actuel</label>
+                        <input type="password" id="mdpS" name="mdp_actuel" class="form-control" required autocomplete="current-password">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="confS">Écrivez SUPPRIMER pour confirmer</label>
+                        <input type="text" id="confS" name="confirmation" class="form-control" required autocomplete="off">
+                    </div>
+                    <button type="submit" class="btn btn-danger" onclick="return confirm('Supprimer définitivement votre compte et tous vos dossiers ?')">Supprimer définitivement</button>
+                </form>
+            </details>
+        </div>
+    </div>
+    <?php endif; ?>
 </div>

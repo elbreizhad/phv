@@ -45,6 +45,10 @@ function syncComptesSchema(PDO $db): array
         $db->exec("ALTER TABLE users ADD COLUMN totp_cle VARCHAR(64) NULL, ADD COLUMN totp_secours TEXT NULL, ADD COLUMN totp_dernier BIGINT NOT NULL DEFAULT 0");
         $msgs[] = 'Colonnes users.totp_* ajoutées (double authentification).';
     }
+    if (!in_array('conditions_version', $cols, true)) {
+        $db->exec("ALTER TABLE users ADD COLUMN conditions_version VARCHAR(10) NULL, ADD COLUMN conditions_at DATETIME NULL");
+        $msgs[] = 'Colonnes users.conditions_* ajoutées (preuve d\'acceptation des conditions).';
+    }
     $db->exec("CREATE TABLE IF NOT EXISTS login_tentatives (
         id INT AUTO_INCREMENT PRIMARY KEY,
         cle VARCHAR(120) NOT NULL,
@@ -202,4 +206,63 @@ function compteAppliquerReset(PDO $db, string $jeton, string $mdp, string $confi
     loginReussi($db, (string)$u['username']);
     loginReussi($db, (string)$u['email']);
     return $u;
+}
+
+/**
+ * Supprime un compte praticien et tout ce qu'il contient : dossiers clients,
+ * séances, PHV, factures, produits, photos. Définitif.
+ * L'abonnement Stripe est résilié d'abord : s'il ne peut pas l'être, rien
+ * n'est supprimé (sinon la carte continuerait d'être débitée).
+ * @throws RuntimeException message lisible
+ */
+function compteSupprimer(PDO $db, int $userId): void
+{
+    require_once __DIR__ . '/abonnements.php';
+    $st = $db->prepare("SELECT role FROM users WHERE id = ?");
+    $st->execute([$userId]);
+    $role = $st->fetchColumn();
+    if ($role === false || $role === 'admin') {
+        throw new RuntimeException('Un compte administrateur ne se supprime pas ici.');
+    }
+    $abo = aboLigne($db, $userId);
+    if ($abo && !empty($abo['stripe_abonnement']) && !in_array($abo['stripe_statut'], ['canceled', 'incomplete_expired'], true)) {
+        if (!aboGereParStripe($abo)) {
+            throw new RuntimeException('Votre abonnement n\'a pas pu être résilié. Écrivez-nous : rien n\'a été supprimé.');
+        }
+        try {
+            stripeAppel('DELETE', '/v1/subscriptions/' . rawurlencode($abo['stripe_abonnement']));
+        } catch (RuntimeException $e) {
+            throw new RuntimeException('Votre abonnement n\'a pas pu être résilié, donc rien n\'a été supprimé. Résiliez-le d\'abord dans « Abonnement », ou écrivez-nous.');
+        }
+        aboMaj($db, $userId, ['statut' => 'annule', 'stripe_statut' => 'canceled']);
+    }
+
+    // Toutes les tables qui portent user_id, et pas seulement celles que la base
+    // efface en cascade : ailleurs la ligne resterait, visible de tous (user_id vide
+    // = bibliothèque commune).
+    $tables = $db->query("SELECT c.TABLE_NAME FROM information_schema.COLUMNS c JOIN information_schema.TABLES t
+            ON t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE = 'BASE TABLE'
+        WHERE c.TABLE_SCHEMA = DATABASE() AND c.COLUMN_NAME = 'user_id' AND c.TABLE_NAME <> 'users'")->fetchAll(PDO::FETCH_COLUMN);
+    $db->beginTransaction();
+    try {
+        foreach ($tables as $t) {
+            $db->prepare("DELETE FROM `$t` WHERE user_id = ?")->execute([$userId]);
+        }
+        $db->prepare("DELETE FROM automatismes_etat WHERE cle = ?")->execute(['essai-' . $userId]);
+        $db->prepare("DELETE FROM users WHERE id = ?")->execute([$userId]);
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollBack();
+        error_log('Suppression du compte ' . $userId . ' : ' . $e->getMessage());
+        throw new RuntimeException('La suppression a échoué : vos données sont intactes. Écrivez-nous.');
+    }
+    foreach (['page', 'produits', 'phv'] as $d) {
+        $dossier = dirname(__DIR__) . "/uploads/$d/$userId";
+        foreach (glob("$dossier/*") ?: [] as $f) {
+            if (is_file($f)) {
+                @unlink($f);
+            }
+        }
+        @rmdir($dossier);
+    }
 }

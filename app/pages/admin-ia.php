@@ -274,7 +274,7 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
                             <span><?= e($lib) ?></span>
                         </label>
                     <?php endforeach; ?>
-                    <p class="form-hint">Avec Voxtral, c'est l'écran de la praticienne qui envoie le son : sa voix et celle de la cliente (reçue par la visio) sur deux pistes séparées, ou le micro de la salle en cabinet. Seuls les passages parlés sont envoyés ; rien n'est conservé sur notre serveur. L'accord de la cliente reste obligatoire.</p>
+                    <p class="form-hint">Avec Voxtral, c'est l'écran de la praticienne qui envoie le son : sa voix et celle du client (reçue par la visio) sur deux pistes séparées, ou le micro de la salle en cabinet. Seuls les passages parlés sont envoyés ; rien n'est conservé sur notre serveur. L'accord du client reste obligatoire.</p>
                 </div>
 
                 <div class="form-group">

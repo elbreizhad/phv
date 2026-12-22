@@ -3,9 +3,12 @@
  * Demandes de rendez-vous reçues depuis la page publique NaturoVisio.
  */
 require_once __DIR__ . '/../data/site-schema.php';
+require_once __DIR__ . '/../data/site-public.php';
 
 $db = getDB();
 $userId = currentUserId();
+
+$siteOuvert = siteRdvOuvert();
 
 // Conservation limitée à 12 mois (engagement de la politique de confidentialité du site).
 $db->prepare("DELETE FROM demandes_rdv WHERE user_id = ? AND created_at < (NOW() - INTERVAL 12 MONTH)")->execute([$userId]);
@@ -56,6 +59,9 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
 
 <div class="page-body animate-in">
     <?php $ongletAgenda = 'demandes'; include __DIR__ . '/partials/onglets-agenda.php'; ?>
+    <?php if (!$siteOuvert): ?>
+        <div class="alert alert-info mb-2"><span>La prise de rendez-vous n'est pas encore ouverte sur naturovisio.fr : vous recevrez des demandes ici dès l'ouverture. Préparez votre page en attendant.</span></div>
+    <?php endif; ?>
     <?php if (!$pagePubliee): ?>
         <div class="card mb-2"><div class="card-body">
             Votre page publique n'est pas encore en ligne : <a href="<?= url('ma-page-publique') ?>">configurez-la et publiez-la</a> pour recevoir des demandes.

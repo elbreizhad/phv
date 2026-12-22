@@ -80,7 +80,7 @@ try {
                     <div class="form-group">
                         <label class="form-label">Réponses à (facultatif)</label>
                         <input type="email" name="repondre_a" class="form-control" value="<?= e($cfg['repondre_a']) ?>">
-                        <p class="form-hint">Pour les messages de l'appli. Ceux d'un praticien à sa cliente ont toujours son adresse en réponse.</p>
+                        <p class="form-hint">Pour les messages de l'appli. Ceux d'un praticien à son client ont toujours son adresse en réponse.</p>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Avis d'inscription à</label>

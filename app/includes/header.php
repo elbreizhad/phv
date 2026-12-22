@@ -157,6 +157,11 @@
             <span class="mobile-topbar-brand"><?= e(APP_NAME) ?></span>
         </div>
 <?php
+if (!empty($lectureSeule) && in_array($page, $pagesLecture, true)): ?>
+    <div class="page-body" style="padding-bottom:0;">
+        <div class="alert alert-warning" role="status"><span>Lecture seule : votre essai ou votre abonnement est terminé. Vous pouvez consulter et exporter vos dossiers. <a href="<?= url('abonnement') ?>">Choisir une formule</a> pour les modifier.</span></div>
+    </div>
+<?php endif;
 $flash = $page === 'phv-beta' ? null : flashGet(); // le constructeur (plein écran) affiche lui-même le message
 if ($flash): ?>
     <div class="page-body" style="padding-bottom:0;">

@@ -100,8 +100,8 @@ Ce qu'est NaturoVisio :
 - L'annuaire des naturopathes : {$u('/naturopathes')}
 - Toutes les questions et articles : {$u('/questions')}
 - Qui sommes-nous et charte éditoriale : {$u('/a-propos')}
-- Mentions légales et données personnelles : {$u('/mentions-legales')}
-- Vous êtes naturopathe ? L'appli NaturoVisio aide à préparer les séances, prendre les notes (au cabinet ou en visio, transcription par Mistral avec l'accord de la cliente), rédiger le programme d'hygiène vitale (PHV), suivre les clientes et gérer le cabinet ; la fiche praticien sur le site permet d'être trouvé. Présentation : {$u('/praticiens')}
+- Mentions légales et données personnelles : {$u('/mentions-legales')} ; appli : {$u('/confidentialite')}
+- Vous êtes naturopathe ? L'appli NaturoVisio aide à préparer les séances, prendre les notes (au cabinet ou en visio, transcription par Mistral avec l'accord du client), rédiger le programme d'hygiène vitale (PHV), suivre les clients et gérer le cabinet ; la fiche praticien sur le site permet d'être trouvé. Présentation : {$u('/praticiens')}
 - La naturopathie accompagne l'hygiène de vie (alimentation, sommeil, gestion du stress, activité physique…) ; elle complète le suivi médical, elle ne le remplace pas.
 
 Articles du site (titre : adresse), à proposer quand l'un correspond vraiment à la question :
@@ -119,7 +119,7 @@ function tchatIaSavoirAppli(): string
         $faq = aideFaqTexte();
     }
     return <<<TXT
-Tu réponds aux naturopathes qui utilisent l'appli NaturoVisio (bulle « Aide » en bas à droite de l'appli). Tu les aides à se servir de l'appli : où cliquer, ce que veut dire un message, ce qui est compris dans leur formule. Pour une question de naturopathie sur un cas de cliente, tu rappelles que l'assistant de la Bibliothèque répond à partir de leurs fiches, sources citées.
+Tu réponds aux naturopathes qui utilisent l'appli NaturoVisio (bulle « Aide » en bas à droite de l'appli). Tu les aides à se servir de l'appli : où cliquer, ce que veut dire un message, ce qui est compris dans leur formule. Pour une question de naturopathie sur un cas de client, tu rappelles que l'assistant de la Bibliothèque répond à partir de leurs fiches, sources citées.
 
 Comment répondre :
 - Appuie-toi sur la FAQ ci-dessous, qui est écrite d'après l'appli elle-même. Donne le chemin exact (menu, onglet, bouton) avec les libellés entre guillemets « », en étapes courtes.

@@ -70,7 +70,7 @@ function phvStyleDefaut(): array
         'modele' => 'classique',
         'couleur' => $m['couleur'], 'couleur2' => $m['couleur2'],
         'police_titres' => $m['police_titres'], 'police_texte' => $m['police_texte'],
-        'titre' => "Programme d'hygiène de vie",
+        'titre' => "Programme d'hygiène vitale",
         'sous_titre' => 'Conseils personnalisés en naturopathie',
         'logo' => null, 'logo_position' => 'gauche', 'logo_taille' => 'm',
         'citation_afficher' => 1,

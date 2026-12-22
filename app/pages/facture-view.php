@@ -46,6 +46,7 @@ try {
 $userStmt = $db->prepare("SELECT * FROM users WHERE id = ?");
 $userStmt->execute([$userId]);
 $praticien = $userStmt->fetch();
+$emetteur = factureEmetteur($db, $userId);
 ?>
 
 <div class="page-header">
@@ -90,7 +91,7 @@ $praticien = $userStmt->fetch();
                     <input type="hidden" name="action" value="paiement-demander">
                     <input type="hidden" name="facture_id" value="<?= $factureId ?>">
                     <input type="hidden" name="retour" value="facture-view">
-                    <span>Envoyez à la cliente un lien pour régler <?= e(payEuros((int)round((float)$facture['montant_ttc'] * 100))) ?> avec les moyens que vous proposez.</span>
+                    <span>Envoyez au client un lien pour régler <?= e(payEuros((int)round((float)$facture['montant_ttc'] * 100))) ?> avec les moyens que vous proposez.</span>
                     <button type="submit" class="btn btn-primary btn-sm">Créer le lien de règlement</button>
                 </form>
             <?php endif; ?>
@@ -105,10 +106,10 @@ $praticien = $userStmt->fetch();
                     <h4 style="color: var(--sage-700); margin-bottom: 0.5rem;"><?= e($settings['nom_cabinet'] ?? 'Cabinet de Naturopathie') ?></h4>
                     <p class="text-sm text-muted">
                         <?= e($praticien['prenom'] . ' ' . $praticien['nom']) ?><br>
-                        <?= nl2br(e($settings['adresse_cabinet'] ?? $praticien['adresse'] ?? '')) ?><br>
+                        <?= nl2br(e($emetteur['adresse'])) ?><br>
                         <?php if ($praticien['telephone']): ?>Tel: <?= e($praticien['telephone']) ?><br><?php endif; ?>
                         <?php if ($praticien['email']): ?>Email: <?= e($praticien['email']) ?><br><?php endif; ?>
-                        <?php if ($praticien['siret']): ?>SIRET: <?= e($praticien['siret']) ?><?php endif; ?>
+                        <?php if ($emetteur['siret']): ?>SIRET: <?= e($emetteur['siret']) ?><?php endif; ?>
                     </p>
                 </div>
                 <div class="facture-to" style="text-align: right;">

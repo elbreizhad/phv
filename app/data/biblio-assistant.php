@@ -137,7 +137,7 @@ function baAnalyseIA(PDO $db, int $userId, string $notesPseudo): array
     foreach (baProfils() as $k => [$lib]) {
         $codes[] = "$k = $lib";
     }
-    $consigne = "Tu aides une naturopathe à préparer un programme d'hygiène de vie (PHV). Tu ne poses aucun diagnostic et tu ne proposes que des fiches de la liste.\n\n"
+    $consigne = "Tu aides une naturopathe à préparer un programme d'hygiène vitale (PHV). Tu ne poses aucun diagnostic et tu ne proposes que des fiches de la liste.\n\n"
         . "Notes de séance (pseudonymisées) :\n\"\"\"\n" . mb_substr($notesPseudo, 0, 6000) . "\n\"\"\"\n\n"
         . 'Fiches disponibles (noms exacts) : ' . implode(' | ', $noms) . "\n\n"
         . 'Codes de profil possibles : ' . implode(', ', $codes) . "\n\n"
@@ -393,7 +393,7 @@ function baExtraits(PDO $db, int $userId, string $texte, int $max = 10): array
 function baProfilTexte(array $phv): string
 {
     $p = $phv['profil'];
-    $l = ['Cliente' . ($p['age'] !== null ? ' de ' . $p['age'] . ' ans' : '')];
+    $l = ['Client' . ($p['age'] !== null ? ' de ' . $p['age'] . ' ans' : '')];
     if ($p['grossesse']) { $l[] = 'enceinte'; }
     if ($p['allaitement']) { $l[] = 'allaite'; }
     $l[] = trim($p['traitements']) !== '' ? 'traitements notés : ' . mb_strimwidth($p['traitements'], 0, 300, '…') : 'aucun traitement noté';
@@ -712,7 +712,7 @@ function baLangageSimple(PDO $db, int $userId, array $phv): array
     foreach ($lignes as $i => $l) {
         $txt[] = $i . '. ' . iaPseudonymiser($l['avant'], $consultation);
     }
-    $consigne = "Réécris chaque conseil d'un programme d'hygiène de vie pour qu'une cliente le comprenne facilement : phrases courtes, "
+    $consigne = "Réécris chaque conseil d'un programme d'hygiène vitale pour qu'un client le comprenne facilement : phrases courtes, "
         . "vouvoiement, sans jargon, sans changer le sens ni les doses, sans rien ajouter. Pas de diagnostic. "
         . "Si une ligne est déjà simple, recopie-la telle quelle.\n\n" . implode("\n", $txt);
     $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['lignes'], 'properties' => [

@@ -74,11 +74,34 @@ function factureAttribuerNumero(PDO $db, int $factureId, int $userId): ?string
 }
 
 /** Mentions par défaut : celles du praticien, avec la mention de TVA si elle manque. */
+/** Mentions proposées tant que le praticien n'a pas écrit les siennes. */
+const FACTURE_MENTIONS_DEFAUT = 'Naturopathe - Non conventionné - Règlement à réception';
+
+/** Identité portée sur les factures : le cabinet (Paramètres), sinon le profil. */
+function factureEmetteur(PDO $db, int $userId): array
+{
+    $st = $db->prepare("SELECT u.siret, u.adresse, s.siret AS s_siret, s.adresse_cabinet FROM users u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.id = ?");
+    $st->execute([$userId]);
+    $l = $st->fetch() ?: [];
+    return [
+        'siret' => trim((string)($l['s_siret'] ?? '')) ?: trim((string)($l['siret'] ?? '')),
+        'adresse' => trim((string)($l['adresse_cabinet'] ?? '')) ?: trim((string)($l['adresse'] ?? '')),
+    ];
+}
+
+/** Ce qui manque pour émettre une facture en règle (null = rien). */
+function factureManque(PDO $db, int $userId): ?string
+{
+    $em = factureEmetteur($db, $userId);
+    $manque = array_keys(array_filter(['votre SIRET' => $em['siret'] === '', 'votre adresse' => $em['adresse'] === '']));
+    return $manque ? 'Avant d\'émettre une facture, renseignez ' . implode(' et ', $manque) . ' dans « Paramètres › Cabinet » : c\'est obligatoire sur une facture.' : null;
+}
+
 function factureMentionsDefaut(?string $mentions): string
 {
     $mentions = trim((string)$mentions);
     if ($mentions === '') {
-        $mentions = 'Naturopathe - Non conventionné - Règlement à réception';
+        $mentions = FACTURE_MENTIONS_DEFAUT;
     }
     if (stripos($mentions, '293 B') === false && stripos($mentions, 'TVA') === false) {
         $mentions .= "\n" . FACTURE_MENTION_TVA;

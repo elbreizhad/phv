@@ -134,7 +134,7 @@ return [
                      'Ce qui fait la différence, c\'est la hiérarchie des priorités. Chez une femme dont l\'acné est apparue à l\'arrêt de la pilule, la piste n\'est pas la même que chez celle qui dort cinq heures par nuit sous pression, ou que chez celle qui présente des signes de SOPK.']],
             ['h' => 'Ce qu\'apporte un naturopathe',
              'p' => ['Le naturopathe s\'intéresse à l\'ensemble de votre terrain hormonal et métabolique. Il vous interroge sur votre cycle, votre contraception passée et actuelle, votre alimentation réelle, votre sommeil, votre digestion et votre niveau de stress. Il vous oriente vers votre médecin ou votre gynécologue si un bilan hormonal semble utile, notamment en cas de suspicion de SOPK.',
-                     'Il vous aide ensuite à construire un programme d\'hygiène de vie écrit, réaliste et progressif. Certaines plantes ou certains compléments peuvent être envisagés au cas par cas, après vérification des contre-indications, d\'un éventuel projet de grossesse et des interactions avec vos traitements. Le suivi permet d\'ajuster en fonction de l\'évolution de votre peau, cycle après cycle.']],
+                     'Il vous aide ensuite à construire un programme d\'hygiène vitale écrit, réaliste et progressif. Certaines plantes ou certains compléments peuvent être envisagés au cas par cas, après vérification des contre-indications, d\'un éventuel projet de grossesse et des interactions avec vos traitements. Le suivi permet d\'ajuster en fonction de l\'évolution de votre peau, cycle après cycle.']],
         ],
         'consulter' => ['l\'acné est sévère, avec des nodules ou des kystes douloureux ;',
                         'elle laisse des cicatrices ou des taches durables ;',

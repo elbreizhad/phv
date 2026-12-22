@@ -78,7 +78,7 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
         emailEnvoyer($v['email'], 'Bienvenue sur ' . APP_NAME, emailGabarit('Bienvenue ' . $v['prenom'] . ' !', [
             'Votre compte ' . APP_NAME . ' est créé (formule ' . $nomFormule . ').',
             'Votre identifiant : ' . $v['username'] . '. Gardez ce message : il contient le lien de connexion.',
-            'Pour bien démarrer : renseignez votre cabinet et vos mentions de facture dans Paramètres, ajoutez vos prestations, puis créez votre première cliente.',
+            'Pour bien démarrer : renseignez votre cabinet et vos mentions de facture dans Paramètres, ajoutez vos prestations, puis créez votre premier client.',
         ], ['texte' => 'Me connecter', 'url' => compteUrlBase() . '/index.php?page=login'],
             'Une question ? Répondez simplement à ce message.'), ['nom_destinataire' => $v['prenom'] . ' ' . $v['nom']]);
         emailAvisAdmin('Nouveau compte praticien : ' . $v['prenom'] . ' ' . $v['nom'], [
@@ -118,7 +118,7 @@ if (empty($_SESSION['inscription_jeton'])) {
     $_SESSION['inscription_jeton'] = bin2hex(random_bytes(16));
 }
 $_SESSION['inscription_debut'] = $_SESSION['inscription_debut'] ?? time();
-$conditions = $cfg['url_conditions'] ?: (defined('SITE_URL') ? rtrim(SITE_URL, '/') . '/mentions-legales' : 'https://naturovisio.fr/mentions-legales');
+$conditions = $cfg['url_conditions'] ?: SITE_PUBLIC_URL . '/conditions';
 $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',', ' '), '0'), ',') . ' €';
 ?>
 <!DOCTYPE html>
@@ -193,7 +193,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
             <?php else: ?>
                 <input type="hidden" name="periodicite" value="<?= e($cfg['periodicites'][0]) ?>">
             <?php endif; ?>
-            <p class="text-sm text-muted" style="margin:-.4rem 0 1rem"><a href="https://naturovisio.fr/praticiens#formules" target="_blank" rel="noopener">Comparer les formules</a> · Prix TTC.</p>
+            <p class="text-sm text-muted" style="margin:-.4rem 0 1rem"><a href="<?= SITE_PUBLIC_URL ?>/praticiens#formules" target="_blank" rel="noopener">Comparer les formules</a> · TVA non applicable (art. 293 B du CGI).</p>
 
             <div class="ins-2">
                 <div class="form-group">
@@ -228,7 +228,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
 
             <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.25rem 0 1rem;cursor:pointer;font-size:.92rem">
                 <input type="checkbox" name="conditions" value="1" required style="width:18px;height:18px;margin-top:.15rem">
-                <span>J'accepte les <a href="<?= e($conditions) ?>" target="_blank" rel="noopener">conditions d'utilisation</a> de NaturoVisio.</span>
+                <span>J'accepte les <a href="<?= e($conditions) ?>" target="_blank" rel="noopener">conditions d'utilisation et de vente</a> de NaturoVisio et le <a href="<?= SITE_PUBLIC_URL ?>/contrat-donnees" target="_blank" rel="noopener">contrat sur les données</a>, et je m'inscris en tant que professionnel(le). <a href="<?= SITE_PUBLIC_URL ?>/confidentialite" target="_blank" rel="noopener">Confidentialité</a></span>
             </label>
 
             <div class="ins-note">

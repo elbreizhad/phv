@@ -55,6 +55,9 @@ try {
         }
         if (factureEstProvisoire($f['numero_facture'])) {
             // Demander le règlement revient à émettre la facture : numéro définitif.
+            if (($manque = factureManque($db, $userId)) !== null) {
+                throw new RuntimeException($manque);
+            }
             $f['numero_facture'] = factureAttribuerNumero($db, (int)$f['id'], $userId);
             if ($f['statut'] === 'brouillon') {
                 $db->prepare("UPDATE factures SET statut = 'envoyee' WHERE id = ? AND user_id = ?")->execute([$f['id'], $userId]);

@@ -181,6 +181,103 @@ for ($i = 0; $i < 9; $i++) {
 $c->connecter('test_b', $mdp);
 verifie('2FA : bloquée après trop d\'essais', str_contains($c->aller('double-auth', ['action' => 'totp-verifier', 'code' => $secours[1] ?? ''])['vers'], 'login'));
 
+// --- Partage du PHV, statut de la séance ---
+$statut = fn(string $sql, array $p) => (function () use ($db, $sql, $p) { $st = $db->prepare($sql); $st->execute($p); return $st->fetchColumn(); })();
+$a->aller("consultation-beta&id=$consult", ['action' => 'consultation-beta-finish', 'consultation_id' => $consult]);
+verifie('séance à l\'étape PHV', $statut("SELECT statut FROM consultations WHERE id = ?", [$consult]) === 'phv');
+require_once $app . '/data/phv-beta.php';
+$contenu = phvBetaContenu($db, $consult);
+phvBetaEnregistrer($db, $consult, $ids['test_a'], $contenu);
+$a->aller("phv-beta&id=$consult", ['action' => 'phv-beta-partager', 'consultation_id' => $consult]);
+verifie('PHV vide non partagé', !$statut("SELECT partage_token FROM phv_beta WHERE consultation_id = ?", [$consult]) && str_contains($a->aller("phv-beta&id=$consult")['corps'], 'ce PHV est vide'));
+$contenu = phvBetaContenu($db, $consult);
+$contenu['sections']['objectifs'] = 'Mieux dormir';
+unset($contenu['modules'], $contenu['sans_modules']);
+phvBetaEnregistrer($db, $consult, $ids['test_a'], $contenu);
+$a->aller("phv-beta&id=$consult", ['action' => 'phv-beta-partager', 'consultation_id' => $consult]);
+$jeton = (string)$statut("SELECT partage_token FROM phv_beta WHERE consultation_id = ?", [$consult]);
+verifie('PHV partagé : séance terminée', $jeton !== '' && $statut("SELECT statut FROM consultations WHERE id = ?", [$consult]) === 'terminee');
+verifie('programme ouvert par le client, avec ses informations', str_contains($r = $visiteur->aller("programme&t=$jeton")['corps'], 'Mieux dormir') && str_contains($r, '/confidentialite'));
+$a->aller("phv-beta&id=$consult", ['action' => 'phv-beta-partager', 'consultation_id' => $consult, 'op' => 'retirer']);
+verifie('partage retiré', $statut("SELECT statut FROM consultations WHERE id = ?", [$consult]) === 'phv' && !str_contains($visiteur->aller("programme&t=$jeton")['corps'], 'Mieux dormir'));
+
+// --- Un accord garde le texte lu le jour où il a été donné ---
+require_once $app . '/data/consultation-beta.php';
+consultBetaCreer($db, $consult, $ids['test_a']);
+$db->prepare("UPDATE consultation_beta SET mode = 'notes', consentement_at = '2026-01-02 10:00:00', consentement_detail = 'Ancien texte' WHERE consultation_id = ?")->execute([$consult]);
+consultBetaEnregistrer($db, $consult, $ids['test_a'], ['mode' => 'notes', 'consentement' => true]);
+verifie("accord : texte d'origine gardé", $statut("SELECT consentement_detail FROM consultation_beta WHERE consultation_id = ?", [$consult]) === 'Ancien texte');
+consultBetaEnregistrer($db, $consult, $ids['test_a'], ['mode' => 'transcription', 'consentement' => true]);
+verifie('accord : nouveau mode, nouveau texte', str_contains((string)$statut("SELECT consentement_detail FROM consultation_beta WHERE consultation_id = ?", [$consult]), 'Anthropic'));
+foreach (consultBetaModes() as $k => $m) {
+    verifie("texte d'accord « $k » assez court", mb_strlen((string)$m[1]) <= 255, (string)mb_strlen((string)$m[1]));
+}
+
+// --- Factures : identité obligatoire ---
+$facture = ['action' => 'facture-save', 'client_id' => $client, 'date_facture' => date('Y-m-d'), 'statut' => 'envoyee', 'lignes' => [['description' => 'Séance', 'quantite' => 1, 'prix_unitaire' => 70]]];
+$a->aller('facture-new', $facture);
+verifie('sans SIRET : brouillon', $statut("SELECT statut FROM factures WHERE user_id = ? ORDER BY id DESC LIMIT 1", [$ids['test_a']]) === 'brouillon');
+$db->prepare("UPDATE users SET siret = '12345678900011', adresse = '1 rue du Test, 27000 Évreux' WHERE id = ?")->execute([$ids['test_a']]);
+$a->aller('facture-new', $facture);
+verifie('avec SIRET : facture émise', $statut("SELECT statut FROM factures WHERE user_id = ? ORDER BY id DESC LIMIT 1", [$ids['test_a']]) === 'envoyee');
+
+// --- Fin d'abonnement : lecture et export seulement ---
+$db->prepare("UPDATE subscriptions SET statut = 'expire', date_fin = CURDATE() - INTERVAL 1 DAY WHERE user_id = ?")->execute([$ids['test_a']]);
+verifie('accès terminé : dossier lisible', str_contains($a->aller("client-view&id=$client")['corps'], 'Test-Secret'));
+verifie('accès terminé : pas de nouvelle séance', str_contains($a->aller('consultation-new')['vers'], 'abonnement'));
+$a->aller('clients', ['action' => 'client-save', 'id' => $client, 'prenom' => 'Modifié', 'nom' => 'Modifié']);
+$a->aller('facture-new', $facture);
+verifie('accès terminé : rien ne se modifie', $statut("SELECT prenom FROM clients WHERE id = ?", [$client]) === 'Zoé' && (int)$statut("SELECT COUNT(*) FROM factures WHERE user_id = ?", [$ids['test_a']]) === 2);
+$r = $a->aller('export-complet');
+file_put_contents($tmpZip = tempnam(sys_get_temp_dir(), 'exp'), $r['corps']);
+$z = new ZipArchive();
+$ouvert = $z->open($tmpZip) === true;
+$noms = [];
+for ($i = 0; $ouvert && $i < $z->numFiles; $i++) {
+    $noms[$z->getNameIndex($i)] = (string)$z->getFromIndex($i);
+}
+$html = implode('', array_filter($noms, fn($k) => str_ends_with($k, '.html'), ARRAY_FILTER_USE_KEY));
+verifie('export complet : dossiers et factures', $ouvert && count($noms) === 5 && str_contains($html, 'Zoé') && str_contains($html, '12345678900011') && !preg_match('/(Warning|Notice|Fatal error)<\/b>/', implode('', $noms)), implode(', ', array_keys($noms)));
+unlink($tmpZip);
+$db->prepare("UPDATE subscriptions SET statut = 'actif', date_fin = CURDATE() + INTERVAL 1 YEAR WHERE user_id = ?")->execute([$ids['test_a']]);
+
+// --- Conservation limitée ---
+require_once $app . '/data/automatismes.php';
+$db->exec("DELETE FROM liste_attente WHERE email IN ('vieux@example.com', 'attend@example.com')");
+$db->exec("INSERT INTO liste_attente (email, created_at, prevenu_at) VALUES ('vieux@example.com', NOW() - INTERVAL 1 YEAR, NOW() - INTERVAL 4 MONTH), ('attend@example.com', NOW() - INTERVAL 1 YEAR, NULL)");
+autoPurger($db, true);
+verifie('liste d\'attente : effacée 3 mois après l\'avis', $db->query("SELECT GROUP_CONCAT(email) FROM liste_attente WHERE email IN ('vieux@example.com', 'attend@example.com')")->fetchColumn() === 'attend@example.com');
+$admin->aller('admin-site', ['action' => 'admin-attente-prevenue']);
+verifie('liste d\'attente : marquée prévenue', (bool)$db->query("SELECT prevenu_at FROM liste_attente WHERE email = 'attend@example.com'")->fetchColumn());
+
+// --- Suppression du compte ---
+$db->prepare("INSERT INTO users (username, password_hash, nom, prenom, email, role, formule, actif) VALUES ('test_parti', ?, 'Test', 'Parti', 'parti@example.com', 'praticien', 'pro', 1)")->execute([password_hash($mdp, PASSWORD_DEFAULT)]);
+$parti = (int)$db->lastInsertId();
+$db->prepare("INSERT INTO subscriptions (user_id, statut, date_debut, date_fin) VALUES (?, 'actif', CURDATE(), CURDATE() + INTERVAL 1 YEAR)")->execute([$parti]);
+$p = new Nav($base);
+$p->connecter('test_parti', $mdp);
+$p->aller('clients', ['action' => 'client-save', 'prenom' => 'Partante', 'nom' => 'Partante']);
+$cp = (int)$statut("SELECT id FROM clients WHERE user_id = ?", [$parti]);
+$p->aller('consultation-new', ['action' => 'consultation-create', 'client_id' => $cp, 'motif' => 'Fatigue', 'type_seance' => 'premiere']);
+$p->aller('protocoles', ['action' => 'protocole-save', 'nom' => 'Protocole de Parti', 'duree_jours' => 7]);
+$sp = (int)$statut("SELECT id FROM consultations WHERE user_id = ?", [$parti]);
+phvBetaEnregistrer($db, $sp, $parti, $contenu);
+$communs = (int)$db->query("SELECT COUNT(*) FROM protocoles WHERE user_id IS NULL")->fetchColumn();
+$p->aller('securite', ['action' => 'compte-supprimer', 'mdp_actuel' => 'faux', 'confirmation' => 'SUPPRIMER']);
+$p->aller('securite', ['action' => 'compte-supprimer', 'mdp_actuel' => $mdp, 'confirmation' => 'oui']);
+verifie('suppression : mot de passe et confirmation exigés', (bool)$statut("SELECT id FROM users WHERE id = ?", [$parti]));
+$r = $p->aller('securite', ['action' => 'compte-supprimer', 'mdp_actuel' => $mdp, 'confirmation' => 'SUPPRIMER']);
+$reste = [];
+foreach ($db->query("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME IN ('user_id', 'client_id', 'consultation_id')")->fetchAll(PDO::FETCH_NUM) as [$t, $col]) {
+    $v = ['user_id' => $parti, 'client_id' => $cp, 'consultation_id' => $sp][$col];
+    if ((int)$statut("SELECT COUNT(*) FROM `$t` WHERE `$col` = ?", [$v])) {
+        $reste[] = "$t.$col";
+    }
+}
+verifie('suppression : plus aucune donnée', $cp && $sp && !$statut("SELECT id FROM users WHERE id = ?", [$parti]) && !$reste, implode(', ', $reste));
+verifie('suppression : bibliothèque commune inchangée, déconnecté', (int)$db->query("SELECT COUNT(*) FROM protocoles WHERE user_id IS NULL")->fetchColumn() === $communs
+    && str_contains($r['vers'], 'login') && str_contains($p->aller('login')['corps'], 'sont supprimés'));
+
 // --- Sauvegarde puis restauration à l'identique ---
 $sommes = static function () use ($db): array {
     $s = [];

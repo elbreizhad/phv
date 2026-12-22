@@ -94,7 +94,7 @@ $isEdit = $editedUser !== null;
                             <option value="<?= $fk ?>" <?= $formuleActuelle === $fk ? 'selected' : '' ?>><?= e($fl) ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="text-sm text-muted mt-1">Essentiel : catalogue officiel (recherche, ajout, alertes). Pro : + idées de produits pour la cliente. Premium : + IA (questions en séance, brouillon du PHV, suggestions de produits).</p>
+                    <p class="text-sm text-muted mt-1">Essentiel : catalogue officiel (recherche, ajout, alertes). Pro : + idées de produits pour le client. Premium : + IA (questions en séance, brouillon du PHV, suggestions de produits).</p>
                     <?php require_once __DIR__ . '/../data/ia.php'; if (iaCle() === null): ?>
                         <p class="text-sm text-muted mt-1">L'IA n'est pas encore configurée (aucune clé API) : voir <a href="<?= url('admin-ia') ?>">Administration &gt; IA</a>.</p>
                     <?php endif; ?>

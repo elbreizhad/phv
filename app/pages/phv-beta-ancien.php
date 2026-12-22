@@ -125,7 +125,7 @@ if ($seance) {
 
 <div class="page-header">
     <div>
-        <h1>Programme d'hygiène de vie</h1>
+        <h1>Programme d'hygiène vitale</h1>
         <p class="subtitle"><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?> · consultation du <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
     </div>
     <div class="d-flex gap-1" style="flex-wrap:wrap">
@@ -137,7 +137,7 @@ if ($seance) {
         <?php if (!$contenu['nouveau']): ?>
             <a href="<?= url('phv-beta-print', ['id' => $consultId]) ?>" class="btn btn-terra" target="_blank" rel="noopener">Aperçu / PDF</a>
         <?php endif; ?>
-        <a href="<?= url('phv-beta', ['id' => $consultId, 'onglet' => 'style']) ?>" class="btn btn-outline" title="Modèle, logo, couleurs du document remis à la cliente">Mise en page</a>
+        <a href="<?= url('phv-beta', ['id' => $consultId, 'onglet' => 'style']) ?>" class="btn btn-outline" title="Modèle, logo, couleurs du document remis au client">Mise en page</a>
     </div>
 </div>
 
@@ -149,22 +149,22 @@ if ($seance) {
         $stc->execute([(int)$consultation['client_id'], $userId]);
         $coord = $stc->fetch() ?: [];
         $lienProg = !empty($partage['partage_token']) ? appUrlAbsolue() . '/index.php?page=programme&t=' . $partage['partage_token'] : '';
-        $message = 'Bonjour ' . $consultation['client_prenom'] . ", voici votre programme d'hygiène de vie, à garder sous la main :\n" . $lienProg;
+        $message = 'Bonjour ' . $consultation['client_prenom'] . ", voici votre programme d'hygiène vitale, à garder sous la main :\n" . $lienProg;
         $aVerifier = !empty($contenu['ia']['a_verifier']); ?>
         <div class="card mb-2" style="border:2px solid <?= $lienProg ? '#7d9b6f' : '#e5a87a' ?>"><div class="card-body" style="display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center">
             <?php if ($lienProg): ?>
-                <div style="flex:1;min-width:240px"><strong>Programme envoyable à la cliente</strong>
+                <div style="flex:1;min-width:240px"><strong>Programme envoyable au client</strong>
                     <span class="text-sm text-muted"> · validé le <?= e(date('d/m/Y à H:i', strtotime((string)$partage["partage_at"]))) ?> · elle voit toujours la dernière version enregistrée</span>
                     <div class="d-flex gap-1" style="margin-top:.45rem"><input class="form-control" readonly value="<?= e($lienProg) ?>" id="pbLienProg" style="flex:1;min-width:0;font-size:.85rem">
                         <button type="button" class="btn btn-secondary btn-sm" id="pbCopierProg" data-message="<?= e($message) ?>">Copier</button></div>
                     <div class="text-sm" style="margin-top:.35rem;display:flex;gap:1rem;flex-wrap:wrap">
-                        <?php if (!empty($coord['email'])): ?><a href="mailto:<?= e($coord['email']) ?>?subject=<?= rawurlencode("Votre programme d'hygiène de vie") ?>&body=<?= rawurlencode($message) ?>">Envoyer par e-mail</a><?php endif; ?>
+                        <?php if (!empty($coord['email'])): ?><a href="mailto:<?= e($coord['email']) ?>?subject=<?= rawurlencode("Votre programme d'hygiène vitale") ?>&body=<?= rawurlencode($message) ?>">Envoyer par e-mail</a><?php endif; ?>
                         <?php if (!empty($coord['telephone'])): ?><a href="sms:<?= e(preg_replace('/[^0-9+]/', '', $coord['telephone'])) ?>?&body=<?= rawurlencode($message) ?>">Envoyer par SMS</a><?php endif; ?>
                     </div></div>
                 <form method="POST" action="<?= url('phv-beta', ['id' => $consultId]) ?>"><input type="hidden" name="action" value="phv-beta-partager"><input type="hidden" name="consultation_id" value="<?= $consultId ?>"><input type="hidden" name="op" value="retirer">
                     <button type="submit" class="btn btn-secondary btn-sm" onclick="return confirm('Le lien ne fonctionnera plus. Continuer ?')">Retirer le partage</button></form>
             <?php else: ?>
-                <div style="flex:1;min-width:240px"><strong>Envoyer le programme à la cliente</strong>
+                <div style="flex:1;min-width:240px"><strong>Envoyer le programme au client</strong>
                     <span class="text-sm text-muted"> · un lien vers ce document, lisible sur téléphone. Le bouton enregistre vos modifications<?= !empty($contenu['ia']) ? ', valide le brouillon de l\'IA' : '' ?> et crée le lien.</span></div>
                 <button type="button" class="btn btn-terra" id="pbPartager">J'ai relu : valider et partager</button>
             <?php endif; ?>
@@ -242,7 +242,7 @@ if ($seance) {
                     ?>
                         <details class="mb-2" open>
                             <summary style="cursor:pointer;font-weight:600">Idées et recherche dans le catalogue officiel des compléments</summary>
-                            <p class="text-sm text-muted" style="margin:.3rem 0">Les vigilances tiennent compte de la fiche de la cliente (grossesse, allaitement, âge, traitements) et des médicaments cités en séance. Le produit choisi est copié dans vos produits : ajoutez-y ensuite photo et lien.</p>
+                            <p class="text-sm text-muted" style="margin:.3rem 0">Les vigilances tiennent compte de la fiche du client (grossesse, allaitement, âge, traitements) et des médicaments cités en séance. Le produit choisi est copié dans vos produits : ajoutez-y ensuite photo et lien.</p>
                             <?php $catMode = 'phv'; $catConsultId = $consultId; include __DIR__ . '/../includes/catalogue-recherche.php'; ?>
                         </details>
                     <?php endif; ?>
@@ -265,7 +265,7 @@ if ($seance) {
                 <div class="card"><div class="card-header"><h3>Notes de séance</h3></div><div class="card-body">
                     <div style="max-height:260px;overflow:auto;font-size:.85rem;line-height:1.45">
                         <?php foreach ($seance['notes'] as $n): ?>
-                            <p style="margin:0 0 .45rem;white-space:pre-wrap"><span class="text-muted"><?= e(substr((string)($n['t'] ?? ''), 11, 5)) ?></span> <?php if (($n['source'] ?? '') === 'voix'): ?><strong class="text-muted"><?= ($n['qui'] ?? '') === 'naturo' ? 'Vous :' : 'Cliente :' ?></strong> <?php endif; ?><?= e((string)($n['texte'] ?? '')) ?></p>
+                            <p style="margin:0 0 .45rem;white-space:pre-wrap"><span class="text-muted"><?= e(substr((string)($n['t'] ?? ''), 11, 5)) ?></span> <?php if (($n['source'] ?? '') === 'voix'): ?><strong class="text-muted"><?= ($n['qui'] ?? '') === 'naturo' ? 'Vous :' : 'Client :' ?></strong> <?php endif; ?><?= e((string)($n['texte'] ?? '')) ?></p>
                         <?php endforeach; ?>
                     </div>
                 </div></div>

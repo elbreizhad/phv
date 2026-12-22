@@ -127,6 +127,13 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
         </div>
     </div>
     <?php endif; ?>
+    <?php
+    // Dernière semaine d'essai : la fin ne doit pas être une surprise
+    $subTdb = isAdmin() ? null : getSubscription($userId);
+    $finEssai = !$subTdb || $subTdb['statut'] !== 'essai' ? null : (($subTdb['stripe_statut'] ?? '') === 'trialing' ? $subTdb['prochain_prelevement'] : $subTdb['date_fin']);
+    if ($finEssai && strtotime($finEssai) <= strtotime('+7 days')): ?>
+    <div class="alert alert-warning mb-3"><span>Votre essai se termine le <strong><?= formatDate($finEssai) ?></strong>. <a href="<?= url('abonnement') ?>">Voir mon abonnement</a></span></div>
+    <?php endif; ?>
     <?php if ($afficherPremiersPas): ?>
     <div class="card mb-3">
         <div class="card-header">
@@ -252,14 +259,15 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
             <div class="card-header">
                 <h3>Consultations récentes</h3>
             </div>
-            <div class="card-body" style="padding: 0;">
+            <div class="card-body" style="padding: 0; overflow-x: auto;">
                 <?php if (empty($dernieres)): ?>
                     <div class="empty-state" style="padding: 2rem;">
                         <p>Aucune consultation pour le moment.</p>
                         <a href="<?= url('clients') ?>" class="btn btn-outline btn-sm">Voir les clients</a>
                     </div>
                 <?php else: ?>
-                    <table class="table">
+                    <style>.dash-recentes th,.dash-recentes td{word-break:normal;overflow-wrap:normal;padding-left:.7rem;padding-right:.7rem}</style>
+                    <table class="table dash-recentes">
                         <thead>
                             <tr>
                                 <th>Client</th>
@@ -305,10 +313,10 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
                                         $continueUrl = url($stepPage, ['id' => $c['id']]);
                                     }
                                     if (isset($betaIds[(int)$c['id']])) {
-                                        $continueUrl = url('consultation-beta', ['id' => $c['id']]);
+                                        $continueUrl = url($c['statut'] === 'terminee' ? 'phv-beta' : 'consultation-beta', ['id' => $c['id']]);
                                     }
                                     ?>
-                                    <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm">Continuer</a>
+                                    <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm"><?= $c['statut'] === 'terminee' ? 'Voir' : 'Continuer' ?></a>
                                     <form method="POST" action="<?= url('dashboard') ?>" style="display:inline;" onsubmit="return confirm('Supprimer cette consultation ?');">
                                         <input type="hidden" name="action" value="consultation-delete">
                                         <input type="hidden" name="consultation_id" value="<?= $c['id'] ?>">
@@ -337,7 +345,7 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
                         <a href="<?= url('client-new') ?>" class="btn btn-primary btn-sm">Ajouter un client</a>
                     </div>
                 <?php else: ?>
-                    <table class="table">
+                    <table class="table dash-recentes">
                         <thead>
                             <tr>
                                 <th>Nom</th>

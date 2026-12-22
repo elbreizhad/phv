@@ -263,7 +263,7 @@ table.infogrid td.v { color: #222; }
 
 <?php if ($phv): ?>
 <div class="pagebreak"></div>
-<h2>Programme d'Hygiène de Vie — version remise au client</h2>
+<h2>Programme d'Hygiène Vitale — version remise au client</h2>
 
 <?php
 $phvBlocs = [

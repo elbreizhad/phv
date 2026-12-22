@@ -90,13 +90,23 @@ try {
     $to = db()->prepare("SELECT email FROM users WHERE id = ?");
     $to->execute([$p['user_id']]);
     $dest = $to->fetchColumn() ?: $p['email_public'];
-    if ($dest && filter_var($dest, FILTER_VALIDATE_EMAIL)) {
-        $body = "Bonjour,\n\nVous avez reçu une nouvelle demande de rendez-vous en visio via votre page NaturoVisio.\n\n"
-              . "Consultez-la dans votre espace praticien, menu « Demandes de RDV » :\n" . SITE_APP_URL . "/index.php?page=demandes\n\n"
+    $sujet = 'Nouvelle demande de rendez-vous';
+    $espace = rtrim(SITE_APP_URL, '/') . '/index.php?page=demandes';
+    if ($dest && filter_var($dest, FILTER_VALIDATE_EMAIL) && !siteEmail($dest, $sujet, ['Bonjour,',
+        'Vous avez reçu une nouvelle demande de rendez-vous via votre page NaturoVisio.',
+        'Elle vous attend dans votre espace praticien, menu « Agenda », onglet « Demandes de RDV ».'], ['texte' => 'Voir la demande', 'url' => $espace])) {
+        $body = "Bonjour,\n\nVous avez reçu une nouvelle demande de rendez-vous via votre page NaturoVisio.\n\n"
+              . "Consultez-la dans votre espace praticien, menu « Agenda », onglet « Demandes de RDV » :\n" . $espace . "\n\n"
               . "-- \nNaturoVisio";
-        @mail($dest, '=?UTF-8?B?' . base64_encode('Nouvelle demande de rendez-vous') . '?=', $body,
+        @mail($dest, '=?UTF-8?B?' . base64_encode($sujet) . '?=', $body,
               "From: " . SITE_MAIL_FROM . "\r\nContent-Type: text/plain; charset=UTF-8");
     }
+    // Accusé de réception au demandeur : texte fixe (rien de ce qui a été saisi, le
+    // formulaire ne peut donc pas servir à écrire à quelqu'un d'autre).
+    siteEmail($email, 'Votre demande de rendez-vous est bien partie', ['Bonjour,',
+        'Votre demande a été transmise à ' . $p['nom_affiche'] . ', naturopathe, qui vous recontactera pour fixer le créneau.',
+        "Ce n'est pas encore un rendez-vous confirmé. Vous n'êtes pas à l'origine de cette demande ? Ignorez ce message."],
+        ['texte' => 'Revoir sa page', 'url' => praticienUrl($p['slug'])]);
 } catch (Throwable $e) {
     // La demande est enregistrée : un échec d'e-mail ne doit pas la faire échouer.
 }

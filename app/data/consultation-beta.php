@@ -62,9 +62,12 @@ function consultBetaPhases(): array
 /** Modes de prise de notes : clé => [libellé, texte de l'accord demandé à la cliente (null = aucun)]. */
 function consultBetaModes(): array
 {
+    require_once __DIR__ . '/transcription.php';
+    // 255 caractères au plus : le texte accepté est gardé avec la date de l'accord
+    $outil = voxActif() ? 'Mistral, société française' : "reconnaissance vocale du navigateur";
     return [
-        'transcription' => ['Transcription', "La cliente accepte que la séance soit transcrite par la reconnaissance vocale de l'appareil (l'audio n'est pas conservé) et que le texte soit traité, pseudonymisé, par l'IA."],
-        'notes'         => ['Notes rapides', "La cliente accepte que les notes de séance soient traitées, pseudonymisées, par l'IA."],
+        'transcription' => ['Transcription', "Le client accepte que la séance soit transcrite (" . $outil . ", audio non conservé) et que le texte, sans son nom ni ses coordonnées, soit traité par l'IA d'Anthropic, société américaine."],
+        'notes'         => ['Notes rapides', "Le client accepte que les notes de séance, sans son nom ni ses coordonnées, soient traitées par l'IA d'Anthropic, société américaine."],
         'sans_ia'       => ['Sans IA', null],
     ];
 }
@@ -250,7 +253,7 @@ function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in)
     if ($mode === 'sans_ia' || !$accord) {
         $consentAt = null;
         $consentDetail = null;
-    } elseif ($consentAt === null || $consentDetail !== $modes[$mode][1]) {
+    } elseif ($consentAt === null || $actuel['mode'] !== $mode) { // un accord déjà donné garde le texte lu ce jour-là
         $consentAt = date('Y-m-d H:i:s');
         $consentDetail = $modes[$mode][1];
     }

@@ -63,7 +63,7 @@
 
   VisioLien.prototype.recevoir = async function (m) {
     const c = m.contenu || {};
-    if (m.type === 'client_pret') {           // côté p : la cliente arrive ou a rechargé sa page
+    if (m.type === 'client_pret') {           // côté p : le client arrive ou a rechargé sa page
       if (this.o.cote === 'p' && this.etat && this.etat.admise) this.appeler();
     } else if (m.type === 'offer') {          // côté c : nouvel appel, on repart de zéro
       if (this.o.cote !== 'c') return;

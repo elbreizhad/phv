@@ -22,7 +22,7 @@ if (getPost('op') === 'oublier') {
 
 $phv = brPhvEnCours($db, $userId);
 if (!$phv) {
-    flashSet('error', 'Aucun PHV en cours : ouvrez d\'abord le PHV de votre cliente (depuis sa consultation).');
+    flashSet('error', 'Aucun PHV en cours : ouvrez d\'abord le PHV de votre client (depuis sa consultation).');
     redirect($pageRetour, $params);
 }
 // Liste déroulante « Produits conseillés » : choix = type:clé

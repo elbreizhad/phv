@@ -57,7 +57,7 @@ $tCache = static fn(string $op): string => '<input type="hidden" name="action" v
         <?php foreach (baVerifierPhv($tDb, $tUid, $tPhv) as $v): ?>
             <div class="tr-v tr-v-<?= e($v['niveau']) ?>"><?= ['fort' => '⚠ ', 'info' => '! ', 'conseil' => '› ', 'ok' => '✓ '][$v['niveau']] ?? '' ?><?= e($v['texte']) ?></div>
         <?php endforeach; ?>
-        <p class="tr-mini">Vérification sans IA, gratuite, d'après la fiche de la cliente et votre matière médicale.</p>
+        <p class="tr-mini">Vérification sans IA, gratuite, d'après la fiche du client et votre matière médicale.</p>
     </div>
 
     <?php if ($tSimple): ?>

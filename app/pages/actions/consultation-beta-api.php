@@ -84,7 +84,7 @@ try {
         $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (pack Premium)." : iaRefusSeance($etat);
         $prec = consultBetaPrecedente($db, $userId, $consultation);
         if ($refus === null && !$prec) {
-            $refus = 'Pas de séance précédente pour cette cliente.';
+            $refus = 'Pas de séance précédente pour ce client.';
         }
         if ($refus !== null) {
             consultBetaApiFin(200, $base + ['erreur_ia' => $refus]);

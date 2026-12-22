@@ -7,6 +7,13 @@
 /** Signature des contenus du site (questions, pages éditoriales). */
 const SITE_AUTEUR = "L'équipe NaturoVisio";
 
+/**
+ * Date de la version en vigueur des conditions, de la confidentialité et du
+ * contrat sur les données (à changer en même temps que CONDITIONS_VERSION
+ * dans app/config/app.php).
+ */
+const SITE_JURIDIQUE_MAJ = '2026-12-22';
+
 function siteEditeur(): array
 {
     return [

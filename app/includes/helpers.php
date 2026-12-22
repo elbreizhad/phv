@@ -24,6 +24,11 @@ function url(string $page, array $params = []): string {
     return $url;
 }
 
+/** Lien « Vos données » des pages ouvertes par les clients (questionnaire, visio, programme, règlement). */
+function lienDonneesClient(string $style = ''): string {
+    return '<a href="' . SITE_PUBLIC_URL . '/confidentialite#clients" target="_blank" rel="noopener"' . ($style ? ' style="' . $style . '"' : '') . '>Vos données</a>';
+}
+
 function flashSet(string $type, string $message): void {
     $_SESSION['flash'] = ['type' => $type, 'message' => $message];
 }

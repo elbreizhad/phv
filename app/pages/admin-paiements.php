@@ -46,7 +46,7 @@ $libMode = $cfg['mode'] === 'reel' ? 'réel' : 'test';
             <p style="margin:0"><span class="badge <?= $etat[0] ?>"><?= e($etat[1]) ?></span>
                 <span class="badge <?= $cfg['mode'] === 'reel' ? 'badge-danger' : 'badge-info' ?>" style="margin-left:.35rem">Mode <?= e($libMode) ?></span>
                 <?php if ($cleMode): ?><span class="text-sm text-muted" style="margin-left:.5rem">Clé : <code><?= e(payCleMasquee($cleMode)) ?></code></span><?php endif; ?></p>
-            <p class="text-sm text-muted" style="margin:.5rem 0 0">Commission : <?= e(str_replace('.', ',', (string)$cfg['commission_site'])) ?> % sur les clientes venues par le site, <?= e(str_replace('.', ',', (string)$cfg['commission_autres'])) ?> % sur les autres.
+            <p class="text-sm text-muted" style="margin:.5rem 0 0">Commission : <?= e(str_replace('.', ',', (string)$cfg['commission_site'])) ?> % sur les clients venus par le site, <?= e(str_replace('.', ',', (string)$cfg['commission_autres'])) ?> % sur les autres.
                 Moyens proposés : <?= e(implode(', ', array_map(fn($m) => $modes[$m][0], $cfg['modes_autorises'])) ?: 'aucun') ?>.</p>
         </div>
     </div>
@@ -106,11 +106,11 @@ $libMode = $cfg['mode'] === 'reel' ? 'réel' : 'test';
 
                 <div class="form-row">
                     <div class="form-group">
-                        <label class="form-label">Commission sur les clientes venues par naturovisio.fr (%)</label>
+                        <label class="form-label">Commission sur les clients venus par naturovisio.fr (%)</label>
                         <input type="number" name="commission_site" class="form-control" min="0" max="50" step="0.1" value="<?= e((string)$cfg['commission_site']) ?>">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Commission sur les autres clientes du praticien (%)</label>
+                        <label class="form-label">Commission sur les autres clients du praticien (%)</label>
                         <input type="number" name="commission_autres" class="form-control" min="0" max="50" step="0.1" value="<?= e((string)$cfg['commission_autres']) ?>">
                     </div>
                 </div>

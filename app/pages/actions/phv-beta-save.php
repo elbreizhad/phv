@@ -110,12 +110,13 @@ if (in_array($opModele, ['enregistrer', 'appliquer', 'revenir'], true)) {
 if (getPost('apres') === 'partager') {
     // Enregistrer puis partager : impossible si le brouillon de l'IA n'est pas validé
     if (!empty($donnees['ia']['a_verifier'])) {
-        flashSet('error', "PHV enregistré, mais pas partagé : cochez « J'ai relu et validé ce brouillon » avant de l'envoyer à la cliente.");
+        flashSet('error', "PHV enregistré, mais pas partagé : cochez « J'ai relu et validé ce brouillon » avant de l'envoyer au client.");
+    } elseif (phvBetaVide(phvBetaContenu($db, $consultId))) {
+        flashSet('error', 'PHV enregistré, mais pas partagé : ' . PHV_MESSAGE_VIDE);
     } else {
         try {
-            $db->prepare("UPDATE phv_beta SET partage_token = COALESCE(partage_token, ?), partage_at = NOW() WHERE consultation_id = ? AND user_id = ?")
-                ->execute([bin2hex(random_bytes(16)), $consultId, $userId]);
-            flashSet('success', 'PHV enregistré et validé : envoyez le lien à la cliente.');
+            phvBetaPartager($db, $consultId, $userId);
+            flashSet('success', 'PHV enregistré et validé : envoyez le lien au client.');
         } catch (PDOException $e) {
             flashSet('error', 'PHV enregistré, mais le partage sera disponible après le prochain déploiement.');
         }
