@@ -8,7 +8,7 @@ require_once __DIR__ . '/../data/phv-style.php';
 
 $db = getDB();
 if (isset($apercuDemo)) {
-    // Aperçu de la mise en page (pages/phv-style-apercu.php) : exemple fictif
+    // Aperçu sur un exemple fictif (variable $apercuDemo posée par la page qui inclut celle-ci)
     $userId = currentUserId();
     $consultId = 0;
 } elseif (isset($programmePartage)) {
@@ -148,9 +148,9 @@ $avecProduits = array_filter(array_intersect_key($produits, $titresProduits));
 <?= phvBetaCssBlocs() ?>
 </style>
 </head>
-<body class="m-<?= e($style['modele']) ?> logo-<?= e($style['logo_position']) ?> logo-<?= e($style['logo_taille']) ?>">
+<body class="<?= e(phvStyleClasses($style)) ?>">
 <?php if (!isset($apercuDemo)): ?><div class="barre">
-    <?php if (!isset($programmePartage) && !isset($apercuDemo)): ?><a href="<?= url('phv-style', ['retour' => $consultId]) ?>">Mise en page</a><a href="<?= url('phv-beta', ['id' => $consultId]) ?>">Modifier</a><?php endif; ?>
+    <?php if (!isset($programmePartage) && !isset($apercuDemo)): ?><a href="<?= url('phv-beta', ['id' => $consultId, 'onglet' => 'style']) ?>">Mise en page</a><a href="<?= url('phv-beta', ['id' => $consultId]) ?>">Modifier</a><?php endif; ?>
     <button type="button" onclick="window.print()">Imprimer / enregistrer en PDF</button>
 </div><?php endif; ?>
 <?php if (!empty($contenu['ia']['a_verifier'])): ?>
@@ -159,11 +159,7 @@ $avecProduits = array_filter(array_intersect_key($produits, $titresProduits));
 </div>
 <?php endif; ?>
 <div class="page">
-    <?= phvStyleEntete($style, $praticien) ?>
-    <?php if ($style['citation_afficher'] && $style['citation'] !== ''): ?>
-        <p class="citation">« <?= e(preg_replace('/^[\s«»"“”]+|[\s«»"“”]+$/u', '', $style['citation'])) ?> »</p>
-        <?php if ($style['citation_auteur'] !== ''): ?><p class="auteur">— <?= e($style['citation_auteur']) ?></p><?php endif; ?>
-    <?php endif; ?>
+    <?= phvStyleRenduEntete($style, $praticien) ?>
     <p class="cliente">Consultant(e) : <?= e(implode(' — ', $entete)) ?></p>
     <p class="date">Consultation du <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
 
@@ -222,15 +218,7 @@ $avecProduits = array_filter(array_intersect_key($produits, $titresProduits));
         }
     endforeach; ?>
 
-    <?php if ($style['mot_fin'] !== '' || $style['signature'] !== ''): ?>
-        <div class="fin">
-            <?php if ($style['mot_fin'] !== ''): ?><p><?= e($style['mot_fin']) ?></p><?php endif; ?>
-            <?php if ($style['signature'] !== ''): ?><p class="sign"><?= e($style['signature']) ?></p><?php endif; ?>
-        </div>
-    <?php endif; ?>
-    <?php if ($style['pied'] !== ''): ?><p class="pied"><?= e($style['pied']) ?></p><?php endif; ?>
-
-    <p class="avert">Ces conseils d'hygiène de vie ne remplacent pas un avis, un diagnostic ou un traitement médical. Ne modifiez jamais un traitement sans l'accord de votre médecin.</p>
+    <?= phvStyleRenduFin($style) ?>
 </div>
 </body>
 </html>

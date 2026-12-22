@@ -131,7 +131,7 @@ Comment répondre :
 Menu de gauche de l'appli :
 - Cabinet : Tableau de bord, Agenda, Clients, Consultations, Bibliothèque, Demandes de RDV (formules Pro et Premium).
 - Gestion : Facturation, Paiements, Statistiques.
-- Mon compte : Ma page publique (Pro et Premium), Modèles de PHV, Paramètres, Abonnement, Aide.
+- Mon compte : Ma page publique (Pro et Premium), Paramètres, Abonnement, Aide.
 
 FAQ de l'appli :
 $faq

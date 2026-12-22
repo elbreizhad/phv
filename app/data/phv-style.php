@@ -364,3 +364,116 @@ function phvStyleEntete(array $s, array $praticien): string
     }
     return $h;
 }
+
+/**
+ * En-tête complet du document (logo, titre, coordonnées, citation) :
+ * le même HTML dans le PDF et dans le constructeur.
+ */
+function phvStyleRenduEntete(array $s, array $praticien): string
+{
+    $h = phvStyleEntete($s, $praticien);
+    if ($s['citation_afficher'] && $s['citation'] !== '') {
+        $h .= '<p class="citation">« ' . e(preg_replace('/^[\s«»"“”]+|[\s«»"“”]+$/u', '', $s['citation'])) . ' »</p>';
+        if ($s['citation_auteur'] !== '') {
+            $h .= '<p class="auteur">— ' . e($s['citation_auteur']) . '</p>';
+        }
+    }
+    return $h;
+}
+
+/** Fin du document : mot de fin, signature, pied de page et avertissement. */
+function phvStyleRenduFin(array $s): string
+{
+    $h = '';
+    if ($s['mot_fin'] !== '' || $s['signature'] !== '') {
+        $h .= '<div class="fin">';
+        if ($s['mot_fin'] !== '') {
+            $h .= '<p>' . e($s['mot_fin']) . '</p>';
+        }
+        if ($s['signature'] !== '') {
+            $h .= '<p class="sign">' . e($s['signature']) . '</p>';
+        }
+        $h .= '</div>';
+    }
+    if ($s['pied'] !== '') {
+        $h .= '<p class="pied">' . e($s['pied']) . '</p>';
+    }
+    return $h . '<p class="avert">Ces conseils d\'hygiène de vie ne remplacent pas un avis, un diagnostic ou un traitement médical. Ne modifiez jamais un traitement sans l\'accord de votre médecin.</p>';
+}
+
+/** Classes à poser sur le document (modèle visuel, position et taille du logo). */
+function phvStyleClasses(array $s): string
+{
+    return 'm-' . $s['modele'] . ' logo-' . $s['logo_position'] . ' logo-' . $s['logo_taille'];
+}
+
+/**
+ * La feuille de style du PDF, ramenée au document du constructeur ($portee) :
+ * mêmes couleurs, polices, en-tête, titres et fin que le PDF.
+ * Titres des parties : h2 du PDF = titre d'un bloc du constructeur ; h3 = sous-titre.
+ */
+function phvStyleCssPortee(array $s, string $portee = '.pc-page'): string
+{
+    $css = preg_replace('#/\*.*?\*/#s', '', phvStyleCss($s));
+    $out = '';
+    $n = strlen($css);
+    $i = 0;
+    while ($i < $n) {
+        $acc = strpos($css, '{', $i);
+        if ($acc === false) {
+            break;
+        }
+        $sel = trim(substr($css, $i, $acc - $i));
+        if ($sel !== '' && $sel[0] === '@') {
+            // @page, @media : sans objet dans le constructeur
+            $prof = 0;
+            for ($j = $acc; $j < $n; $j++) {
+                if ($css[$j] === '{') {
+                    $prof++;
+                } elseif ($css[$j] === '}' && --$prof === 0) {
+                    break;
+                }
+            }
+            $i = $j + 1;
+            continue;
+        }
+        $fin = strpos($css, '}', $acc);
+        $decl = substr($css, $acc + 1, $fin - $acc - 1);
+        $i = $fin + 1;
+        $sels = [];
+        $racine = false;
+        foreach (explode(',', $sel) as $x) {
+            $x = trim($x);
+            if ($x === '' || $x === '*') {
+                continue;
+            }
+            if (in_array($x, [':root', 'body', '.page'], true)) {
+                $sels[] = $portee;
+                $racine = true;
+                continue;
+            }
+            // Titres : h2 du PDF → titre de bloc ; h3 → sous-titre
+            $x = preg_replace('/(?<![\w.#-])h3\b/', '.pb-corps h4', $x);
+            $x = preg_replace('/(?<![\w.#-])h2\b/', '.pb-tete h3', $x);
+            $x = preg_replace('/^\.st\b/', '.pb-corps h4', $x);
+            // Classes posées sur le document lui-même
+            if (preg_match('/^\.(m|logo)-[a-z]+/', $x)) {
+                $sels[] = $portee . $x;
+            } else {
+                $sels[] = $portee . ' ' . $x;
+            }
+        }
+        if (!$sels) {
+            continue;
+        }
+        if ($racine) {
+            // Fond, marges et ombre restent ceux du constructeur
+            $decl = implode(';', array_filter(array_map('trim', explode(';', $decl)), fn($d) => $d !== '' && !preg_match('/^(background|margin|padding|max-width|box-shadow)\s*:/', $d)));
+            if ($decl === '') {
+                continue;
+            }
+        }
+        $out .= implode(',', array_unique($sels)) . '{' . $decl . "}\n";
+    }
+    return $out;
+}

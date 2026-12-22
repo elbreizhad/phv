@@ -137,7 +137,7 @@ if ($seance) {
         <?php if (!$contenu['nouveau']): ?>
             <a href="<?= url('phv-beta-print', ['id' => $consultId]) ?>" class="btn btn-terra" target="_blank" rel="noopener">Aperçu / PDF</a>
         <?php endif; ?>
-        <a href="<?= url('phv-style', ['retour' => $consultId]) ?>" class="btn btn-outline" title="Modèle, logo, couleurs du document remis à la cliente">Mise en page</a>
+        <a href="<?= url('phv-beta', ['id' => $consultId, 'onglet' => 'style']) ?>" class="btn btn-outline" title="Modèle, logo, couleurs du document remis à la cliente">Mise en page</a>
     </div>
 </div>
 

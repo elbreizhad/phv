@@ -71,7 +71,7 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save', 'aide-tchat-api', 'page-publique-photo'];
+$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save', 'aide-tchat-api', 'page-publique-photo', 'phv-style-api'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
@@ -177,8 +177,6 @@ $validPages = [
     'phv-beta',
     'phv-beta-ancien',
     'phv-beta-print',
-    'phv-style',
-    'phv-style-apercu',
     // Statistiques
     'statistiques',
     // Paramètres
@@ -211,6 +209,23 @@ $validPages = [
 if ($page === 'logout') {
     logout();
     redirect('login');
+}
+
+// Ancienne page « Modèles de PHV » : la mise en page se règle dans le constructeur
+// de PHV (onglet « Mise en page »). Les anciens liens et favoris y mènent.
+if ($page === 'phv-style') {
+    require_once __DIR__ . '/data/phv-beta.php';
+    $retourStyle = (int)getGet('retour');
+    if (!$retourStyle || !phvBetaConsultation(getDB(), $retourStyle, (int)currentUserId())) {
+        $st = getDB()->prepare("SELECT id FROM consultations WHERE user_id = ? ORDER BY date_consultation DESC, id DESC LIMIT 1");
+        $st->execute([(int)currentUserId()]);
+        $retourStyle = (int)$st->fetchColumn();
+    }
+    if ($retourStyle) {
+        redirect('phv-beta', ['id' => $retourStyle, 'onglet' => 'style']);
+    }
+    flashSet('info', "La mise en page des PHV (logo, couleurs, titres, modèle de départ) se règle dans le constructeur de PHV, onglet « Mise en page ». Créez d'abord une consultation.");
+    redirect('consultations');
 }
 
 if (!in_array($page, $validPages) || !file_exists(__DIR__ . '/pages/' . $page . '.php')) {
@@ -498,10 +513,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/phv-beta-partager.php';
             break;
 
-        case 'phv-style-save':
-            require __DIR__ . '/pages/actions/phv-style-save.php';
-            break;
-
         case 'phv-modele':
             require __DIR__ . '/pages/actions/phv-modele.php';
             break;
@@ -582,7 +593,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['client-export', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'phv-style-apercu', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['client-export', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

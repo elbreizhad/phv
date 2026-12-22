@@ -257,3 +257,21 @@ page comme un PHV, avec un aperçu en direct à droite.
   composition de départ tirée de leurs anciens champs ; les anciennes colonnes
   (présentation, tarifs) restent tenues à jour.
 
+
+## PHV : un seul constructeur, mise en page comprise
+
+La page « Modèles de PHV » (`phv-style`) n'existe plus : sa mise en page est
+dans le constructeur de PHV, onglet **« Mise en page »** (à côté de « Blocs »
+et « Bibliothèque » ; un clic sur l'en-tête ou la fin du document l'ouvre).
+
+- Style, logo, couleurs, polices, coordonnées, citation, titres des parties,
+  mot de fin, signature, pied de page, modèle de départ et gestion des modèles
+  enregistrés. C'est la préconfiguration du praticien (table `phv_style`) :
+  elle vaut pour tous ses PHV et s'enregistre à chaque changement
+  (`app/pages/phv-style-api.php`).
+- Le document du constructeur, le PDF (`phv-beta-print`) et le programme en
+  ligne de la cliente utilisent les mêmes fonctions de rendu
+  (`phvStyleRenduEntete`, `phvStyleRenduFin`, `phvStyleCss`, et
+  `phvStyleCssPortee` qui applique la feuille du PDF au constructeur) :
+  ce qu'on voit en composant est ce que la cliente reçoit.
+- Les anciens liens `?page=phv-style` mènent au constructeur du dernier PHV.

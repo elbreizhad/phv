@@ -1,6 +1,6 @@
 <?php
 /**
- * Action : renommer ou supprimer un modèle de PHV (page « Modèles de PHV »).
+ * Action : renommer ou supprimer un modèle de PHV (constructeur, onglet « Mise en page »).
  * L'enregistrement et l'application d'un modèle passent par phv-beta-save
  * (les modifications en cours du PHV sont enregistrées avant).
  */
@@ -36,4 +36,5 @@ try {
 } catch (PDOException $e) {
     flashSet('error', 'Les modèles seront disponibles après le prochain déploiement.');
 }
-redirect('phv-style', ['ouvrir' => 'modeles']);
+$retour = (int)getPost('retour');
+redirect('phv-beta', $retour ? ['id' => $retour, 'onglet' => 'style'] : ['onglet' => 'style']);
