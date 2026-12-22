@@ -1,0 +1,40 @@
+name: Tests
+on:
+  push:
+    paths: ['app/**', '.github/**']
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  appli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: jetable
+          MARIADB_DATABASE: naturo_test
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, zip, mbstring, curl
+          coverage: none
+      - name: Syntaxe PHP
+        run: find . -name '*.php' -not -path './app/lib/*' -print0 | xargs -0 -n 20 -P 4 sh -c 'for f; do php -l "$f" >/dev/null || exit 255; done' _
+      - name: Base de test
+        run: |
+          mysql -h 127.0.0.1 -uroot -pjetable naturo_test < app/sql/installation-complete.sql
+          sed -i "s/'localhost'/'127.0.0.1'/;s/'nom_de_la_base'/'naturo_test'/;s/'utilisateur'/'root'/;s/'mot_de_passe'/'jetable'/" app/config/database.php
+          php .github/tests/schema.php
+      - name: Tests
+        run: |
+          PHP_CLI_SERVER_WORKERS=4 php -d display_errors=1 -d error_reporting=32767 -S 127.0.0.1:8099 -t app > serveur.log 2>&1 &
+          sleep 2
+          php .github/tests/tests.php http://127.0.0.1:8099
