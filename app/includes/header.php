@@ -21,9 +21,21 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
                 Tableau de bord
             </a>
-            <a href="<?= url('agenda') ?>" class="nav-link <?= $page === 'agenda' ? 'active' : '' ?>">
+            <?php
+            require_once __DIR__ . '/../data/formules.php';
+            $menuPro = formuleAuMoins(currentUserId(), 'pro'); // page praticien et demandes : Pro et Premium
+            $nbDemandesNouvelles = 0;
+            try {
+                $nbDemStmt = getDB()->prepare("SELECT COUNT(*) FROM demandes_rdv WHERE user_id = ? AND statut = 'nouvelle'");
+                $nbDemStmt->execute([currentUserId()]);
+                $nbDemandesNouvelles = (int) $nbDemStmt->fetchColumn();
+            } catch (Throwable $e) {
+                // table absente tant que le déploiement n'a pas créé le schéma du site public
+            }
+            ?>
+            <a href="<?= url('agenda') ?>" class="nav-link <?= in_array($page, ['agenda', 'demandes'], true) ? 'active' : '' ?>"<?= $menuPro && $nbDemandesNouvelles > 0 ? ' title="' . $nbDemandesNouvelles . ' nouvelle(s) demande(s) de rendez-vous"' : '' ?>>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                Agenda
+                Agenda<?php if ($menuPro && $nbDemandesNouvelles > 0): ?> <span class="badge badge-warning" style="margin-left:auto"><?= $nbDemandesNouvelles ?></span><?php endif; ?>
             </a>
             <a href="<?= url('clients') ?>" class="nav-link <?= in_array($page, ['clients','client-new','client-edit','client-view','client-evolution','client-objectifs','client-timeline']) ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -37,24 +49,6 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                 Bibliothèque
             </a>
-            <?php
-            require_once __DIR__ . '/../data/formules.php';
-            $menuPro = formuleAuMoins(currentUserId(), 'pro'); // page praticien et demandes : Pro et Premium
-            $nbDemandesNouvelles = 0;
-            try {
-                $nbDemStmt = getDB()->prepare("SELECT COUNT(*) FROM demandes_rdv WHERE user_id = ? AND statut = 'nouvelle'");
-                $nbDemStmt->execute([currentUserId()]);
-                $nbDemandesNouvelles = (int) $nbDemStmt->fetchColumn();
-            } catch (Throwable $e) {
-                // table absente tant que le déploiement n'a pas créé le schéma du site public
-            }
-            ?>
-            <?php if ($menuPro): ?>
-            <a href="<?= url('demandes') ?>" class="nav-link <?= $page === 'demandes' ? 'active' : '' ?>">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-                Demandes de RDV<?php if ($nbDemandesNouvelles > 0): ?> <span class="badge badge-warning" style="margin-left:auto"><?= $nbDemandesNouvelles ?></span><?php endif; ?>
-            </a>
-            <?php endif; ?>
 
             <div class="nav-section" style="margin-top: 1rem;">Gestion</div>
             <a href="<?= url('factures') ?>" class="nav-link <?= in_array($page, ['factures','facture-new','facture-view']) ? 'active' : '' ?>">

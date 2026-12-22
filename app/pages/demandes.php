@@ -55,6 +55,7 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
 </div>
 
 <div class="page-body animate-in">
+    <?php $ongletAgenda = 'demandes'; include __DIR__ . '/partials/onglets-agenda.php'; ?>
     <?php if (!$pagePubliee): ?>
         <div class="card mb-2"><div class="card-body">
             Votre page publique n'est pas encore en ligne : <a href="<?= url('ma-page-publique') ?>">configurez-la et publiez-la</a> pour recevoir des demandes.

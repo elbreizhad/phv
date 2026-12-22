@@ -110,6 +110,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
 </div>
 
 <div class="page-body animate-in">
+    <?php $ongletAgenda = 'agenda'; include __DIR__ . '/partials/onglets-agenda.php'; ?>
     <!-- Stats rapides -->
     <div class="stats-grid" style="margin-bottom: 1.5rem;">
         <div class="stat-card">
