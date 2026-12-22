@@ -1,6 +1,7 @@
 <?php
 /**
- * Action : renommer ou supprimer un modèle de PHV (page « Modèles de PHV »).
+ * Action : renommer ou supprimer un modèle de PHV, ou choisir le modèle de départ
+ * (page « Modèles de PHV » et constructeur, onglet « Mise en page »).
  * L'enregistrement et l'application d'un modèle passent par phv-beta-save
  * (les modifications en cours du PHV sont enregistrées avant).
  */
@@ -13,7 +14,13 @@ $id = (int)getPost('id');
 $op = getPost('op');
 
 try {
-    if ($op === 'renommer') {
+    if ($op === 'depart') {
+        $cle = (string)getPost('modele_defaut');
+        if ($cle === 'base' || $cle === 'vide' || phvModeleCharger($db, $userId, $cle)) {
+            phvStyleEnregistrer($db, $userId, array_merge(phvStyleCharger($db, $userId), ['modele_defaut' => $cle]));
+            flashSet('success', 'Modèle de départ enregistré : il s\'applique aux nouveaux PHV.');
+        }
+    } elseif ($op === 'renommer') {
         $nom = mb_substr(trim((string)getPost('nom')), 0, 120);
         if ($nom === '') {
             flashSet('error', 'Donnez un nom au modèle.');
@@ -36,4 +43,8 @@ try {
 } catch (PDOException $e) {
     flashSet('error', 'Les modèles seront disponibles après le prochain déploiement.');
 }
-redirect('phv-style', ['ouvrir' => 'modeles']);
+if (getPost('retour_page') === 'phv-modeles') {
+    redirect('phv-modeles');
+}
+$retour = (int)getPost('retour');
+redirect($retour ? 'phv-beta' : 'phv-modeles', $retour ? ['id' => $retour, 'onglet' => 'style'] : []);

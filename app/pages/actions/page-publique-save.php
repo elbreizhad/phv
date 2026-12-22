@@ -1,21 +1,29 @@
 <?php
 /**
- * Action : enregistrer la page publique du praticien.
+ * Action : enregistrer la page publique du praticien (constructeur par modules).
+ * Les modules, l'apparence et l'en-tête sont nettoyés par includes/page-praticien.php
+ * du site (même code que l'affichage et l'aperçu).
  */
 require_once __DIR__ . '/../../data/site-schema.php';
+require_once __DIR__ . '/../../data/site-public.php';
 
 $db = getDB();
-$userId = currentUserId();
+$userId = (int) currentUserId();
 
-$champ = fn(string $k, int $max) => mb_substr(trim(getPost($k)), 0, $max, 'UTF-8');
+$dossierSite = siteDossierPublic();
+if (!$dossierSite || !is_file($dossierSite . '/includes/page-praticien.php')) {
+    flashSet('error', 'Page non enregistrée : le site public est introuvable depuis l\'appli (réglez SITE_TARGET_DIR).');
+    redirect('ma-page-publique');
+}
+require_once $dossierSite . '/includes/page-praticien.php';
 
-$slug = strtolower($champ('slug', 60));
-$nomAffiche = $champ('nom_affiche', 150);
-$email = $champ('email_public', 255);
+$identite = ppIdentiteNettoyer($_POST, array_keys(siteThemes()), $userId);
+$slug = strtolower(mb_substr(trim((string) getPost('slug')), 0, 60, 'UTF-8'));
+$emailSaisi = trim((string) getPost('email_public'));
 
-$reserves = ['www', 'app', 'admin', 'api', 'mail', 'smtp', 'ftp', 'webmail', 'cpanel', 'blog', 'questions', 'naturopathes', 'praticiens', 'demande', 'static', 'assets'];
+$reserves = ['www', 'app', 'admin', 'api', 'mail', 'smtp', 'ftp', 'webmail', 'cpanel', 'blog', 'questions', 'naturopathes', 'praticiens', 'demande', 'static', 'assets', 'apercu', 'apercu-praticien'];
 $erreurs = [];
-if ($nomAffiche === '') {
+if ($identite['nom_affiche'] === '') {
     $erreurs[] = 'le nom affiché est obligatoire';
 }
 if (!preg_match('/^[a-z0-9](?:[a-z0-9-]{1,58})[a-z0-9]$/', $slug) || strpos($slug, '--') !== false) {
@@ -29,34 +37,27 @@ if (!preg_match('/^[a-z0-9](?:[a-z0-9-]{1,58})[a-z0-9]$/', $slug) || strpos($slu
         $erreurs[] = "cette adresse de page est déjà prise par un autre praticien";
     }
 }
-if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+if ($emailSaisi !== '' && $identite['email_public'] === null) {
     $erreurs[] = "l'e-mail affiché n'est pas valide";
 }
+
+$blocs = ppBlocsNettoyer((string) getPost('blocs_json'), $userId);
+$apparence = ppApparenceNettoyer(['couleur' => getPost('couleur'), 'entete' => getPost('entete'), 'police' => getPost('police')]);
+
 if ($erreurs) {
+    // Le travail en cours n'est pas perdu : brouillon gardé en session, rendu au rechargement.
+    $_SESSION['page_publique_brouillon'] = ['post' => $_POST, 'blocs' => $blocs];
     flashSet('error', 'Page non enregistrée : ' . implode(' ; ', $erreurs) . '.');
     redirect('ma-page-publique');
 }
 
-$themes = array_values(array_intersect(array_keys(siteThemes()), (array) ($_POST['themes'] ?? [])));
-
-$data = [
+$data = $identite + [
     'slug' => $slug,
     'publie' => !empty($_POST['publie']) ? 1 : 0,
-    'nom_affiche' => $nomAffiche,
-    'titre' => $champ('titre', 150) ?: 'Naturopathe',
-    'accroche' => $champ('accroche', 255) ?: null,
-    'presentation' => $champ('presentation', 5000) ?: null,
-    'ville' => $champ('ville', 100) ?: null,
-    'email_public' => $email ?: null,
-    'telephone_public' => $champ('telephone_public', 30) ?: null,
-    'duree_premiere' => $champ('duree_premiere', 30) ?: '1 h 15',
-    'prix_premiere' => $champ('prix_premiere', 30) ?: null,
-    'duree_suivi' => $champ('duree_suivi', 30) ?: '45 min',
-    'prix_suivi' => $champ('prix_suivi', 30) ?: null,
-    'certification' => $champ('certification', 255) ?: null,
-    'siret' => $champ('siret', 20) ?: null,
-    'themes' => implode(',', $themes) ?: null,
-];
+    'siret' => mb_substr(trim((string) getPost('siret')), 0, 20) ?: null,
+    'blocs' => json_encode($blocs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+    'apparence' => json_encode($apparence),
+] + ppColonnesHeritees($blocs);
 
 $cols = array_keys($data);
 $existe = $db->prepare("SELECT 1 FROM praticien_pages WHERE user_id = ?");
@@ -75,9 +76,24 @@ try {
     if (($e->errorInfo[1] ?? 0) !== 1062) {
         throw $e;
     }
-    // Course rare : un autre praticien a pris l'adresse entre-temps (index unique).
+    $_SESSION['page_publique_brouillon'] = ['post' => $_POST, 'blocs' => $blocs];
     flashSet('error', "Page non enregistrée : cette adresse de page vient d'être prise, choisissez-en une autre.");
     redirect('ma-page-publique');
+}
+
+// Photos qui ne servent plus : supprimées (uniquement celles de ce praticien)
+$utilisees = [$identite['photo']];
+array_walk_recursive($blocs, function ($v, $k) use (&$utilisees) {
+    if ($k === 'photo' && $v) {
+        $utilisees[] = $v;
+    }
+});
+$dir = dirname(__DIR__, 2) . '/uploads/page/' . $userId;
+foreach (glob($dir . '/*.jpg') ?: [] as $fichier) {
+    // marge d'une heure : une photo tout juste envoyée dans un autre onglet n'est pas effacée
+    if (!in_array('page/' . $userId . '/' . basename($fichier), $utilisees, true) && filemtime($fichier) < time() - 3600) {
+        @unlink($fichier);
+    }
 }
 
 flashSet('success', $data['publie'] ? 'Page enregistrée et publiée.' : 'Page enregistrée (non publiée).');

@@ -1,0 +1,83 @@
+/* Page praticien construite par modules (pages/praticien.php). Couleurs : variables posées sur .pp */
+.pp .btn-primary{background:var(--sage)}
+.pp .btn-primary:hover{background:var(--sage-deep)}
+.pp a{color:var(--sage)}
+.pp .btn{color:inherit}
+.pp .btn-primary{color:var(--on-accent)}
+.pp .eyebrow{color:var(--clay)}
+.pp .offer.feat{border-color:var(--sage)}
+.pp .offer .dur{color:var(--clay)}
+
+/* Polices */
+.pp-police-moderne h1,.pp-police-moderne h2,.pp-police-moderne h3{font-family:"Source Sans 3",system-ui,sans-serif;font-weight:700;letter-spacing:-.015em}
+.pp-police-moderne .offer .price{font-family:"Source Sans 3",system-ui,sans-serif}
+
+/* En-tête */
+.pp-hero .wrap{grid-template-columns:1fr}
+.pp-hero .wrap.avec-photo{grid-template-columns:1.2fr .8fr}
+.pp-portrait{width:100%;height:auto;max-width:380px;aspect-ratio:1;object-fit:cover;border-radius:28px;justify-self:center;box-shadow:0 18px 40px -22px rgba(0,0,0,.45)}
+.pp-entete-centre .pp-hero{text-align:center}
+.pp-entete-centre .pp-hero .wrap,.pp-entete-centre .pp-hero .wrap.avec-photo{grid-template-columns:1fr;justify-items:center}
+.pp-entete-centre .pp-hero .lead{margin-left:auto;margin-right:auto}
+.pp-entete-centre .pp-hero .tagline,.pp-entete-centre .pp-hero .actions{justify-content:center}
+.pp-entete-centre .pp-portrait{width:160px;height:160px;border-radius:50%;margin:0 auto 1rem;display:block}
+.pp-entete-bandeau .pp-hero{background:var(--sage-tint);padding:48px 0 56px}
+.pp-entete-bandeau .pp-hero .wrap.avec-photo{grid-template-columns:.7fr 1.3fr}
+.pp-entete-bandeau .pp-portrait{order:-1;border-radius:50%;max-width:300px;border:6px solid var(--surface)}
+@media (max-width:860px){.pp-hero .wrap.avec-photo,.pp-entete-bandeau .pp-hero .wrap.avec-photo{grid-template-columns:1fr}.pp-portrait{max-width:240px;order:-1}}
+
+/* Rythme des sections */
+.pp-m{padding:56px 0}
+.pp-m.pp-alt{background:var(--bg-alt)}
+.pp-m h2{margin-bottom:.8em}
+
+/* Texte + photo */
+.pp-texte.avec-photo,.pp-cabinet.avec-photo{display:grid;grid-template-columns:1.3fr .7fr;gap:40px;align-items:start}
+.pp-texte img,.pp-cabinet img{width:100%;border-radius:var(--radius);object-fit:cover;aspect-ratio:4/3}
+@media (max-width:760px){.pp-texte.avec-photo,.pp-cabinet.avec-photo{grid-template-columns:1fr}}
+
+/* Étapes */
+.pp-etapes{list-style:none;padding:0;margin:1.2rem 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px;counter-reset:etape}
+.pp-etapes li{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:1.3em 1.3em 1.1em;counter-increment:etape;position:relative}
+.pp-etapes li::before{content:counter(etape);display:inline-grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:var(--sage-tint);color:var(--sage-deep);font-weight:700;margin-bottom:.6rem}
+.pp-etapes h3{font-size:1.15rem;margin-bottom:.3em}
+.pp-etapes p{margin:0;color:var(--ink-soft)}
+
+/* Cartes */
+.pp-cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;margin-top:1.2rem}
+.pp-carte{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--sage);border-radius:var(--radius);padding:1.2em 1.3em}
+.pp-carte h3{font-size:1.15rem;margin-bottom:.3em}
+.pp-carte p{margin:0;color:var(--ink-soft)}
+
+/* Parcours */
+.pp-parcours{list-style:none;padding:0;margin:0;max-width:760px;border-left:3px solid var(--sage-tint)}
+.pp-parcours li{padding:.55em 0 .55em 1.2em;position:relative}
+.pp-parcours li::before{content:"";position:absolute;left:-8px;top:1em;width:13px;height:13px;border-radius:50%;background:var(--sage)}
+.pp-parcours span{display:inline-block;min-width:4.5em;font-weight:700;color:var(--clay);margin-right:.4em}
+
+/* Cabinet, infos */
+.pp-adresse{font-size:1.15rem;font-weight:600}
+.pp-adresse a{font-size:.95rem;font-weight:500}
+.pp-cabinet h3{font-size:1.05rem;margin:1em 0 .2em}
+.pp-cabinet p{margin:0 0 .4em}
+.pp-infos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 28px;margin:0}
+.pp-infos div{border-bottom:1px solid var(--line);padding-bottom:.8em}
+.pp-infos dt{font-weight:700;margin-bottom:.2em}
+.pp-infos dd{margin:0;color:var(--ink-soft)}
+
+/* FAQ */
+.pp-faq{max-width:820px}
+.pp-faq details{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:.6rem}
+.pp-faq summary{cursor:pointer;padding:1em 1.2em;font-weight:600}
+.pp-faq details>div{padding:0 1.2em .4em;color:var(--ink-soft)}
+
+/* Citation */
+.pp-citation{margin:0 auto;max-width:760px;text-align:center}
+.pp-citation p{font:italic 500 1.6rem/1.35 "Fraunces",Georgia,serif;margin:0 0 .5em;color:var(--sage-deep)}
+.pp-citation p::before{content:"« "}.pp-citation p::after{content:" »"}
+.pp-citation cite{font-style:normal;color:var(--ink-soft)}
+
+/* Réseaux */
+.pp-reseaux{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.6rem}
+.pp-reseaux a{display:inline-block;padding:.55em 1.1em;border:1.5px solid var(--sage);border-radius:999px;font-weight:600;text-decoration:none}
+.pp-reseaux a:hover{background:var(--sage);color:var(--on-accent)}

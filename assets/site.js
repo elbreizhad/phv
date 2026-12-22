@@ -14,6 +14,8 @@
     var any = false;
     items.forEach(function (it) {
       var ok = (cat === 'all' || it.dataset.cat === cat) && (!term || norm(it.textContent + ' ' + (it.dataset.k || '')).indexOf(term) !== -1);
+      // Accueil : les questions en plus n'apparaissent qu'en recherche ou par thème.
+      if (ok && it.hasAttribute('data-extra') && !term && cat === 'all') ok = false;
       it.hidden = !ok;
       if (ok) any = true;
     });

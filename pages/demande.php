@@ -13,9 +13,13 @@ if (!$p) {
 }
 
 $back = praticienUrl($p['slug']) . '#reserver';
+if (!rdvOuvert()) {
+    header('Location: ' . $back, true, 303);
+    exit;
+}
 $fail = function (string $msg) use ($back): void {
     $_SESSION['demande_flash'] = ['ok' => false, 'msg' => $msg];
-    $_SESSION['demande_old'] = array_intersect_key($_POST, array_flip(['prenom', 'nom', 'email', 'telephone', 'type_seance', 'theme', 'disponibilites', 'message']));
+    $_SESSION['demande_old'] = array_intersect_key($_POST, array_flip(['prenom', 'nom', 'email', 'telephone', 'type_seance', 'offre', 'lieu', 'theme', 'disponibilites', 'message']));
     header('Location: ' . $back, true, 303);
     exit;
 };
@@ -40,6 +44,22 @@ $tel = $clean('telephone', 30);
 $dispo = $clean('disponibilites', 255);
 $message = mb_substr(trim((string) ($_POST['message'] ?? '')), 0, 400, 'UTF-8');
 $type = ($_POST['type_seance'] ?? '') === 'suivi' ? 'suivi' : 'premiere';
+// Séances proposées par le praticien (module « Séances et tarifs ») et lieu si visio + cabinet
+require_once __DIR__ . '/../includes/page-praticien.php';
+$offreNom = null;
+foreach (ppBlocs($p) as $b) {
+    if ($b['type'] === 'seances' && $b['visible'] && isset($_POST['offre'])) {
+        $i = (int) $_POST['offre'];
+        if (isset($b['offres'][$i]) && $b['offres'][$i]['nom'] !== '') {
+            $offreNom = mb_substr($b['offres'][$i]['nom'], 0, 80);
+            $type = $i === 0 ? 'premiere' : 'suivi';
+        }
+    }
+}
+$lieu = ($p['modalites'] ?? 'visio') === 'mixte' ? ((($_POST['lieu'] ?? '') === 'cabinet') ? 'cabinet' : 'visio') : ($p['modalites'] ?? 'visio');
+if (!in_array($lieu, ['visio', 'cabinet'], true)) {
+    $lieu = null;
+}
 $themeKeys = array_merge(array_keys(siteThemes()), ['general', 'autre']);
 $theme = in_array($_POST['theme'] ?? '', $themeKeys, true) ? $_POST['theme'] : 'autre';
 
@@ -60,9 +80,9 @@ if ((int) $recent->fetchColumn() >= 5) {
     $fail("Trop de demandes envoyées depuis cette connexion. Merci de réessayer dans une heure.");
 }
 
-db()->prepare("INSERT INTO demandes_rdv (user_id, prenom, nom, email, telephone, type_seance, theme, disponibilites, message, ip_hash)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    ->execute([$p['user_id'], $prenom, $nom, $email, $tel ?: null, $type, $theme, $dispo, $message ?: null, $ipHash]);
+db()->prepare("INSERT INTO demandes_rdv (user_id, prenom, nom, email, telephone, type_seance, offre, lieu, theme, disponibilites, message, ip_hash)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    ->execute([$p['user_id'], $prenom, $nom, $email, $tel ?: null, $type, $offreNom, $lieu, $theme, $dispo, $message ?: null, $ipHash]);
 
 // Notification au praticien : aucune coordonnée du demandeur dans l'e-mail,
 // il consulte la demande dans son espace.

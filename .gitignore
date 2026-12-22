@@ -23,3 +23,7 @@ app/config/email.php
 app/storage/
 app/config/.schema-version
 app/config/.deploy-donnees
+demo-video/source/musique.wav
+
+# Photos envoyées par les praticiens (page publique)
+app/uploads/page/

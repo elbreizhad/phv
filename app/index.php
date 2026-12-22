@@ -3,6 +3,9 @@
  * NaturoVisio - Point d'entrée principal (router)
  */
 
+// L'appli n'est jamais référencée (le site public, lui, l'est).
+header('X-Robots-Tag: noindex, nofollow', true);
+
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/includes/auth.php';
@@ -42,7 +45,7 @@ if (!in_array($page, $publicPages)) {
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-fiches', 'admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
+$adminPages = ['admin-site', 'admin-site-export', 'admin-fiches', 'admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -50,7 +53,7 @@ if (in_array($page, $adminPages)) {
 // Verrouillage abonnement : un praticien sans abonnement actif (ni essai en
 // cours) ne peut accéder qu'à la page Abonnement. Les administrateurs ne
 // sont jamais verrouillés.
-$subscriptionExemptPages = ['abonnement', 'logout'];
+$subscriptionExemptPages = ['abonnement', 'logout', 'aide-tchat-api', 'aide'];
 if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscriptionExemptPages)) {
     if (!hasActiveSubscription(currentUserId())) {
         redirect('abonnement');
@@ -58,7 +61,7 @@ if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscripti
 }
 
 // Fonctions réservées aux formules Pro et Premium (voir /praticiens)
-$pagesPro = ['ma-page-publique', 'demandes'];
+$pagesPro = ['ma-page-publique', 'demandes', 'page-publique-photo'];
 if (in_array($page, $pagesPro, true) && !isAdmin()) {
     require_once __DIR__ . '/data/formules.php';
     if (!formuleAuMoins(currentUserId(), 'pro')) {
@@ -68,7 +71,7 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save'];
+$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save', 'aide-tchat-api', 'page-publique-photo', 'phv-style-api', 'tableau-api'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
@@ -136,6 +139,7 @@ $validPages = [
     'consultation-view',
     'consultation-beta',
     'interactions',
+    'aide',
     'questionnaire',
     'visio',
     'transcription-test',
@@ -173,8 +177,7 @@ $validPages = [
     'phv-beta',
     'phv-beta-ancien',
     'phv-beta-print',
-    'phv-style',
-    'phv-style-apercu',
+    'phv-modeles',
     // Statistiques
     'statistiques',
     // Paramètres
@@ -196,6 +199,7 @@ $validPages = [
     'admin-abonnements',
     'admin-emails',
     'admin-catalogue',
+    'admin-site',
     'inscription',
     'mot-de-passe',
     'paiements',
@@ -206,6 +210,13 @@ $validPages = [
 if ($page === 'logout') {
     logout();
     redirect('login');
+}
+
+// Ancienne adresse de la mise en page des PHV : elle est dans le constructeur (onglet
+// « Mise en page ») ; les modèles se préparent dans « Modèles de PHV » (phv-modeles).
+if ($page === 'phv-style') {
+    $retourStyle = (int)getGet('retour');
+    redirect('phv-beta', $retourStyle ? ['id' => $retourStyle, 'onglet' => 'style'] : ['modele' => 'nouveau', 'onglet' => 'style']);
 }
 
 if (!in_array($page, $validPages) || !file_exists(__DIR__ . '/pages/' . $page . '.php')) {
@@ -398,6 +409,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/admin-code-save.php';
             break;
 
+        case 'admin-attente-supprimer':
+        case 'admin-candidature-statut':
+        case 'admin-relecteurs-save':
+        case 'admin-tchat-reglages':
+        case 'admin-tchat-repondre':
+        case 'admin-tchat-supprimer':
+            requireAdmin();
+            require __DIR__ . '/pages/actions/admin-site.php';
+            break;
+
         case 'admin-ia-save':
             requireAdmin();
             require __DIR__ . '/pages/actions/admin-ia-save.php';
@@ -483,8 +504,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/phv-beta-partager.php';
             break;
 
-        case 'phv-style-save':
-            require __DIR__ . '/pages/actions/phv-style-save.php';
+        case 'phv-modele-save':
+            require __DIR__ . '/pages/actions/phv-modele-save.php';
             break;
 
         case 'phv-modele':
@@ -567,7 +588,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['client-export', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'phv-style-apercu', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['client-export', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

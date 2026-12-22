@@ -24,16 +24,30 @@ $cssV = @filemtime(__DIR__ . '/../assets/site.css') ?: 1;
 <meta property="og:description" content="<?= h($meta['description']) ?>">
 <?php endif; ?>
 <meta property="og:locale" content="fr_FR">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Ccircle cx='17' cy='17' r='17' fill='%23e3ede4'/%3E%3Cpath d='M10 24c0-8 5-13 14-14-1 9-6 14-14 14z' fill='%233f6b4f'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
+<?php $ogImage = $meta['og_image'] ?? siteUrl('/assets/og-naturovisio.png'); ?>
+<meta property="og:image" content="<?= h($ogImage) ?>">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="NaturoVisio, la naturopathie en visio">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="<?= h(siteUrl('/favicon.ico')) ?>" sizes="48x48">
+<link rel="icon" href="<?= h(siteUrl('/assets/favicon.svg')) ?>" type="image/svg+xml">
+<link rel="apple-touch-icon" href="<?= h(siteUrl('/apple-touch-icon.png')) ?>">
+<meta name="theme-color" content="#3f6b4f">
+<link rel="preload" href="<?= h(siteUrl('/assets/fonts/fraunces-latin-wght-normal.woff2')) ?>" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= h(siteUrl('/assets/fonts/source-sans-3-latin-wght-normal.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= h(siteUrl('/assets/site.css')) ?>?v=<?= $cssV ?>">
+<?php foreach (($meta['css'] ?? []) as $css): ?>
+<link rel="stylesheet" href="<?= h(siteUrl($css)) ?>?v=<?= @filemtime(__DIR__ . '/..' . $css) ?: 1 ?>">
+<?php endforeach; ?>
 <?php foreach (($meta['jsonld'] ?? []) as $ld): ?>
 <script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>
 <?php endforeach; ?>
 </head>
 <body>
+<?php if (!SITE_RDV_OUVERT && apercuAdmin()): ?>
+<div class="apercu-bar">Aperçu administrateur : la prise de rendez-vous est visible pour vous seul. Les visiteurs voient « bientôt ». <a href="<?= h(siteUrl('/apercu?quitter=1')) ?>">Quitter l'aperçu</a></div>
+<?php endif; ?>
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="<?= h(siteUrl('/')) ?>">
@@ -46,7 +60,11 @@ $cssV = @filemtime(__DIR__ . '/../assets/site.css') ?: 1;
       <li><a href="<?= h(siteUrl('/#visio')) ?>">Comment ça marche</a></li>
       <li><a href="<?= h(siteUrl('/praticiens')) ?>">Vous êtes naturopathe ?</a></li>
     </ul></nav>
+    <?php if (rdvOuvert()): ?>
     <a class="btn btn-primary" href="<?= h(siteUrl('/naturopathes')) ?>">Prendre RDV</a>
+    <?php else: ?>
+    <a class="btn btn-soon" href="<?= h(siteUrl('/naturopathes')) ?>"><b>Bientôt</b> RDV en visio</a>
+    <?php endif; ?>
   </div>
 </header>
 <main>
