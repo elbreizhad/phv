@@ -52,7 +52,7 @@ const cats=[...document.querySelectorAll('.bm-cat')];
 const chemin=x=>x.replace(/\/index\.php$/,'/');
 const pageDe=u=>{try{const x=new URL(u,location.href);if(x.origin!==location.origin||chemin(x.pathname)!==chemin(location.pathname))return null;const p=x.searchParams.get('page');return Object.hasOwn(PAGES,p)?p:null}catch(e){return null}};
 let ctrl=null;
-async function aller(url,pousser){
+async function aller(url,pousser,versZone){
   const p=pageDe(url);if(!p){location.href=url;return}
   ctrl?.abort();ctrl=new AbortController();zone.classList.add('bl-charge');
   let html,fin=url;
@@ -71,12 +71,14 @@ async function aller(url,pousser){
   zone.classList.remove('bl-charge');
   if(typeof initResponsiveTables==='function')initResponsiveTables();
   const cible=u.hash&&document.getElementById(decodeURIComponent(u.hash.slice(1)));
-  if(cible)cible.scrollIntoView();else{const t=document.querySelector('.bm').getBoundingClientRect().top;if(t<0)scrollTo({top:scrollY+t-8})}
+  // lien de l'assistant, du PHV en cours ou du tiroir (au-dessus du contenu) : on descend jusqu'à la fiche ouverte
+  if(cible)cible.scrollIntoView();else if(versZone){zone.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}
+  else{const t=document.querySelector('.bm').getBoundingClientRect().top;if(t<0)scrollTo({top:scrollY+t-8})}
 }
 document.addEventListener('click',e=>{
   if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
   const a=e.target.closest('a[href]');if(!a||a.target||a.hasAttribute('download')||(a.getAttribute('href')||'').startsWith('#'))return;
-  if(!pageDe(a.href))return;e.preventDefault();aller(a.href,true);
+  if(!pageDe(a.href))return;e.preventDefault();aller(a.href,true,!zone.contains(a)&&!a.closest('.bm,.bm-tete'));
 });
 document.addEventListener('submit',e=>{
   const f=e.target;if(e.defaultPrevented||(f.getAttribute('method')||'get').toLowerCase()!=='get')return;
@@ -103,7 +105,8 @@ addEventListener('popstate',()=>{pageDe(location.href)?aller(location.href,false
 .bm-t small { display:block; font-size:.76rem; color:var(--text-muted); margin-top:.15rem; line-height:1.25; }
 .bm-cat.actif small { color:rgba(255,255,255,.8); }
 .bm-ajout { border-style:dashed; }
-#blZone { transition:opacity .15s; }
+#blZone { transition:opacity .15s; scroll-margin-top:12px; }
+@media (max-width:1024px) { #blZone { scroll-margin-top:72px; } }
 #blZone.bl-charge { opacity:.45; pointer-events:none; }
 @media (max-width: 1100px) { .bm { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
