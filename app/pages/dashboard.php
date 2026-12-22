@@ -154,7 +154,7 @@ $dernClients = $recentClients->fetchAll();
             </div>
         </div>
         <div class="stat-card">
-            <div class="stat-icon blue">
+            <div class="stat-icon brun">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><polyline points="20 6 9 17 4 12"/></svg>
             </div>
             <div class="stat-info">

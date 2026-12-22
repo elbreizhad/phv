@@ -2438,3 +2438,24 @@ table.table:not(.table-editable) td .row-detail-label { font-size: 0.8rem; }
 .aide-page-i{flex:none;width:24px;height:24px;border-radius:50%;background:#2d5a3d;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:.85rem}
 .aide-page-corps{padding:0 1rem .85rem 2.6rem;color:#374151}
 .aide-page-corps p{margin:0 0 .4rem}.aide-page-corps ul{margin:.2rem 0 .4rem;padding-left:1.1rem}
+
+/* ---- Touches marron (noisette / écorce), avec le vert sauge et le terracotta ---- */
+:root{--brun-50:#f8f2ea;--brun-100:#efe3d3;--brun-200:#dfc8ab;--brun-300:#c4a27c;--brun-400:#a57e57;--brun-500:#8a6342;--brun-600:#6f4d33;--brun-700:#553a27}
+/* 1. Menu : intitulés et sous-titre couleur sable, filet sous le logo */
+.sidebar-brand .brand-subtitle,.nav-section{color:var(--brun-300)}
+.sidebar-brand{border-bottom-color:rgba(196,162,124,.25)}
+.sidebar-brand h1::after{content:"";display:block;width:34px;height:2px;border-radius:2px;background:var(--brun-300);margin-top:10px}
+/* 2. Titres de page : petit trait noisette */
+.page-header h1::after{content:"";display:block;width:46px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--brun-400),var(--brun-200));margin:.5rem 0 .2rem}
+/* 3. Cartes : bord plus chaud, titres écorce, en-tête légèrement teinté */
+.card{border-color:#e9dccb}
+.card-header{background:linear-gradient(180deg,var(--brun-50),#fff);border-bottom-color:var(--brun-100)}
+.card-header h3{color:var(--brun-700)}
+/* 4. Tableaux : en-têtes de colonnes brun clair */
+.table th{color:var(--brun-500);border-bottom-color:var(--brun-100)}
+/* 5. Chiffres clés : une pastille brune */
+.stat-icon.brun{background:var(--brun-50);color:var(--brun-500)}
+.stat-info h3{color:var(--brun-700)}
+/* 6. Boutons secondaires : contour et survol noisette */
+.btn-outline{border-color:var(--brun-200);color:var(--brun-600)}
+.btn-outline:hover{background:var(--brun-50);border-color:var(--brun-400);color:var(--brun-700)}
