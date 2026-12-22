@@ -412,7 +412,7 @@ function phvStyleClasses(array $s): string
  * mêmes couleurs, polices, en-tête, titres et fin que le PDF.
  * Titres des parties : h2 du PDF = titre d'un bloc du constructeur ; h3 = sous-titre.
  */
-function phvStyleCssPortee(array $s, string $portee = '.pc-page'): string
+function phvStyleCssPortee(array $s, string $portee = '.pc-page', bool $titresConstructeur = true): string
 {
     $css = preg_replace('#/\*.*?\*/#s', '', phvStyleCss($s));
     $out = '';
@@ -452,10 +452,12 @@ function phvStyleCssPortee(array $s, string $portee = '.pc-page'): string
                 $racine = true;
                 continue;
             }
-            // Titres : h2 du PDF → titre de bloc ; h3 → sous-titre
-            $x = preg_replace('/(?<![\w.#-])h3\b/', '.pb-corps h4', $x);
-            $x = preg_replace('/(?<![\w.#-])h2\b/', '.pb-tete h3', $x);
-            $x = preg_replace('/^\.st\b/', '.pb-corps h4', $x);
+            // Titres : h2 du PDF → titre de bloc ; h3 → sous-titre (constructeur seulement)
+            if ($titresConstructeur) {
+                $x = preg_replace('/(?<![\w.#-])h3\b/', '.pb-corps h4', $x);
+                $x = preg_replace('/(?<![\w.#-])h2\b/', '.pb-tete h3', $x);
+                $x = preg_replace('/^\.st\b/', '.pb-corps h4', $x);
+            }
             // Classes posées sur le document lui-même
             if (preg_match('/^\.(m|logo)-[a-z]+/', $x)) {
                 $sels[] = $portee . $x;

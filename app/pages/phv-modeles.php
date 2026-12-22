@@ -17,8 +17,61 @@ try {
 } catch (PDOException $e) {
 }
 $depart = phvModeleDefaut($db, $userId);
-$titres = phvStyleCharger($db, $userId)['titres'];
+$style = phvStyleCharger($db, $userId);
+$titres = $style['titres'];
 $libres = phvBetaTypesLibres();
+$groupes = phvBetaGroupes();
+$sectionsDef = phvBetaSections();
+$enteteDoc = phvStyleRenduEntete($style, phvStylePraticien($db, $userId, $style));
+$finDoc = phvStyleRenduFin($style);
+
+/** Vignette d'un modèle : le document tel que le PDF le rendra (textes vides en traits gris). */
+function pmVignette(array $c, array $titres, array $groupes, array $sectionsDef, string $entete, string $fin): string
+{
+    $sec = (array)($c['sections'] ?? []);
+    $h = $entete . '<p class="cliente">Consultant(e) : Prénom du client</p><p class="date">Consultation du ' . date('d/m/Y') . '</p>';
+    $traits = fn(int $n) => '<div class="pm-traits">' . str_repeat('<i></i>', $n) . '</div>';
+    foreach (phvBetaModules($c) as $m) {
+        if (!empty($m['masque'])) {
+            continue;
+        }
+        if ($m['type'] === 'std') {
+            $h .= '<h2>' . e($m['titre'] !== '' ? $m['titre'] : ($titres[$m['cle']] ?? '')) . '</h2>';
+            if ($m['cle'] === 'produits') {
+                $nb = count((array)($c['produits'] ?? []));
+                $h .= '<table><tr><th>Produit</th><th>Posologie</th></tr>' . str_repeat('<tr><td><i class="pm-t"></i></td><td><i class="pm-t"></i></td></tr>', max(1, min(3, $nb))) . '</table>';
+                continue;
+            }
+            $rien = true;
+            foreach ($groupes[$m['cle']] as $k => $st) {
+                $lignes = array_filter(array_map('trim', preg_split('/\R/u', (string)($sec[$k] ?? ''))), 'strlen');
+                if (!$lignes) {
+                    continue;
+                }
+                $rien = false;
+                if ($st !== null) {
+                    $h .= '<h3>' . e($st) . '</h3>';
+                }
+                $h .= '<ul>' . implode('', array_map(fn($l) => '<li>' . e($l) . '</li>', array_slice($lignes, 0, 6))) . '</ul>';
+            }
+            if ($rien) {
+                $h .= $traits(2);
+            }
+        } elseif ($m['type'] === 'citation') {
+            $h .= $m['texte'] !== '' ? '<p class="citation">« ' . e($m['texte']) . ' »</p>' : $traits(1);
+        } elseif ($m['type'] === 'texte') {
+            $h .= ($m['titre'] !== '' ? '<h2>' . e($m['titre']) . '</h2>' : '') . ($m['texte'] !== '' ? '<p>' . nl2br(e(mb_substr($m['texte'], 0, 400))) . '</p>' : $traits(2));
+        } else {
+            $r = phvBetaRenduBloc($m);
+            if ($m['type'] !== 'sep' && trim(preg_replace('#<h2>.*?</h2>#s', '', $r)) === '') {
+                // Bloc encore vide : son titre et des traits, comme dans le constructeur
+                $r = '<h2>' . e($m['titre'] !== '' ? $m['titre'] : (phvBetaTypesLibres()[$m['type']] ?? '')) . '</h2>' . $traits(2);
+            }
+            $h .= $r;
+        }
+    }
+    return $h . $fin;
+}
 ?>
 <div class="page-header">
     <div>
@@ -69,6 +122,9 @@ $libres = phvBetaTypesLibres();
             $nbProd = count((array)($c['produits'] ?? []));
             $avecTextes = array_filter((array)($c['sections'] ?? []), fn($x) => trim((string)$x) !== '') ? true : false; ?>
             <article class="card pm-carte">
+                <a class="pm-vign" href="<?= url('phv-beta', ['modele' => (int)$m['id']]) ?>" aria-label="Modifier « <?= e($m['nom']) ?> »" tabindex="-1">
+                    <div class="pm-doc <?= e(phvStyleClasses($style)) ?>" aria-hidden="true"><?= pmVignette($c, $titres, $groupes, $sectionsDef, $enteteDoc, $finDoc) ?></div>
+                </a>
                 <div class="card-body">
                     <h2><?= e($m['nom']) ?><?php if ($depart === (string)$m['id']): ?> <span class="pm-badge">Modèle de départ</span><?php endif; ?></h2>
                     <p class="text-sm text-muted"><?= e(implode(' · ', array_slice($parties, 0, 6))) ?><?= count($parties) > 6 ? ' · …' : '' ?></p>
@@ -88,6 +144,17 @@ $libres = phvBetaTypesLibres();
 </div>
 <form method="POST" id="pmGerer" action="<?= url('phv-modeles') ?>" hidden><input type="hidden" name="action" value="phv-modele"><input type="hidden" name="retour_page" value="phv-modeles"><input type="hidden" name="op"><input type="hidden" name="id"><input type="hidden" name="nom"></form>
 <style>
+<?= phvStyleCssPortee($style, '.pm-doc', false) ?>
+<?= phvBetaCssBlocs() ?>
+.pm-carte{overflow:hidden}
+.pm-vign{display:block;position:relative;height:320px;overflow:hidden;background:#efeae0;border-bottom:1px solid #e6dfd2;cursor:pointer}
+.pm-vign::after{content:"";position:absolute;inset:auto 0 0 0;height:60px;background:linear-gradient(transparent,rgba(239,234,224,.95))}
+.pm-doc{position:absolute;top:14px;left:50%;width:794px;padding:56px 60px;background:#fff;box-shadow:0 4px 18px rgba(60,45,20,.18);transform-origin:top left;transform:translateX(-50%) scale(var(--k,.34));transform-origin:top center;pointer-events:none}
+.pm-vign:hover .pm-doc{box-shadow:0 6px 24px rgba(60,45,20,.28)}
+.pm-traits{display:grid;gap:9px;margin:8px 0 12px}
+.pm-traits i,.pm-t{display:block;height:9px;border-radius:5px;background:#ece9e2}
+.pm-traits i:nth-child(2n){width:70%}
+.pm-t{width:80%}
 .pm-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1rem}
 .pm-carte h2{font-size:1.1rem;margin:0 0 .35rem}
 .pm-carte p{margin:.2rem 0}
@@ -97,6 +164,9 @@ $libres = phvBetaTypesLibres();
 </style>
 <script>
 (function(){
+  // Vignettes : la page A4 (794 px) ramenée à la largeur de la carte
+  const ajuster=()=>document.querySelectorAll('.pm-vign').forEach(v=>v.style.setProperty('--k',Math.min(.5,(v.clientWidth-36)/794)));
+  ajuster();addEventListener('resize',ajuster);
   const f=document.getElementById('pmGerer');
   document.addEventListener('click',e=>{
     const r=e.target.closest('[data-renommer]'),s=e.target.closest('[data-supprimer]');
