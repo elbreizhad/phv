@@ -52,7 +52,7 @@ legend{float:left;width:100%}legend+*{clear:both}
 .echelle span{display:flex;align-items:center;justify-content:center;height:44px;border-radius:8px;background:#f4f7f2;border:1px solid #c9d7c1;font-weight:600;cursor:pointer}
 .echelle input:checked+span{background:#4a6741;border-color:#4a6741;color:#fff}
 .echelle input:focus-visible+span{outline:3px solid #c4704b;outline-offset:1px}
-.bornes{display:flex;justify-content:space-between;font-size:14px;color:#7a8370;margin-top:4px}
+.bornes{display:flex;justify-content:space-between;font-size:14px;color:#5c6553;margin-top:4px}
 textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:10px;border:1px solid #c9d7c1;border-radius:10px;resize:vertical}
 .choix{display:flex;flex-wrap:wrap;gap:8px}
 .choix label{display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid #c9d7c1;border-radius:10px;min-height:44px;cursor:pointer}
@@ -62,7 +62,7 @@ button{width:100%;min-height:52px;border:0;border-radius:12px;background:#c4704b
 button:focus-visible{outline:3px solid #2f4129;outline-offset:2px}
 .msg{background:#fff;border-radius:14px;padding:20px}
 .err{background:#fae8dc;color:#6d3a28;border-radius:10px;padding:12px;margin-bottom:14px}
-small{color:#7a8370}
+small{color:#5c6553}
 </style>
 </head>
 <body>

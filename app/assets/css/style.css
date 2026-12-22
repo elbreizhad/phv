@@ -40,14 +40,14 @@
     /* Texte */
     --text-primary: #1a1f16;
     --text-secondary: #4a5240;
-    --text-muted: #7a8370;
-    --text-light: #a3ac98;
+    --text-muted: #5c6553;
+    --text-light: #6b7462;
     --text-inverse: #ffffff;
 
     /* Fonctionnel */
     --success: #4a9b5a;
     --warning: #d4a054;
-    --danger: #c45b4b;
+    --danger: #b54a3a;
     --info: #4a7a9b;
 
     /* Ombres */
@@ -239,7 +239,9 @@ a:hover {
 }
 
 /* --- Main Content --- */
+/* min-width:0 : un tableau large défile dans sa carte au lieu d'élargir la page */
 .main-content {
+    min-width: 0;
     flex: 1;
     margin-left: var(--sidebar-width);
     min-height: 100vh;
@@ -423,12 +425,12 @@ a:hover {
 }
 
 .btn-terra {
-    background: var(--terra-500);
+    background: var(--terra-600);
     color: white;
 }
 
 .btn-terra:hover {
-    background: var(--terra-600);
+    background: var(--terra-700);
     color: white;
     transform: translateY(-1px);
 }
@@ -691,10 +693,10 @@ select.form-control {
     letter-spacing: 0.5px;
 }
 
-.badge-success { background: #e8f5ea; color: var(--success); }
-.badge-warning { background: #fdf6e8; color: var(--warning); }
+.badge-success { background: #e8f5ea; color: #2f6f3d; }
+.badge-warning { background: #fdf1da; color: #7d5410; }
 .badge-danger { background: #fde8e6; color: var(--danger); }
-.badge-info { background: #e8f0f5; color: var(--info); }
+.badge-info { background: #e8f0f5; color: #35607c; }
 .badge-sage { background: var(--sage-100); color: var(--sage-700); }
 .badge-terra { background: var(--terra-50); color: var(--terra-600); }
 
@@ -1311,8 +1313,9 @@ table.table td .row-detail-label {
     /* Mises en page à deux colonnes (fiches, ressources, factures, stats...)
        écrites en style inline "2fr 1fr" : passent en une seule colonne. */
     [style*="grid-template-columns: 2fr 1fr"],
+    [style*="grid-template-columns: 1fr 2fr"],
     [style*="grid-template-columns: 1fr 1fr"] {
-        grid-template-columns: 1fr !important;
+        grid-template-columns: minmax(0, 1fr) !important;
     }
     /* Tableaux (clients, factures, dashboard, consultations...) :
        sur mobile, chaque ligne devient une carte à une seule colonne.

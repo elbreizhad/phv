@@ -104,12 +104,12 @@ $resume = static function (array $f) use ($fbType): string {
             <div id="fbAilleursListe" style="display:flex;flex-wrap:wrap;gap:.4rem"></div>
         </div>
     </div>
-    <?php foreach ($parCategorie as $cat => $fiches): ?>
-    <div class="mb-3 fb-groupe">
+    <?php $fbRang = 0; $fbPas = 24; foreach ($parCategorie as $cat => $fiches): ?>
+    <div class="mb-3 fb-groupe"<?= $fbRang >= $fbPas ? ' hidden' : '' ?>>
         <h2 style="font-size:1.2rem;margin-bottom:1rem"><span class="badge badge-sage" style="font-size:.85rem;padding:.3rem .8rem"><?= e($cat) ?></span></h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem">
             <?php foreach ($fiches as $f): $lien = url($fbVue, ['cle' => $f['cle']]); $blAl = $blPhv ? brNiveauAlerte($blPhv, $f['cle']) : ''; ?>
-            <a class="card fb-carte<?= $blAl ? ' fb-al-' . $blAl : '' ?>" href="<?= $lien ?>" style="text-decoration:none;color:inherit" data-cle="<?= e($f['cle']) ?>">
+            <a class="card fb-carte<?= $blAl ? ' fb-al-' . $blAl : '' ?>" href="<?= $lien ?>"<?= $fbRang++ >= $fbPas ? ' hidden' : '' ?> style="text-decoration:none;color:inherit" data-cle="<?= e($f['cle']) ?>">
                 <div class="card-body" style="display:flex;gap:.8rem;align-items:flex-start">
                     <?php if ($fbType === 'matiere'): ?><?= renderRessourceIcon($f) ?><?php endif; ?>
                     <div style="flex:1;min-width:0">
@@ -123,6 +123,10 @@ $resume = static function (array $f) use ($fbType): string {
         </div>
     </div>
     <?php endforeach; ?>
+
+    <?php if ($fbRang > $fbPas): ?>
+    <p class="text-center" id="fbSuite" style="margin:1rem 0 2rem"><button type="button" class="btn btn-outline">Afficher la suite <span class="text-sm">(<?= $fbPas ?> sur <?= $fbRang ?>)</span></button></p>
+    <?php endif; ?>
 
     <?php if (!$parCategorie): ?>
     <div class="empty-state"><h3><?= $mes ? 'Vous n\'avez pas encore de fiche à vous' : 'Aucune fiche' ?></h3>
@@ -162,22 +166,34 @@ async function chercherAilleurs(v,n){
 }
 const cartes=new Map([...document.querySelectorAll('.fb-groupe .fb-carte')].map(c=>[c.dataset.cle,c]));
 let minuteur,demande=0;
+// Liste affichée par morceaux ; le nombre déjà ouvert est retenu pour le retour depuis une fiche
+const PAS=<?= (int)$fbPas ?>,toutes=[...cartes.values()],suite=document.getElementById('fbSuite'),CLE_VUES='fb-vues-'+[TYPE,GROUPE,MES].join('-');
+let vues=PAS;try{vues=Math.max(PAS,+sessionStorage.getItem(CLE_VUES)||0)}catch(e){}
+function montrer(){
+  const cherche=!!q.value.trim();
+  toutes.forEach((c,i)=>c.hidden=i>=vues);
+  document.querySelectorAll('.fb-groupe').forEach(g=>g.hidden=cherche||!g.querySelector('.fb-carte:not([hidden])'));
+  if(suite){suite.hidden=cherche||vues>=toutes.length;suite.querySelector('span').textContent=`(${Math.min(vues,toutes.length)} sur ${toutes.length})`}
+}
+suite?.querySelector('button').addEventListener('click',()=>{const premiere=toutes[vues];vues+=PAS*2;try{sessionStorage.setItem(CLE_VUES,vues)}catch(e){}montrer();premiere?.focus({preventScroll:true})});
+montrer();
 async function chercher(){
   const v=q.value.trim(),n=++demande;
-  document.querySelectorAll('.fb-groupe').forEach(g=>g.hidden=!!v);zone.hidden=!v;
+  montrer();zone.hidden=!v;
   if(!v){grille.replaceChildren();ailleurs.hidden=true;return}
   chercherAilleurs(v,n);
   const u=new URL(API,location.href);u.searchParams.set('quoi','chercher');u.searchParams.set('q',v);u.searchParams.set('types',TYPE);u.searchParams.set('max','60');
   const d=await fetch(u,{credentials:'same-origin'}).then(r=>r.json()).catch(()=>null);if(n!==demande||!d?.ok)return;
   // seulement les fiches de la liste affichée (filtres « Mes fiches » ou par groupe)
   const trouvees=d.resultats.map(r=>cartes.get(r.cle)).filter(Boolean);
-  grille.replaceChildren(...trouvees.map(c=>c.cloneNode(true)));
+  grille.replaceChildren(...trouvees.map(c=>{const k=c.cloneNode(true);k.hidden=false;return k}));
   nb.textContent=trouvees.length?`${trouvees.length} résultat${trouvees.length>1?'s':''}, les plus pertinents d'abord`+(MES||GROUPE?' (dans la liste affichée)':''):'Rien trouvé. Essayez un autre mot.';
 }
 q.addEventListener('input',()=>{clearTimeout(minuteur);minuteur=setTimeout(chercher,200)});
 })();
 </script>
 <style>
+.fb-groupe[hidden], .fb-carte[hidden], #fbSuite[hidden] { display:none !important; }
 .fb-carte.fb-al-fort { border-left:4px solid #b23b2e; }
 .fb-carte.fb-al-info { border-left:4px solid #c98a1a; }
 .fb-al-txt { margin:.35rem 0 0; font-size:.8rem; font-weight:600; color:#7d2219; }

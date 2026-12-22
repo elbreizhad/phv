@@ -77,6 +77,12 @@ $isEdit = $editedUser !== null;
                     <input type="password" name="password" class="form-control" <?= $isEdit ? '' : 'required' ?> placeholder="<?= $isEdit ? 'Laisser vide pour ne pas changer' : '' ?>" autocomplete="new-password">
                 </div>
 
+                <?php if (!empty($editedUser['totp_cle'])): ?>
+                <div class="form-group">
+                    <label style="display:flex;gap:.5rem;align-items:flex-start"><input type="checkbox" name="totp_retirer" value="1" style="width:20px;height:20px"> <span>Retirer la double authentification (téléphone et codes de secours perdus). Assurez-vous d'abord que la demande vient bien de cette personne.</span></label>
+                </div>
+                <?php endif; ?>
+
                 <?php if (array_key_exists('ia_premium', $editedUser ?? ['ia_premium' => 0])):
                     require_once __DIR__ . '/../data/formules.php';
                     $formuleActuelle = !empty($editedUser['ia_premium']) ? 'premium' : (($editedUser['formule'] ?? '') === 'essentiel' ? 'essentiel' : 'pro');

@@ -54,7 +54,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
 </div>
 
 <div class="page-body animate-in">
-    <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem;">
+    <div style="display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr); gap: 1.5rem;">
         <!-- Infos client -->
         <div class="card">
             <div class="card-header">
@@ -124,7 +124,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                 <h3>Historique des consultations</h3>
                 <a href="<?= url('consultation-new', ['client_id' => $clientId]) ?>" class="btn btn-primary btn-sm">Nouvelle</a>
             </div>
-            <div class="card-body" style="padding:0;">
+            <div class="card-body cv-histo" style="padding:0;">
                 <?php if (empty($consultations)): ?>
                     <div class="empty-state" style="padding: 2rem;">
                         <p>Aucune consultation enregistrée.</p>
@@ -160,7 +160,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                             };
                         ?>
                             <tr>
-                                <td><?= formatDate($c['date_consultation']) ?></td>
+                                <td class="cv-date"><?= formatDate($c['date_consultation']) ?></td>
                                 <td><span class="badge badge-<?= $c['type_seance'] === 'premiere' ? 'terra' : 'sage' ?>"><?= $c['type_seance'] === 'premiere' ? '1ère séance' : 'Suivi' ?></span></td>
                                 <td class="text-sm"><?= e(mb_strimwidth($c['motif'], 0, 50, '...')) ?></td>
                                 <td><span class="badge <?= $statusBadge ?>"><?= $statusLabel ?></span></td>
@@ -189,7 +189,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                                         <input type="hidden" name="action" value="consultation-delete">
                                         <input type="hidden" name="consultation_id" value="<?= $c['id'] ?>">
                                         <input type="hidden" name="return_to" value="client-view">
-                                        <button type="submit" class="btn btn-sm" style="background:#fee;color:#d85a3d;border:1px solid #f5c5b8;" title="Supprimer cette consultation">Supprimer</button>
+                                        <button type="submit" class="btn btn-sm" style="background:#fee;color:#a83a20;border:1px solid #f5c5b8;" title="Supprimer cette consultation">Supprimer</button>
                                     </form>
                                 </td>
                             </tr>
@@ -209,8 +209,17 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
             <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="margin:0;" onsubmit="return confirm('Effacer définitivement le dossier de <?= e(addslashes($client['prenom'] . ' ' . $client['nom'])) ?> (<?= count($consultations) ?> consultation<?= count($consultations) > 1 ? 's' : '' ?>, programmes, questionnaires, mesures, rendez-vous) ?\n\nLes factures émises sont conservées 10 ans (obligation légale), avec seulement le nom et l\'adresse.\nPensez à télécharger son dossier avant si la cliente le demande.\n\nCette action est irréversible.');">
                 <input type="hidden" name="action" value="client-delete">
                 <input type="hidden" name="client_id" value="<?= $clientId ?>">
-                <button type="submit" class="btn btn-sm" style="background:#fee;color:#d85a3d;border:1px solid #f5c5b8;">🗑 Effacer le dossier</button>
+                <button type="submit" class="btn btn-sm" style="background:#fee;color:#a83a20;border:1px solid #f5c5b8;">🗑 Effacer le dossier</button>
             </form>
         </div>
     </div>
 </div>
+
+<style>
+@media (min-width: 769px) {
+  .cv-histo { overflow-x: auto; }
+  .cv-histo .table th, .cv-histo .table td { padding-left: .7rem; padding-right: .7rem; overflow-wrap: normal; word-break: normal; }
+  .cv-histo .cv-date, .cv-histo .badge, .cv-histo .btn { white-space: nowrap; }
+}
+@media (max-width: 768px) { [style*="minmax(220px, 1fr) minmax(0, 3fr)"] { grid-template-columns: minmax(0, 1fr) !important; } }
+</style>

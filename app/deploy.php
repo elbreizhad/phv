@@ -91,6 +91,18 @@ function deployRun(string $targetDir, bool $complet = false): array {
         'uploads',
     ];
 
+    // Copie de la base avant toute modification (sauf si une copie a moins d'une heure)
+    if (is_file($targetDir . '/data/sauvegardes.php')) {
+        try {
+            require_once $targetDir . '/config/database.php';
+            require_once $targetDir . '/data/sauvegardes.php';
+            $copie = sauvegardeSiBesoin(3600);
+            $log[] = $copie ? "Base sauvegardée avant mise à jour ($copie)." : "Base : copie récente déjà présente, ou base encore vide (détail dans Administration > Système).";
+        } catch (Throwable $e) {
+            $log[] = "Attention : sauvegarde de la base impossible (" . $e->getMessage() . ").";
+        }
+    }
+
     // Seuls les fichiers modifiés sont écrits (comparaison taille + empreinte)
     $log[] = "Mise à jour des fichiers de l'appli dans $targetDir...";
     $res = deployInstallerDepuisZip($zip, $racine . 'app/', $targetDir, $excludeFromOverwrite);

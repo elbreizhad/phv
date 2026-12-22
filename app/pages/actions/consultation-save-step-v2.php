@@ -9,23 +9,11 @@ $userId = currentUserId();
 $consultId = (int) getPost('consultation_id');
 $step = (int) getPost('step');
 
-$debug = [
-    'handler_entry' => date('H:i:s'),
-    'file_mtime' => date('Y-m-d H:i:s', filemtime(__FILE__)),
-    'user_id' => $userId,
-    'post_consultation_id' => $consultId,
-    'post_step' => $step,
-    'post_keys' => array_keys($_POST),
-    'request_method' => $_SERVER['REQUEST_METHOD'],
-];
-
 try {
     $stmt = $db->prepare("SELECT * FROM consultations WHERE id = ? AND user_id = ?");
     $stmt->execute([$consultId, $userId]);
     $consultation = $stmt->fetch();
-    $debug['consultation_found'] = $consultation !== false;
     if (!$consultation) {
-        $_SESSION['v2_save_debug'] = $debug;
         redirect('dashboard');
     }
 
@@ -60,8 +48,6 @@ try {
     foreach ($checkboxData as $k => $v) $questions[] = ['key' => $k, 'value' => $v];
     foreach ($jsonData as $k => $v)     $questions[] = ['key' => $k, 'value' => $v];
 
-    $debug['questions_count'] = count($questions);
-    $debug['section'] = $section;
 
     $db->prepare('DELETE FROM consultation_reponses WHERE consultation_id = ? AND section = ?')
         ->execute([$consultId, $section]);
@@ -104,27 +90,19 @@ try {
     }
 
     $nextStep = $step + 1;
-    $debug['next_step'] = $nextStep;
 
     if ($nextStep >= 16) {
         $db->prepare("UPDATE consultations SET current_step = 6, statut = 'phv', updated_at = NOW() WHERE id = ?")
            ->execute([$consultId]);
-        $debug['redirect_to'] = 'consultation-step6';
-        $_SESSION['v2_save_debug'] = $debug;
         redirect('consultation-step6', ['id' => $consultId]);
     } else {
         $statut = $nextStep === 15 ? 'synthese' : 'questionnaire';
         $updateStmt = $db->prepare("UPDATE consultations SET current_step = ?, statut = ?, updated_at = NOW() WHERE id = ?");
         $updateStmt->execute([$nextStep, $statut, $consultId]);
-        $debug['update_rowcount'] = $updateStmt->rowCount();
-        $debug['redirect_to'] = 'consultation-v2 step=' . $nextStep;
-        $_SESSION['v2_save_debug'] = $debug;
         redirect('consultation-v2', ['id' => $consultId, 'step' => $nextStep]);
     }
 } catch (Throwable $e) {
-    $debug['exception'] = get_class($e) . ': ' . $e->getMessage();
-    $debug['exception_file'] = $e->getFile() . ':' . $e->getLine();
-    $_SESSION['v2_save_debug'] = $debug;
-    // Rediriger vers la même étape pour afficher le debug
+    error_log('Questionnaire détaillé, étape ' . $step . ' : ' . $e->getMessage());
+    flashSet('error', "Cette étape n'a pas pu être enregistrée. Réessayez ; si cela continue, contactez-nous.");
     redirect('consultation-v2', ['id' => $consultId, 'step' => $step]);
 }

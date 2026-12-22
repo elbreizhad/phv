@@ -197,7 +197,7 @@ body.plein-ecran .main-content{margin-left:0!important}
 .pc-g,.pc-d{overflow:auto;background:#fffdf9;padding:.9rem}
 .pc-g{border-right:1px solid #e6dfd2}.pc-d{border-left:1px solid #e6dfd2}
 .pc-c{overflow:auto;padding:1.25rem 1.25rem 4rem;scroll-padding:1rem}
-.pc h2.pc-h{font:600 .72rem/1 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#7a7f73;margin:1.1rem 0 .5rem}
+.pc h2.pc-h{font:600 .72rem/1 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#5f6459;margin:1.1rem 0 .5rem}
 .pc h2.pc-h:first-child{margin-top:.2rem}
 .pc-onglets{display:flex;background:#efe9de;border-radius:10px;padding:3px;margin-bottom:.4rem}
 .pc-onglets button{flex:1;border:0;background:none;border-radius:8px;padding:.45rem .3rem;font-size:.82rem;white-space:nowrap;font-weight:600;cursor:pointer;color:#4a5240;min-height:38px}
@@ -210,7 +210,7 @@ body.plein-ecran .main-content{margin-left:0!important}
 .pc-tuile .t{flex:1;min-width:0}
 .pc-tuile .plus{border:0;background:#eef2ea;color:#2f4129;border-radius:8px;width:34px;height:34px;font-size:1.2rem;cursor:pointer;flex:none}
 .pc-tuile .plus:hover{background:#2f4129;color:#fff}
-.pc-tuile.dans{cursor:default;opacity:.75}
+.pc-tuile.dans{cursor:default;opacity:.9}
 .pc-tuile.dans .plus{background:none;font-size:.95rem;color:#5a7a4c}
 .pc-note{font-size:.78rem;color:#6b7280;margin:.3rem 0}
 /* document */

@@ -59,7 +59,7 @@ $categories = [
             <form method="GET" class="d-flex gap-1 align-center flex-wrap">
                 <input type="hidden" name="page" value="recettes">
                 <input type="text" name="q" class="form-control" placeholder="Rechercher..." value="<?= e($recherche) ?>" style="flex: 1; min-width: 200px;">
-                <select name="categorie" class="form-control" style="width: auto;">
+                <select name="categorie" aria-label="Catégorie" class="form-control" style="width: auto;">
                     <option value="">Toutes catégories</option>
                     <?php foreach ($categories as $key => $label): ?>
                         <option value="<?= $key ?>" <?= $categorie === $key ? 'selected' : '' ?>><?= $label ?></option>

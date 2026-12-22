@@ -276,7 +276,7 @@ $conf = [
 .ppb-cadre{height:calc(100vh - 9rem);min-height:520px;border:1px solid var(--cream-300,#ebe3d5);border-radius:12px;overflow:hidden;background:#fff;display:flex;justify-content:center}
 .ppb-cadre iframe{width:100%;height:100%;border:0;transition:width .2s}
 .ppb-cadre.mobile iframe{width:390px;border-left:1px solid var(--cream-300,#ebe3d5);border-right:1px solid var(--cream-300,#ebe3d5)}
-@media (max-width:1100px){.ppb{grid-template-columns:1fr}.ppb-apercu{position:static}.ppb-cadre{height:70vh}}
+@media (max-width:1100px){.ppb{grid-template-columns:minmax(0,1fr)}.ppb-apercu{position:static}.ppb-cadre{height:70vh}}
 </style>
 
 <script>

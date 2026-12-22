@@ -46,12 +46,13 @@ try {
             // Tables pas toutes prêtes au tout premier passage, ignoré.
         }
 
-        $hash = password_hash('naturo2026', PASSWORD_DEFAULT);
+        $mdpInitial = bin2hex(random_bytes(6)); // affiché une seule fois
+        $hash = password_hash($mdpInitial, PASSWORD_DEFAULT);
         $check = $db->query("SELECT COUNT(*) FROM users WHERE username = 'praticien'")->fetchColumn();
         if ($check == 0) {
             $stmt = $db->prepare("INSERT INTO users (username, password_hash, nom, prenom, email, role) VALUES (?, ?, ?, ?, ?, 'admin')");
             $stmt->execute(['praticien', $hash, 'Praticien', 'PHV', 'praticien@phv.fr']);
-            $messages[] = ['success', 'Administrateur créé : praticien / naturo2026'];
+            $messages[] = ['success', "Administrateur créé : praticien / $mdpInitial (notez ce mot de passe, il ne sera plus affiché)"];
         } else {
             $messages[] = ['info', 'Utilisateur "praticien" existe deja.'];
         }

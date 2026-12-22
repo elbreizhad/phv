@@ -240,17 +240,7 @@ $prestations = $prestationsStmt->fetchAll();
 
                     <hr style="margin: 1.5rem 0;">
 
-                    <h4 style="margin-bottom: 1rem;">Changer le mot de passe</h4>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label class="form-label">Nouveau mot de passe</label>
-                            <input type="password" name="new_password" class="form-control" placeholder="Laisser vide pour ne pas changer">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Confirmer</label>
-                            <input type="password" name="confirm_password" class="form-control">
-                        </div>
-                    </div>
+                    <p style="margin:0">Mot de passe et double authentification : <a href="<?= url('securite') ?>">page Sécurité</a>.</p>
                 </div>
             </div>
 

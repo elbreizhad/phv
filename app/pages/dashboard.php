@@ -137,7 +137,7 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
             <p class="text-muted mb-2">Le parcours type : <strong>client → séance (vos notes) → Rédiger le PHV → Valider et partager</strong>. Ce guide disparaît dès votre premier PHV finalisé.</p>
             <ol style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:.8rem;">
                 <?php foreach ($premiersPas as $i => $etape): ?>
-                <li style="display:flex;gap:.8rem;align-items:flex-start;<?= $etape['done'] ? 'opacity:.6;' : '' ?>">
+                <li style="display:flex;gap:.8rem;align-items:flex-start;">
                     <span style="flex:0 0 28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:.85rem;<?= $etape['done'] ? 'background:var(--sage-500, #6b8f5e);color:#fff;' : 'background:var(--cream-100, #f3efe6);color:var(--text-muted, #777);' ?>">
                         <?= $etape['done'] ? '✓' : $i + 1 ?>
                     </span>
@@ -313,7 +313,7 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
                                         <input type="hidden" name="action" value="consultation-delete">
                                         <input type="hidden" name="consultation_id" value="<?= $c['id'] ?>">
                                         <input type="hidden" name="return_to" value="dashboard">
-                                        <button type="submit" class="btn btn-sm" style="background:#fee;color:#d85a3d;border:1px solid #f5c5b8;" title="Supprimer">🗑</button>
+                                        <button type="submit" class="btn btn-sm" style="background:#fee;color:#a83a20;border:1px solid #f5c5b8;" title="Supprimer">🗑</button>
                                     </form>
                                 </td>
                             </tr>

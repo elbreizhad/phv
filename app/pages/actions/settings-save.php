@@ -101,25 +101,9 @@ if ($tab === 'cabinet') {
     $email = getPost('email');
     $telephone = getPost('telephone');
     $adresse = getPost('adresse');
-    $newPassword = getPost('new_password');
-    $confirmPassword = getPost('confirm_password');
 
     $stmt = $db->prepare("UPDATE users SET prenom = ?, nom = ?, email = ?, telephone = ?, adresse = ? WHERE id = ?");
     $stmt->execute([$prenom, $nom, $email, $telephone, $adresse, $userId]);
-
-    // Changement de mot de passe
-    if ($newPassword) {
-        if ($newPassword !== $confirmPassword) {
-            flashSet('error', 'Les mots de passe ne correspondent pas.');
-            redirect('parametres');
-        }
-        if (strlen($newPassword) < 6) {
-            flashSet('error', 'Le mot de passe doit faire au moins 6 caractères.');
-            redirect('parametres');
-        }
-        $hash = password_hash($newPassword, PASSWORD_DEFAULT);
-        $db->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([$hash, $userId]);
-    }
 
     flashSet('success', 'Profil mis à jour.');
 }

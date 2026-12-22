@@ -137,11 +137,11 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
     <div class="calendar-nav card" style="margin-bottom: 1.5rem;">
         <div class="card-body d-flex justify-between align-center" style="padding: 0.8rem 1.2rem;">
             <div class="d-flex gap-1">
-                <a href="<?= url('agenda', ['vue' => $vue, 'date' => $prevDate->format('Y-m-d')]) ?>" class="btn btn-secondary btn-sm">
+                <a href="<?= url('agenda', ['vue' => $vue, 'date' => $prevDate->format('Y-m-d')]) ?>" aria-label="Période précédente" class="btn btn-secondary btn-sm">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="15 18 9 12 15 6"/></svg>
                 </a>
                 <a href="<?= url('agenda', ['vue' => $vue, 'date' => date('Y-m-d')]) ?>" class="btn btn-outline btn-sm">Aujourd'hui</a>
-                <a href="<?= url('agenda', ['vue' => $vue, 'date' => $nextDate->format('Y-m-d')]) ?>" class="btn btn-secondary btn-sm">
+                <a href="<?= url('agenda', ['vue' => $vue, 'date' => $nextDate->format('Y-m-d')]) ?>" aria-label="Période suivante" class="btn btn-secondary btn-sm">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><polyline points="9 18 15 12 9 6"/></svg>
                 </a>
             </div>

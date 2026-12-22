@@ -37,7 +37,7 @@ $brPhvListe = brPhvEnCours(getDB(), (int)currentUserId());
 .produits-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem}
 .produit-card .card-body{display:flex;gap:1rem;align-items:flex-start}
 .produit-photo{flex:none;width:84px;height:84px;border-radius:10px;object-fit:contain;background:#f5f7f4;border:1px solid var(--border-color,#e5e7eb)}
-.produit-photo.vide{display:flex;align-items:center;justify-content:center;color:#9aa;font-size:.75rem;text-align:center}
+.produit-photo.vide{display:flex;align-items:center;justify-content:center;color:#5f6b6b;font-size:.75rem;text-align:center}
 .produit-card h4{margin:.2rem 0;font-size:1rem}
 .produit-card .actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem}
 .produit-card.inactif{opacity:.55}
@@ -60,7 +60,7 @@ $brPhvListe = brPhvEnCours(getDB(), (int)currentUserId());
             <form method="GET" class="d-flex gap-1 align-center flex-wrap">
                 <input type="hidden" name="page" value="produits">
                 <input type="text" name="q" class="form-control" placeholder="Rechercher un produit, un labo, une fiche…" value="<?= e($recherche) ?>" style="flex:1;min-width:200px;">
-                <select name="categorie" class="form-control" style="width:auto;">
+                <select name="categorie" aria-label="Catégorie" class="form-control" style="width:auto;">
                     <option value="">Toutes catégories</option>
                     <?php foreach ($categories as $k => $l): ?>
                         <option value="<?= $k ?>" <?= $categorie === $k ? 'selected' : '' ?>><?= e($l) ?></option>

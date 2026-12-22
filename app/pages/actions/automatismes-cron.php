@@ -17,6 +17,8 @@ if ($attendue === '' || !hash_equals($attendue, $cle)) {
 }
 ignore_user_abort(true);
 set_time_limit(120);
+require_once __DIR__ . '/../../data/sauvegardes.php';
+sauvegardeSiBesoin();
 try {
     $cr = autoExecuter(getDB(), true);
     echo json_encode(['ok' => true] + $cr);

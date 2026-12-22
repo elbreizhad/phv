@@ -29,6 +29,8 @@ require_once __DIR__ . '/ia-quota.php';
 function iaModeles(): array
 {
     return [
+        'claude-opus-5-6'   => ['Claude Opus 5.6', 4.0, 20.0, true, "Nouvelle version d'Opus, même tarif. Demande une conservation de 30 jours chez Anthropic : vérifiez votre information RGPD avant de le choisir."],
+        'claude-sonnet-5-6' => ['Claude Sonnet 5.6', 2.0, 10.0, true, "Nouvelle version de Sonnet, même tarif. À essayer sur un brouillon de PHV avant de l'adopter."],
         'claude-opus-5-5'   => ['Claude Opus 5.5', 4.0, 20.0, true, "Le plus fin et le plus prudent ; le plus lent et le plus cher."],
         'claude-sonnet-5-5' => ['Claude Sonnet 5.5', 2.0, 10.0, true, "Très proche d'Opus pour la rédaction, deux fois moins cher."],
         'claude-haiku-5-5'  => ['Claude Haiku 5.5', 0.10, 0.50, false, "Très rapide et presque gratuit, moins fin : idéal pour les questions en séance."],

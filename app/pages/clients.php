@@ -53,7 +53,7 @@ $baseParams = array_filter(['search' => $search, 'tri' => $tri === 'nom' ? 'nom'
             <form method="GET" action="<?= APP_URL ?>/index.php" style="display:flex;gap:0.8rem;align-items:center;flex-wrap:wrap;">
                 <input type="hidden" name="page" value="clients">
                 <input type="text" name="search" class="form-control" placeholder="Nom, prénom, email ou téléphone..." value="<?= e($search) ?>" style="max-width: 350px;">
-                <select name="tri" class="form-control" style="max-width: 200px;" onchange="this.form.submit()">
+                <select name="tri" aria-label="Trier les clients" class="form-control" style="max-width: 200px;" onchange="this.form.submit()">
                     <option value="">Plus récents d'abord</option>
                     <option value="nom" <?= $tri === 'nom' ? 'selected' : '' ?>>Ordre alphabétique</option>
                 </select>

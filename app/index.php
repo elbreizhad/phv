@@ -5,6 +5,12 @@
 
 // L'appli n'est jamais référencée (le site public, lui, l'est).
 header('X-Robots-Tag: noindex, nofollow', true);
+// Jamais affichée dans une page d'un autre site (clic piégé), adresses internes
+// jamais transmises ailleurs. Certaines pages publiques sont plus strictes.
+header('X-Frame-Options: SAMEORIGIN');
+header("Content-Security-Policy: frame-ancestors 'self'");
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/config/app.php';
@@ -17,11 +23,11 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 9;
+const SCHEMA_APPLI_VERSION = 10;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
-    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema'] as $f => $fn) {
+    foreach (['rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema'] as $f => $fn) {
         try {
             require_once __DIR__ . '/data/' . $f . '.php';
             $fn(getDB());
@@ -38,10 +44,15 @@ if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'install', 'questionnaire', 'visio', 'visio-api', 'programme', 'stripe-webhook', 'payer', 'inscription', 'mot-de-passe', 'automatismes'];
+$publicPages = ['login', 'double-auth', 'install', 'questionnaire', 'visio', 'visio-api', 'programme', 'stripe-webhook', 'payer', 'inscription', 'mot-de-passe', 'automatismes'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
+}
+
+// Mot de passe d'origine (public) : rien d'autre n'est accessible tant qu'il n'est pas changé
+if (!empty($_SESSION['mdp_a_changer']) && isLoggedIn() && !in_array($page, ['securite', 'logout', 'login'], true)) {
+    redirect('securite');
 }
 
 // Pages réservées aux administrateurs
@@ -53,7 +64,7 @@ if (in_array($page, $adminPages)) {
 // Verrouillage abonnement : un praticien sans abonnement actif (ni essai en
 // cours) ne peut accéder qu'à la page Abonnement. Les administrateurs ne
 // sont jamais verrouillés.
-$subscriptionExemptPages = ['abonnement', 'logout', 'aide-tchat-api', 'aide'];
+$subscriptionExemptPages = ['abonnement', 'securite', 'logout', 'aide-tchat-api', 'aide'];
 if (!in_array($page, $publicPages) && !isAdmin() && !in_array($page, $subscriptionExemptPages)) {
     if (!hasActiveSubscription(currentUserId())) {
         redirect('abonnement');
@@ -108,6 +119,11 @@ if (isLoggedIn() && $_SERVER['REQUEST_METHOD'] === 'GET') {
     $autoDernier = autoEtat(getDB(), 'dernier_passage');
     if ($autoDernier === null || strtotime($autoDernier['maj_at']) < time() - AUTO_INTERVALLE_MIN * 60) {
         autoPasserEnFond();
+    }
+    // Sauvegarde quotidienne de la base, elle aussi en fin de page
+    require_once __DIR__ . '/data/sauvegardes.php';
+    if (sauvegardeDue()) {
+        sauvegardeEnFond();
     }
 }
 
@@ -202,6 +218,8 @@ $validPages = [
     'admin-site',
     'inscription',
     'mot-de-passe',
+    'double-auth',
+    'securite',
     'paiements',
     'payer',
 ];
@@ -226,6 +244,15 @@ if (!in_array($page, $validPages) || !file_exists(__DIR__ . '/pages/' . $page . 
 // Actions POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = getPost('action');
+    // Depuis une page publique (contrôles de connexion et d'abonnement non faits),
+    // seules les étapes de connexion passent ; ces pages traitent elles-mêmes leurs formulaires.
+    if (in_array($page, $publicPages, true) && !in_array($action, ['login', 'totp-verifier'], true)) {
+        $action = '';
+    }
+    // Mot de passe d'origine : seul son changement est possible
+    if (!empty($_SESSION['mdp_a_changer']) && !in_array($action, ['login', 'totp-verifier', 'securite-mdp'], true)) {
+        $action = '';
+    }
 
     if (in_array($action, ['page-publique-save', 'demande-statut'], true) && isLoggedIn() && !isAdmin()) {
         require_once __DIR__ . '/data/formules.php';
@@ -243,14 +270,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flashSet('error', 'Trop de tentatives : la connexion est suspendue un quart d\'heure. Mot de passe oublié ? Utilisez le lien ci-dessous.');
                 redirect('login');
             }
-            if ($identLogin !== '' && login($identLogin, (string)getPost('password'))) {
+            $mdpLogin = getPost('password');
+            $compteLogin = $identLogin !== '' ? loginVerifier($identLogin, $mdpLogin) : null;
+            if ($compteLogin) {
                 loginReussi(getDB(), $identLogin);
-                redirect('dashboard');
+                $mdpOrigine = hash_equals(MDP_ORIGINE, $mdpLogin);
+                if (!empty($compteLogin['totp_cle'])) {
+                    session_regenerate_id(true);
+                    $_SESSION['totp_attente'] = ['id' => (int)$compteLogin['id'], 'expire' => time() + 600, 'mdp_origine' => $mdpOrigine];
+                    redirect('double-auth');
+                }
+                loginOuvrir($compteLogin, $mdpOrigine);
+                redirect($mdpOrigine ? 'securite' : 'dashboard');
             } else {
                 loginEchec(getDB(), $identLogin);
                 flashSet('error', 'Identifiants incorrects.');
                 redirect('login');
             }
+            break;
+
+        // Deuxième étape de la connexion : code de l'appli d'authentification
+        case 'totp-verifier':
+            require_once __DIR__ . '/data/double-auth.php';
+            $attente = $_SESSION['totp_attente'] ?? null;
+            if (!$attente || $attente['expire'] < time()) {
+                unset($_SESSION['totp_attente']);
+                flashSet('error', 'Délai dépassé : recommencez la connexion.');
+                redirect('login');
+            }
+            $cleTotp = compteCle('totp', (string)$attente['id']);
+            if (compteTentatives(getDB(), $cleTotp, false) >= LOGIN_MAX_IDENTIFIANT) {
+                unset($_SESSION['totp_attente']);
+                flashSet('error', 'Trop de codes incorrects : réessayez dans un quart d\'heure.');
+                redirect('login');
+            }
+            if (!totpVerifier(getDB(), $attente['id'], (string)getPost('code'))) {
+                compteNoterTentative(getDB(), $cleTotp);
+                flashSet('error', 'Code incorrect ou déjà utilisé : attendez le suivant.');
+                redirect('double-auth');
+            }
+            $stTotp = getDB()->prepare('SELECT * FROM users WHERE id = ?');
+            $stTotp->execute([$attente['id']]);
+            loginOuvrir($stTotp->fetch(), $attente['mdp_origine']);
+            redirect($attente['mdp_origine'] ? 'securite' : 'dashboard');
+            break;
+
+        case 'securite-mdp':
+        case 'securite-totp-preparer':
+        case 'securite-totp-annuler':
+        case 'securite-totp-activer':
+        case 'securite-totp-desactiver':
+            require __DIR__ . '/pages/actions/securite.php';
+            break;
+
+        case 'sauvegarde-creer':
+        case 'sauvegarde-telecharger':
+            requireAdmin();
+            require __DIR__ . '/pages/actions/sauvegarde.php';
             break;
 
         case 'client-save':
@@ -588,7 +664,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['client-export', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['double-auth', 'client-export', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';
@@ -609,7 +685,8 @@ if (in_array($page, $pagesBiblioZone, true) && ($_SERVER['HTTP_X_BIBLIO'] ?? '')
     exit;
 }
 
-// Pages avec layout sidebar
+// Pages avec layout sidebar (mis en tampon : une page peut encore rediriger)
+ob_start();
 require __DIR__ . '/includes/header.php';
 if (in_array($page, $pagesBiblioZone, true)) {
     echo '<div id="blZone" aria-live="polite">';

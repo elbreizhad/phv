@@ -211,9 +211,9 @@ function addLigne(description = '', quantite = 1, prix = 0) {
     const tbody = document.getElementById('lignes-body');
     const tr = document.createElement('tr');
     tr.innerHTML = `
-        <td><input type="text" name="lignes[${ligneIndex}][description]" class="form-control" required></td>
-        <td><input type="number" name="lignes[${ligneIndex}][quantite]" class="form-control ligne-qte" min="0.5" step="0.5" onchange="calculateTotals()"></td>
-        <td><input type="number" name="lignes[${ligneIndex}][prix]" class="form-control ligne-prix" min="0" step="0.01" onchange="calculateTotals()"></td>
+        <td><input type="text" name="lignes[${ligneIndex}][description]" aria-label="Description" class="form-control" required></td>
+        <td><input type="number" name="lignes[${ligneIndex}][quantite]" aria-label="Quantité" class="form-control ligne-qte" min="0.5" step="0.5" onchange="calculateTotals()"></td>
+        <td><input type="number" name="lignes[${ligneIndex}][prix]" aria-label="Prix unitaire" class="form-control ligne-prix" min="0" step="0.01" onchange="calculateTotals()"></td>
         <td class="ligne-montant" style="font-weight: 600; text-align: right;"></td>
         <td><button type="button" class="btn btn-danger btn-sm" onclick="removeLigne(this)">&times;</button></td>
     `;

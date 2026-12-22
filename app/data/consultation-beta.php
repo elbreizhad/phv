@@ -28,6 +28,11 @@ function syncConsultationBetaSchema(PDO $db): array
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $log = ['Table de la consultation bêta vérifiée (consultation_beta).'];
+    // Absente du script d'installation : la fiche cliente plantait sur une base neuve
+    if (!$db->query("SHOW COLUMNS FROM consultations LIKE 'trame_version'")->fetch()) {
+        $db->exec("ALTER TABLE consultations ADD COLUMN trame_version ENUM('v1', 'v2') NOT NULL DEFAULT 'v1'");
+        $log[] = 'Colonne consultations.trame_version ajoutée.';
+    }
     $colonnes = [
         'phase'    => "VARCHAR(20) NULL AFTER fiches_retenues",
         'debut_at' => "DATETIME NULL AFTER phase",

@@ -15,45 +15,41 @@ function initSession(): void {
     }
 }
 
-function login(string $username, string $password): bool {
+/** Compte actif correspondant à l'identifiant (ou l'e-mail) et au mot de passe, sinon null. */
+function loginVerifier(string $username, string $password): ?array {
     $db = getDB();
-    // Résilient si la migration (role/actif) n'a pas encore été jouée.
-    try {
-        $stmt = $db->prepare('SELECT id, username, password_hash, nom, prenom, role, actif FROM users WHERE username = ?');
-        $stmt->execute([$username]);
-    } catch (PDOException $e) {
-        $stmt = $db->prepare('SELECT id, username, password_hash, nom, prenom FROM users WHERE username = ?');
-        $stmt->execute([$username]);
-    }
+    $stmt = $db->prepare('SELECT * FROM users WHERE username = ?');
+    $stmt->execute([$username]);
     $user = $stmt->fetch();
     // Connexion possible aussi avec l'adresse e-mail (si un seul compte l'utilise)
     if (!$user && str_contains($username, '@')) {
-        try {
-            $stmt = $db->prepare('SELECT id, username, password_hash, nom, prenom, role, actif FROM users WHERE email = ? LIMIT 2');
-            $stmt->execute([$username]);
-            $trouves = $stmt->fetchAll();
-            $user = count($trouves) === 1 ? $trouves[0] : false;
-        } catch (PDOException $e) {
-            $user = false;
-        }
+        $stmt = $db->prepare('SELECT * FROM users WHERE email = ? LIMIT 2');
+        $stmt->execute([$username]);
+        $trouves = $stmt->fetchAll();
+        $user = count($trouves) === 1 ? $trouves[0] : false;
     }
-
     if (!$user || !password_verify($password, $user['password_hash'])) {
-        return false;
+        return null;
     }
     if (isset($user['actif']) && !$user['actif']) {
-        return false;
+        return null;
     }
+    return $user;
+}
 
+function loginOuvrir(array $user, bool $mdpAChanger = false): void {
     // Empêche la réutilisation d'un identifiant de session pré-connexion.
     session_regenerate_id(true);
+    unset($_SESSION['totp_attente'], $_SESSION['totp_prepa'], $_SESSION['totp_secours'], $_SESSION['mdp_a_changer']);
 
     $_SESSION['user_id'] = $user['id'];
     $_SESSION['user_nom'] = $user['nom'];
     $_SESSION['user_prenom'] = $user['prenom'];
     $_SESSION['user_username'] = $user['username'];
     $_SESSION['user_role'] = $user['role'] ?? 'praticien';
-    return true;
+    if ($mdpAChanger) {
+        $_SESSION['mdp_a_changer'] = true;
+    }
 }
 
 function logout(): void {
@@ -111,14 +107,4 @@ function requireAdmin(): void {
         header('Location: ' . APP_URL . '/index.php?page=dashboard');
         exit;
     }
-}
-
-/**
- * Créer le hash du mot de passe par défaut (à exécuter une fois)
- */
-function createDefaultUser(): void {
-    $db = getDB();
-    $hash = password_hash('naturo2026', PASSWORD_DEFAULT);
-    $stmt = $db->prepare('UPDATE users SET password_hash = ? WHERE username = ?');
-    $stmt->execute([$hash, 'praticien']);
 }

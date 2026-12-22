@@ -26,6 +26,15 @@ if ($userId === currentUserId()) {
     $role = $currentRoleStmt->fetchColumn() ?: $role;
 }
 
+if ($password !== '') {
+    require_once __DIR__ . '/../../data/comptes.php';
+    $erreurMdp = compteErreurMdp((string)$password);
+    if ($erreurMdp !== null) {
+        flashSet('error', $erreurMdp);
+        redirect('admin-user-edit', $userId ? ['id' => $userId] : []);
+    }
+}
+
 // Identifiant unique
 $dupCheck = $db->prepare("SELECT id FROM users WHERE username = ? AND id != ?");
 $dupCheck->execute([$username, $userId ?: 0]);
@@ -49,6 +58,10 @@ if ($userId) {
     } else {
         $stmt = $db->prepare("UPDATE users SET prenom = ?, nom = ?, username = ?, email = ?, telephone = ?, role = ? WHERE id = ?");
         $stmt->execute([$prenom, $nom, $username, $email ?: null, $telephone ?: null, $role, $userId]);
+    }
+    if (getPost('totp_retirer') === '1') {
+        require_once __DIR__ . '/../../data/double-auth.php';
+        totpDesactiver($db, $userId);
     }
     flashSet('success', 'Praticien modifié.');
 } else {

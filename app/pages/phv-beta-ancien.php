@@ -154,7 +154,7 @@ if ($seance) {
         <div class="card mb-2" style="border:2px solid <?= $lienProg ? '#7d9b6f' : '#e5a87a' ?>"><div class="card-body" style="display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center">
             <?php if ($lienProg): ?>
                 <div style="flex:1;min-width:240px"><strong>Programme envoyable à la cliente</strong>
-                    <span class="text-sm text-muted"> · validé le <?= e(date('d/m/Y à H:i', strtotime($partage['partage_at']))) ?> · elle voit toujours la dernière version enregistrée</span>
+                    <span class="text-sm text-muted"> · validé le <?= e(date('d/m/Y à H:i', strtotime((string)$partage["partage_at"]))) ?> · elle voit toujours la dernière version enregistrée</span>
                     <div class="d-flex gap-1" style="margin-top:.45rem"><input class="form-control" readonly value="<?= e($lienProg) ?>" id="pbLienProg" style="flex:1;min-width:0;font-size:.85rem">
                         <button type="button" class="btn btn-secondary btn-sm" id="pbCopierProg" data-message="<?= e($message) ?>">Copier</button></div>
                     <div class="text-sm" style="margin-top:.35rem;display:flex;gap:1rem;flex-wrap:wrap">

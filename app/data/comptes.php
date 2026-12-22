@@ -16,6 +16,22 @@ const LOGIN_FENETRE_MIN = 15;
 const LOGIN_MAX_IDENTIFIANT = 8;
 const LOGIN_MAX_IP = 30;
 const RESET_MAX_IP = 5;
+const MDP_ORIGINE = 'naturo2026'; // écrit dans les scripts SQL du dépôt public : refusé
+
+/** Ce qui ne va pas dans un nouveau mot de passe (null = accepté). */
+function compteErreurMdp(string $mdp, ?string $confirmation = null): ?string
+{
+    if (mb_strlen($mdp) < 10 || mb_strlen($mdp) > 200) {
+        return 'Le mot de passe doit faire au moins 10 caractères.';
+    }
+    if (strtolower($mdp) === MDP_ORIGINE) {
+        return 'Ce mot de passe est public : choisissez-en un autre.';
+    }
+    if ($confirmation !== null && $mdp !== $confirmation) {
+        return 'Les deux mots de passe ne sont pas identiques.';
+    }
+    return null;
+}
 
 function syncComptesSchema(PDO $db): array
 {
@@ -24,6 +40,10 @@ function syncComptesSchema(PDO $db): array
     if (!in_array('reset_hash', $cols, true)) {
         $db->exec("ALTER TABLE users ADD COLUMN reset_hash CHAR(64) NULL, ADD COLUMN reset_expire DATETIME NULL");
         $msgs[] = 'Colonnes users.reset_hash / reset_expire ajoutées (mot de passe oublié).';
+    }
+    if (!in_array('totp_cle', $cols, true)) {
+        $db->exec("ALTER TABLE users ADD COLUMN totp_cle VARCHAR(64) NULL, ADD COLUMN totp_secours TEXT NULL, ADD COLUMN totp_dernier BIGINT NOT NULL DEFAULT 0");
+        $msgs[] = 'Colonnes users.totp_* ajoutées (double authentification).';
     }
     $db->exec("CREATE TABLE IF NOT EXISTS login_tentatives (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -170,11 +190,9 @@ function compteAppliquerReset(PDO $db, string $jeton, string $mdp, string $confi
     if (!$u) {
         throw new RuntimeException('Ce lien n\'est plus valable : demandez-en un nouveau.');
     }
-    if (mb_strlen($mdp) < 10 || mb_strlen($mdp) > 200) {
-        throw new RuntimeException('Le mot de passe doit faire au moins 10 caractères.');
-    }
-    if ($mdp !== $confirmation) {
-        throw new RuntimeException('Les deux mots de passe ne sont pas identiques.');
+    $erreur = compteErreurMdp($mdp, $confirmation);
+    if ($erreur !== null) {
+        throw new RuntimeException($erreur);
     }
     $st = $db->prepare("UPDATE users SET password_hash = ?, reset_hash = NULL, reset_expire = NULL WHERE id = ? AND reset_hash = ?");
     $st->execute([password_hash($mdp, PASSWORD_DEFAULT), $u['id'], hash('sha256', $jeton)]);

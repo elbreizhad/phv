@@ -135,13 +135,13 @@ $caMois = $caMoisStmt->fetchColumn() ?: 0;
                 <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 200px;">
                     <input type="text" name="q" class="form-control" placeholder="Rechercher..." value="<?= e($recherche) ?>">
                 </div>
-                <select name="statut" class="form-control" style="width: auto;">
+                <select name="statut" aria-label="Statut" class="form-control" style="width: auto;">
                     <option value="">Tous les statuts</option>
                     <?php foreach (FACTURE_STATUTS as $key => $s): ?>
                         <option value="<?= $key ?>" <?= $statut === $key ? 'selected' : '' ?>><?= $s['label'] ?></option>
                     <?php endforeach; ?>
                 </select>
-                <select name="periode" class="form-control" style="width: auto;">
+                <select name="periode" aria-label="Période" class="form-control" style="width: auto;">
                     <option value="mois" <?= $periode === 'mois' ? 'selected' : '' ?>>Ce mois</option>
                     <option value="trimestre" <?= $periode === 'trimestre' ? 'selected' : '' ?>>3 derniers mois</option>
                     <option value="annee" <?= $periode === 'annee' ? 'selected' : '' ?>>Cette année</option>

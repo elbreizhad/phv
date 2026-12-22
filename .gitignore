@@ -27,3 +27,6 @@ demo-video/source/musique.wav
 
 # Photos envoyées par les praticiens (page publique)
 app/uploads/page/
+
+# Copies de la base (données de santé)
+app/config/sauvegardes/

@@ -104,7 +104,7 @@ function adminAboBadge(array $u): string {
                             <form method="POST" style="display:inline;" onsubmit="return confirm('<?= $u['actif'] ? 'Désactiver' : 'Réactiver' ?> ce compte ?');">
                                 <input type="hidden" name="action" value="admin-user-toggle">
                                 <input type="hidden" name="user_id" value="<?= $u['id'] ?>">
-                                <button type="submit" class="btn btn-sm" style="background:<?= $u['actif'] ? '#fee' : '#e8f5ea' ?>;color:<?= $u['actif'] ? '#d85a3d' : '#2e7d32' ?>;border:1px solid <?= $u['actif'] ? '#f5c5b8' : '#c9e5c9' ?>;">
+                                <button type="submit" class="btn btn-sm" style="background:<?= $u['actif'] ? '#fee' : '#e8f5ea' ?>;color:<?= $u['actif'] ? '#a83a20' : '#2e7d32' ?>;border:1px solid <?= $u['actif'] ? '#f5c5b8' : '#c9e5c9' ?>;">
                                     <?= $u['actif'] ? 'Désactiver' : 'Réactiver' ?>
                                 </button>
                             </form>
