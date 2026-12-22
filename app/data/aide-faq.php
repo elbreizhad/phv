@@ -13,6 +13,11 @@
 function aideFaq(): array
 {
     return [
+        'Tableau de bord' => [
+            ['Que montre le tableau de bord ?', 'Les rendez-vous du jour (frise de la journée, prochain rendez-vous avec compte à rebours, bouton Démarrer la séance, Lancer la visio ou Rédiger le PHV), la liste « À faire » et vos chiffres clés. Survolez le nom d\'une cliente pour voir sa fiche en bref (âge, séances, motif, allergies et traitements en rouge).'],
+            ['Que contient « À faire » ?', 'Les demandes de rendez-vous reçues par votre page publique, les PHV pas encore envoyés, les questionnaires reçus (avant séance et suivis J+7 / J+21), les factures envoyées non réglées depuis plus de 15 jours et les clients sans séance depuis 6 à 16 semaines. Chaque tâche se traite sur place (Marquer traitée, Marquer comme lu, Marquer payée, Plus tard) ; le message en bas propose « Annuler ». Répondre, Relancer et Proposer un suivi ouvrent un e-mail prérempli.'],
+            ['Comment chercher rapidement ?', 'Touche « / » sur le tableau de bord, ou clic dans la barre de recherche : clients, fiches pathologies, matière médicale, produits et modèles de PHV. Flèches pour choisir, Entrée pour ouvrir, Échap pour fermer.'],
+        ],
         'Compte et connexion' => [
             ['Comment me connecter ?', 'Sur la page de connexion, saisissez votre « Identifiant ou e-mail » et votre « Mot de passe », puis « Se connecter ».'],
             ['J\'ai oublié mon mot de passe.', 'Cliquez sur « Mot de passe oublié ? », saisissez votre e-mail ou identifiant puis « Recevoir un lien ». Le lien reçu par e-mail vaut une heure et ne sert qu\'une fois (regardez dans les indésirables). Choisissez un nouveau mot de passe d\'au moins 10 caractères puis « Enregistrer ».'],

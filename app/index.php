@@ -71,7 +71,7 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save', 'aide-tchat-api', 'page-publique-photo', 'phv-style-api'];
+$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save', 'aide-tchat-api', 'page-publique-photo', 'phv-style-api', 'tableau-api'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';

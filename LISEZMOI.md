@@ -280,3 +280,16 @@ et « Bibliothèque » ; un clic sur l'en-tête ou la fin du document l'ouvre).
   atelier (`?page=phv-beta&modele=ID|nouveau`), sans client ni consultation ;
   l'enregistrement passe par `actions/phv-modele-save.php`.
 - Les anciens liens `?page=phv-style` mènent à l'onglet « Mise en page ».
+
+## Tableau de bord : la journée, « À faire », recherche rapide
+
+`app/data/tableau.php` (données) et `app/pages/tableau-api.php` (actions et
+recherche, JSON) :
+
+- **Aujourd'hui** : rendez-vous du jour, frise, prochain rendez-vous avec compte
+  à rebours, action directe (démarrer / reprendre la séance, visio, PHV) et fiche
+  de la cliente au survol.
+- **À faire** : demandes de rendez-vous, PHV non envoyés, questionnaires reçus,
+  factures impayées, clients à revoir. Les tâches écartées sont notées dans la
+  table `tableau_vus` (créée d'elle-même) ; chaque action peut être annulée.
+- **Recherche rapide** (touche « / ») : clients, bibliothèque, produits, modèles.
