@@ -7,8 +7,28 @@ require_once __DIR__ . '/../data/phv-beta.php';
 $db = getDB();
 $userId = currentUserId();
 $consultId = (int)getGet('id');
+// Atelier : préparer un modèle de PHV hors consultation (Mon compte › Modèles de PHV).
+// ?modele=ID modifie un modèle ; ?modele=nouveau&depuis=base|vide|ID en crée un.
+$atelier = getGet('modele') !== '';
+$modeleId = 0;
+$modeleNom = '';
 
 try {
+  if ($atelier) {
+    $consultId = 0;
+    $modeleId = ctype_digit(getGet('modele')) ? (int)getGet('modele') : 0;
+    $depuis = getGet('depuis', 'base');
+    $source = phvModeleCharger($db, $userId, $modeleId ? (string)$modeleId : (preg_match('/^(base|vide|\d{1,10})$/', $depuis) ? $depuis : 'base'));
+    if (!$source) {
+        flashSet('error', 'Modèle introuvable.');
+        redirect('phv-modeles');
+    }
+    $modeleNom = $modeleId ? $source['nom'] : (ctype_digit($depuis) ? $source['nom'] . ' (copie)' : '');
+    $consultation = ['id' => 0, 'client_id' => 0, 'client_prenom' => 'Prénom du client', 'client_nom' => '', 'client_dob' => null,
+        'client_profession' => null, 'date_consultation' => date('Y-m-d'), 'motif' => ''];
+    $contenu = array_merge(phvModeleAppliquer(['sections' => [], 'produits' => []], $source, false), ['fiches' => [], 'nouveau' => !$modeleId]);
+    $partage = false;
+  } else {
     $consultation = phvBetaConsultation($db, $consultId, $userId);
     if (!$consultation) {
         flashSet('error', 'Consultation introuvable.');
@@ -26,6 +46,7 @@ try {
     } catch (PDOException $e) {
         $partage = false; // colonnes créées au prochain déploiement
     }
+  }
 } catch (PDOException $e) {
     echo '<div class="page-body"><div class="card"><div class="card-body">Le PHV sera disponible après le prochain déploiement (tables à créer).</div></div></div>';
     return;
@@ -124,7 +145,7 @@ $aVerifierIa = !empty($contenu['ia']['a_verifier']);
 // Générateur IA : formules Pro et Premium (rien n'apparaît en Essentiel)
 require_once __DIR__ . '/../data/ia.php';
 require_once __DIR__ . '/../data/consultation-beta.php';
-$iaDispo = iaAccesBrouillon($userId) || (isAdmin() && iaCle() !== null && iaConfig()['active']);
+$iaDispo = !$atelier && iaAccesBrouillon($userId) || (isAdmin() && iaCle() !== null && iaConfig()['active']);
 $iaRefus = null;
 $iaCout = '';
 if ($iaDispo) {
@@ -144,7 +165,7 @@ $defauts = [];
 foreach ($typesLibres as $t => $_) {
     $defauts[$t] = phvBetaDonneesDefaut($t);
 }
-$retourQuitter = $seance ? url('consultation-beta', ['id' => $consultId]) : url('consultations');
+$retourQuitter = $atelier ? url('phv-modeles') : ($seance ? url('consultation-beta', ['id' => $consultId]) : url('consultations'));
 $polices = phvStylePolices();
 // Mise en page (réglages communs à tous les PHV) : le document du constructeur a le même rendu que le PDF
 $praticienDoc = phvStylePraticien($db, $userId, $style);
@@ -179,7 +200,7 @@ body.plein-ecran .main-content{margin-left:0!important}
 .pc h2.pc-h{font:600 .72rem/1 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#7a7f73;margin:1.1rem 0 .5rem}
 .pc h2.pc-h:first-child{margin-top:.2rem}
 .pc-onglets{display:flex;background:#efe9de;border-radius:10px;padding:3px;margin-bottom:.4rem}
-.pc-onglets button{flex:1;border:0;background:none;border-radius:8px;padding:.45rem;font-weight:600;cursor:pointer;color:#4a5240;min-height:38px}
+.pc-onglets button{flex:1;border:0;background:none;border-radius:8px;padding:.45rem .3rem;font-size:.82rem;white-space:nowrap;font-weight:600;cursor:pointer;color:#4a5240;min-height:38px}
 .pc-onglets button[aria-selected=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.1);color:#2f4129}
 .pc-tuile{display:flex;align-items:center;gap:.6rem;border:1px solid #e6dfd2;background:#fff;border-radius:10px;padding:.5rem .55rem;margin-bottom:.4rem;cursor:grab;user-select:none}
 .pc-tuile:hover{border-color:#a6bc9b}
@@ -340,8 +361,9 @@ body.plein-ecran .main-content{margin-left:0!important}
 <style id="pcStyleDoc"><?= phvStyleCssPortee($style) ?></style>
 
 <div class="pc" id="pc" data-vue="<?= $ouvrirStyle ? 'g' : 'c' ?>">
-<form method="POST" action="<?= url('phv-beta', ['id' => $consultId]) ?>" id="pbForm" class="pc-form">
-    <input type="hidden" name="action" value="phv-beta-save">
+<form method="POST" action="<?= $atelier ? url('phv-beta', ['modele' => $modeleId ?: 'nouveau']) : url('phv-beta', ['id' => $consultId]) ?>" id="pbForm" class="pc-form">
+    <input type="hidden" name="action" value="<?= $atelier ? 'phv-modele-save' : 'phv-beta-save' ?>">
+    <?php if ($atelier): ?><input type="hidden" name="modele_id" value="<?= $modeleId ?>"><?php endif; ?>
     <input type="hidden" name="consultation_id" value="<?= $consultId ?>">
     <input type="hidden" name="apres" id="pbApres" value="">
     <input type="hidden" name="modules_json" id="pbModulesJson" value="">
@@ -350,22 +372,31 @@ body.plein-ecran .main-content{margin-left:0!important}
     <input type="hidden" name="ia_generer" id="pcIaGenerer" value="">
 
     <header class="pc-top">
-        <a class="pc-quitter" href="<?= e($retourQuitter) ?>" title="<?= $seance ? 'Retour aux notes de séance' : 'Retour aux consultations' ?>">← <span class="pc-cache-m">Quitter</span></a>
+        <a class="pc-quitter" href="<?= e($retourQuitter) ?>" title="<?= $atelier ? 'Retour à mes modèles' : ($seance ? 'Retour aux notes de séance' : 'Retour aux consultations') ?>">← <span class="pc-cache-m">Quitter</span></a>
+        <?php if ($atelier): ?>
+        <div class="pc-titre">
+            <h1>Modèle de PHV</h1>
+            <input type="text" name="modele_nom" id="pcAtelierNom" required maxlength="120" value="<?= e($modeleNom) ?>" placeholder="Nom du modèle (ex. : Sommeil et stress)" aria-label="Nom du modèle" style="width:100%;max-width:340px;border:1px solid #d6cfc1;border-radius:8px;padding:.3rem .5rem;font:inherit;font-size:.85rem;margin-top:.15rem">
+        </div>
+        <?php else: ?>
         <div class="pc-titre">
             <h1>Programme d'hygiène de vie</h1>
             <p><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?> · consultation du <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?></p>
         </div>
+        <?php endif; ?>
+        <?php if (!$atelier): ?>
         <select id="pcModele" aria-label="Repartir d'un modèle" title="Repartir d'un modèle">
             <option value="">Modèle…</option>
             <optgroup label="Modèles"><?php foreach (phvModelesFixes() as $k => $lib): ?><option value="<?= $k ?>"><?= e($lib) ?></option><?php endforeach; ?></optgroup>
             <?php if ($mesModeles): ?><optgroup label="Mes modèles"><?php foreach ($mesModeles as $id => $nom): ?><option value="<?= (int)$id ?>"><?= e($nom) ?></option><?php endforeach; ?></optgroup><?php endif; ?>
         </select>
+        <?php endif; ?>
         <?php if ($iaDispo): ?>
             <button type="button" class="btn btn-ia" id="pcIaOuvrir">✨ <span class="pc-cache-m">Générer avec l'IA</span></button>
         <?php endif; ?>
         <span class="pc-etat" id="pcEtat" aria-live="polite"><?= $contenu['nouveau'] ? 'Pas encore enregistré' : 'Enregistré' ?></span>
-        <button type="submit" class="btn btn-secondary" id="pcApercu">Aperçu<span class="pc-cache-m"> / PDF</span></button>
-        <button type="submit" class="btn btn-primary">Enregistrer</button>
+        <?php if (!$atelier): ?><button type="submit" class="btn btn-secondary" id="pcApercu">Aperçu<span class="pc-cache-m"> / PDF</span></button><?php endif; ?>
+        <button type="submit" class="btn btn-primary"><?= $atelier ? 'Enregistrer le modèle' : 'Enregistrer' ?></button>
         <?php if ($partage !== false): ?>
             <button type="button" class="btn btn-terra" id="pbPartager"><?= !empty($partage['partage_token']) ? 'Valider' : 'Valider<span class="pc-cache-m"> et partager</span>' ?></button>
         <?php endif; ?>
@@ -626,6 +657,12 @@ body.plein-ecran .main-content{margin-left:0!important}
             <h2 class="pc-h">Plan du document</h2>
             <ol class="pc-plan" id="pcPlan"></ol>
 
+            <?php if ($atelier): ?>
+            <div class="pc-carte">
+                <strong>Vous préparez un modèle</strong>
+                <p class="text-sm text-muted" style="margin:.3rem 0 0">Composition, textes et produits seront proposés dans la liste « Modèle… » de tous vos PHV. « Prénom du client » et la date sont des exemples : ils seront remplacés dans chaque PHV.</p>
+            </div>
+            <?php else: ?>
             <h2 class="pc-h">Modèle</h2>
             <button type="button" class="btn btn-secondary" id="pcGarderModele" style="width:100%">Enregistrer comme modèle</button>
             <p class="pc-note">Réutilisez cette composition pour vos prochaines clientes. Le modèle de départ se choisit dans l'onglet <a href="#" data-ouvrir-style>Mise en page</a>.</p>
@@ -639,9 +676,11 @@ body.plein-ecran .main-content{margin-left:0!important}
                 <a href="<?= url('phv-beta-ancien', ['id' => $consultId]) ?>">Ancienne présentation</a>
                 <?php if (!$seance): ?><a href="<?= url('consultation-step6', ['id' => $consultId]) ?>">Ancien PHV</a><?php endif; ?>
             </div>
+            <?php endif; ?>
         </aside>
     </div>
 
+    <?php if (!$atelier): ?>
     <dialog class="pc-dlg" id="pcDlgModele" aria-labelledby="pcDlgModeleT">
         <h3 id="pcDlgModeleT">Enregistrer comme modèle</h3>
         <p class="m">La composition du document (ordre, titres, blocs visuels) sera proposée dans la liste « Modèle » de tous vos PHV.</p>
@@ -653,6 +692,7 @@ body.plein-ecran .main-content{margin-left:0!important}
         <?php endif; ?>
         <div class="pc-act"><button type="button" class="btn btn-secondary" data-fermer>Annuler</button><button type="button" class="btn btn-primary" id="pcModeleOk">Enregistrer le modèle</button></div>
     </dialog>
+    <?php endif; ?>
 
     <?php if ($iaDispo): ?>
     <dialog class="pc-dlg" id="pcDlgIa" aria-labelledby="pcDlgIaT">
@@ -681,7 +721,7 @@ body.plein-ecran .main-content{margin-left:0!important}
 <?php if (!empty($partage['partage_token'])): ?>
 <form method="POST" id="pbRetirer" action="<?= url('phv-beta', ['id' => $consultId]) ?>" hidden><input type="hidden" name="action" value="phv-beta-partager"><input type="hidden" name="consultation_id" value="<?= $consultId ?>"><input type="hidden" name="op" value="retirer"></form>
 <?php endif; ?>
-<form method="POST" id="pcModGerer" action="<?= url('phv-beta', ['id' => $consultId]) ?>" hidden><input type="hidden" name="action" value="phv-modele"><input type="hidden" name="retour" value="<?= $consultId ?>"><input type="hidden" name="op"><input type="hidden" name="id"><input type="hidden" name="nom"></form>
+<form method="POST" id="pcModGerer" action="<?= url('phv-beta', ['id' => $consultId]) ?>" hidden><input type="hidden" name="action" value="phv-modele"><input type="hidden" name="retour" value="<?= $consultId ?>"><input type="hidden" name="retour_page" value="<?= $atelier ? 'phv-modeles' : '' ?>"><input type="hidden" name="op"><input type="hidden" name="id"><input type="hidden" name="nom"></form>
 <div class="pc-prog" id="pcProg" hidden role="status" aria-live="polite"><div><h3>Rédaction du brouillon…</h3><div id="pcProgEtapes"></div><p class="text-sm" style="display:block">Cela peut prendre jusqu'à une minute. Ne fermez pas la page.</p></div></div>
 
 <script>
@@ -1113,7 +1153,7 @@ form.addEventListener('submit',e=>{
   }).filter(Boolean));
   modifie=false;
 });
-$('#pcApercu').addEventListener('click',()=>{$('#pbApres').value='apercu'});
+$('#pcApercu')?.addEventListener('click',()=>{$('#pbApres').value='apercu'});
 $('#pbPartager')?.addEventListener('click',()=>{
   if(cbIa&&!cbIa.checked){if(!confirm("Confirmez-vous avoir relu et validé le brouillon rédigé par l'IA ?"))return;cbIa.checked=true;majIa()}
   $('#pbApres').value='partager';form.requestSubmit();
@@ -1121,18 +1161,18 @@ $('#pbPartager')?.addEventListener('click',()=>{
 $('#pbCopierProg')?.addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(b.dataset.message)}catch(_){const i=$('#pbLienProg');i.select();document.execCommand('copy')}b.textContent='Copié ✓';setTimeout(()=>b.textContent='Copier',2000)});
 
 /* ---- modèles ---- */
-$('#pcModele').addEventListener('change',e=>{
+$('#pcModele')?.addEventListener('change',e=>{
   const s=e.target,cle=s.value;if(!cle)return;const nom=s.selectedOptions[0].textContent;s.value='';
   if(!confirm(`Appliquer « ${nom} » ?\n\nLe modèle remplace la composition, les textes et les produits de ce document. Vos modifications sont enregistrées avant, et vous pourrez revenir à la version d'avant.`))return;
   $('#pcModeleOp').value='appliquer';$('#pcModeleCle').value=cle;form.requestSubmit();
 });
 const dlgM=$('#pcDlgModele'),dlgIa=$('#pcDlgIa');
-$('#pcGarderModele').addEventListener('click',()=>{dlgM.showModal();$('#pcModeleNom').focus()});
-$('#pcModeleOk').addEventListener('click',()=>{
+$('#pcGarderModele')?.addEventListener('click',()=>{dlgM.showModal();$('#pcModeleNom').focus()});
+$('#pcModeleOk')?.addEventListener('click',()=>{
   if(!$('#pcModeleNom').value.trim()&&!$('#pcModeleRemplacer')?.value){$('#pcModeleNom').focus();$('#pcModeleNom').setCustomValidity('Donnez un nom au modèle');$('#pcModeleNom').reportValidity();return}
   $('#pcModeleOp').value='enregistrer';dlgM.close();form.requestSubmit();
 });
-$('#pcModeleNom').addEventListener('input',e=>e.target.setCustomValidity(''));
+$('#pcModeleNom')?.addEventListener('input',e=>e.target.setCustomValidity(''));
 $('#pcRevenir')?.addEventListener('click',()=>{if(!confirm("Revenir à la version d'avant ? La version actuelle sera remplacée."))return;$('#pcModeleOp').value='revenir';form.requestSubmit()});
 $$('[data-fermer]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
 /* ---- générateur IA ---- */

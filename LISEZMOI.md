@@ -274,4 +274,9 @@ et « Bibliothèque » ; un clic sur l'en-tête ou la fin du document l'ouvre).
   (`phvStyleRenduEntete`, `phvStyleRenduFin`, `phvStyleCss`, et
   `phvStyleCssPortee` qui applique la feuille du PDF au constructeur) :
   ce qu'on voit en composant est ce que la cliente reçoit.
-- Les anciens liens `?page=phv-style` mènent au constructeur du dernier PHV.
+- **Modèles hors consultation** : « Mon compte › Modèles de PHV »
+  (`phv-modeles`) liste les modèles (modifier, dupliquer, renommer, supprimer,
+  modèle de départ). Chaque modèle s'ouvre dans le même constructeur en mode
+  atelier (`?page=phv-beta&modele=ID|nouveau`), sans client ni consultation ;
+  l'enregistrement passe par `actions/phv-modele-save.php`.
+- Les anciens liens `?page=phv-style` mènent à l'onglet « Mise en page ».

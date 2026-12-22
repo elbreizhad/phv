@@ -177,6 +177,7 @@ $validPages = [
     'phv-beta',
     'phv-beta-ancien',
     'phv-beta-print',
+    'phv-modeles',
     // Statistiques
     'statistiques',
     // Paramètres
@@ -211,21 +212,11 @@ if ($page === 'logout') {
     redirect('login');
 }
 
-// Ancienne page « Modèles de PHV » : la mise en page se règle dans le constructeur
-// de PHV (onglet « Mise en page »). Les anciens liens et favoris y mènent.
+// Ancienne adresse de la mise en page des PHV : elle est dans le constructeur (onglet
+// « Mise en page ») ; les modèles se préparent dans « Modèles de PHV » (phv-modeles).
 if ($page === 'phv-style') {
-    require_once __DIR__ . '/data/phv-beta.php';
     $retourStyle = (int)getGet('retour');
-    if (!$retourStyle || !phvBetaConsultation(getDB(), $retourStyle, (int)currentUserId())) {
-        $st = getDB()->prepare("SELECT id FROM consultations WHERE user_id = ? ORDER BY date_consultation DESC, id DESC LIMIT 1");
-        $st->execute([(int)currentUserId()]);
-        $retourStyle = (int)$st->fetchColumn();
-    }
-    if ($retourStyle) {
-        redirect('phv-beta', ['id' => $retourStyle, 'onglet' => 'style']);
-    }
-    flashSet('info', "La mise en page des PHV (logo, couleurs, titres, modèle de départ) se règle dans le constructeur de PHV, onglet « Mise en page ». Créez d'abord une consultation.");
-    redirect('consultations');
+    redirect('phv-beta', $retourStyle ? ['id' => $retourStyle, 'onglet' => 'style'] : ['modele' => 'nouveau', 'onglet' => 'style']);
 }
 
 if (!in_array($page, $validPages) || !file_exists(__DIR__ . '/pages/' . $page . '.php')) {
@@ -511,6 +502,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'phv-beta-partager':
             require __DIR__ . '/pages/actions/phv-beta-partager.php';
+            break;
+
+        case 'phv-modele-save':
+            require __DIR__ . '/pages/actions/phv-modele-save.php';
             break;
 
         case 'phv-modele':
