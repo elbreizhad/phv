@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/adresses.php';
+
 /**
  * Schéma multi-praticien : rôle/statut sur `users`, protocoles communs
  * (comme les recettes le sont déjà), et unicité des numéros de facture par
@@ -65,5 +67,5 @@ function syncTenantSchema(PDO $db): array
         // Doublons existants empêchant la contrainte, ou déjà présente : on continue sans bloquer le déploiement.
     }
 
-    return $log;
+    return array_merge($log, syncAdresseSchema($db));
 }

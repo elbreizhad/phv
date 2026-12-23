@@ -131,9 +131,20 @@ $titres = ['cabinet' => ['Votre cabinet', 'Ces informations figurent sur vos fac
                 <input id="d-nom" name="nom_cabinet" class="form-control" maxlength="255" value="<?= e($val('nom_cabinet', $reg['nom_cabinet'] ?? '')) ?>" placeholder="Laissez vide pour utiliser votre nom">
             </div>
             <div class="form-group">
+                <?php $adr = adresseCabinet($reg, $user); ?>
                 <label class="form-label" for="d-adr">Adresse professionnelle</label>
-                <textarea id="d-adr" name="adresse_cabinet" class="form-control" rows="2" maxlength="500" autocomplete="street-address" required><?= e($val('adresse_cabinet', ($reg['adresse_cabinet'] ?? '') ?: ($user['adresse'] ?? ''))) ?></textarea>
+                <input id="d-adr" name="rue_cabinet" class="form-control" maxlength="255" autocomplete="street-address" required placeholder="Numéro et rue" value="<?= e($val('rue_cabinet', preg_replace('/\s*\R\s*/u', ', ', $adr['rue']))) ?>">
                 <p class="form-hint">En visio uniquement : l'adresse de votre entreprise.</p>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="d-cp">Code postal</label>
+                    <input id="d-cp" name="code_postal_cabinet" class="form-control" maxlength="6" inputmode="numeric" autocomplete="postal-code" required value="<?= e($val('code_postal_cabinet', $adr['code_postal'])) ?>">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="d-vil">Ville</label>
+                    <input id="d-vil" name="ville_cabinet" class="form-control" maxlength="100" autocomplete="address-level2" required value="<?= e($val('ville_cabinet', $adr['ville'])) ?>">
+                </div>
             </div>
             <div class="form-row">
                 <div class="form-group">

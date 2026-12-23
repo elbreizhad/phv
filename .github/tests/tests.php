@@ -76,6 +76,12 @@ foreach ([59 => '287082', 1111111109 => '081804', 1234567890 => '005924', 200000
 verifie('TOTP : décalage de 30 s toléré, pas plus', totpIntervalle($rfc, '287082', 59 + 30) !== null && totpIntervalle($rfc, '287082', 59 + 90) === null);
 verifie("mot de passe d'origine refusé", compteErreurMdp(MDP_ORIGINE) !== null && compteErreurMdp('court') !== null && compteErreurMdp('une phrase correcte') === null);
 
+require_once $app . '/data/adresses.php';
+foreach (['11 impasse du Test 27220 La Baronnie' => '11 impasse du Test|27220|La Baronnie', "Bât. 12345\n3 rue X,\n75008 Paris Cedex 08" => "Bât. 12345\n3 rue X|75008|Paris Cedex 08",
+    '2 rue Y, 27000 Évreux, France' => '2 rue Y|27000|Évreux', 'Lieu-dit Le Test' => 'Lieu-dit Le Test||'] as $saisie => $attendu) {
+    verifie("adresse découpée : $attendu", implode('|', adresseDecouper($saisie)) === $attendu, implode('|', adresseDecouper($saisie)));
+}
+
 // --- Jeu de données : deux praticiens qui ne doivent rien voir l'un de l'autre ---
 (new Nav($base))->aller('login'); // première page : met la base à niveau
 $mdp = 'Phrase-de-test-42';
@@ -243,16 +249,16 @@ if (is_file($fichierAbo)) {
     verifie('identifiant créé automatiquement', str_starts_with((string)$statut("SELECT username FROM users WHERE id = ?", [$neuf]), 'zoe.d-ete'));
     verifie('connexion avec l\'e-mail', str_contains((new Nav($base))->connecter('nouvelle@example.com', 'Phrase-de-test-43')['vers'], 'dashboard'));
     $etape = fn(string $e, array $d) => $n1->aller("demarrage&etape=$e", ['action' => 'demarrage'] + $d);
-    $r = $etape('cabinet', ['adresse_cabinet' => '3 rue du Test', 'siret' => '123', 'telephone_cabinet' => '0102030405']);
+    $r = $etape('cabinet', ['rue_cabinet' => '3 rue du Test', 'code_postal_cabinet' => '27000', 'ville_cabinet' => 'Évreux', 'siret' => '123', 'telephone_cabinet' => '0102030405']);
     verifie('SIRET incomplet refusé, saisie gardée', $r['code'] === 200 && str_contains($r['corps'], '14 chiffres') && str_contains($r['corps'], '3 rue du Test'));
-    verifie('cabinet enregistré', str_contains($etape('cabinet', ['adresse_cabinet' => '3 rue du Test', 'siret' => '123 456 789 00011'])['vers'], 'etape=seances')
+    verifie('cabinet enregistré', str_contains($etape('cabinet', ['rue_cabinet' => '3 rue du Test', 'code_postal_cabinet' => '27000', 'ville_cabinet' => 'Évreux', 'siret' => '123 456 789 00011'])['vers'], 'etape=seances')
         && $statut("SELECT siret FROM user_settings WHERE user_id = ?", [$neuf]) === '12345678900011');
     verifie('séance sans aucun tarif refusée', $etape('seances', ['prestations' => [['nom' => 'Bilan', 'duree' => 75, 'tarif' => '']], 'heure_debut' => '07:00', 'heure_fin' => '21:00'])['code'] === 200);
     $seances = ['prestations' => [['nom' => 'Bilan', 'duree' => 75, 'tarif' => '72,50'], ['nom' => 'Suivi', 'duree' => 45, 'tarif' => '']], 'heure_debut' => '07:00', 'heure_fin' => '21:00'];
     $etape('seances', $seances);
     $etape('seances', $seances);
     verifie('tarif enregistré une seule fois', (int)$statut("SELECT COUNT(*) FROM prestations WHERE user_id = ? AND tarif = 72.50", [$neuf]) === 1);
-    verifie("horaires repris par l'agenda", str_contains($n1->aller('agenda')['corps'], '07:00') && $statut("SELECT adresse_cabinet FROM user_settings WHERE user_id = ?", [$neuf]) === '3 rue du Test');
+    verifie("horaires repris par l'agenda", str_contains($n1->aller('agenda')['corps'], '07:00') && $statut("SELECT adresse_cabinet FROM user_settings WHERE user_id = ?", [$neuf]) === "3 rue du Test\n27000 Évreux");
     $autre = (int)$statut("SELECT id FROM prestations WHERE user_id = ? LIMIT 1", [$neuf]);
     $a->aller('demarrage&etape=seances', ['action' => 'demarrage', 'prestations' => [['id' => $autre, 'nom' => 'Pris', 'duree' => 60, 'tarif' => '1']], 'heure_debut' => '08:00', 'heure_fin' => '20:00']);
     verifie("tarifs d'un autre praticien intouchables", $statut("SELECT nom FROM prestations WHERE id = ?", [$autre]) === 'Bilan');
@@ -270,12 +276,14 @@ if (is_file($fichierAbo)) {
     verifie('réglages : état affiché', str_contains($r['corps'], '07:00 – 21:00') && str_contains($r['corps'], '1 séance') && str_contains($r['corps'], 'En ligne'));
     verifie('réglages : e-mail vide ou déjà pris refusé', $rub('profil', ['prenom' => 'Zoé', 'nom' => 'Été', 'email' => ''])['code'] === 200
         && $rub('profil', ['prenom' => 'Zoé', 'nom' => 'Été', 'email' => 'test_b@example.com'])['code'] === 200 && $statut("SELECT email FROM users WHERE id = ?", [$neuf]) === 'nouvelle@example.com');
-    $rub('cabinet', ['adresse_cabinet' => '5 rue Neuve', 'telephone_cabinet' => '0203040506', 'email_cabinet' => 'cabinet@example.com', 'siret' => '98765432100022', 'site_web' => 'exemple.fr', 'mentions_facture' => 'Merci']);
+    $rub('cabinet', ['rue_cabinet' => '5 rue Neuve', 'code_postal_cabinet' => '27 220', 'ville_cabinet' => 'La Baronnie', 'telephone_cabinet' => '0203040506', 'email_cabinet' => 'cabinet@example.com', 'siret' => '98765432100022', 'site_web' => 'exemple.fr', 'mentions_facture' => 'Merci']);
     verifie('réglages : une seule saisie du cabinet', $statut("SELECT CONCAT(telephone, siret) FROM users WHERE id = ?", [$neuf]) === '020304050698765432100022'
         && $statut("SELECT siret FROM praticien_pages WHERE user_id = ?", [$neuf]) === '98765432100022' && str_starts_with((string)$statut("SELECT premiere_heure_agenda FROM user_settings WHERE user_id = ?", [$neuf]), '07:00'));
     $db->exec("INSERT INTO clients (user_id, nom, prenom) VALUES ($neuf, 'Test', 'Client')");
     $n1->aller('facture-new', ['client_id' => (int)$db->lastInsertId()] + $facture);
     $idf = (int)$statut("SELECT id FROM factures WHERE user_id = ? ORDER BY id DESC LIMIT 1", [$neuf]);
+    verifie('adresse en trois champs', $statut("SELECT CONCAT(rue_cabinet, '|', code_postal_cabinet, '|', ville_cabinet) FROM user_settings WHERE user_id = ?", [$neuf]) === '5 rue Neuve|27220|La Baronnie');
+    verifie('code postal incomplet refusé', $rub('cabinet', ['rue_cabinet' => '5 rue Neuve', 'code_postal_cabinet' => '272', 'ville_cabinet' => 'X'])['code'] === 200);
     verifie('facture : coordonnées du cabinet', str_contains($n1->aller("facture-export&id=$idf")['corps'], '0203040506') && str_contains($n1->aller("facture-view&id=$idf")['corps'], 'cabinet@example.com'));
     $rub("seance&id=$autre", ['nom' => 'Bilan', 'duree' => '80', 'tarif' => '62,50 €']);
     verifie('réglages : tarif avec virgule', (float)$statut("SELECT tarif FROM prestations WHERE id = ?", [$autre]) === 62.5);

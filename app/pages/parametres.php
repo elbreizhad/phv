@@ -159,7 +159,10 @@ if ($rub !== ''):
         <h2>Coordonnées</h2>
         <div class="ios-groupe">
             <?= $champ('nom_cabinet', 'Nom du cabinet', $val('nom_cabinet', $reg['nom_cabinet'] ?? ''), 'maxlength="255" placeholder="' . e(trim($user['prenom'] . ' ' . $user['nom'])) . '"') ?>
-            <label class="ios-ligne ios-champ"><span>Adresse</span><textarea name="adresse_cabinet" rows="2" maxlength="500"><?= e($val('adresse_cabinet', ($reg['adresse_cabinet'] ?? '') ?: ($user['adresse'] ?? ''))) ?></textarea></label>
+            <?php $adr = adresseCabinet($reg, $user); ?>
+            <?= $champ('rue_cabinet', 'Adresse', $val('rue_cabinet', preg_replace('/\s*\R\s*/u', ', ', $adr['rue'])), 'maxlength="255" autocomplete="street-address" placeholder="Numéro et rue"') ?>
+            <?= $champ('code_postal_cabinet', 'Code postal', $val('code_postal_cabinet', $adr['code_postal']), 'maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="27000"') ?>
+            <?= $champ('ville_cabinet', 'Ville', $val('ville_cabinet', $adr['ville']), 'maxlength="100" autocomplete="address-level2"') ?>
             <?= $champ('telephone_cabinet', 'Téléphone', $val('telephone_cabinet', ($reg['telephone_cabinet'] ?? '') ?: ($user['telephone'] ?? '')), 'maxlength="20" autocomplete="tel"', 'tel') ?>
             <?= $champ('email_cabinet', 'E-mail', $val('email_cabinet', ($reg['email_cabinet'] ?? '') ?: ($user['email'] ?? '')), 'maxlength="255"', 'email') ?>
             <?= $champ('site_web', 'Site web', $val('site_web', $reg['site_web'] ?? ''), 'maxlength="255" placeholder="Facultatif"', 'url') ?>

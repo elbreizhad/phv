@@ -5,6 +5,7 @@
  * qui est réellement renseigné : rien n'est enregistré à part, et un réglage
  * fait ailleurs dans l'appli compte aussi.
  */
+require_once __DIR__ . '/adresses.php';
 require_once __DIR__ . '/formules.php';
 require_once __DIR__ . '/factures.php';
 require_once __DIR__ . '/paiements.php';
@@ -77,9 +78,13 @@ function demarrageCabinet(PDO $db, int $userId, array $in, bool $adresseObligato
 {
     $t = static fn(string $k, int $max) => mb_substr(trim((string)($in[$k] ?? '')), 0, $max);
     $siret = preg_replace('/\D+/', '', $t('siret', 40));
-    $email = $t('email_cabinet', 255);
-    if ($adresseObligatoire && $t('adresse_cabinet', 500) === '') {
-        throw new RuntimeException('Indiquez votre adresse professionnelle : elle est obligatoire sur vos factures.');
+    $email = mb_strtolower($t('email_cabinet', 255));
+    [$rue, $cp, $ville] = [$t('rue_cabinet', 255), preg_replace('/\s+/', '', $t('code_postal_cabinet', 10)), $t('ville_cabinet', 100)];
+    if (($adresseObligatoire || $rue . $cp . $ville !== '') && ($rue === '' || $cp === '' || $ville === '')) {
+        throw new RuntimeException('Indiquez l\'adresse complète : rue, code postal et ville. Elle est obligatoire sur vos factures.');
+    }
+    if ($cp !== '' && !preg_match('/^\d{5}$/', $cp)) {
+        throw new RuntimeException('Un code postal compte 5 chiffres.');
     }
     if ($siret !== '' && strlen($siret) !== 14) {
         throw new RuntimeException('Un SIRET compte 14 chiffres. Laissez le champ vide si vous ne l\'avez pas encore.');
@@ -89,7 +94,10 @@ function demarrageCabinet(PDO $db, int $userId, array $in, bool $adresseObligato
     }
     $champs = [
         'nom_cabinet' => $t('nom_cabinet', 255),
-        'adresse_cabinet' => $t('adresse_cabinet', 500),
+        'adresse_cabinet' => adresseComposer($rue, $cp, $ville),
+        'rue_cabinet' => $rue,
+        'code_postal_cabinet' => $cp,
+        'ville_cabinet' => $ville,
         'telephone_cabinet' => $t('telephone_cabinet', 20),
         'email_cabinet' => $email,
         'siret' => $siret,

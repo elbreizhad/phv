@@ -89,9 +89,13 @@ function pagePubliqueObtenir(PDO $db, int $userId, bool &$nouvelle = false): arr
     $stmt->execute([$userId]);
     $pp = $stmt->fetch() ?: null;
     if (!$pp) {
-        $st = $db->prepare("SELECT prenom, nom, email, siret FROM users WHERE id = ?");
+        $st = $db->prepare("SELECT prenom, nom, email, siret, adresse FROM users WHERE id = ?");
         $st->execute([$userId]);
         $user = $st->fetch() ?: [];
+        require_once __DIR__ . '/adresses.php';
+        $st = $db->prepare('SELECT * FROM user_settings WHERE user_id = ?');
+        $st->execute([$userId]);
+        $reg = $st->fetch() ?: [];
         $nom = trim(($user['prenom'] ?? '') . ' ' . ($user['nom'] ?? ''));
         $base = pagePubliqueSlug($nom) ?: 'naturopathe';
         $base = strlen($base) < 3 ? $base . '-naturo' : substr($base, 0, 54);
@@ -104,8 +108,8 @@ function pagePubliqueObtenir(PDO $db, int $userId, bool &$nouvelle = false): arr
             }
             $slug = $base . '-' . $i;
         }
-        $db->prepare("INSERT INTO praticien_pages (user_id, slug, publie, nom_affiche, email_public, siret) VALUES (?, ?, 0, ?, ?, ?)")
-            ->execute([$userId, $slug, $nom ?: 'Naturopathe', $user['email'] ?? null, $user['siret'] ?? null]);
+        $db->prepare("INSERT INTO praticien_pages (user_id, slug, publie, nom_affiche, email_public, siret, ville) VALUES (?, ?, 0, ?, ?, ?, ?)")
+            ->execute([$userId, $slug, $nom ?: 'Naturopathe', $user['email'] ?? null, $user['siret'] ?? null, adresseCabinet($reg, $user)['ville'] ?: null]);
         $stmt->execute([$userId]);
         $pp = $stmt->fetch();
         $nouvelle = true;
