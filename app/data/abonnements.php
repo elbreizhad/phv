@@ -471,6 +471,23 @@ function aboStatutStripe(?string $s): array
 /* Inscription publique                                               */
 /* ------------------------------------------------------------------ */
 
+/** Identifiant libre tiré du nom (marie.durand, marie.durand2…) : la connexion se fait avec l'e-mail. */
+function aboIdentifiantLibre(PDO $db, string $prenom, string $nom): string
+{
+    require_once __DIR__ . '/site-public.php';
+    $base = mb_substr(trim(pagePubliqueSlug($prenom) . '.' . pagePubliqueSlug($nom), '.-'), 0, 40);
+    $base = strlen($base) < 3 ? 'praticien' : $base;
+    $st = $db->prepare('SELECT 1 FROM users WHERE username = ?');
+    for ($i = 1; $i < 60; $i++) {
+        $essai = $base . ($i > 1 ? $i : '');
+        $st->execute([$essai]);
+        if (!$st->fetch()) {
+            return $essai;
+        }
+    }
+    return $base . '-' . bin2hex(random_bytes(4));
+}
+
 /**
  * Crée le compte d'un praticien inscrit depuis la page publique.
  * @return int identifiant du nouveau compte

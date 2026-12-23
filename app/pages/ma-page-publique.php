@@ -19,43 +19,9 @@ $userStmt = $db->prepare("SELECT * FROM users WHERE id = ?");
 $userStmt->execute([$userId]);
 $user = $userStmt->fetch();
 
-function pagePubliqueSlug(string $s): string {
-    $s = strtr(mb_strtolower($s, 'UTF-8'), [
-        'à' => 'a', 'â' => 'a', 'ä' => 'a', 'á' => 'a', 'ã' => 'a', 'ç' => 'c',
-        'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'î' => 'i', 'ï' => 'i', 'í' => 'i',
-        'ô' => 'o', 'ö' => 'o', 'ó' => 'o', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ú' => 'u',
-        'ÿ' => 'y', 'ñ' => 'n', 'œ' => 'oe', 'æ' => 'ae',
-    ]);
-    return trim(preg_replace('/[^a-z0-9]+/', '-', $s), '-');
-}
-
 try {
-    $stmt = $db->prepare("SELECT * FROM praticien_pages WHERE user_id = ?");
-    $stmt->execute([$userId]);
-    $pp = $stmt->fetch() ?: null;
-    if (!$pp) {
-        // Brouillon créé tout de suite (non publié) : l'aperçu en direct en a besoin.
-        $base = pagePubliqueSlug(($user['prenom'] ?? '') . ' ' . ($user['nom'] ?? '')) ?: 'naturopathe';
-        $base = strlen($base) < 3 ? $base . '-naturo' : substr($base, 0, 54);
-        $slug = $base;
-        for ($i = 2; $i < 50; $i++) {
-            $d = $db->prepare("SELECT 1 FROM praticien_pages WHERE slug = ?");
-            $d->execute([$slug]);
-            if (!$d->fetch()) {
-                break;
-            }
-            $slug = $base . '-' . $i;
-        }
-        $db->prepare("INSERT INTO praticien_pages (user_id, slug, publie, nom_affiche, email_public, siret) VALUES (?, ?, 0, ?, ?, ?)")
-           ->execute([$userId, $slug, trim(($user['prenom'] ?? '') . ' ' . ($user['nom'] ?? '')) ?: 'Naturopathe', $user['email'] ?? null, $user['siret'] ?? null]);
-        $stmt->execute([$userId]);
-        $pp = $stmt->fetch();
-        $nouvelle = true;
-    }
-    if (empty($pp['apercu_jeton'])) {
-        $pp['apercu_jeton'] = bin2hex(random_bytes(16));
-        $db->prepare("UPDATE praticien_pages SET apercu_jeton = ? WHERE id = ?")->execute([$pp['apercu_jeton'], $pp['id']]);
-    }
+    $nouvelle = false;
+    $pp = pagePubliqueObtenir($db, $userId, $nouvelle);
 } catch (PDOException $e) {
     echo '<div class="page-body"><div class="card"><div class="card-body">Le constructeur de page sera disponible après le prochain déploiement (colonnes à créer).</div></div></div>';
     return;
@@ -75,9 +41,7 @@ if ($brouillon) {
 $app = ppApparenceNettoyer(json_decode((string) ($val['apparence'] ?? ''), true));
 $themesChoisis = array_filter(explode(',', (string) $val['themes']));
 
-$urlPublique = SITE_PUBLIC_SUBDOMAINS
-    ? preg_replace('#^(https?://)#', '$1' . $pp['slug'] . '.', SITE_PUBLIC_URL) . '/'
-    : SITE_PUBLIC_URL . '/naturopathe/' . $pp['slug'];
+$urlPublique = pagePubliqueUrl($pp['slug']);
 $aboOk = isAdmin() || hasActiveSubscription($userId);
 
 $modeles = [];

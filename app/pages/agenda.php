@@ -78,9 +78,19 @@ switch ($vue) {
         break;
 }
 
-// Heures de travail
-$heureDebut = 8;
-$heureFin = 20;
+// Heures affichées : celles des Paramètres, élargies si un rendez-vous est plus tôt ou plus tard
+$horStmt = $db->prepare("SELECT HOUR(premiere_heure_agenda), HOUR(derniere_heure_agenda) FROM user_settings WHERE user_id = ?");
+$horStmt->execute([$userId]);
+[$heureDebut, $heureFin] = $horStmt->fetch(PDO::FETCH_NUM) ?: [8, 20];
+$heureDebut = (int)($heureDebut ?? 8);
+$heureFin = (int)($heureFin ?? 20);
+if ($heureFin <= $heureDebut) {
+    [$heureDebut, $heureFin] = [8, 20];
+}
+foreach ($rdvs as $rdv) {
+    $heureDebut = min($heureDebut, (int)substr($rdv['heure_debut'], 0, 2));
+    $heureFin = max($heureFin, (int)substr($rdv['heure_debut'], 0, 2));
+}
 
 // Jours de la semaine
 $joursSemaine = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];

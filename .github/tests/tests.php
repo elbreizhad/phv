@@ -106,7 +106,7 @@ verifie('création consultation', $consult > 0);
 $pages = ['dashboard', 'agenda', 'demandes', 'clients', 'client-new', "client-view&id=$client", "client-edit&id=$client", "client-evolution&id=$client",
     "client-objectifs&id=$client", "client-timeline&id=$client", "client-export&id=$client", 'consultations', 'consultation-new', "consultation-beta&id=$consult",
     "phv-beta&id=$consult", 'phv-modeles', 'bibliotheque', 'fiches', 'ressources', 'produits', 'protocoles', 'recettes', 'phv-templates', 'factures', 'facture-new',
-    'paiements', 'ma-page-publique', 'abonnement', 'parametres', 'securite', 'statistiques', 'aide'];
+    'paiements', 'ma-page-publique', 'abonnement', 'parametres', 'demarrage', 'demarrage&etape=cabinet', 'demarrage&etape=seances', 'demarrage&etape=reglement', 'demarrage&etape=page', 'demarrage&etape=fin', 'securite', 'statistiques', 'aide'];
 $admin = new Nav($base);
 $admin->connecter('test_admin', $mdp);
 $pagesAdmin = ['admin-users', "admin-user-edit&id={$ids['test_a']}", 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-fiches', 'admin-site'];
@@ -220,6 +220,54 @@ verifie('sans SIRET : brouillon', $statut("SELECT statut FROM factures WHERE use
 $db->prepare("UPDATE users SET siret = '12345678900011', adresse = '1 rue du Test, 27000 Évreux' WHERE id = ?")->execute([$ids['test_a']]);
 $a->aller('facture-new', $facture);
 verifie('avec SIRET : facture émise', $statut("SELECT statut FROM factures WHERE user_id = ? ORDER BY id DESC LIMIT 1", [$ids['test_a']]) === 'envoyee');
+
+// --- Inscription puis configuration guidée, jusqu'à un cabinet prêt ---
+require_once $app . '/data/abonnements.php';
+$fichierAbo = $app . '/config/abonnements.php';
+if (is_file($fichierAbo)) {
+    echo "Inscription non testée : config/abonnements.php existe déjà.\n";
+} else {
+    $db->exec("DELETE FROM users WHERE email = 'nouvelle@example.com'");
+    aboEnregistrerConfig(['inscription_ouverte' => true]);
+    try {
+        $n1 = new Nav($base);
+        preg_match('/name="jeton" value="([a-f0-9]+)"/', $n1->aller('inscription')['corps'], $m);
+        sleep(4); // délai anti-robot du formulaire
+        $r = $n1->aller('inscription', ['action' => 'inscription', 'jeton' => $m[1] ?? '', 'formule' => 'pro', 'periodicite' => 'mensuel', 'prenom' => 'Zoé', 'nom' => "D'Été",
+            'email' => 'Nouvelle@example.com', 'password' => 'Phrase-de-test-43', 'conditions' => '1', 'site_web' => '']);
+    } finally {
+        unlink($fichierAbo);
+    }
+    verifie('inscription : essai ouvert puis configuration', str_contains($r['vers'], 'page=demarrage'), $r['code'] . ' ' . $r['vers']);
+    $neuf = (int)$statut("SELECT id FROM users WHERE email = ?", ['nouvelle@example.com']);
+    verifie('identifiant créé automatiquement', str_starts_with((string)$statut("SELECT username FROM users WHERE id = ?", [$neuf]), 'zoe.d-ete'));
+    verifie('connexion avec l\'e-mail', str_contains((new Nav($base))->connecter('nouvelle@example.com', 'Phrase-de-test-43')['vers'], 'dashboard'));
+    $etape = fn(string $e, array $d) => $n1->aller("demarrage&etape=$e", ['action' => 'demarrage'] + $d);
+    $r = $etape('cabinet', ['adresse_cabinet' => '3 rue du Test', 'siret' => '123', 'telephone_cabinet' => '0102030405']);
+    verifie('SIRET incomplet refusé, saisie gardée', $r['code'] === 200 && str_contains($r['corps'], '14 chiffres') && str_contains($r['corps'], '3 rue du Test'));
+    verifie('cabinet enregistré', str_contains($etape('cabinet', ['adresse_cabinet' => '3 rue du Test', 'siret' => '123 456 789 00011'])['vers'], 'etape=seances')
+        && $statut("SELECT siret FROM user_settings WHERE user_id = ?", [$neuf]) === '12345678900011');
+    verifie('séance sans aucun tarif refusée', $etape('seances', ['prestations' => [['nom' => 'Bilan', 'duree' => 75, 'tarif' => '']], 'heure_debut' => '07:00', 'heure_fin' => '21:00'])['code'] === 200);
+    $seances = ['prestations' => [['nom' => 'Bilan', 'duree' => 75, 'tarif' => '72,50'], ['nom' => 'Suivi', 'duree' => 45, 'tarif' => '']], 'heure_debut' => '07:00', 'heure_fin' => '21:00'];
+    $etape('seances', $seances);
+    $etape('seances', $seances);
+    verifie('tarif enregistré une seule fois', (int)$statut("SELECT COUNT(*) FROM prestations WHERE user_id = ? AND tarif = 72.50", [$neuf]) === 1);
+    verifie("horaires repris par l'agenda", str_contains($n1->aller('agenda')['corps'], '07:00') && $statut("SELECT adresse_cabinet FROM user_settings WHERE user_id = ?", [$neuf]) === '3 rue du Test');
+    $autre = (int)$statut("SELECT id FROM prestations WHERE user_id = ? LIMIT 1", [$neuf]);
+    $a->aller('demarrage&etape=seances', ['action' => 'demarrage', 'prestations' => [['id' => $autre, 'nom' => 'Pris', 'duree' => 60, 'tarif' => '1']], 'heure_debut' => '08:00', 'heure_fin' => '20:00']);
+    verifie("tarifs d'un autre praticien intouchables", $statut("SELECT nom FROM prestations WHERE id = ?", [$autre]) === 'Bilan');
+    verifie('IBAN faux refusé', $etape('reglement', ['modes' => ['virement'], 'virement_titulaire' => 'Zoé', 'virement_iban' => 'FR7612345'])['code'] === 200);
+    $r = $etape('reglement', ['cabinet' => ['especes'], 'modes' => ['virement'], 'virement_titulaire' => 'Zoé', 'virement_iban' => 'FR76 3000 6000 0112 3456 7890 189']);
+    verifie('règlement enregistré', str_contains($r['vers'], 'etape=page') && $statut("SELECT modes FROM praticien_paiements WHERE user_id = ?", [$neuf]) === 'virement,sur_place', (string)$statut("SELECT modes FROM praticien_paiements WHERE user_id = ?", [$neuf]));
+    $etape('page', ['accroche' => 'Votre énergie au quotidien', 'modalites' => 'mixte', 'ville' => 'Évreux', 'themes' => ['stress'], 'presentation' => 'Bonjour', 'titre' => 'Naturopathe', 'publie' => '1']);
+    $pp = $db->query("SELECT * FROM praticien_pages WHERE user_id = $neuf")->fetch();
+    verifie('page publiée avec le tarif', $pp && (int)$pp['publie'] === 1 && str_contains((string)$pp['prix_premiere'], '72,5') && $pp['presentation'] === 'Bonjour' && $pp['themes'] === 'stress', json_encode($pp));
+    $r = $n1->aller('demarrage');
+    verifie('cabinet prêt', str_contains($r['corps'], 'Votre cabinet est prêt') && !preg_match('/(Warning|Notice|Deprecated|Fatal error)<\/b>/', $r['corps']));
+    $db->exec("UPDATE subscriptions SET statut = 'expire' WHERE user_id = $neuf");
+    verifie('configuration fermée sans abonnement', str_contains($n1->aller('demarrage')['vers'], 'abonnement'));
+    $db->exec("DELETE FROM users WHERE id = $neuf");
+}
 
 // --- Fin d'abonnement : lecture et export seulement ---
 $db->prepare("UPDATE subscriptions SET statut = 'expire', date_fin = CURDATE() - INTERVAL 1 DAY WHERE user_id = ?")->execute([$ids['test_a']]);

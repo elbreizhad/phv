@@ -148,6 +148,7 @@ $validPages = [
     'logout',
     'install',
     'dashboard',
+    'demarrage',
     // Clients
     'clients',
     'client-new',
@@ -689,7 +690,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['double-auth', 'client-export', 'export-complet', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['demarrage', 'double-auth', 'client-export', 'export-complet', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

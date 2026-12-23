@@ -42,12 +42,12 @@ try {
     $dernieres = $fallback->fetchAll();
 }
 
-$cabinetStmt = $db->prepare("SELECT nom_cabinet FROM user_settings WHERE user_id = ?");
-$cabinetStmt->execute([$userId]);
-$cabinetRenseigne = trim((string) $cabinetStmt->fetchColumn()) !== '';
+require_once __DIR__ . '/../data/demarrage.php';
+$etapesConfig = demarrageEtapes($db, $userId);
+$resteConfig = array_column(array_filter($etapesConfig, fn($e) => !$e['fait'] && !$e['facultatif']), 'titre');
 
 $premiersPas = [
-    ['done' => $cabinetRenseigne, 'titre' => 'Renseigner votre cabinet', 'texte' => "Nom, adresse, SIRET : ils apparaissent sur vos PHV et vos factures.", 'lien' => url('parametres'), 'bouton' => 'Paramètres'],
+    ['done' => !$resteConfig, 'titre' => 'Configurer votre cabinet', 'texte' => $resteConfig ? 'Il reste : ' . mb_strtolower(implode(', ', $resteConfig)) . '. Quelques minutes, étape par étape.' : 'Cabinet, séances et règlement sont prêts.', 'lien' => url('demarrage'), 'bouton' => 'Continuer'],
     ['done' => $nbClients > 0, 'titre' => 'Ajouter votre premier client', 'texte' => "Sa fiche regroupe ensuite toutes ses consultations, mesures et factures.", 'lien' => url('client-new'), 'bouton' => 'Nouveau client'],
     ['done' => $nbConsultations > 0, 'titre' => 'Démarrer une séance', 'texte' => "Prenez vos notes pendant l'échange (à la main ou avec l'aide de l'IA), et retenez les fiches utiles.", 'lien' => url('consultation-new'), 'bouton' => 'Nouvelle séance'],
     ['done' => $nbTerminees > 0, 'titre' => 'Rédiger et partager le PHV', 'texte' => "Cliquez sur « Rédiger le PHV » : le programme d'hygiène vitale est préparé à partir de vos notes. Relisez-le, puis « Valider et partager » pour l'envoyer à votre client.", 'lien' => null, 'bouton' => null],

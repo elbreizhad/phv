@@ -31,7 +31,7 @@ if (!in_array($periodicite, $proposees[$formule] ?? [], true)) {
 }
 
 $erreur = '';
-$v = ['prenom' => '', 'nom' => '', 'email' => '', 'username' => ''];
+$v = ['prenom' => '', 'nom' => '', 'email' => ''];
 
 if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'inscription') {
     foreach ($v as $k => $_) {
@@ -51,13 +51,11 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
             throw new RuntimeException('Trop de tentatives : réessayez plus tard ou écrivez-nous.');
         }
         $_SESSION['inscription_essais'] = $essais + 1;
-        if ((string)getPost('password') !== (string)getPost('password2')) {
-            throw new RuntimeException('Les deux mots de passe ne sont pas identiques.');
-        }
         if (getPost('conditions') !== '1') {
             throw new RuntimeException('Merci d\'accepter les conditions pour créer votre compte.');
         }
         $db = getDB();
+        $v['username'] = aboIdentifiantLibre($db, $v['prenom'], $v['nom']); // on se connecte avec son e-mail
         $db->beginTransaction();
         $userId = aboCreerCompte($db, $v + ['password' => (string)getPost('password')]);
         $db->commit();
@@ -77,8 +75,8 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
         $nomFormule = $noms[$formule] ?? ucfirst($formule);
         emailEnvoyer($v['email'], 'Bienvenue sur ' . APP_NAME, emailGabarit('Bienvenue ' . $v['prenom'] . ' !', [
             'Votre compte ' . APP_NAME . ' est créé (formule ' . $nomFormule . ').',
-            'Votre identifiant : ' . $v['username'] . '. Gardez ce message : il contient le lien de connexion.',
-            'Pour bien démarrer : renseignez votre cabinet et vos mentions de facture dans Paramètres, ajoutez vos prestations, puis créez votre premier client.',
+            'Pour vous connecter : votre adresse e-mail (' . mb_strtolower($v['email']) . ') et votre mot de passe. Gardez ce message : il contient le lien de connexion.',
+            'La configuration de votre cabinet se fait étape par étape : adresse, séances et tarifs, règlement. Si vous l\'interrompez, elle reprend depuis le tableau de bord.',
         ], ['texte' => 'Me connecter', 'url' => compteUrlBase() . '/index.php?page=login'],
             'Une question ? Répondez simplement à ce message.'), ['nom_destinataire' => $v['prenom'] . ' ' . $v['nom']]);
         emailAvisAdmin('Nouveau compte praticien : ' . $v['prenom'] . ' ' . $v['nom'], [
@@ -100,7 +98,7 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
         flashSet('success', $cfg['essai_jours'] > 0
             ? 'Bienvenue ! Votre essai gratuit de ' . $cfg['essai_jours'] . ' jours a commencé.'
             : 'Votre compte est créé. Choisissez votre formule pour commencer.');
-        redirect($cfg['essai_jours'] > 0 ? 'dashboard' : 'abonnement');
+        redirect($cfg['essai_jours'] > 0 ? 'demarrage' : 'abonnement');
     } catch (RuntimeException $e) {
         if (isset($db) && $db->inTransaction()) {
             $db->rollBack();
@@ -128,7 +126,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <title>Créer mon compte - NaturoVisio</title>
-    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/style.css">
+    <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../assets/css/style.css') ?: 1 ?>">
     <style>
         .ins-card { max-width: 620px; width: 100%; }
         .ins-formules { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin: .4rem 0 1rem; }
@@ -144,6 +142,8 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
         .ins-per label { display: inline-flex; gap: .35rem; align-items: center; cursor: pointer; }
         .ins-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .8rem; }
         @media (max-width: 520px) { .ins-2 { grid-template-columns: 1fr; } }
+        .ins-mdp { display: flex; gap: .5rem; }
+        .ins-mdp .form-control { flex: 1; min-width: 0; }
         .ins-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
         .ins-note { background: var(--bg-soft, #f4f6f1); border-radius: 10px; padding: .7rem .9rem; font-size: .9rem; margin-bottom: 1rem; }
     </style>
@@ -163,6 +163,11 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
             <p class="text-sm"><a href="<?= url('login') ?>">J'ai déjà un compte</a></p>
         <?php else: ?>
 
+        <ol class="dem-etapes" aria-label="Étapes de l'inscription">
+            <li class="ici" aria-current="step"><span>1</span>Compte</li>
+            <?php if ($stripe): ?><li><span>2</span><?= $cfg['essai_jours'] > 0 ? 'Essai gratuit' : 'Paiement' ?></li><?php endif; ?>
+            <li><span><?= $stripe ? 3 : 2 ?></span>Configuration</li>
+        </ol>
         <?php if ($erreur): ?><div class="alert alert-error" role="alert"><?= e($erreur) ?></div><?php endif; ?>
         <?php if ($cfg['message_accueil']): ?><div class="ins-note"><?= nl2br(e($cfg['message_accueil'])) ?></div><?php endif; ?>
 
@@ -210,20 +215,12 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
                 <input id="i-email" type="email" name="email" class="form-control" value="<?= e($v['email']) ?>" maxlength="255" autocomplete="email" required>
             </div>
             <div class="form-group">
-                <label class="form-label" for="i-user">Identifiant de connexion</label>
-                <input id="i-user" type="text" name="username" class="form-control" value="<?= e($v['username']) ?>" maxlength="50" pattern="[A-Za-z0-9._\-]{3,50}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-                <p class="form-hint">Lettres, chiffres, point ou tiret. Ex. : marie.durand</p>
-            </div>
-            <div class="ins-2">
-                <div class="form-group">
-                    <label class="form-label" for="i-mdp">Mot de passe</label>
+                <label class="form-label" for="i-mdp">Mot de passe</label>
+                <div class="ins-mdp">
                     <input id="i-mdp" type="password" name="password" class="form-control" minlength="10" autocomplete="new-password" required>
-                    <p class="form-hint">10 caractères minimum.</p>
+                    <button type="button" class="btn btn-secondary" id="i-voir" aria-controls="i-mdp" aria-pressed="false">Afficher</button>
                 </div>
-                <div class="form-group">
-                    <label class="form-label" for="i-mdp2">Confirmation</label>
-                    <input id="i-mdp2" type="password" name="password2" class="form-control" minlength="10" autocomplete="new-password" required>
-                </div>
+                <p class="form-hint">10 caractères minimum. Vous vous connecterez avec votre e-mail et ce mot de passe.</p>
             </div>
 
             <label style="display:flex;gap:.5rem;align-items:flex-start;margin:.25rem 0 1rem;cursor:pointer;font-size:.92rem">
@@ -255,6 +252,13 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
     </div>
 </div>
 <script>
+var voir = document.getElementById('i-voir');
+if (voir) voir.addEventListener('click', function () {
+    var c = document.getElementById('i-mdp'), montre = c.type === 'password';
+    c.type = montre ? 'text' : 'password';
+    voir.textContent = montre ? 'Masquer' : 'Afficher';
+    voir.setAttribute('aria-pressed', montre ? 'true' : 'false');
+});
 // Prix affichés selon le paiement mensuel ou annuel
 document.querySelectorAll('input[name=periodicite]').forEach(function (r) {
     r.addEventListener('change', function () {

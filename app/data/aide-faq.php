@@ -19,7 +19,8 @@ function aideFaq(): array
             ['Comment chercher rapidement ?', 'Touche « / » sur le tableau de bord, ou clic dans la barre de recherche : clients, fiches pathologies, matière médicale, produits et modèles de PHV. Flèches pour choisir, Entrée pour ouvrir, Échap pour fermer.'],
         ],
         'Compte et connexion' => [
-            ['Comment me connecter ?', 'Sur la page de connexion, saisissez votre « Identifiant ou e-mail » et votre « Mot de passe », puis « Se connecter ».'],
+            ['Comment configurer mon cabinet ?', 'La configuration guidée s\'ouvre juste après l\'inscription : cabinet, séances et tarifs, règlement, puis page publique (Pro et Premium). Chaque étape peut être passée. Pour la reprendre : « Premiers pas » sur le tableau de bord, ou « Configuration guidée » dans « Paramètres ».'],
+            ['Comment me connecter ?', 'Sur la page de connexion, saisissez votre adresse e-mail (ou votre identifiant) dans « Identifiant ou e-mail » et votre « Mot de passe », puis « Se connecter ».'],
             ['J\'ai oublié mon mot de passe.', 'Cliquez sur « Mot de passe oublié ? », saisissez votre e-mail ou identifiant puis « Recevoir un lien ». Le lien reçu par e-mail vaut une heure et ne sert qu\'une fois (regardez dans les indésirables). Choisissez un nouveau mot de passe d\'au moins 10 caractères puis « Enregistrer ».'],
             ['Que veut dire « Ce lien n\'est plus valable (il sert une seule fois, pendant une heure) » ?', 'Le lien a déjà servi ou a plus d\'une heure : cliquez sur « Recevoir un nouveau lien ». Si « Trop de demandes depuis cette connexion » s\'affiche, attendez un quart d\'heure.'],
             ['Que veut dire « Identifiants incorrects » ou « Trop de tentatives : la connexion est suspendue un quart d\'heure » ?', 'L\'identifiant ou le mot de passe est faux. Après 8 échecs en 15 minutes, la connexion est bloquée un quart d\'heure : utilisez « Mot de passe oublié ? ».'],

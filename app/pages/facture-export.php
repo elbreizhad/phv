@@ -186,9 +186,9 @@ $emetteur = factureEmetteur($db, $userId);
 
     <div class="header">
         <div class="logo">
-            <h1><?= e($settings['nom_cabinet'] ?? 'Cabinet de Naturopathie') ?></h1>
+            <h1><?= e(trim((string)($settings['nom_cabinet'] ?? '')) ?: trim($praticien['prenom'] . ' ' . $praticien['nom'])) ?></h1>
             <p>
-                <?= e($praticien['prenom'] . ' ' . $praticien['nom']) ?><br>
+                <?php if (trim((string)($settings['nom_cabinet'] ?? '')) !== ''): ?><?= e($praticien['prenom'] . ' ' . $praticien['nom']) ?><br><?php endif; ?>
                 <?= nl2br(e($emetteur['adresse'])) ?>
                 <?php if ($praticien['telephone']): ?><br>Tél: <?= e($praticien['telephone']) ?><?php endif; ?>
                 <?php if ($emetteur['siret']): ?><br>SIRET: <?= e($emetteur['siret']) ?><?php endif; ?>

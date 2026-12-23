@@ -18,7 +18,12 @@ $retourType = 'success';
 // Retour de la page de paiement Stripe : l'accès s'ouvre sans attendre le webhook
 if (getGet('stripe') === 'ok' && getGet('session') !== '') {
     try {
-        $retour = aboVerifierSession($db, $uid, (string)getGet('session'))
+        $aboVerifie = aboVerifierSession($db, $uid, (string)getGet('session'));
+        if ($aboVerifie) {
+            require_once __DIR__ . '/../data/demarrage.php';
+            demarrageOuRien($db, $uid); // accès ouvert : configuration du cabinet dans la foulée
+        }
+        $retour = $aboVerifie
             ? 'Merci ! Votre abonnement est enregistré.'
             : 'Paiement reçu par Stripe : la confirmation arrive dans quelques instants (actualisez la page).';
         $retourType = 'success';

@@ -234,6 +234,70 @@ function payPraticienMaj(PDO $db, int $userId, array $champs): void
     $db->prepare("UPDATE praticien_paiements SET $sets WHERE user_id = ?")->execute([...array_values($champs), $userId]);
 }
 
+/**
+ * Contrôle et enregistre les moyens de paiement choisis (champs du formulaire
+ * « Paiements »). Un moyen incomplet n'est pas proposé.
+ * @return array{modes: string[], avertir: string[], erreur: bool} erreur : saisie refusée
+ */
+function payChoixEnregistrer(PDO $db, int $userId, array $in): array
+{
+    $autorises = payConfig()['modes_autorises'];
+    $modes = array_values(array_intersect($autorises, (array)($in['modes'] ?? [])));
+    $moments = array_values(array_intersect(array_keys(payMoments()), (array)($in['moments'] ?? [])));
+    $cabinet = array_values(array_intersect(array_keys(payMoyensCabinet()), (array)($in['cabinet'] ?? [])));
+    $avertir = [];
+
+    $lien = trim((string)($in['lien_paiement'] ?? ''));
+    if ($lien !== '' && (!filter_var($lien, FILTER_VALIDATE_URL) || !preg_match('#^https://#i', $lien) || strlen($lien) > 500)) {
+        $avertir[] = 'Le lien de paiement doit être une adresse complète en https://.';
+        $lien = null;
+    }
+    $ibanSaisi = trim((string)($in['virement_iban'] ?? ''));
+    $iban = $ibanSaisi === '' ? '' : payIbanValide($ibanSaisi);
+    if ($iban === null) {
+        $avertir[] = "L'IBAN saisi n'est pas valide (vérifiez les chiffres).";
+    }
+    $bic = strtoupper(preg_replace('/\s+/', '', (string)($in['virement_bic'] ?? '')));
+    if ($bic !== '' && !preg_match('/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/', $bic)) {
+        $avertir[] = "Le BIC n'est pas valide (8 ou 11 caractères).";
+        $bic = null;
+    }
+    $titulaire = mb_substr(trim((string)($in['virement_titulaire'] ?? '')), 0, 140);
+
+    // un moyen coché mais incomplet n'est pas proposé aux clientes
+    if (in_array('lien', $modes, true) && !$lien) {
+        $modes = array_values(array_diff($modes, ['lien']));
+        $avertir[] = $lien === null ? 'Il n\'est donc pas proposé pour l\'instant.' : 'Lien de paiement non proposé : adresse manquante.';
+    }
+    if (in_array('virement', $modes, true) && (!$iban || $titulaire === '')) {
+        $modes = array_values(array_diff($modes, ['virement']));
+        $avertir[] = 'Virement non proposé : titulaire et IBAN valides nécessaires.';
+    }
+    if (in_array('stripe', $modes, true) && !$moments) {
+        $moments = ['avant_visio'];
+    }
+
+    $champs = [
+        'modes' => implode(',', $modes),
+        'moments' => implode(',', $moments),
+        'cabinet_moyens' => implode(',', $cabinet),
+        'instructions' => mb_substr(trim((string)($in['instructions'] ?? '')), 0, 1000),
+        'virement_titulaire' => $titulaire,
+    ];
+    if ($lien !== null) {
+        $champs['lien_paiement'] = $lien;
+    }
+    if ($iban !== null) {
+        $champs['virement_iban'] = $iban;
+    }
+    if ($bic !== null) {
+        $champs['virement_bic'] = $bic;
+    }
+    payPraticienMaj($db, $userId, $champs);
+
+    return ['modes' => $modes, 'avertir' => $avertir, 'erreur' => $iban === null || $lien === null || $bic === null];
+}
+
 /** IBAN valide (clé de contrôle modulo 97) ? Renvoie l'IBAN normalisé ou null. */
 function payIbanValide(string $iban): ?string
 {

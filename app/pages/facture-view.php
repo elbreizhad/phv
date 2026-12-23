@@ -103,9 +103,9 @@ $emetteur = factureEmetteur($db, $userId);
             <!-- En-tête facture -->
             <div class="facture-header" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
                 <div class="facture-from">
-                    <h4 style="color: var(--sage-700); margin-bottom: 0.5rem;"><?= e($settings['nom_cabinet'] ?? 'Cabinet de Naturopathie') ?></h4>
+                    <h4 style="color: var(--sage-700); margin-bottom: 0.5rem;"><?= e(trim((string)($settings['nom_cabinet'] ?? '')) ?: trim($praticien['prenom'] . ' ' . $praticien['nom'])) ?></h4>
                     <p class="text-sm text-muted">
-                        <?= e($praticien['prenom'] . ' ' . $praticien['nom']) ?><br>
+                        <?php if (trim((string)($settings['nom_cabinet'] ?? '')) !== ''): ?><?= e($praticien['prenom'] . ' ' . $praticien['nom']) ?><br><?php endif; ?>
                         <?= nl2br(e($emetteur['adresse'])) ?><br>
                         <?php if ($praticien['telephone']): ?>Tel: <?= e($praticien['telephone']) ?><br><?php endif; ?>
                         <?php if ($praticien['email']): ?>Email: <?= e($praticien['email']) ?><br><?php endif; ?>

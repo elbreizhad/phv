@@ -27,6 +27,7 @@ $prestations = $prestationsStmt->fetchAll();
         <h1>Paramètres</h1>
         <p class="subtitle">Configuration de votre cabinet</p>
     </div>
+    <a href="<?= url('demarrage', ['etape' => 'cabinet']) ?>" class="btn btn-outline">Configuration guidée</a>
 </div>
 
 <div class="page-body animate-in">
