@@ -46,7 +46,7 @@ try {
         $eur = fn($k) => max(0, min(500, round((float)str_replace(',', '.', (string)getPost($k)), 2)));
         $cfg['credits_mois'] = $ent('credits_mois', 100000);
         $cfg['credits_mois_pro'] = $ent('credits_mois_pro', 100000);
-        foreach (['cout_seance', 'cout_biblio_question', 'cout_biblio_phv', 'cout_langage_simple'] as $k) {
+        foreach (['cout_seance', 'cout_biblio_question', 'cout_biblio_phv', 'cout_langage_simple', 'cout_reservation'] as $k) {
             $cfg[$k] = $ent($k, 1000);
         }
         $cfg['import_pages_par_credit'] = max(1, $ent('import_pages_par_credit', 40));

@@ -6,6 +6,7 @@
  */
 require_once __DIR__ . '/../data/demarrage.php';
 require_once __DIR__ . '/../data/ia-quota.php';
+require_once __DIR__ . '/../data/reservation-reglages.php';
 
 $db = getDB();
 $userId = currentUserId();
@@ -30,6 +31,8 @@ try {
 } catch (PDOException $e) {
     // table créée au prochain déploiement
 }
+
+$reservation = isAdmin() || formuleAuMoins($userId, 'pro'); // réservation en ligne : Pro et Premium
 
 // --- Enregistrement d'une rubrique (saisie gardée si elle est refusée)
 $erreur = '';
@@ -77,21 +80,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $rub !== '' && in_array(getPost('ac
                     flashSet('success', 'Séance supprimée.');
                     redirect('parametres', $retour);
                 }
-                $tarif = reglagesTarif($t('tarif', 20));
-                $duree = (int)$t('duree', 4);
-                if ($t('nom', 255) === '') {
-                    throw new RuntimeException('Donnez un nom à cette séance.');
+                $v = resaPrestationLire(['nom' => $t('nom', 255), 'description' => $t('description', 1000), 'duree' => (int)$t('duree', 4), 'tarif' => $t('tarif', 20), 'pause' => (int)$t('pause', 4),
+                    'lieux' => array_values(array_intersect(array_keys(RESA_LIEUX), (array)($_POST['lieux'] ?? []))), 'public' => isset(RESA_PUBLICS[$t('public', 10)]) ? $t('public', 10) : 'tous',
+                    'reservable' => $reservation && !empty($_POST['reservable'])]);
+                if (!$reservation) { // formule sans réservation en ligne : ses réglages ne bougent pas
+                    $v = array_diff_key($v, ['pause_minutes' => 1, 'lieux' => 1, 'public_vise' => 1, 'reservable' => 1]);
                 }
-                if ($duree < 5 || $duree > 480) {
-                    throw new RuntimeException('La durée doit être entre 5 et 480 minutes.');
-                }
-                if ($tarif === null) {
-                    throw new RuntimeException('Tarif : écrivez un montant, par exemple 70 ou 62,50 (0 si la séance est offerte).');
-                }
-                $v = [$t('nom', 255), $t('description', 1000), $duree, $tarif];
-                $seanceId
-                    ? $db->prepare('UPDATE prestations SET nom = ?, description = ?, duree_minutes = ?, tarif = ? WHERE id = ? AND user_id = ?')->execute([...$v, $seanceId, $userId])
-                    : $db->prepare('INSERT INTO prestations (nom, description, duree_minutes, tarif, user_id) VALUES (?, ?, ?, ?, ?)')->execute([...$v, $userId]);
+                resaPrestationEnregistrer($db, $userId, $seanceId, $v);
                 break;
         }
         flashSet('success', 'Enregistré.');
@@ -137,7 +132,7 @@ if ($rub !== ''):
         <?php endforeach; ?>
         <a class="ios-ligne ios-action" href="<?= url('parametres', ['rub' => 'seance']) ?>">Ajouter une séance</a>
     </div>
-    <p class="ios-note">Vos séances se proposent dans les factures et les demandes de règlement. Les tarifs de votre page publique se modifient dans son éditeur.</p>
+    <p class="ios-note">Vos séances se proposent dans les factures et les demandes de règlement. <?php if ($reservation): ?>Vos clients peuvent aussi les réserver en ligne : <a href="<?= url('reservation') ?>">horaires et règles</a>.<?php endif; ?></p>
 
 <?php else: ?>
     <form method="POST" action="<?= url('parametres', ['rub' => $rub] + ($seanceId && $rub === 'seance' ? ['id' => $seanceId] : [])) ?>" novalidate>
@@ -185,6 +180,17 @@ if ($rub !== ''):
             <?= reglagesChamp('tarif', 'Tarif (€)', $val('tarif', $seance ? preg_replace('/,00$/', '', number_format((float)$seance['tarif'], 2, ',', '')) : ''), 'inputmode="decimal" maxlength="12" placeholder="70"') ?>
             <?= reglagesChamp('description', 'Description', $val('description', $seance['description'] ?? ''), 'maxlength="1000" placeholder="Facultatif"') ?>
         </div>
+        <?php if ($reservation):
+            $lieuxS = $saisie ? (array)($saisie['lieux'] ?? []) : (array_filter(explode(',', (string)($seance['lieux'] ?? ''))) ?: resaLieuxDefaut($db, $userId)); ?>
+        <h2>Réservation en ligne</h2>
+        <div class="ios-groupe">
+            <?= reglagesInter('agenda', '#2e7d32', 'Réservable en ligne', 'reservable', $saisie ? !empty($saisie['reservable']) : (bool)($seance['reservable'] ?? 1)) ?>
+            <div class="ios-ligne rh-lieux" role="group" aria-label="Où"><span class="rh-lib">Où</span><span class="rh-puces"><?php foreach (RESA_LIEUX as $k => $l): ?><label><input type="checkbox" name="lieux[]" value="<?= $k ?>"<?= in_array($k, $lieuxS, true) ? ' checked' : '' ?>> <?= $l ?></label><?php endforeach; ?></span></div>
+            <?= reglagesListe('public', 'Pour qui', RESA_PUBLICS, $val('public', $seance['public_vise'] ?? 'tous')) ?>
+            <?= reglagesChamp('pause', 'Temps après (min)', $val('pause', $seance['pause_minutes'] ?? 0), 'min="0" max="240" step="5"', 'number') ?>
+        </div>
+        <p class="ios-note">Le temps après la séance (notes, programme, aération) est gardé libre dans votre agenda, sans être montré au client.</p>
+        <?php endif; ?>
         <?php endif; ?>
         <button type="submit" class="btn btn-primary btn-lg ios-ok">Enregistrer</button>
     </form>
@@ -242,6 +248,14 @@ $manque = $em['adresse'] === '' || $em['siret'] === '';
         <?= reglagesLigne('cabinet', '#4a6741', 'Cabinet et factures', $manque ? 'À compléter' : (string)($reg['nom_cabinet'] ?? ''), url('parametres', ['rub' => 'cabinet']), $manque) ?>
         <?= reglagesLigne('seances', '#b8863b', 'Séances et tarifs', $seances ? count($seances) . ' séance' . (count($seances) > 1 ? 's' : '') : 'À remplir', url('parametres', ['rub' => 'seances']), !$seances) ?>
         <?= reglagesLigne('agenda', '#b54a3a', 'Agenda', $debut . ' – ' . $fin, url('parametres', ['rub' => 'agenda'])) ?>
+        <?php if ($pro):
+            try {
+                $resaEtat = resaOuverte($db, $userId) ? 'Activée' : (resaHoraires($db, $userId) ? 'Désactivée' : 'À régler');
+            } catch (PDOException $e) {
+                $resaEtat = ''; // tables créées à la prochaine mise à niveau
+            } ?>
+        <?= reglagesLigne('attente', '#2e7d32', 'Réservation en ligne', $resaEtat, url('reservation')) ?>
+        <?php endif; ?>
         <?= reglagesLigne('paiements', '#4a7a9b', 'Moyens de paiement', $modes ? (count($modes) > 2 ? count($modes) . ' moyens' : implode(', ', $modes)) : 'À choisir', url('paiements'), !$modes) ?>
     </div>
 

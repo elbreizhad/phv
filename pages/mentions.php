@@ -29,11 +29,11 @@ require __DIR__ . '/../includes/header.php';
 
     <p>Cette partie concerne le site naturovisio.fr. Pour l'appli utilisée par les naturopathes et leurs clients, voyez la page <a href="<?= h(siteUrl('/confidentialite')) ?>">Confidentialité</a>.</p>
     <h2 id="confidentialite">Confidentialité des demandes de rendez-vous</h2>
-    <p><strong>Données collectées :</strong> prénom, nom, e-mail, téléphone (facultatif), type de séance, thème général, disponibilités et un court message facultatif. Le formulaire ne demande aucune donnée de santé détaillée : merci de ne pas en saisir.</p>
-    <p><strong>Finalité :</strong> transmettre votre demande au naturopathe choisi pour qu'il vous recontacte et fixe le rendez-vous.</p>
+    <p><strong>Données collectées :</strong> prénom, nom, e-mail, téléphone (facultatif), type de séance, thème général, disponibilités et un court message facultatif. Pour un rendez-vous réservé en ligne : prénom, nom, e-mail, téléphone, séance, lieu et créneau choisis. Le formulaire ne demande aucune donnée de santé détaillée : merci de ne pas en saisir.</p>
+    <p><strong>Finalité :</strong> transmettre votre demande au naturopathe choisi pour qu'il vous recontacte et fixe le rendez-vous, ou enregistrer le créneau que vous avez réservé.</p>
     <p><strong>Destinataire :</strong> uniquement le naturopathe que vous avez choisi. Un accusé de réception vous est envoyé par e-mail.</p>
     <p><strong>Base légale :</strong> votre consentement, donné en cochant la case du formulaire.</p>
-    <p><strong>Durée de conservation :</strong> 12 mois maximum après la demande si elle n'aboutit pas à un suivi.</p>
+    <p><strong>Durée de conservation :</strong> 12 mois maximum après la demande si elle n'aboutit pas à un suivi. Un rendez-vous réservé en ligne est ensuite conservé par votre naturopathe avec votre dossier client.</p>
     <p><strong>Sécurité :</strong> l'adresse IP n'est pas conservée en clair (empreinte chiffrée utilisée uniquement contre les envois abusifs).</p>
     <p><strong>Vos droits :</strong> accès, rectification, effacement, opposition. Écrivez à <?= h(SITE_CONTACT) ?>. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>
 

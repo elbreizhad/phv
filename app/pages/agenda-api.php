@@ -40,7 +40,8 @@ switch ($action) {
                     // tables de visio pas encore créées
                 }
             }
-            unset($rdv['visio_password'], $rdv['visio_token'], $rdv['visio_room_id']);
+            $rdv['en_ligne'] = !empty($rdv['resa_token']);
+            unset($rdv['resa_token'], $rdv['resa_ip_hash'], $rdv['visio_password'], $rdv['visio_token'], $rdv['visio_room_id']);
             echo json_encode(['success' => true, 'rdv' => $rdv]);
         } else {
             echo json_encode(['success' => false, 'error' => 'RDV non trouvé']);
@@ -59,7 +60,7 @@ switch ($action) {
             ORDER BY r.date_rdv, r.heure_debut
         ");
         $stmt->execute([$userId, $dateDebut, $dateFin]);
-        $rdvs = $stmt->fetchAll();
+        $rdvs = array_map(static fn($r) => array_diff_key($r, ['resa_token' => 1, 'resa_ip_hash' => 1]), $stmt->fetchAll());
 
         echo json_encode(['success' => true, 'rdvs' => $rdvs]);
         break;

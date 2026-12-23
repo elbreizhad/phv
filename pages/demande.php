@@ -50,8 +50,9 @@ $offreNom = null;
 foreach (ppBlocs($p) as $b) {
     if ($b['type'] === 'seances' && $b['visible'] && isset($_POST['offre'])) {
         $i = (int) $_POST['offre'];
-        if (isset($b['offres'][$i]) && $b['offres'][$i]['nom'] !== '') {
-            $offreNom = mb_substr($b['offres'][$i]['nom'], 0, 80);
+        $offresPage = siteOffres($b, (int) $p['user_id']);
+        if (isset($offresPage[$i]) && $offresPage[$i]['nom'] !== '') {
+            $offreNom = mb_substr($offresPage[$i]['nom'], 0, 80);
             $type = $i === 0 ? 'premiere' : 'suivi';
         }
     }

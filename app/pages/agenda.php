@@ -546,7 +546,7 @@ function viewRdv(id) {
                 <div class="rdv-detail">
                     <p><strong>Date :</strong> ${escHtml(rdv.date_rdv_formatted)}</p>
                     <p><strong>Horaire :</strong> ${escHtml(String(rdv.heure_debut).substring(0,5))} - ${escHtml(String(rdv.heure_fin).substring(0,5))}</p>
-                    <p><strong>Type :</strong> ${escHtml(rdv.type_label)}</p>
+                    <p><strong>Type :</strong> ${escHtml(rdv.prestation_nom || rdv.type_label)}${rdv.en_ligne ? ' <span class="badge badge-info">Pris en ligne</span>' : ''}</p>
                     <p><strong>Statut :</strong> <span class="badge ${escHtml(rdv.statut_badge)}">${escHtml(rdv.statut_label)}</span></p>
             `;
             if (rdv.client_nom) {
@@ -554,6 +554,9 @@ function viewRdv(id) {
                 if (rdv.client_tel) {
                     html += `<p><strong>Téléphone :</strong> ${escHtml(rdv.client_tel)}</p>`;
                 }
+            }
+            if (!rdv.client_nom && rdv.resa_email) {
+                html += `<p><strong>Client :</strong> ${escHtml(rdv.resa_prenom)} ${escHtml(rdv.resa_nom)}<br>${escHtml(rdv.resa_email)}${rdv.resa_telephone ? ' · ' + escHtml(rdv.resa_telephone) : ''}</p>`;
             }
             if (rdv.tarif) {
                 html += `<p><strong>Tarif :</strong> ${parseFloat(rdv.tarif).toFixed(2)} €</p>`;
@@ -581,7 +584,7 @@ function viewRdv(id) {
                 actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-confirm')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-success">Confirmer</button></form>`;
             }
             if (rdv.statut !== 'termine' && rdv.statut !== 'annule') {
-                actions += `<form method="POST" style="display:inline;" onsubmit="return confirm('Annuler ce RDV ?');">${champ('action', 'rdv-cancel')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-danger">Annuler</button></form>`;
+                actions += `<form method="POST" style="display:inline;" onsubmit="return confirm('${rdv.en_ligne ? 'Annuler ce rendez-vous ? Le client sera prévenu par e-mail.' : 'Annuler ce RDV ?'}');">${champ('action', 'rdv-cancel')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-danger">Annuler</button></form>`;
             }
             const enVisio = rdv.visio_possible && (rdv.visio_enabled == 1 || rdv.type_rdv === 'visio');
             if (cid && ouvert && enVisio) {

@@ -300,6 +300,7 @@ $titres = ['cabinet' => ['Votre cabinet', 'Ces informations figurent sur vos fac
             <li><div><strong>Encaisser par carte en ligne</strong><p>Ouvrez votre compte Stripe : pièce d'identité, SIRET et IBAN.</p></div><a class="btn btn-outline btn-sm" href="<?= url('paiements') ?>#stripe">Activer la carte</a></li>
             <?php endif; ?>
             <?php if (isset($etapes['page'])): ?>
+            <li><div><strong>Laisser vos clients réserver en ligne</strong><p>L'assistant prépare vos créneaux à partir de vos séances et de vos jours.</p></div><a class="btn btn-outline btn-sm" href="<?= url('reservation') ?>">Préparer mes créneaux</a></li>
             <li><div><strong><?= $ppFin && $ppFin['publie'] ? 'Voir votre page en ligne' : 'Compléter votre page publique' ?></strong><p>Questions fréquentes, parcours, photo du cabinet…</p></div><?php if ($ppFin && $ppFin['publie']): ?><a class="btn btn-outline btn-sm" href="<?= e(pagePubliqueUrl($ppFin['slug'])) ?>" target="_blank" rel="noopener">Voir ma page</a><?php else: ?><a class="btn btn-outline btn-sm" href="<?= url('ma-page-publique') ?>">Ouvrir l'éditeur</a><?php endif; ?></li>
             <?php endif; ?>
         </ul>

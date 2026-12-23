@@ -540,7 +540,7 @@ function payCarteOfferte(array $p, string $contexte): bool
  * Crée (ou réutilise) une demande de règlement. Une seule demande « à régler »
  * par consultation, facture ou demande de RDV : on met à jour son montant.
  * $o : libelle, montant_cents, contexte (reservation|avant_visio|apres), origine,
- *      client_id, consultation_id, facture_id, demande_id, email
+ *      client_id, consultation_id, facture_id, demande_id, rdv_id, email
  */
 function paySeanceCreer(PDO $db, int $userId, array $o): array
 {
@@ -550,7 +550,7 @@ function paySeanceCreer(PDO $db, int $userId, array $o): array
     }
     $contexte = isset(payMoments()[$o['contexte'] ?? '']) ? $o['contexte'] : 'apres';
     $libelle = mb_substr(trim((string)($o['libelle'] ?? '')), 0, 200) ?: 'Séance de naturopathie';
-    foreach (['facture_id', 'consultation_id', 'demande_id'] as $lien) {
+    foreach (['facture_id', 'consultation_id', 'demande_id', 'rdv_id'] as $lien) {
         if (!empty($o[$lien])) {
             $st = $db->prepare("SELECT * FROM paiements_seance WHERE user_id = ? AND $lien = ? AND statut = 'a_payer' ORDER BY id DESC LIMIT 1");
             $st->execute([$userId, (int)$o[$lien]]);
@@ -569,7 +569,11 @@ function paySeanceCreer(PDO $db, int $userId, array $o): array
         $o['client_id'] ?? null, $o['consultation_id'] ?? null, $o['facture_id'] ?? null, $o['demande_id'] ?? null,
         filter_var($o['email'] ?? '', FILTER_VALIDATE_EMAIL) ?: null,
     ]);
-    return paySeanceParId($db, (int)$db->lastInsertId());
+    $id = (int)$db->lastInsertId();
+    if (!empty($o['rdv_id'])) {
+        $db->prepare('UPDATE paiements_seance SET rdv_id = ? WHERE id = ?')->execute([(int)$o['rdv_id'], $id]);
+    }
+    return paySeanceParId($db, $id);
 }
 
 function paySeanceParId(PDO $db, int $id): ?array

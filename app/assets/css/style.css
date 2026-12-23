@@ -2551,3 +2551,42 @@ a.ios-action:hover { color: var(--sage-700); }
 @media (max-width: 768px) { .nav-sous a { min-height: 44px; } .ios h2[id] { scroll-margin-top: 5.5rem; } }
 @media (prefers-reduced-motion: reduce) { .nav-plier svg { transition: none; } }
 @media (max-width: 600px) { .ios-choix { flex-direction: column; align-items: stretch; gap: 0; padding-top: .6rem; } .ios-choix > span { font-size: .85rem; color: var(--text-muted); } }
+
+/* Réservation en ligne : horaires et proposition */
+.rh-accueil { padding: 1.4rem 1.2rem; }
+.rh-accueil strong { font-size: 1.15rem; }
+.rh-accueil p { margin: .4rem 0 1.1rem; color: var(--text-secondary); }
+.rh-jour { align-items: flex-start; padding-top: .6rem; padding-bottom: .6rem; }
+.rh-nom { flex: 0 0 5.6rem; line-height: 38px; font-weight: 500; }
+.rh-plages { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
+.rh-plage { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.rh-plage input, .rh-plage select { min-height: 38px; padding: .3rem .5rem; border: 1px solid var(--cream-400); border-radius: 9px; background: #fff; font: inherit; font-size: 1rem; color: var(--text-primary); }
+.rh-ferme { line-height: 38px; color: var(--text-muted); }
+.rh-plage ~ .rh-ferme { display: none; }
+.rh-ajout, .rh-retirer { flex: none; width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.rh-ajout { color: var(--sage-600); }
+.rh-retirer { color: var(--danger); }
+.rh-ajout:hover, .rh-retirer:hover { background: var(--cream-100); }
+.rh-lieux { flex-wrap: wrap; }
+.rh-lib { flex: 0 0 min(38%, 260px); }
+.rh-puces { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; flex: 1; }
+.rh-puces label { display: inline-flex; align-items: center; gap: .45rem; min-height: 38px; cursor: pointer; }
+.rh-puces input { width: 20px; height: 20px; margin: 0; accent-color: var(--sage-600); }
+.rh-remarques { padding: 1rem 1.2rem; box-shadow: 0 0 0 1px var(--terra-400); }
+.rh-remarques ul { margin: .4rem 0 0; padding-left: 1.2rem; }
+.rh-remarques li + li { margin-top: .3rem; }
+.rh-regles { margin-bottom: 1.6rem; }
+.rh-regles summary { cursor: pointer; padding: .4rem 0 .9rem; color: var(--sage-600); font-weight: 500; }
+.ios-groupe > form:not(.ios-ligne) + form::before { content: ''; display: block; height: 1px; margin-left: 1rem; background: var(--cream-300); }
+@media (max-width: 640px) {
+    .rh-jour { display: grid; grid-template-columns: 1fr auto; gap: .2rem .4rem; }
+    .rh-plages { grid-column: 1 / -1; grid-row: 2; }
+    .rh-jour:not(:has(.rh-plage)) .rh-plages { grid-column: 1; grid-row: 1; padding-left: 6rem; }
+    .rh-jour .rh-nom { grid-column: 1; grid-row: 1; }
+    .rh-jour .rh-ajout { grid-column: 2; grid-row: 1; }
+    .rh-plage { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 38px; }
+    .rh-plage select { grid-column: 1 / 4; grid-row: 2; }
+    .rh-plage .rh-retirer { grid-column: 4; grid-row: 1; }
+    .rh-plage + .rh-plage { margin-top: .5rem; }
+}
+@media (max-width: 420px) { .rh-lib { flex-basis: 100%; } }

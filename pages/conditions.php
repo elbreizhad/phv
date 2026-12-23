@@ -56,7 +56,7 @@ require __DIR__ . '/../includes/header.php';
     <p>En cas de manquement grave, l'accès peut être suspendu après un avertissement resté sans effet, ou sans délai si la sécurité est en jeu. Vous gardez alors la possibilité de récupérer vos données.</p>
 
     <h2>9. Votre page publique et les demandes de rendez-vous</h2>
-    <p>Vous écrivez votre page et répondez de son contenu (diplômes, tarifs, promesses). Une page trompeuse ou contraire à la loi peut être retirée. L'éditeur met en relation : il n'est pas partie à vos consultations et ne garantit aucun nombre de demandes. La date d'ouverture des demandes de rendez-vous est annoncée sur le site.</p>
+    <p>Vous écrivez votre page et répondez de son contenu (diplômes, tarifs, promesses). Une page trompeuse ou contraire à la loi peut être retirée. L'éditeur met en relation : il n'est pas partie à vos consultations et ne garantit aucun nombre de demandes. Si vous activez la réservation en ligne, vos horaires, vos tarifs et vos règles d'annulation sont ceux que vous indiquez : tenez-les à jour et honorez les rendez-vous pris. La date d'ouverture des demandes de rendez-vous est annoncée sur le site.</p>
 
     <h2>10. Règlements de vos clients</h2>
     <p>Si vous acceptez la carte, le paiement passe par votre propre compte Stripe, selon les conditions de Stripe. La commission éventuelle de NaturoVisio est affichée sur la page « Paiements » avant que vous l'activiez.</p>

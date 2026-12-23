@@ -68,7 +68,7 @@ function menuSous(string $cle, bool $ouvert, string $page, array $faire = []): s
         'services' => ['Services', 'services', ['admin-paiements', 'admin-ia', 'admin-emails', 'admin-visio'], 0],
         'systeme' => ['Système', 'maj', ['admin-systeme'], 0],
     ] : [
-        'activite' => ['Mon activité', 'cabinet', ['cabinet', 'seances', 'seance', 'agenda', 'paiements'], 0],
+        'activite' => ['Mon activité', 'cabinet', ['cabinet', 'seances', 'seance', 'agenda', 'reservation', 'paiements'], 0],
         'envois' => ['Envois automatiques', 'rappel', [], 0],
         'image' => ['Mon image', 'phv', ['ma-page-publique', 'phv-modeles'], 0],
         'compte' => ['Mon compte', 'compte', ['profil', 'abonnement', 'securite'], 0],

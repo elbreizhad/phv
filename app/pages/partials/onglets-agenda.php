@@ -5,14 +5,8 @@
  */
 require_once __DIR__ . '/../../data/formules.php';
 if (formuleAuMoins(currentUserId(), 'pro')):
-    $nbDemNouv = 0;
-    try {
-        $st = getDB()->prepare("SELECT COUNT(*) FROM demandes_rdv WHERE user_id = ? AND statut = 'nouvelle'");
-        $st->execute([currentUserId()]);
-        $nbDemNouv = (int) $st->fetchColumn();
-    } catch (Throwable $e) {
-        // table absente tant que le déploiement n'a pas créé le schéma du site public
-    }
+    require_once __DIR__ . '/../../data/reservation.php';
+    $nbDemNouv = resaNbDemandes(getDB(), (int)currentUserId());
 ?>
 <nav class="ag-onglets" aria-label="Agenda et demandes de rendez-vous">
     <a href="<?= url('agenda') ?>"<?= $ongletAgenda === 'agenda' ? ' aria-current="page"' : '' ?>>Agenda</a>

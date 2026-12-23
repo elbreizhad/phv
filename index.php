@@ -10,6 +10,7 @@
  * /naturopathes/{theme}     annuaire par thème (?theme=... redirige ici)
  * /naturopathe/{slug}       page d'un praticien (ou {slug}.naturovisio.fr)
  * /demande                  POST : demande de rendez-vous
+ * /creneaux, /reserver      POST : créneaux libres (JSON), prise de rendez-vous
  * /praticiens               page pour les naturopathes
  * /liste-attente (POST)    inscription « me prévenir de l'ouverture »
  * /tchat                   bulle de discussion (JSON) ; /telegram-webhook : réponses de l'équipe
@@ -65,6 +66,10 @@ if (SITE_SUBDOMAINS) {
             require __DIR__ . '/pages/demande.php';
             exit;
         }
+        if (in_array($path, ['/creneaux', '/reserver'], true) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+            require __DIR__ . '/pages' . $path . '.php';
+            exit;
+        }
         // Toute autre adresse sur un sous-domaine renvoie vers le site principal.
         header('Location: ' . siteUrl($path), true, 301);
         exit;
@@ -102,6 +107,8 @@ if ($path === '/') {
     require __DIR__ . '/pages/apercu-praticien.php';
 } elseif ($path === '/demande' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     require __DIR__ . '/pages/demande.php';
+} elseif (in_array($path, ['/creneaux', '/reserver'], true) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    require __DIR__ . '/pages' . $path . '.php';
 } elseif ($path === '/praticiens') {
     require __DIR__ . '/pages/praticiens.php';
 } elseif ($path === '/apercu') {
@@ -135,7 +142,7 @@ if ($path === '/') {
     header('Content-Type: text/plain; charset=utf-8');
     echo siteNoindex()
         ? "User-agent: *\nDisallow: /\n"
-        : "User-agent: *\nAllow: /\nDisallow: /demande\n\nSitemap: " . siteUrl('/sitemap.xml') . "\n";
+        : "User-agent: *\nAllow: /\nDisallow: /demande\nDisallow: /creneaux\nDisallow: /reserver\n\nSitemap: " . siteUrl('/sitemap.xml') . "\n";
 } else {
     notFound();
 }

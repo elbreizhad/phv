@@ -30,7 +30,7 @@ function ppModules(): array
         'texte'        => ['label' => 'Texte libre', 'icone' => '✏️', 'desc' => 'Un paragraphe sur ce que vous voulez.', 'titre' => ''],
         'articles'     => ['label' => 'Articles relus', 'icone' => '📚', 'desc' => 'Les articles NaturoVisio que vous avez relus (automatique).', 'titre' => 'Articles que j\'ai relus', 'unique' => true],
         'contact'      => ['label' => 'Contact et réseaux', 'icone' => '🔗', 'desc' => 'Instagram, Facebook, LinkedIn, votre site.', 'titre' => 'Me suivre', 'unique' => true],
-        'rdv'          => ['label' => 'Prise de rendez-vous', 'icone' => '📅', 'desc' => 'Le formulaire de demande de rendez-vous.', 'titre' => 'Prendre rendez-vous', 'unique' => true, 'fixe' => true],
+        'rdv'          => ['label' => 'Prise de rendez-vous', 'icone' => '📅', 'desc' => 'Vos créneaux en ligne, ou un formulaire de demande.', 'titre' => 'Prendre rendez-vous', 'unique' => true, 'fixe' => true],
     ];
 }
 
@@ -49,7 +49,8 @@ function ppChamps(): array
                            'etapes' => ['t' => 'liste', 'label' => 'Étapes', 'max' => 6, 'ajout' => 'Ajouter une étape', 'champs' => $etape]],
         'themes'       => ['intro' => ['t' => 'textarea', 'label' => 'Introduction (facultative)', 'max' => 600],
                            'cartes' => ['t' => 'liste', 'label' => 'Cartes', 'max' => 9, 'ajout' => 'Ajouter une carte', 'champs' => ['titre' => ['t' => 'text', 'label' => 'Titre', 'max' => 80], 'texte' => ['t' => 'textarea', 'label' => 'Texte', 'max' => 300]]]],
-        'seances'      => ['offres' => ['t' => 'liste', 'label' => 'Formats', 'max' => 6, 'ajout' => 'Ajouter un format', 'champs' => [
+        'seances'      => ['source' => ['t' => 'select', 'label' => 'Contenu', 'choix' => ['libre' => 'Écrit ici', 'prestations' => 'Mes séances des Réglages (toujours à jour)']],
+                           'offres' => ['t' => 'liste', 'label' => 'Formats', 'max' => 6, 'ajout' => 'Ajouter un format', 'champs' => [
                                'nom' => ['t' => 'text', 'label' => 'Nom', 'max' => 80],
                                'duree' => ['t' => 'text', 'label' => 'Durée', 'max' => 30],
                                'prix' => ['t' => 'text', 'label' => 'Tarif', 'max' => 30],
@@ -74,7 +75,8 @@ function ppChamps(): array
         'articles'     => [],
         'contact'      => ['instagram' => ['t' => 'url', 'label' => 'Instagram', 'max' => 200], 'facebook' => ['t' => 'url', 'label' => 'Facebook', 'max' => 200],
                            'linkedin' => ['t' => 'url', 'label' => 'LinkedIn', 'max' => 200], 'site' => ['t' => 'url', 'label' => 'Votre site', 'max' => 200]],
-        'rdv'          => ['intro' => ['t' => 'textarea', 'label' => 'Texte d\'accueil', 'max' => 400]],
+        'rdv'          => ['mode' => ['t' => 'select', 'label' => 'Ce que voient les visiteurs', 'choix' => ['creneaux' => 'Mes créneaux, si la réservation en ligne est activée', 'demande' => 'Un formulaire de demande']],
+                           'intro' => ['t' => 'textarea', 'label' => 'Texte d\'accueil', 'max' => 400]],
     ];
 }
 
@@ -229,11 +231,12 @@ function ppBlocNouveau(string $type, array $p = []): array
                 ['nom' => 'Séance de suivi', 'duree' => 'Environ ' . ($p['duree_suivi'] ?? '45 min'), 'prix' => (string) ($p['prix_suivi'] ?? ''), 'lieu' => $lieu,
                  'points' => "Point sur ce qui a changé\nAjustement du programme\nNouvelles étapes adaptées", 'avant' => false],
             ];
+            $b['source'] = 'prestations';
             $b['note'] = 'Facture remise après chaque séance. Renseignez-vous auprès de votre mutuelle pour une éventuelle prise en charge.';
             break;
         case 'deroule':
             $b['etapes'] = [
-                ['titre' => 'Votre demande', 'texte' => 'Vous indiquez vos disponibilités ; je vous recontacte pour fixer le créneau.'],
+                ['titre' => 'Votre rendez-vous', 'texte' => 'Vous choisissez un créneau sur cette page, ou vous m\'indiquez vos disponibilités.'],
                 ['titre' => 'Le bilan', 'texte' => 'Nous faisons le point sur votre hygiène de vie, vos habitudes et vos objectifs.'],
                 ['titre' => 'Votre programme', 'texte' => 'Vous recevez un programme d\'hygiène vitale écrit, adapté à votre rythme.'],
                 ['titre' => 'Le suivi', 'texte' => 'Nous ajustons ensemble au fil des semaines.'],
@@ -267,10 +270,29 @@ function ppBlocs(array $p): array
     $out = [];
     foreach (['presentation', 'themes', 'seances', 'deroule', 'articles', 'rdv'] as $t) {
         $b = ppBlocNouveau($t, $p);
+        if ($t === 'seances' && (!empty($p['publie']) || !empty($p['prix_premiere']) || !empty($p['prix_suivi']))) {
+            $b['source'] = 'libre'; // page d'avant les modules : tarifs déjà écrits
+        }
         if ($t === 'presentation' && trim($b['texte']) === '') {
             $b['visible'] = false;
         }
         $out[] = $b;
+    }
+    return $out;
+}
+
+/**
+ * Séances des Réglages présentées comme les formats du module « Séances et
+ * tarifs ». $prestations : resaPrestations() (app/data/reservation.php).
+ */
+function ppOffresPrestations(array $prestations): array
+{
+    $out = [];
+    foreach ($prestations as $i => $p) {
+        $lieux = array_map(fn($l) => RESA_LIEUX[$l], $p['lieux']);
+        $out[] = ['nom' => $p['nom'], 'duree' => resaDuree((int) $p['duree_minutes']), 'prix' => resaPrix($p['tarif']), 'lieu' => '',
+            'lieu_texte' => implode(' ou ', array_map(fn($l, $k) => $k ? mb_strtolower($l) : $l, $lieux, array_keys($lieux))),
+            'points' => (string) $p['description'], 'avant' => $i === 0, 'prestation' => (int) $p['reservable'] === 1 ? (int) $p['id'] : 0];
     }
     return $out;
 }

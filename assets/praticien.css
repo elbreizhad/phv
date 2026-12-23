@@ -81,3 +81,38 @@
 .pp-reseaux{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.6rem}
 .pp-reseaux a{display:inline-block;padding:.55em 1.1em;border:1.5px solid var(--sage);border-radius:999px;font-weight:600;text-decoration:none}
 .pp-reseaux a:hover{background:var(--sage);color:var(--on-accent)}
+
+/* Réservation en ligne */
+.rv fieldset{border:0;margin:0;padding:0;min-width:0}
+.rv legend{padding:0;margin-bottom:.5em;font-weight:600}
+.rv [hidden]{display:none}
+.rv-seances{gap:.5em}
+.rv-seance{display:flex;align-items:center;gap:.8em;padding:.8em 1em;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);font-weight:400;cursor:pointer}
+.rv-seance:has(:checked){border-color:var(--sage);background:var(--sage-tint)}
+.rv-seance input{width:auto;flex:none;accent-color:var(--sage)}
+.rv-seance b,.rv-seance small{display:block}
+.rv-seance small{color:var(--ink-soft);font-size:.9rem}
+.rv-nav{display:flex;align-items:center;justify-content:space-between;gap:.5em}
+.rv-nav button{width:44px;height:44px;border:1.5px solid var(--line);border-radius:50%;background:var(--bg);color:var(--ink);font:inherit;font-size:1.4rem;line-height:1;cursor:pointer}
+.rv-nav button:disabled{opacity:.35;cursor:default}
+.rv-semaine{font-weight:600}
+.rv-jours{display:flex;flex-direction:column;gap:1em;margin-top:.9em;min-height:9em;transition:opacity .15s}
+.rv-jours[aria-busy]{opacity:.45}
+.rv-jour b::first-letter{text-transform:uppercase}
+.rv-jour b{display:inline-block}
+.rv-heures{display:flex;flex-wrap:wrap;gap:.5em;margin-top:.4em}
+.rv-heures button{min-width:4.6em;min-height:44px;padding:.4em .8em;border:1.5px solid var(--sage);border-radius:10px;background:var(--surface);color:var(--sage-deep);font:inherit;font-weight:600;cursor:pointer}
+.rv-heures button:hover{background:var(--sage-tint)}
+.rv-heures button[aria-pressed=true]{background:var(--sage);color:var(--on-accent)}
+.rv button:focus-visible{outline:3px solid var(--sage);outline-offset:2px}
+.rv-vide{margin:0;color:var(--ink-soft)}
+.rv-qui{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;grid-column:1/-1;padding-top:1.2em;border-top:1px solid var(--line)}
+.rv-qui .full{grid-column:1/-1}
+.rv-choix{margin:0;font-weight:600}
+.rv-qui .hint{margin:0}
+.rv-autre{margin-top:1.2rem}
+.rv-autre summary{color:var(--sage)}
+.rv-autre form{border:0;border-radius:0;box-shadow:none}
+.rv input[type=radio],.rv input[type=checkbox]{accent-color:var(--sage)}
+.rv-note{font-size:.92rem;padding:.7em 1em;border-radius:12px;background:var(--clay-tint)}
+@media (max-width:520px){.rv-qui{grid-template-columns:1fr}}

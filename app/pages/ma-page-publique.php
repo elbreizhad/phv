@@ -50,6 +50,12 @@ $modeles = [];
 foreach (array_keys(ppModules()) as $t) {
     $modeles[$t] = ppBlocNouveau($t, $val);
 }
+require_once __DIR__ . '/../data/reservation.php';
+try {
+    $resaEtat = ['active' => resaOuverte($db, (int)$userId), 'seances' => array_map(fn($p) => $p['nom'] . ' · ' . resaDuree((int)$p['duree_minutes']) . ' · ' . resaPrix($p['tarif']), resaPrestations($db, (int)$userId, false))];
+} catch (PDOException $e) {
+    $resaEtat = ['active' => false, 'seances' => []]; // tables créées à la prochaine mise à niveau
+}
 $photoUrl = fn(?string $f) => $f ? APP_URL . '/uploads/' . $f : '';
 $conf = [
     'modules' => ppModules(),
@@ -58,6 +64,9 @@ $conf = [
     'blocs' => $blocs,
     'uploads' => APP_URL . '/uploads/',
     'photoApi' => url('page-publique-photo'),
+    'resa' => $resaEtat,
+    'lienResa' => url('reservation'),
+    'lienSeances' => url('parametres', ['rub' => 'seances']),
 ];
 ?>
 <div class="page-header">
@@ -384,12 +393,19 @@ $conf = [
         var defs = C.champs[b.type];
         Object.keys(defs).forEach(function (k) {
           var d = defs[k];
+          if (b.type === 'seances' && k === 'offres' && b.source === 'prestations' && C.resa.seances.length) return; // rempli par les Réglages
           corps.appendChild(d.t === 'liste'
             ? liste(d, b[k], function (v) { b[k] = v; changement(); })
-            : champ(d, b[k], function (v) { b[k] = v; changement(); }));
+            : champ(d, b[k], function (v) { b[k] = v; changement(); if (k === 'source' || k === 'mode') dessinerBlocs(); }));
         });
+        if (b.type === 'seances' && b.source === 'prestations') corps.appendChild(el('div', { class: 'form-hint' }, C.resa.seances.length
+          ? [el('ul', { style: 'margin:.2rem 0 .5rem;padding-left:1.2rem' }, C.resa.seances.map(function (s) { return el('li', { texte: s }); })), el('a', { href: C.lienSeances, target: '_blank', texte: 'Modifier mes séances' })]
+          : [document.createTextNode('Aucune séance dans vos Réglages : les formats ci-dessus sont affichés. '), el('a', { href: C.lienSeances, target: '_blank', texte: 'Ajouter mes séances' })]));
         if (b.type === 'articles') corps.appendChild(el('p', { class: 'form-hint', texte: 'Rempli automatiquement avec les articles NaturoVisio que vous avez relus. Masqué tant qu\'il n\'y en a pas.' }));
-        if (b.type === 'rdv') corps.appendChild(el('p', { class: 'form-hint', texte: 'Le formulaire de demande est toujours présent : vous choisissez sa place. Les demandes arrivent dans « Demandes de RDV ».' }));
+        if (b.type === 'rdv') corps.appendChild(el('p', { class: 'form-hint', }, b.mode === 'demande'
+          ? [document.createTextNode('Le visiteur écrit ses disponibilités, vous le recontactez. Les demandes arrivent dans « Demandes de RDV ».')]
+          : [document.createTextNode(C.resa.active ? 'Réservation en ligne activée : le visiteur choisit sa séance et son créneau. Le formulaire reste proposé si aucun créneau ne lui convient. ' : 'Réservation en ligne pas encore activée : le formulaire de demande est affiché en attendant. '),
+             el('a', { href: C.lienResa, target: '_blank', texte: C.resa.active ? 'Horaires et règles' : 'Préparer mes créneaux' })]));
         carte.appendChild(corps);
       }
       zone.appendChild(carte);

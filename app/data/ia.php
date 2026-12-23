@@ -81,7 +81,7 @@ function iaReglagesDefaut(): array
     return ['cle' => '', 'active' => true, 'plafond_brouillons' => 0, 'plafond_questions' => 0,
             // Crédits IA compris chaque mois (0 = illimité) et barème en crédits
             'credits_mois' => IA_CREDITS_MOIS_DEFAUT, 'credits_mois_pro' => IA_CREDITS_MOIS_PRO_DEFAUT,
-            'cout_seance' => 10, 'cout_biblio_question' => 1, 'cout_biblio_phv' => 3, 'cout_langage_simple' => 1, 'import_pages_par_credit' => 2,
+            'cout_seance' => 10, 'cout_biblio_question' => 1, 'cout_biblio_phv' => 3, 'cout_langage_simple' => 1, 'cout_reservation' => 2, 'import_pages_par_credit' => 2,
             // Crédits achetés en plus (euros TTC) : prix d'un crédit à l'unité, minimum par achat, et un pack
             'credit_prix_eur' => 0.2, 'credit_min_achat' => 10, 'credit_pack_credits' => 100, 'credit_pack_eur' => 15, 'taux_eur' => 0.92,
             // Anciens réglages en séances (lus seulement pour la conversion)
@@ -141,7 +141,7 @@ function iaConfig(bool $relire = false): array
         }
     }
     unset($cfg['seances_mois'], $cfg['seances_mois_pro'], $cfg['credit_unite_eur'], $cfg['credit_pack_nb']);
-    foreach (['credits_mois', 'credits_mois_pro', 'cout_seance', 'cout_biblio_question', 'cout_biblio_phv', 'cout_langage_simple', 'credit_min_achat', 'credit_pack_credits'] as $k) {
+    foreach (['credits_mois', 'credits_mois_pro', 'cout_seance', 'cout_biblio_question', 'cout_biblio_phv', 'cout_langage_simple', 'cout_reservation', 'credit_min_achat', 'credit_pack_credits'] as $k) {
         $cfg[$k] = max(0, (int)$cfg[$k]);
     }
     $cfg['import_pages_par_credit'] = max(1, (int)$cfg['import_pages_par_credit']);

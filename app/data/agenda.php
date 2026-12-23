@@ -95,22 +95,28 @@ function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modifica
         . ' à ' . str_replace(':', 'h', substr((string)$rdv['heure_debut'], 0, 5));
 
     $lien = ($avecVisio && !empty($rdv['visio_enabled'])) ? rdvLienVisio($db, $rdv, $userId) : null;
+    $jeton = (string)($rdv['resa_token'] ?? ''); // pris en ligne : le client a sa page de rendez-vous
     $paragraphes = [
         'Bonjour ' . $rdv['client_prenom'] . ',',
         ($rappel ? 'Petit rappel : votre' : ($modification ? 'Votre rendez-vous a été modifié. Votre' : 'Votre')) . ' rendez-vous avec ' . $nomPraticien . ' est prévu le ' . $quand
-            . ' (' . (RDV_TYPES[$rdv['type_rdv']]['label'] ?? 'consultation') . ', ' . (int)$rdv['duree_minutes'] . ' minutes).',
+            . ' (' . (($rdv['prestation_nom'] ?? '') ?: (RDV_TYPES[$rdv['type_rdv']]['label'] ?? 'consultation')) . ', ' . (int)$rdv['duree_minutes'] . ' minutes).',
     ];
     if ($lien) {
         $paragraphes[] = 'La séance a lieu en visio. Le jour venu, ouvrez le lien ci-dessous quelques minutes avant l\'heure : pas de compte ni d\'application à installer, un téléphone, une tablette ou un ordinateur avec micro et caméra suffit. Vous patienterez en salle d\'attente jusqu\'à ce que ' . $nomPraticien . ' vous fasse entrer.';
+    } elseif ($jeton !== '' && !empty($rdv['visio_enabled'])) {
+        $paragraphes[] = 'La séance a lieu en visio, sans compte ni application à installer. Le jour venu, le bouton pour rejoindre la séance sera sur la page de votre rendez-vous, ci-dessous.';
+    } elseif ($jeton !== '' && ($rdv['resa_lieu'] ?? '') === 'telephone') {
+        $paragraphes[] = 'La séance a lieu par téléphone : ' . $nomPraticien . ' vous appelle au numéro indiqué.';
     } elseif (!empty($rdv['lieu']) && $rdv['type_rdv'] !== 'telephone') {
         $paragraphes[] = 'Lieu : ' . $rdv['lieu'] . '.';
     }
-    $paragraphes[] = 'Un empêchement ? Répondez simplement à ce message.';
+    $page = $jeton !== '' ? appUrlAbsolue() . '/index.php?page=rdv-client&t=' . $jeton : null;
+    $paragraphes[] = 'Un empêchement ? ' . ($page ? 'Annulez depuis la page de votre rendez-vous' . ($lien ? ' (' . $page . ')' : '') . ', ou répondez à ce message.' : 'Répondez simplement à ce message.');
 
     $ok = emailEnvoyer((string)$rdv['client_email'],
         ($rappel ? 'Rappel : votre rendez-vous' : ($modification ? 'Rendez-vous modifié' : 'Confirmation de votre rendez-vous')) . ' du ' . date('d/m/Y', $t),
         emailGabarit($rappel ? 'Votre rendez-vous approche' : ($modification ? 'Rendez-vous modifié' : 'Votre rendez-vous est confirmé'), $paragraphes,
-            $lien ? ['texte' => 'Rejoindre la visio', 'url' => $lien] : null,
+            $lien ? ['texte' => 'Rejoindre la visio', 'url' => $lien] : ($page ? ['texte' => 'Voir mon rendez-vous', 'url' => $page] : null),
             'Message envoyé par ' . APP_NAME . ' pour ' . $nomPraticien . '.'),
         [
             'nom_destinataire' => trim($rdv['client_prenom'] . ' ' . $rdv['client_nom']),

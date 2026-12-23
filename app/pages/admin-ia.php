@@ -197,6 +197,7 @@ if ($rub === ''):
             <?= reglagesChamp('cout_biblio_question', 'Question à la bibliothèque', (string)$cfg['cout_biblio_question'], 'min="0"', 'number') ?>
             <?= reglagesChamp('cout_biblio_phv', 'PHV préparé', (string)$cfg['cout_biblio_phv'], 'min="0"', 'number') ?>
             <?= reglagesChamp('cout_langage_simple', 'Langage simple', (string)$cfg['cout_langage_simple'], 'min="0"', 'number') ?>
+            <?= reglagesChamp('cout_reservation', 'Réservation en ligne', (string)$cfg['cout_reservation'], 'min="0"', 'number') ?>
             <?= reglagesChamp('import_pages_par_credit', 'Import PDF : pages par crédit', (string)$cfg['import_pages_par_credit'], 'min="1" max="40"', 'number') ?>
         </div>
         <p class="ios-note">Une séance est débitée une seule fois par consultation et par mois. Un import n'est débité que si des fiches sont créées.</p>

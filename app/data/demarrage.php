@@ -248,6 +248,7 @@ function demarragePage(PDO $db, int $userId, array $in): void
         } elseif ($b['type'] === 'themes' && !array_filter(array_column($b['cartes'], 'texte')) && !array_diff(array_column($b['cartes'], 'titre'), siteThemes())) {
             $b['cartes'] = ppBlocNouveau('themes', $identite)['cartes']; // pas encore personnalisé
         } elseif ($b['type'] === 'seances' && $premiere) {
+            $b['source'] = 'prestations'; // la page suit les tarifs des Réglages ; la copie ci-dessous sert si on revient à « Écrit ici »
             $st = $db->prepare('SELECT nom, duree_minutes, tarif FROM prestations WHERE user_id = ? AND actif = 1 ORDER BY id LIMIT 6');
             $st->execute([$userId]);
             $prestations = $st->fetchAll();

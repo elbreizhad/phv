@@ -164,6 +164,39 @@ function siteEmail(string $a, string $sujet, array $paragraphes, ?array $bouton 
     return emailPret() && emailEnvoyer($a, $sujet, emailGabarit($sujet, $paragraphes, $bouton, $pied));
 }
 
+/** Charge le moteur de réservation de l'appli ; false s'il est introuvable (site installé à part). */
+function siteReservation(): bool
+{
+    $f = __DIR__ . '/../app/data/reservation.php';
+    if (is_file($f)) {
+        require_once $f;
+    }
+    return function_exists('resaOuverte');
+}
+
+/** Le praticien propose-t-il ses créneaux en ligne sur sa page (réservation activée et module réglé ainsi) ? */
+function siteCreneaux(int $userId, array $blocRdv): bool
+{
+    try {
+        return ($blocRdv['mode'] ?? 'creneaux') !== 'demande' && siteReservation() && resaOuverte(db(), $userId);
+    } catch (Throwable $e) {
+        return false; // tables pas encore créées : le formulaire de demande prend le relais
+    }
+}
+
+/** Formats du module « Séances et tarifs » : ceux écrits sur la page, ou les séances des Réglages. */
+function siteOffres(array $bloc, int $userId): array
+{
+    try {
+        if (($bloc['source'] ?? 'libre') === 'prestations' && siteReservation() && ($p = resaPrestations(db(), $userId, false))) {
+            return ppOffresPrestations($p);
+        }
+    } catch (Throwable $e) {
+        // colonnes pas encore créées : la copie écrite sur la page est affichée
+    }
+    return $bloc['offres'];
+}
+
 /** Encadré affiché à la place de la prise de rendez-vous tant qu'elle est fermée. */
 function rdvBientot(string $titre = 'La prise de rendez-vous en visio ouvre bientôt', string $theme = ''): string
 {

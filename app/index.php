@@ -36,11 +36,11 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 12;
+const SCHEMA_APPLI_VERSION = 13;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
-    foreach (['adresses' => 'syncAdresseSchema', 'rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncStatutsPhvPartages'] as $f => $fn) {
+    foreach (['reservation' => 'syncReservationSchema', 'adresses' => 'syncAdresseSchema', 'rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncStatutsPhvPartages'] as $f => $fn) {
         try {
             require_once __DIR__ . '/data/' . $f . '.php';
             $fn(getDB());
@@ -57,7 +57,7 @@ if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
 $page = getGet('page', 'dashboard');
 
 // Pages accessibles sans authentification
-$publicPages = ['login', 'double-auth', 'install', 'questionnaire', 'visio', 'visio-api', 'programme', 'stripe-webhook', 'payer', 'inscription', 'mot-de-passe', 'automatismes'];
+$publicPages = ['login', 'double-auth', 'install', 'questionnaire', 'visio', 'visio-api', 'programme', 'stripe-webhook', 'payer', 'rdv-client', 'inscription', 'mot-de-passe', 'automatismes'];
 
 if (!in_array($page, $publicPages)) {
     requireAuth();
@@ -87,7 +87,7 @@ if ($lectureSeule && !in_array($page, $subscriptionExemptPages, true) && !in_arr
 }
 
 // Fonctions réservées aux formules Pro et Premium (voir /praticiens)
-$pagesPro = ['ma-page-publique', 'demandes', 'page-publique-photo'];
+$pagesPro = ['ma-page-publique', 'demandes', 'reservation', 'page-publique-photo'];
 if (in_array($page, $pagesPro, true) && !isAdmin()) {
     require_once __DIR__ . '/data/formules.php';
     if (!formuleAuMoins(currentUserId(), 'pro')) {
@@ -240,6 +240,8 @@ $validPages = [
     'paiements',
     'reglements',
     'payer',
+    'reservation',
+    'rdv-client',
 ];
 
 // Déconnexion (avant le contrôle ci-dessous : il n'y a pas de fichier pages/logout.php)
@@ -279,7 +281,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('abonnement');
     }
 
-    if (in_array($action, ['page-publique-save', 'demande-statut'], true) && isLoggedIn() && !isAdmin()) {
+    if (in_array($action, ['page-publique-save', 'demande-statut', 'resa-accepter', 'resa-refuser'], true) && isLoggedIn() && !isAdmin()) {
         require_once __DIR__ . '/data/formules.php';
         if (!formuleAuMoins(currentUserId(), 'pro')) {
             flashSet('error', 'Fonction comprise dans les formules Pro et Premium.');
@@ -414,6 +416,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'rdv-confirm':
             $rdvId = (int)getPost('rdv_id');
             $db = getDB();
+            require_once __DIR__ . '/data/reservation-suite.php';
+            $resa = resaDuPraticien($db, currentUserId(), $rdvId);
+            if ($resa && $resa['statut'] === 'planifie') {
+                require __DIR__ . '/pages/actions/reservation-repondre.php';
+            }
             $stmt = $db->prepare("UPDATE rendez_vous SET statut = 'confirme' WHERE id = ? AND user_id = ?");
             $stmt->execute([$rdvId, currentUserId()]);
             flashSet('success', 'Rendez-vous confirmé.');
@@ -423,6 +430,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'rdv-cancel':
             $rdvId = (int)getPost('rdv_id');
             $db = getDB();
+            require_once __DIR__ . '/data/reservation-suite.php';
+            // Pris en ligne : le client est prévenu
+            if (($resa = resaDuPraticien($db, currentUserId(), $rdvId)) && !resaPasse($resa)) {
+                resaAnnuler($db, $resa, 'praticien');
+                flashSet('success', emailPret() ? 'Rendez-vous annulé, le client est prévenu par e-mail.' : 'Rendez-vous annulé. L\'envoi d\'e-mails n\'est pas configuré : prévenez le client.');
+                redirect('agenda');
+            }
             $stmt = $db->prepare("UPDATE rendez_vous SET statut = 'annule' WHERE id = ? AND user_id = ?");
             $stmt->execute([$rdvId, currentUserId()]);
             flashSet('success', 'Rendez-vous annulé.');
@@ -485,6 +499,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Site public NaturoVisio
         case 'page-publique-save':
             require __DIR__ . '/pages/actions/page-publique-save.php';
+            break;
+
+        case 'resa-accepter':
+        case 'resa-refuser':
+            require __DIR__ . '/pages/actions/reservation-repondre.php';
             break;
 
         case 'demande-statut':
@@ -675,7 +694,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // Pages sans layout (login, install, export PDF, questionnaire public, visio client)
-$noLayout = ['demarrage', 'double-auth', 'client-export', 'export-complet', 'payer', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
+$noLayout = ['demarrage', 'double-auth', 'client-export', 'export-complet', 'payer', 'rdv-client', 'inscription', 'mot-de-passe', 'consultation-view', 'transcription-test', 'transcription-voxtral', 'phv-beta-print', 'login', 'install', 'phv-export', 'phv-pdf', 'phv-pdf-praticien', 'pdf-test', 'facture-export', 'questionnaire', 'visio', 'programme'];
 
 if (in_array($page, $noLayout)) {
     require __DIR__ . '/pages/' . $page . '.php';

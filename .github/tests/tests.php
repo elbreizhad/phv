@@ -159,7 +159,7 @@ try {
     $envoyer('admin-ia', 'ia', 'modeles', $x, $x);
     $x = ['transcription' => 'voxtral', 'modele_transcription' => 'voxtral-small-transcribe-3', 'plafond_minutes' => '120'];
     $envoyer('admin-ia', 'ia', 'transcription', $x + ['cle_mistral' => ''], $x);
-    $x = ['credits_mois' => '400', 'credits_mois_pro' => '60', 'cout_seance' => '11', 'cout_biblio_question' => '2', 'cout_biblio_phv' => '4', 'cout_langage_simple' => '3', 'import_pages_par_credit' => '5',
+    $x = ['credits_mois' => '400', 'credits_mois_pro' => '60', 'cout_seance' => '11', 'cout_biblio_question' => '2', 'cout_biblio_phv' => '4', 'cout_langage_simple' => '3', 'cout_reservation' => '6', 'import_pages_par_credit' => '5',
         'credit_prix_eur' => '0.35', 'credit_min_achat' => '12', 'credit_pack_credits' => '150', 'credit_pack_eur' => '19.5'];
     $envoyer('admin-ia', 'ia', 'credits', $x, $x);
     $x = ['plafond_brouillons' => '8', 'plafond_questions' => '9', 'taux_eur' => '0.88'];
@@ -421,6 +421,79 @@ verifie('liste d\'attente : effacée 3 mois après l\'avis', $db->query("SELECT 
 $admin->aller('admin-site', ['action' => 'admin-attente-prevenue']);
 verifie('liste d\'attente : marquée prévenue', (bool)$db->query("SELECT prevenu_at FROM liste_attente WHERE email = 'attend@example.com'")->fetchColumn());
 
+// --- Réservation en ligne ---
+require_once $app . '/data/reservation-suite.php';
+require_once $app . '/data/reservation-reglages.php';
+require_once $app . '/data/rgpd.php';
+verifie('jours fériés 2027', isset(resaFeries(2027)['2027-03-29'], resaFeries(2027)['2027-05-06'], resaFeries(2027)['2027-05-17']));
+$h = static fn(array $c): string => implode(' ', array_map('resaHeure', $c));
+verifie('créneaux : durée, temps après et pause déjeuner', $h(resaCreneauxJour([[540, 750], [840, 1080]], [], 75, 15)) === '09:00 10:30 14:00 15:30');
+verifie('créneaux : repartent après un rendez-vous', $h(resaCreneauxJour([[540, 750]], [[600, 660]], 60, 0)) === '09:00 11:00');
+$ua = $ids['test_a'];
+$db->exec("DELETE FROM prestations WHERE user_id = $ua");
+$semaine = array_fill(1, 7, [['debut' => '09:00', 'fin' => '12:00', 'lieu' => 'tous']]);
+$proposition = static fn(string $tarif, string $cle = 'x') => ['faire' => 'appliquer', 'activer' => '1', 'p' => [$cle => ['id' => '0', 'nom' => 'Bilan test', 'description' => '', 'duree' => '60', 'tarif' => $tarif, 'pause' => '0', 'lieux' => ['visio', 'telephone'], 'public' => 'tous', 'reservable' => '1']],
+    'h' => $semaine, 'r' => ['validation' => '0', 'delai_heures' => '24', 'horizon_jours' => '60', 'pas_minutes' => '0', 'max_jour' => '0', 'annulation_heures' => '24', 'feries' => '1']];
+$a->aller('reservation&rub=assistant', ['faire' => 'modele', 'modele' => 'plein']);
+verifie('assistant : semaine toute faite', str_contains($a->aller('reservation&rub=proposition')['corps'], 'Votre proposition'));
+$a->aller('reservation&rub=proposition', $proposition('beaucoup'));
+verifie('assistant : tarif illisible refusé, rien activé', !resaOuverte($db, $ua) && !$statut('SELECT COUNT(*) FROM prestations WHERE user_id = ?', [$ua]));
+$a->aller('reservation&rub=proposition', $proposition('62,50'));
+$sa = (int)$statut("SELECT id FROM prestations WHERE user_id = ? AND nom = 'Bilan test' AND tarif = 62.5", [$ua]);
+verifie('assistant : séances, horaires et activation', $sa && resaOuverte($db, $ua) && count(array_filter(resaHoraires($db, $ua))) === 7);
+foreach (['', '&rub=horaires', '&rub=regles', '&rub=conges', '&rub=assistant'] as $rub1) {
+    $r = $a->aller('reservation' . $rub1);
+    verifie("page reservation$rub1", $r['code'] === 200 && !preg_match('/(Warning|Notice|Fatal error|Deprecated)<\/b>/', $r['corps']));
+}
+$jour = resaMaintenant()->modify('+10 days')->format('Y-m-d');
+$presta = resaPrestations($db, $ua)[0];
+$libres = static fn(string $j) => implode(' ', resaCreneaux($db, $ua, $presta, 'visio', $j, 1)[$j] ?? []);
+verifie('créneaux du jour', $libres($jour) === '09:00 10:00 11:00', $libres($jour));
+verifie('délai minimum et horizon respectés', $libres(resaMaintenant()->format('Y-m-d')) === '' && $libres(resaMaintenant()->modify('+90 days')->format('Y-m-d')) === '');
+$qui = static fn(string $n, string $tel = '') => ['prenom' => $n, 'nom' => 'Résa', 'email' => strtolower($n) . '@example.com', 'telephone' => $tel];
+$refus = static function (callable $f): string { try { $f(); return ''; } catch (RuntimeException $e) { return $e->getMessage(); } };
+$t1 = resaReserver($db, $ua, $sa, 'visio', $jour, '10:00', $qui('Lea'), 'ip1');
+verifie('réservation : créneau retiré', $libres($jour) === '09:00 11:00');
+verifie('réservation : pas deux fois le même créneau', str_contains($refus(fn() => resaReserver($db, $ua, $sa, 'visio', $jour, '10:00', $qui('Max'), 'ip2')), 'vient d\'être pris'));
+verifie('réservation : heure inventée refusée', $refus(fn() => resaReserver($db, $ua, $sa, 'visio', $jour, '09:20', $qui('Max'), 'ip2')) !== '');
+verifie('réservation : lieu non proposé refusé', $refus(fn() => resaReserver($db, $ua, $sa, 'cabinet', $jour, '09:00', $qui('Max'), 'ip2')) !== '');
+verifie('réservation : téléphone exigé par téléphone', str_contains($refus(fn() => resaReserver($db, $ua, $sa, 'telephone', $jour, '09:00', $qui('Max'), 'ip2')), 'téléphone'));
+verifie("réservation : séance d'un autre praticien refusée", $refus(fn() => resaReserver($db, $ids['test_b'], $sa, 'visio', $jour, '09:00', $qui('Max'), 'ip2')) !== '');
+$public = new Nav($base);
+$r = $public->aller("rdv-client&t=$t1");
+verifie('page du client : confirmé, fiche créée', str_contains($r['corps'], 'est confirmé') && (int)$statut("SELECT COUNT(*) FROM clients c JOIN rendez_vous r ON r.client_id = c.id WHERE r.resa_token = ? AND c.user_id = $ua AND c.email = 'lea@example.com'", [$t1]) === 1);
+$public->aller("rdv-client&t=$t1");
+verifie('page du client : une seule fiche', (int)$statut("SELECT COUNT(*) FROM clients WHERE user_id = $ua AND email = 'lea@example.com'", []) === 1);
+verifie('page du client : jeton inconnu', !str_contains($public->aller('rdv-client&t=' . str_repeat('0', 32))['corps'], 'Bilan test'));
+$agendaA = $a->aller("agenda&date=$jour&vue=jour")['corps'];
+verifie('agenda : jeton du client jamais affiché', !str_contains($agendaA, $t1));
+$export = json_encode(rgpdExport($db, $ua, (int)$statut('SELECT client_id FROM rendez_vous WHERE resa_token = ?', [$t1])), JSON_UNESCAPED_UNICODE);
+verifie('export du dossier : sans jeton ni empreinte', str_contains($export, 'Bilan test') && !str_contains($export, $t1) && !str_contains($export, 'ip_hash'));
+verifie('annulation : créneau libéré', resaAnnuler($db, resaParJeton($db, $t1), 'client') && $libres($jour) === '09:00 10:00 11:00');
+resaReglesEnregistrer($db, $ua, ['validation' => 1]);
+$t2 = resaReserver($db, $ua, $sa, 'visio', $jour, '09:00', $qui('Nina'), 'ip3');
+verifie('validation : en attente, créneau bloqué', !str_contains($public->aller("rdv-client&t=$t2")['corps'], 'est confirmé') && $libres($jour) === '10:00 11:00' && resaNbDemandes($db, $ua) >= 1);
+$r2 = (int)$statut('SELECT id FROM rendez_vous WHERE resa_token = ?', [$t2]);
+$b->aller('demandes', ['action' => 'resa-accepter', 'rdv_id' => $r2]);
+verifie('validation : un autre praticien ne peut pas répondre', $statut('SELECT statut FROM rendez_vous WHERE id = ?', [$r2]) === 'planifie');
+$a->aller('demandes', ['action' => 'resa-accepter', 'rdv_id' => $r2]);
+verifie('validation : accepté', $statut('SELECT CONCAT(statut, resa_etat) FROM rendez_vous WHERE id = ?', [$r2]) === 'confirmeconfirmee');
+$t3 = resaReserver($db, $ua, $sa, 'visio', $jour, '11:00', $qui('Paul'), 'ip3');
+$public->aller("rdv-client&t=$t3");
+$a->aller('demandes', ['action' => 'resa-refuser', 'rdv_id' => (int)$statut('SELECT id FROM rendez_vous WHERE resa_token = ?', [$t3])]);
+verifie('validation : refusé, créneau libéré', $libres($jour) === '10:00 11:00');
+$j2 = resaMaintenant()->modify('+11 days')->format('Y-m-d');
+foreach (['09:00', '10:00', '11:00'] as $x) {
+    resaReserver($db, $ua, $sa, 'visio', $j2, $x, $qui('Bavard'), 'ip-' . $x);
+}
+verifie('limite : trois rendez-vous à venir par personne', str_contains($refus(fn() => resaReserver($db, $ua, $sa, 'visio', $jour, '10:00', $qui('Bavard'), 'ip9')), 'trois rendez-vous'));
+$j3 = resaMaintenant()->modify('+12 days')->format('Y-m-d');
+$db->prepare('INSERT INTO resa_conges (user_id, debut, fin) VALUES (?, ?, ?)')->execute([$ua, $j3, $j3]);
+verifie('congés : aucun créneau', $libres($j3) === '');
+$db->exec("UPDATE users SET formule = 'essentiel' WHERE id = $ua");
+verifie('formule Essentiel : réglages fermés', $a->aller('reservation&rub=horaires')['code'] === 302);
+$db->exec("UPDATE users SET formule = 'pro' WHERE id = $ua");
+
 // --- Suppression du compte ---
 $db->prepare("INSERT INTO users (username, password_hash, nom, prenom, email, role, formule, actif) VALUES ('test_parti', ?, 'Test', 'Parti', 'parti@example.com', 'praticien', 'pro', 1)")->execute([password_hash($mdp, PASSWORD_DEFAULT)]);
 $parti = (int)$db->lastInsertId();
@@ -433,6 +506,9 @@ $p->aller('consultation-new', ['action' => 'consultation-create', 'client_id' =>
 $p->aller('protocoles', ['action' => 'protocole-save', 'nom' => 'Protocole de Parti', 'duree_jours' => 7]);
 $sp = (int)$statut("SELECT id FROM consultations WHERE user_id = ?", [$parti]);
 phvBetaEnregistrer($db, $sp, $parti, $contenu);
+$db->exec("INSERT INTO resa_reglages (user_id, actif) VALUES ($parti, 1)");
+$db->exec("INSERT INTO resa_horaires (user_id, jour, debut, fin) VALUES ($parti, 1, '09:00', '12:00')");
+$db->exec("INSERT INTO resa_conges (user_id, debut, fin) VALUES ($parti, '2030-01-01', '2030-01-02')");
 $communs = (int)$db->query("SELECT COUNT(*) FROM protocoles WHERE user_id IS NULL")->fetchColumn();
 $p->aller('securite', ['action' => 'compte-supprimer', 'mdp_actuel' => 'faux', 'confirmation' => 'SUPPRIMER']);
 $p->aller('securite', ['action' => 'compte-supprimer', 'mdp_actuel' => $mdp, 'confirmation' => 'oui']);

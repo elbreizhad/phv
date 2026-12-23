@@ -49,7 +49,9 @@ $titreBas = mb_strtolower($p['titre'], 'UTF-8');
 $desc = $p['accroche'] ?: ($p['nom_affiche'] . ', ' . $titreBas . ' ' . $ouTexte . '. Programme d\'hygiène vitale personnalisé.');
 $photoUrl = fn(?string $f) => $f ? rtrim(SITE_APP_URL, '/') . '/uploads/' . $f : null;
 $portrait = $photoUrl(ppPhotoValide($p['photo'] ?? null));
-$offres = isset($parType['seances']) ? $parType['seances']['offres'] : [];
+$offres = isset($parType['seances']) ? siteOffres($parType['seances'], (int) $p['user_id']) : [];
+$siteOuvert = rdvOuvert();
+$creneaux = ($siteOuvert || $apercu) && siteCreneaux((int) $p['user_id'], $parType['rdv'] ?? []);
 
 $service = [
     '@context' => 'https://schema.org',
@@ -128,7 +130,7 @@ require __DIR__ . '/../includes/header.php';
         <div class="tagline"><?php foreach ($pThemes as $t): ?><span><?= h($themes[$t]) ?></span><?php endforeach; ?></div>
       <?php endif; ?>
       <div class="actions">
-        <a class="btn btn-primary" href="#reserver"><?= rdvOuvert() ? 'Prendre rendez-vous' : 'Être prévenu(e) de l\'ouverture' ?></a>
+        <a class="btn btn-primary" href="#reserver"><?= $siteOuvert || $apercu ? 'Prendre rendez-vous' : 'Être prévenu(e) de l\'ouverture' ?></a>
         <?php if ($offres): ?><a class="btn btn-ghost" href="#seances">Voir les séances</a><?php endif; ?>
       </div>
     </div>
@@ -154,16 +156,17 @@ require __DIR__ . '/../includes/header.php';
     if ($t === 'citation' && $b['texte'] === '') { $alt = !$alt; continue; }
 
     if ($t === 'rdv'):
-        $rdvTexte = $b['intro'] ?: 'Indiquez vos disponibilités : ' . $p['nom_affiche'] . ' vous recontacte pour confirmer le créneau' . ($modalite === 'cabinet' ? '.' : ' et, pour une séance en visio, vous envoyer le lien.');
-        if (!rdvOuvert()): ?>
+        $rdvTexte = $b['intro'] ?: ($creneaux ? 'Choisissez votre séance et l\'heure qui vous convient' . (resaReglages(db(), (int) $p['user_id'])['validation'] ? ' : ' . $p['nom_affiche'] . ' confirme ensuite votre rendez-vous.' : ' : votre rendez-vous est confirmé tout de suite.') : 'Indiquez vos disponibilités : ' . $p['nom_affiche'] . ' vous recontacte pour confirmer le créneau' . ($modalite === 'cabinet' ? '.' : ' et, pour une séance en visio, vous envoyer le lien.'));
+        if (!$siteOuvert && !$apercu): ?>
 <section class="ask" id="reserver"><div class="wrap"><?= rdvBientot('La prise de rendez-vous avec ' . $p['nom_affiche'] . ' ouvre bientôt') ?></div></section>
         <?php else: ?>
 <section class="book ask" id="reserver">
   <div class="wrap">
     <div>
       <span class="eyebrow"><?= h($titre ?: 'Prendre rendez-vous') ?></span>
-      <h2>Demander une séance avec <?= h($p['nom_affiche']) ?></h2>
+      <h2><?= $creneaux ? 'Réserver' : 'Demander' ?> une séance avec <?= h($p['nom_affiche']) ?></h2>
       <?= $paras($rdvTexte) ?>
+      <?php if ($apercu && !$siteOuvert): ?><p class="rv-note">Dans l'aperçu seulement : les visiteurs voient « Bientôt » tant que la prise de rendez-vous n'est pas ouverte sur naturovisio.fr.</p><?php endif; ?>
       <p class="hint">Pour protéger vos données de santé, ne détaillez pas votre dossier médical ici : vous en parlerez pendant la séance.</p>
       <?php if ($p['email_public'] || $p['telephone_public']): ?>
       <ul class="contact-list">
@@ -173,8 +176,12 @@ require __DIR__ . '/../includes/header.php';
       <?php endif; ?>
     </div>
 
+    <div>
+    <?php if ($creneaux) { require __DIR__ . '/../includes/creneaux.php'; ?>
+    <details class="rv-autre"<?= isset($old['disponibilites']) || ($flash && empty($flash['resa'])) ? ' open' : '' ?>><summary>Aucun créneau ne vous convient ?</summary>
+    <?php } ?>
     <form method="POST" action="<?= h(SITE_SUBDOMAINS ? '/demande' : siteUrl('/demande')) ?>"<?= $apercu ? ' onsubmit="return false"' : '' ?>>
-      <?php if ($flash): ?>
+      <?php if ($flash && empty($flash['resa'])): ?>
         <div class="f full alert <?= $flash['ok'] ? 'alert-ok' : 'alert-err' ?>" role="alert"><?= h($flash['msg']) ?></div>
       <?php endif; ?>
       <input type="hidden" name="slug" value="<?= h($p['slug']) ?>">
@@ -223,6 +230,8 @@ require __DIR__ . '/../includes/header.php';
       <label class="check full f" style="flex-direction:row"><input type="checkbox" name="ok_rgpd" value="1" required> J'accepte que mes coordonnées soient transmises à <?= h($p['nom_affiche']) ?> pour traiter ma demande (<a href="<?= h(siteUrl('/mentions-legales#confidentialite')) ?>">confidentialité</a>).</label>
       <div class="f full"><button class="btn btn-primary" type="submit" style="justify-content:center"<?= $apercu ? ' disabled title="Aperçu"' : '' ?>>Envoyer ma demande</button></div>
     </form>
+    <?php if ($creneaux): ?></details><?php endif; ?>
+    </div>
   </div>
 </section>
         <?php endif;
@@ -262,16 +271,16 @@ require __DIR__ . '/../includes/header.php';
 
     <?php elseif ($t === 'seances'):
         $lieux = ['visio' => 'En visio', 'cabinet' => 'Au cabinet', 'les-deux' => 'Visio ou cabinet']; ?>
-      <div class="offers<?= count($b['offres']) >= 3 ? ' offers-3' : '' ?>">
-        <?php foreach ($b['offres'] as $i => $o): if ($o['nom'] === '') continue; ?>
+      <div class="offers<?= count($offres) >= 3 ? ' offers-3' : '' ?>">
+        <?php foreach ($offres as $i => $o): if ($o['nom'] === '') continue; $reservable = $creneaux && !empty($o['prestation']); ?>
           <div class="offer<?= $o['avant'] ? ' feat' : '' ?>">
-            <span class="dur"><?= h(implode(' · ', array_filter([$o['duree'], $lieux[$o['lieu']] ?? '']))) ?></span>
+            <span class="dur"><?= h(implode(' · ', array_filter([$o['duree'], $o['lieu_texte'] ?? ($lieux[$o['lieu']] ?? '')]))) ?></span>
             <h3><?= h($o['nom']) ?></h3>
             <?php if ($o['prix'] !== ''): ?><div class="price"><?= h($o['prix']) ?></div><?php endif; ?>
             <?php $pts = array_filter(array_map('trim', explode("\n", $o['points']))); if ($pts): ?>
               <ul><?php foreach ($pts as $pt): ?><li><?= h(ltrim($pt, '-• ')) ?></li><?php endforeach; ?></ul>
             <?php endif; ?>
-            <a class="btn <?= $o['avant'] ? 'btn-primary' : 'btn-ghost' ?>" href="#reserver" data-offre="<?= $i ?>"><?= rdvOuvert() ? 'Demander cette séance' : 'Être prévenu(e)' ?></a>
+            <a class="btn <?= $o['avant'] ? 'btn-primary' : 'btn-ghost' ?>" href="#reserver" data-offre="<?= $i ?>"<?= $reservable ? ' data-prestation="' . (int) $o['prestation'] . '"' : '' ?>><?= $reservable ? 'Choisir un créneau' : ($siteOuvert || $apercu ? 'Demander cette séance' : 'Être prévenu(e)') ?></a>
           </div>
         <?php endforeach; ?>
       </div>
@@ -333,7 +342,12 @@ require __DIR__ . '/../includes/header.php';
 </div>
 <script>
 document.querySelectorAll('[data-offre]').forEach(function (a) {
-  a.addEventListener('click', function () { var s = document.getElementById('offre'); if (s) s.value = a.getAttribute('data-offre'); });
+  a.addEventListener('click', function () {
+    var s = document.getElementById('offre'), d = document.querySelector('.rv-autre');
+    if (s) s.value = a.getAttribute('data-offre');
+    if (d && !a.hasAttribute('data-prestation')) d.open = true; // pas réservable en ligne : le formulaire
+  });
 });
 </script>
+<?php if ($creneaux): ?><script src="<?= h(siteUrl('/assets/creneaux.js')) ?>?v=<?= @filemtime(__DIR__ . '/../assets/creneaux.js') ?: 1 ?>"></script><?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

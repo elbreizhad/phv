@@ -77,6 +77,7 @@ function iaBareme(): array
         'biblio_question' => ['Question à la bibliothèque', (int)($c['cout_biblio_question'] ?? 1)],
         'biblio_phv' => ['Préparer un PHV depuis vos notes', (int)($c['cout_biblio_phv'] ?? 3)],
         'langage_simple' => ['PHV réécrit en langage simple', (int)($c['cout_langage_simple'] ?? 1)],
+        'reservation' => ['Réservation en ligne préparée par l\'IA', (int)($c['cout_reservation'] ?? 2)],
         'import' => ['Import de document : 1 crédit par ' . max(1, (int)($c['import_pages_par_credit'] ?? 2)) . ' page' . (max(1, (int)($c['import_pages_par_credit'] ?? 2)) > 1 ? 's' : ''), 0],
     ];
 }
@@ -254,5 +255,5 @@ function iaMouvements(PDO $db, int $userId, int $limite = 15): array
 function iaLibelleAction(string $action): string
 {
     return ['seance' => 'Séance avec l\'IA', 'biblio_question' => 'Question à la bibliothèque', 'biblio_phv' => 'PHV préparé depuis les notes',
-            'langage_simple' => 'Langage simple', 'import' => 'Import de document'][$action] ?? $action;
+            'langage_simple' => 'Langage simple', 'reservation' => 'Réservation en ligne préparée', 'import' => 'Import de document'][$action] ?? $action;
 }

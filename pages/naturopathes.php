@@ -22,7 +22,7 @@ require __DIR__ . '/../includes/header.php';
   <div class="wrap">
     <nav class="crumbs" aria-label="Fil d'Ariane"><a href="<?= h(siteUrl('/')) ?>">Accueil</a> › Naturopathes</nav>
     <h1><?= h($titre) ?></h1>
-    <p class="lead">Tous nos naturopathes consultent en visio<?= rdvOuvert() ? ' : choisissez celui ou celle qui vous correspond et indiquez vos disponibilités' : '' ?>.</p>
+    <p class="lead">Tous nos naturopathes consultent en visio<?= rdvOuvert() ? ' : choisissez celui ou celle qui vous correspond et prenez rendez-vous sur sa page' : '' ?>.</p>
     <?php if (!rdvOuvert()): ?>
     <?= rdvBientot() ?>
     <p><a class="btn btn-primary" href="<?= h(siteUrl('/questions')) ?>">Voir les questions</a></p>

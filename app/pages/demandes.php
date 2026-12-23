@@ -8,7 +8,10 @@ require_once __DIR__ . '/../data/site-public.php';
 $db = getDB();
 $userId = currentUserId();
 
+require_once __DIR__ . '/../data/reservation-suite.php';
 $siteOuvert = siteRdvOuvert();
+$aConfirmer = resaEnAttente($db, (int)$userId);
+$resaActive = resaOuverte($db, (int)$userId);
 
 // Conservation limitée à 12 mois (engagement de la politique de confidentialité du site).
 $db->prepare("DELETE FROM demandes_rdv WHERE user_id = ? AND created_at < (NOW() - INTERVAL 12 MONTH)")->execute([$userId]);
@@ -55,6 +58,7 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
         <h1>Demandes de RDV</h1>
         <p class="subtitle">Demandes envoyées depuis votre page publique NaturoVisio</p>
     </div>
+    <a class="btn btn-secondary" href="<?= url('reservation') ?>">Réservation en ligne : <?= $resaActive ? 'activée' : 'désactivée' ?></a>
 </div>
 
 <div class="page-body animate-in">
@@ -66,6 +70,27 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
         <div class="card mb-2"><div class="card-body">
             Votre page publique n'est pas encore en ligne : <a href="<?= url('ma-page-publique') ?>">configurez-la et publiez-la</a> pour recevoir des demandes.
         </div></div>
+    <?php endif; ?>
+
+    <?php if ($aConfirmer): ?>
+    <h2 style="font-size:1.15rem;margin:0 0 .6rem">Rendez-vous à confirmer</h2>
+    <?php foreach ($aConfirmer as $r): ?>
+        <div class="card mb-2">
+            <div class="card-header"><h3><?= e(trim($r['resa_prenom'] . ' ' . $r['resa_nom'])) ?></h3><span class="text-muted">Reçu <?= e(timeAgo($r['created_at'])) ?></span></div>
+            <div class="card-body">
+                <p><strong><?= e(ucfirst(resaQuand($r))) ?></strong><br>
+                    <?= e($r['prestation_nom'] . ' · ' . resaDuree((int)$r['duree_minutes']) . ' · ' . resaPrix($r['tarif']) . ' · ' . mb_strtolower(RESA_LIEUX[$r['resa_lieu']] ?? '')) ?><br>
+                    <a href="mailto:<?= e($r['resa_email']) ?>"><?= e($r['resa_email']) ?></a><?= $r['resa_telephone'] ? ' · ' . e($r['resa_telephone']) : '' ?></p>
+                <div class="d-flex" style="gap:.5rem;flex-wrap:wrap">
+                    <?php foreach (['resa-accepter' => ['Accepter', 'btn-primary', ''], 'resa-refuser' => ['Refuser', 'btn-secondary', ' onsubmit="return confirm(\'Refuser ce rendez-vous ? Le client sera prévenu par e-mail.\')"']] as $act => [$lib, $cls, $attr]): ?>
+                    <form method="POST" style="display:inline"<?= $attr ?>><input type="hidden" name="action" value="<?= $act ?>"><input type="hidden" name="rdv_id" value="<?= (int)$r['id'] ?>"><button type="submit" class="btn <?= $cls ?> btn-sm"><?= $lib ?></button></form>
+                    <?php endforeach; ?>
+                    <a class="btn btn-secondary btn-sm" href="<?= url('agenda', ['date' => $r['date_rdv'], 'vue' => 'jour']) ?>">Voir la journée</a>
+                </div>
+            </div>
+        </div>
+    <?php endforeach; ?>
+    <h2 style="font-size:1.15rem;margin:1.4rem 0 .6rem">Demandes sans créneau</h2>
     <?php endif; ?>
 
     <div class="tabs mb-2">
