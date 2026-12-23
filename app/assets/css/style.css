@@ -2481,7 +2481,7 @@ table.table:not(.table-editable) td .row-detail-label { font-size: 0.8rem; }
 .dem-etapes .ici span { background: var(--sage-600); color: #fff; }
 
 /* Réglages : listes groupées */
-.ios { max-width: 660px; margin: 0 auto; padding: 1.8rem 1.2rem 3rem; }
+.ios { padding: 2rem 2.5rem 3rem; }
 .ios h1 { font-size: 1.9rem; margin: 0 0 1.1rem; }
 .ios h2 { font-family: 'Inter', sans-serif; font-size: .85rem; font-weight: 500; color: var(--text-muted); margin: 0 0 .4rem 1rem; }
 .ios-groupe { background: #fff; border-radius: 14px; margin-bottom: 1.6rem; overflow: hidden; box-shadow: 0 0 0 1px var(--cream-300); }
@@ -2506,7 +2506,7 @@ a.ios-ligne:focus-visible, button.ios-ligne:focus-visible, .ios-champ:focus-with
 .ios-action { justify-content: center; color: var(--sage-600); font-weight: 500; }
 a.ios-action:hover { color: var(--sage-700); }
 .ios-rouge, a.ios-rouge:hover, button.ios-rouge:hover { color: var(--danger); }
-.ios-champ > span { flex: 0 0 38%; }
+.ios-champ > span { flex: 0 0 min(38%, 260px); }
 .ios-champ input, .ios-champ textarea { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--text-primary); padding: .35rem 0; outline: none; }
 .ios-champ textarea { resize: vertical; line-height: 1.45; }
 .ios-haut { flex-direction: column; align-items: stretch; gap: 0; padding-top: .8rem; }
@@ -2522,5 +2522,6 @@ a.ios-action:hover { color: var(--sage-700); }
 .ios-segment { display: flex; max-width: 340px; margin: 0 0 1.3rem; padding: 3px; border-radius: 10px; background: var(--cream-300); }
 .ios-segment a { flex: 1; text-align: center; padding: .45rem .8rem; border-radius: 8px; color: var(--text-secondary); text-decoration: none; font-weight: 500; }
 .ios-segment a[aria-current] { background: #fff; color: var(--sage-800); box-shadow: var(--shadow-sm); }
+@media (max-width: 768px) { .ios { padding: 1.8rem 1.2rem 3rem; } }
 @media (max-width: 420px) { .ios-champ > span { flex-basis: 34%; } .ios { padding-left: .9rem; padding-right: .9rem; } }
 @media (prefers-reduced-motion: reduce) { .ios-inter, .ios-inter::after { transition: none; } }
