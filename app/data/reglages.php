@@ -17,8 +17,8 @@ function adminRetour(): string
     return reglagesLienRetour(url('admin'), 'Administration');
 }
 
-/** Pictogramme coloré d'une ligne (Réglages, Administration). */
-function reglagesIcone(string $cle, string $couleur): string
+/** Dessin d'un pictogramme (Réglages, Administration, menu). */
+function reglagesSvg(string $cle): string
 {
     static $svg = [
         'cabinet' => '<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>',
@@ -35,6 +35,8 @@ function reglagesIcone(string $cle, string $couleur): string
         'export' => '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
         'aide' => '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
         'guide' => '<path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
+        'compte' => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+        'services' => '<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/>',
         'praticiens' => '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/><circle cx="9" cy="7" r="4"/>',
         'attente' => '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
         'tchat' => '<path d="M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"/>',
@@ -44,7 +46,73 @@ function reglagesIcone(string $cle, string $couleur): string
         'maj' => '<path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/>',
         'email' => '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
     ];
-    return '<span class="ios-ic" style="background:' . $couleur . '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . $svg[$cle] . '</svg></span>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $svg[$cle] . '</svg>';
+}
+
+/** Pictogramme coloré en tête d'une ligne. */
+function reglagesIcone(string $cle, string $couleur): string
+{
+    return '<span class="ios-ic" style="background:' . $couleur . '" aria-hidden="true">' . reglagesSvg($cle) . '</span>';
+}
+
+/**
+ * Menu de gauche : thèmes de Réglages (parametres) ou d'Administration (admin).
+ * Thème => [titre, icône, [[rubrique, page, paramètres, à traiter, ancre], …]].
+ */
+function menuRubriques(string $cle, bool $pro, array $faire = []): array
+{
+    if ($cle === 'admin') {
+        return [
+            'praticiens' => ['Praticiens', 'praticiens', [['Comptes', 'admin-users'], ['Abonnements', 'admin-abonnements'], ["Codes d'essai", 'admin-codes']]],
+            'site' => ['Site public', 'page', [
+                ['Candidatures', 'admin-site', ['onglet' => 'candidatures'], $faire['candidatures'] ?? 0],
+                ['Tchat du site', 'admin-site', ['onglet' => 'tchat'], $faire['tchat'] ?? 0],
+                ["Liste d'attente", 'admin-site', ['onglet' => 'attente']],
+                ['Relecteurs', 'admin-site', ['onglet' => 'relecteurs']],
+            ]],
+            'contenus' => ['Contenus', 'catalogue', [['Fiches proposées', 'admin-fiches', [], $faire['fiches'] ?? 0], ['Catalogue officiel', 'admin-catalogue']]],
+            'services' => ['Services', 'services', [['Paiements par carte', 'admin-paiements'], ['IA', 'admin-ia'], ['E-mails', 'admin-emails']]],
+            'systeme' => ['Système', 'maj', [['Mise à jour du site', 'admin-systeme'], ['Sauvegardes', 'admin-systeme', [], 0, 'sauvegardes']]],
+        ];
+    }
+    return [
+        'activite' => ['Mon activité', 'cabinet', [
+            ['Cabinet et factures', 'parametres', ['rub' => 'cabinet']], ['Séances et tarifs', 'parametres', ['rub' => 'seances']],
+            ['Agenda', 'parametres', ['rub' => 'agenda']], ['Moyens de paiement', 'paiements'],
+        ]],
+        'envois' => ['Envois automatiques', 'rappel', []],
+        'image' => ['Mon image', 'phv', array_merge($pro ? [['Ma page publique', 'ma-page-publique']] : [], [['Modèles de PHV', 'phv-modeles']])],
+        'compte' => ['Mon compte', 'compte', array_merge([['Profil', 'parametres', ['rub' => 'profil']], ['Abonnement', 'abonnement']],
+            $pro ? [['Crédits IA', 'abonnement', [], 0, 'ia-credits']] : [], [['Sécurité', 'securite']])],
+    ];
+}
+
+/** Sous-menu dépliable à deux niveaux ; la rubrique ouverte est dépliée et signalée. */
+function menuSous(string $cle, bool $ouvert, string $page, bool $pro, array $faire = []): string
+{
+    $page = $page === 'admin-user-edit' ? 'admin-users' : $page;
+    $ici = $page === 'admin-site' ? ['onglet' => (string)(getGet('onglet') ?: 'attente')]
+        : ($page === 'parametres' && getGet('rub') ? ['rub' => getGet('rub') === 'seance' ? 'seances' : (string)getGet('rub')] : []);
+    $plier = static fn(string $id, string $nom, bool $o): string => '<button type="button" class="nav-plier" aria-expanded="' . ($o ? 'true' : 'false') . '" aria-controls="' . $id
+        . '" aria-label="Rubriques : ' . e($nom) . '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>';
+    $pastille = static fn(int $n): string => $n ? ' <span class="badge badge-warning">' . $n . '</span>' : '';
+    $h = $plier("sous-$cle", $cle === 'admin' ? 'Administration' : 'Réglages', $ouvert) . '</div><div class="nav-sous" id="sous-' . $cle . '"' . ($ouvert ? '' : ' hidden') . '>';
+    foreach (menuRubriques($cle, $pro, $faire) as $id => [$titre, $ic, $liens]) {
+        $actif = false;
+        $total = 0;
+        $l = '';
+        foreach ($liens as $r) {
+            $ancre = $r[4] ?? '';
+            // une ancre (Sauvegardes, Crédits IA) partage la page d'une autre ligne : seule celle-ci est signalée
+            $courant = $r[1] === $page && ($r[2] ?? []) === $ici && $ancre === '';
+            $actif = $actif || $courant;
+            $total += $r[3] ?? 0;
+            $l .= '<a href="' . e(url($r[1], $r[2] ?? []) . ($ancre !== '' ? '#' . $ancre : '')) . '"' . ($courant ? ' aria-current="page"' : '') . '>' . e($r[0]) . $pastille($r[3] ?? 0) . '</a>';
+        }
+        $h .= '<div class="nav-groupe"><a class="nav-theme" href="' . e(url($cle)) . '#' . $id . '">' . reglagesSvg($ic) . e($titre) . $pastille($total) . '</a>'
+            . ($l !== '' ? $plier("sous-$cle-$id", $titre, $actif) . '</div><div class="nav-sous2" id="sous-' . $cle . '-' . $id . '"' . ($actif ? '' : ' hidden') . '>' . $l : '') . '</div>';
+    }
+    return $h . '</div>';
 }
 
 /** Ligne d'une liste groupée : nom à gauche, état à droite, ouvre une page. */

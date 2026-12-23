@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const manque = sous.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom + 12;
         if (manque > 0) sidebar.scrollTop += manque;
     };
-    const sousOuvert = document.querySelector('.nav-sous:not([hidden])');
+    const sousOuvert = document.querySelector('.nav-sous2:not([hidden])') || document.querySelector('.nav-sous:not([hidden])');
     if (sousOuvert) montrerSous(sousOuvert);
     document.querySelectorAll('.nav-plier').forEach(function(b) {
         b.addEventListener('click', function() {
@@ -78,6 +78,13 @@ document.addEventListener('DOMContentLoaded', function() {
             b.setAttribute('aria-expanded', ouvrir);
             const sous = document.getElementById(b.getAttribute('aria-controls'));
             sous.hidden = !ouvrir;
+            if (ouvrir && sous.matches('.nav-sous2')) { // un seul thème déplié à la fois
+                sous.parentElement.querySelectorAll('.nav-sous2').forEach(function(s) {
+                    if (s === sous || s.hidden) return;
+                    s.hidden = true;
+                    document.querySelector('[aria-controls="' + s.id + '"]').setAttribute('aria-expanded', 'false');
+                });
+            }
             if (ouvrir) montrerSous(sous);
         });
     });

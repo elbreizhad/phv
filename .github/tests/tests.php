@@ -132,11 +132,13 @@ $h = $admin->aller('admin')['corps'];
 $menu = strstr($h, '</aside>', true);
 $oublis = array_filter(['admin-users', 'admin-abonnements', 'admin-codes', 'onglet=candidatures', 'onglet=tchat', 'onglet=attente', 'onglet=relecteurs', 'admin-fiches', 'admin-catalogue',
     'admin-paiements', 'admin-ia', 'admin-emails', 'admin-systeme'], fn($l) => !str_contains(strstr($h, '</aside>'), $l));
-verifie('administration : tout sur une page', !$oublis && substr_count($menu, 'page=admin"') === 1, implode(', ', $oublis));
+verifie('administration : tout sur une page', !$oublis && !array_filter(['admin-users', 'onglet=tchat', 'admin-ia', 'admin-systeme'], fn($l) => !str_contains($menu, $l)), implode(', ', $oublis));
 verifie('administration : candidature signalée', (bool)preg_match('/ios-alerte">\d+ nouvelle/', $h) && str_contains($menu, 'à traiter'));
 preg_match_all('/page=(admin|parametres)#([a-z]+)"/', $menu, $m, PREG_SET_ORDER);
 $corps = ['admin' => $h, 'parametres' => $admin->aller('parametres')['corps']];
 verifie('sous-menus : chaque lien mène à sa rubrique', count($m) === 9 && !array_filter($m, fn($l) => !str_contains($corps[$l[1]], '<h2 id="' . $l[2] . '"')));
+$sous = strstr($admin->aller('admin-site&onglet=tchat')['corps'], '</aside>', true);
+verifie('menu : rubrique ouverte signalée', substr_count($sous, 'aria-current="page"') === 1 && (bool)preg_match('/onglet=tchat" aria-current/', str_replace('&amp;', '&', $sous)));
 verifie('administration absente du menu praticien', !str_contains($a->aller('dashboard')['corps'], 'page=admin'));
 $db->exec("DELETE FROM candidatures_fondateurs WHERE email = 'candidat@example.com'");
 $r = $admin->aller("admin-user-edit&id={$ids['test_b']}", ['action' => 'admin-user-toggle', 'user_id' => $ids['test_b']]);

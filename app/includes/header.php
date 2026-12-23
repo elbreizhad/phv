@@ -66,14 +66,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                 Réglages
             </a>
-            <button type="button" class="nav-plier" aria-expanded="<?= $menuOuvert ? 'true' : 'false' ?>" aria-controls="sous-parametres" aria-label="Rubriques : Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-            </div>
-            <div class="nav-sous" id="sous-parametres"<?= $menuOuvert ? '' : ' hidden' ?>>
-                <a href="<?= url('parametres') ?>#activite">Mon activité</a>
-                <a href="<?= url('parametres') ?>#envois">Envois automatiques</a>
-                <a href="<?= url('parametres') ?>#image">Mon image</a>
-                <a href="<?= url('parametres') ?>#compte">Mon compte</a>
-            </div>
+            <?= menuSous('parametres', $menuOuvert, $page, $menuPro) ?>
             <a href="<?= url('aide') ?>" class="nav-link <?= $page === 'aide' ? 'active' : '' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 Aide
@@ -81,22 +74,14 @@
 
             <?php if (isAdmin()): ?>
             <div class="nav-section" style="margin-top: 1rem;">Plateforme</div>
-            <?php $nbAdmin = array_sum(adminATraiter(getDB())); ?>
+            <?php $menuFaire = adminATraiter(getDB()); $nbAdmin = array_sum($menuFaire); ?>
             <?php $menuOuvert = in_array($page, $adminPages, true); ?>
             <div class="nav-groupe">
             <a href="<?= url('admin') ?>" class="nav-link <?= $menuOuvert ? 'active' : '' ?>"<?= $nbAdmin ? ' title="' . $nbAdmin . ' élément(s) à traiter"' : '' ?>>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/></svg>
                 Administration<?= $nbAdmin ? ' <span class="badge badge-warning">' . $nbAdmin . '</span>' : '' ?>
             </a>
-            <button type="button" class="nav-plier" aria-expanded="<?= $menuOuvert ? 'true' : 'false' ?>" aria-controls="sous-admin" aria-label="Rubriques : Administration"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-            </div>
-            <div class="nav-sous" id="sous-admin"<?= $menuOuvert ? '' : ' hidden' ?>>
-                <a href="<?= url('admin') ?>#praticiens">Praticiens</a>
-                <a href="<?= url('admin') ?>#site">Site public</a>
-                <a href="<?= url('admin') ?>#contenus">Contenus</a>
-                <a href="<?= url('admin') ?>#services">Services</a>
-                <a href="<?= url('admin') ?>#systeme">Système</a>
-            </div>
+            <?= menuSous('admin', $menuOuvert, $page, $menuPro, $menuFaire) ?>
             <?php endif; ?>
         </nav>
 
