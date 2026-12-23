@@ -55,62 +55,29 @@ function reglagesIcone(string $cle, string $couleur): string
     return '<span class="ios-ic" style="background:' . $couleur . '" aria-hidden="true">' . reglagesSvg($cle) . '</span>';
 }
 
-/**
- * Menu de gauche : thèmes de Réglages (parametres) ou d'Administration (admin).
- * Thème => [titre, icône, [[rubrique, page, paramètres, à traiter, ancre], …]].
- */
-function menuRubriques(string $cle, bool $pro, array $faire = []): array
+/** Sous-menu dépliable : les thèmes de Réglages (parametres) ou d'Administration (admin), celui de la page ouverte signalé. */
+function menuSous(string $cle, bool $ouvert, string $page, array $faire = []): string
 {
-    if ($cle === 'admin') {
-        return [
-            'praticiens' => ['Praticiens', 'praticiens', [['Comptes', 'admin-users'], ['Abonnements', 'admin-abonnements'], ["Codes d'essai", 'admin-codes']]],
-            'site' => ['Site public', 'page', [
-                ['Candidatures', 'admin-site', ['onglet' => 'candidatures'], $faire['candidatures'] ?? 0],
-                ['Tchat du site', 'admin-site', ['onglet' => 'tchat'], $faire['tchat'] ?? 0],
-                ["Liste d'attente", 'admin-site', ['onglet' => 'attente']],
-                ['Relecteurs', 'admin-site', ['onglet' => 'relecteurs']],
-            ]],
-            'contenus' => ['Contenus', 'catalogue', [['Fiches proposées', 'admin-fiches', [], $faire['fiches'] ?? 0], ['Catalogue officiel', 'admin-catalogue']]],
-            'services' => ['Services', 'services', [['Paiements par carte', 'admin-paiements'], ['IA', 'admin-ia'], ['E-mails', 'admin-emails']]],
-            'systeme' => ['Système', 'maj', [['Mise à jour du site', 'admin-systeme'], ['Sauvegardes', 'admin-systeme', [], 0, 'sauvegardes']]],
-        ];
-    }
-    return [
-        'activite' => ['Mon activité', 'cabinet', [
-            ['Cabinet et factures', 'parametres', ['rub' => 'cabinet']], ['Séances et tarifs', 'parametres', ['rub' => 'seances']],
-            ['Agenda', 'parametres', ['rub' => 'agenda']], ['Moyens de paiement', 'paiements'],
-        ]],
-        'envois' => ['Envois automatiques', 'rappel', []],
-        'image' => ['Mon image', 'phv', array_merge($pro ? [['Ma page publique', 'ma-page-publique']] : [], [['Modèles de PHV', 'phv-modeles']])],
-        'compte' => ['Mon compte', 'compte', array_merge([['Profil', 'parametres', ['rub' => 'profil']], ['Abonnement', 'abonnement']],
-            $pro ? [['Crédits IA', 'abonnement', [], 0, 'ia-credits']] : [], [['Sécurité', 'securite']])],
+    // Thème => [titre, icône, pages (ou rubriques &rub=) du thème, à traiter]
+    $themes = $cle === 'admin' ? [
+        'praticiens' => ['Praticiens', 'praticiens', ['admin-users', 'admin-user-edit', 'admin-abonnements', 'admin-codes'], 0],
+        'site' => ['Site public', 'page', ['admin-site'], ($faire['candidatures'] ?? 0) + ($faire['tchat'] ?? 0)],
+        'contenus' => ['Contenus', 'catalogue', ['admin-fiches', 'admin-catalogue'], $faire['fiches'] ?? 0],
+        'services' => ['Services', 'services', ['admin-paiements', 'admin-ia', 'admin-emails'], 0],
+        'systeme' => ['Système', 'maj', ['admin-systeme'], 0],
+    ] : [
+        'activite' => ['Mon activité', 'cabinet', ['cabinet', 'seances', 'seance', 'agenda', 'paiements'], 0],
+        'envois' => ['Envois automatiques', 'rappel', [], 0],
+        'image' => ['Mon image', 'phv', ['ma-page-publique', 'phv-modeles'], 0],
+        'compte' => ['Mon compte', 'compte', ['profil', 'abonnement', 'securite'], 0],
     ];
-}
-
-/** Sous-menu dépliable à deux niveaux ; la rubrique ouverte est dépliée et signalée. */
-function menuSous(string $cle, bool $ouvert, string $page, bool $pro, array $faire = []): string
-{
-    $page = $page === 'admin-user-edit' ? 'admin-users' : $page;
-    $ici = $page === 'admin-site' ? ['onglet' => (string)(getGet('onglet') ?: 'attente')]
-        : ($page === 'parametres' && getGet('rub') ? ['rub' => getGet('rub') === 'seance' ? 'seances' : (string)getGet('rub')] : []);
-    $plier = static fn(string $id, string $nom, bool $o): string => '<button type="button" class="nav-plier" aria-expanded="' . ($o ? 'true' : 'false') . '" aria-controls="' . $id
-        . '" aria-label="Rubriques : ' . e($nom) . '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>';
-    $pastille = static fn(int $n): string => $n ? ' <span class="badge badge-warning">' . $n . '</span>' : '';
-    $h = $plier("sous-$cle", $cle === 'admin' ? 'Administration' : 'Réglages', $ouvert) . '</div><div class="nav-sous" id="sous-' . $cle . '"' . ($ouvert ? '' : ' hidden') . '>';
-    foreach (menuRubriques($cle, $pro, $faire) as $id => [$titre, $ic, $liens]) {
-        $actif = false;
-        $total = 0;
-        $l = '';
-        foreach ($liens as $r) {
-            $ancre = $r[4] ?? '';
-            // une ancre (Sauvegardes, Crédits IA) partage la page d'une autre ligne : seule celle-ci est signalée
-            $courant = $r[1] === $page && ($r[2] ?? []) === $ici && $ancre === '';
-            $actif = $actif || $courant;
-            $total += $r[3] ?? 0;
-            $l .= '<a href="' . e(url($r[1], $r[2] ?? []) . ($ancre !== '' ? '#' . $ancre : '')) . '"' . ($courant ? ' aria-current="page"' : '') . '>' . e($r[0]) . $pastille($r[3] ?? 0) . '</a>';
-        }
-        $h .= '<div class="nav-groupe"><a class="nav-theme" href="' . e(url($cle)) . '#' . $id . '">' . reglagesSvg($ic) . e($titre) . $pastille($total) . '</a>'
-            . ($l !== '' ? $plier("sous-$cle-$id", $titre, $actif) . '</div><div class="nav-sous2" id="sous-' . $cle . '-' . $id . '"' . ($actif ? '' : ' hidden') . '>' . $l : '') . '</div>';
+    $ici = $page === 'parametres' ? (string)getGet('rub') : $page;
+    $h = '<button type="button" class="nav-plier" aria-expanded="' . ($ouvert ? 'true' : 'false') . '" aria-controls="sous-' . $cle . '" aria-label="Rubriques : ' . ($cle === 'admin' ? 'Administration' : 'Réglages')
+        . '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>'
+        . '<div class="nav-sous" id="sous-' . $cle . '"' . ($ouvert ? '' : ' hidden') . '>';
+    foreach ($themes as $id => [$titre, $ic, $pages, $n]) {
+        $h .= '<a href="' . e(url($cle)) . '#' . $id . '"' . ($ouvert && in_array($ici, $pages, true) ? ' aria-current="true"' : '') . '>' . reglagesSvg($ic) . e($titre)
+            . ($n ? ' <span class="badge badge-warning">' . $n . '</span>' : '') . '</a>';
     }
     return $h . '</div>';
 }
