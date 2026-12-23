@@ -203,7 +203,7 @@ $moments = [
     ],
 ];
 
-// Captures de l'appli (données fictives) pour les temps forts : [fichier, titre, texte]
+// Captures de l'appli (données fictives) : [fichier, titre, texte]. La première est affichée, les autres sont en lien.
 $captures = [
     'Avant la séance' => [
         ['agenda', 'Votre semaine d\'un coup d\'œil', 'Cabinet et visio dans le même agenda.'],
@@ -225,16 +225,17 @@ $captures = [
         ['stats', 'Votre activité en clair', 'Chiffre d\'affaires et motifs de consultation.'],
     ],
 ];
-$capture = function (string $nom, string $titre, string $texte): string {
+// Attributs d'un lien ouvert par la visionneuse (assets/visionneuse.js) ; null si le fichier manque
+$capture = function (string $nom, string $titre, string $texte): ?array {
     $chemin = '/assets/captures/' . $nom . '.webp';
     [$l, $ht] = @getimagesize(__DIR__ . '/..' . $chemin) ?: [0, 0];
     if (!$l) {
-        return '';
+        return null;
     }
     $src = h($chemin . '?v=' . filemtime(__DIR__ . '/..' . $chemin));
-    return '<figure class="fd-cap' . ($nom === 'client' ? ' fd-cap-tel' : '') . '"><a href="' . $src . '" target="_blank" rel="noopener" title="Agrandir">'
-        . '<img src="' . $src . '" width="' . $l . '" height="' . $ht . '" loading="lazy" decoding="async" alt="Capture de l\'appli : ' . h($titre) . '"></a>'
-        . '<figcaption><b>' . h($titre) . '</b> ' . h($texte) . '</figcaption></figure>';
+    return ['src' => $src, 'l' => $l, 'h' => $ht, 'titre' => $titre, 'texte' => $texte,
+        'lien' => 'href="' . $src . '" target="_blank" rel="noopener" data-capture data-l="' . $l . '" data-h="' . $ht
+            . '" data-titre="' . h($titre) . '" data-texte="' . h($texte) . '"'];
 };
 ?>
 <section class="fd-plain fd-cocon" id="avec-vous">
@@ -267,25 +268,36 @@ $capture = function (string $nom, string $titre, string $texte): string {
 
 <section class="fd-plain" id="fonctions">
   <div class="wrap">
-    <h2 class="fd-h2">Toutes les fonctions, étape par étape</h2>
+    <h2 class="fd-h2">L'appli, étape par étape</h2>
     <p class="fd-sub">Ce que vous avez entre les mains, au fil d'un accompagnement. Captures de l'appli : personnes et données fictives, touchez une image pour l'ouvrir et zoomer.</p>
     <?php $n = 0; foreach ($moments as $moment => $feats): $n++; ?>
     <div class="fd-moment">
       <h3><span><?= $n ?></span><?= h($moment) ?></h3>
-      <?php if (!empty($captures[$moment])): ?>
-      <div class="fd-caps<?= $moment === 'Après la séance' ? ' fd-caps-tel' : '' ?>"><?php foreach ($captures[$moment] as $c) echo $capture(...$c); ?></div>
+      <?php $caps = array_values(array_filter(array_map(fn($c) => $capture(...$c), $captures[$moment] ?? []))); ?>
+      <?php if ($caps): $une = array_shift($caps); ?>
+      <div class="fd-etape">
+        <a class="fd-cap" <?= $une['lien'] ?>><img src="<?= $une['src'] ?>" width="<?= $une['l'] ?>" height="<?= $une['h'] ?>" loading="lazy" decoding="async" alt="Agrandir la capture : <?= h($une['titre']) ?>"></a>
+        <div>
+          <p><b><?= h($une['titre']) ?></b><?= h($une['texte']) ?></p>
+          <?php foreach ($caps as $c): ?><a class="fd-aussi" <?= $c['lien'] ?>>Voir aussi : <?= h(mb_strtolower(mb_substr($c['titre'], 0, 1)) . mb_substr($c['titre'], 1)) ?></a><?php endforeach; ?>
+        </div>
+      </div>
       <?php endif; ?>
-      <ul class="fd-feats">
-        <?php foreach ($feats as [$i, $t, $pts, $gain]): ?>
-        <li>
-          <div class="fd-feat-h"><span class="fd-ico"><?= $svg($i) ?></span><b><?= h($t) ?></b></div>
-          <ul class="fd-pts"><?php foreach ($pts as $pt): ?><li><?= h($pt) ?></li><?php endforeach; ?></ul>
-          <em>Gain : <?= h($gain) ?></em>
-        </li>
-        <?php endforeach; ?>
-      </ul>
+      <details class="fd-plus">
+        <summary aria-label="Voir les <?= count($feats) ?> fonctions : <?= h($moment) ?>">Voir les <?= count($feats) ?> fonctions</summary>
+        <ul class="fd-feats">
+          <?php foreach ($feats as [$i, $t, $pts, $gain]): ?>
+          <li>
+            <div class="fd-feat-h"><span class="fd-ico"><?= $svg($i) ?></span><b><?= h($t) ?></b></div>
+            <ul class="fd-pts"><?php foreach ($pts as $pt): ?><li><?= h($pt) ?></li><?php endforeach; ?></ul>
+            <em>Gain : <?= h($gain) ?></em>
+          </li>
+          <?php endforeach; ?>
+        </ul>
+      </details>
     </div>
     <?php endforeach; ?>
+    <p class="fd-cta fd-cta-fin"><a class="btn btn-primary" href="#candidature">Proposer ma candidature</a></p>
   </div>
 </section>
 

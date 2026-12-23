@@ -1,11 +1,11 @@
-// Visionneuse des captures (.fd-cap a) : fenêtre plein écran, zoom au doigt
+// Visionneuse des captures (liens [data-capture]) : fenêtre plein écran, zoom au doigt
 // (pincer, double toucher), à la molette, aux boutons ou au clavier.
 // Sans JavaScript, le lien ouvre simplement l'image.
 (function () {
-  var liens = [].slice.call(document.querySelectorAll('.fd-cap a'));
+  var liens = [].slice.call(document.querySelectorAll('[data-capture]'));
   if (!liens.length || !window.HTMLDialogElement || !window.PointerEvent) return;
 
-  var MAX = 5, pos = 0, z = 1, x = 0, y = 0, doigts = {}, geste = null, dernierTap = 0;
+  var MAX = 5, pos = 0, z = 1, x = 0, y = 0, doigts = {}, geste = null, dernierTap = 0, origine = null;
   var d = document.createElement('dialog');
   d.className = 'vis';
   d.setAttribute('aria-label', 'Captures de l\'appli');
@@ -48,12 +48,13 @@
   }
   function montrer(i) {
     pos = (i + liens.length) % liens.length;
-    var vignette = liens[pos].querySelector('img'), cap = liens[pos].parentNode.querySelector('figcaption');
+    var c = liens[pos].dataset, titre = document.createElement('b');
     img.src = liens[pos].href;
-    img.alt = vignette.alt;
-    img.width = vignette.getAttribute('width');
-    img.height = vignette.getAttribute('height');
-    legende.innerHTML = cap ? cap.innerHTML : '';
+    img.alt = 'Capture de l\'appli : ' + c.titre;
+    img.width = c.l;
+    img.height = c.h;
+    titre.textContent = c.titre;
+    legende.replaceChildren(titre, c.texte);
     z = 1; x = y = 0;
     placer();
   }
@@ -62,6 +63,7 @@
     a.addEventListener('click', function (e) {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;
       e.preventDefault();
+      origine = a;
       d.showModal();
       document.documentElement.style.overflow = 'hidden';
       montrer(i);
@@ -70,7 +72,7 @@
   d.addEventListener('close', function () {
     document.documentElement.style.overflow = '';
     doigts = {}; geste = null;
-    liens[pos].focus({ preventScroll: true });
+    origine.focus({ preventScroll: true });
   });
   d.addEventListener('click', function (e) {
     var n = e.target.closest('[data-v]');
