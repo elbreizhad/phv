@@ -65,6 +65,27 @@ document.addEventListener('DOMContentLoaded', function() {
     const menuToggle = document.getElementById('menuToggle');
     const sidebar = document.getElementById('sidebar');
     const sidebarOverlay = document.getElementById('sidebarOverlay');
+    // Interrupteurs : enregistrés tout de suite, remis en place si l'envoi échoue
+    document.querySelectorAll('form[data-inter]').forEach(function(f) {
+        const etat = f.querySelector('[role=status]');
+        const adresse = new URL(f.getAttribute('action'), location.href); // pas f.action : c'est le champ caché « action »
+        const page = adresse.searchParams.get('page');
+        f.addEventListener('change', function(ev) {
+            const c = ev.target, tous = f.querySelectorAll('.ios-inter'), corps = new FormData(f);
+            tous.forEach(function(i) { i.disabled = true; });
+            fetch(adresse, { method: 'POST', body: corps }).then(function(r) {
+                if (!r.ok || new URL(r.url).searchParams.get('page') !== page) throw new Error();
+                return r.text();
+            }).then(function(h) {
+                if (h.indexOf('class="alert alert-error') !== -1) throw new Error();
+                etat.textContent = c.checked ? 'Activé.' : 'Désactivé.';
+            }).catch(function() {
+                c.checked = !c.checked;
+                etat.textContent = 'Non enregistré : vérifiez votre connexion et réessayez.';
+            }).then(function() { tous.forEach(function(i) { i.disabled = false; }); c.focus(); });
+        });
+    });
+
     // Sous-rubriques du menu : la flèche déplie, un lien vers la page en cours referme le menu du téléphone
     const montrerSous = function(sous) { // amène le sous-menu ouvert dans la partie visible du menu
         const manque = sous.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom + 12;

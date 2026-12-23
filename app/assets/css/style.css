@@ -2509,6 +2509,9 @@ a.ios-action:hover { color: var(--sage-700); }
 .ios-champ > span { flex: 0 0 min(38%, 260px); }
 .ios-champ input, .ios-champ textarea { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--text-primary); padding: .35rem 0; outline: none; }
 .ios-champ textarea { resize: vertical; line-height: 1.45; }
+.ios-champ select { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--text-primary); padding: .35rem 0; outline: none; cursor: pointer; text-overflow: ellipsis; }
+.ios-champ:focus-within { box-shadow: inset 3px 0 var(--sage-500); }
+.ios-coche { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--sage-600); cursor: pointer; }
 .ios-haut { flex-direction: column; align-items: stretch; gap: 0; padding-top: .8rem; }
 .ios-ok { width: 100%; justify-content: center; margin-bottom: 1.6rem; }
 .ios-inter { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 50px; height: 30px; margin: 0; border-radius: 15px; background: var(--cream-400); cursor: pointer; transition: background .2s; }
@@ -2547,3 +2550,4 @@ a.ios-action:hover { color: var(--sage-700); }
 .ios h2:target { color: var(--terra-600); font-weight: 600; }
 @media (max-width: 768px) { .nav-sous a { min-height: 44px; } .ios h2[id] { scroll-margin-top: 5.5rem; } }
 @media (prefers-reduced-motion: reduce) { .nav-plier svg { transition: none; } }
+@media (max-width: 600px) { .ios-choix { flex-direction: column; align-items: stretch; gap: 0; padding-top: .6rem; } .ios-choix > span { font-size: .85rem; color: var(--text-muted); } }

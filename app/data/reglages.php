@@ -43,6 +43,7 @@ function reglagesSvg(string $cle): string
         'relire' => '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
         'voir' => '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
         'catalogue' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+        'stats' => '<path d="M18 20V10M12 20V4M6 20v-6"/>',
         'maj' => '<path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/>',
         'email' => '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
     ];
@@ -86,6 +87,34 @@ function menuSous(string $cle, bool $ouvert, string $page, array $faire = []): s
 function reglagesLigne(string $ic, string $couleur, string $nom, string $valeur, string $lien, bool $alerte = false, bool $onglet = false): string
 {
     return '<a class="ios-ligne" href="' . e($lien) . '"' . ($onglet ? ' target="_blank" rel="noopener"' : '') . '>' . reglagesIcone($ic, $couleur) . '<span class="ios-nom">' . e($nom) . '</span><span class="ios-val' . ($alerte ? ' ios-alerte' : '') . '">' . e($valeur) . '</span><i class="ios-fl"></i></a>';
+}
+
+/** Interrupteur : enregistré dès qu'on le touche si le formulaire porte data-inter (app.js). */
+function reglagesInter(string $ic, string $couleur, string $nom, string $champ, bool $coche, bool $bloque = false): string
+{
+    return '<label class="ios-ligne">' . reglagesIcone($ic, $couleur) . '<span class="ios-nom">' . e($nom) . '</span><input type="checkbox" role="switch" class="ios-inter" name="' . $champ . '" value="1"' . ($coche ? ' checked' : '') . ($bloque ? ' disabled' : '') . '></label>';
+}
+
+/** Champ d'une liste groupée : libellé à gauche, saisie à droite. */
+function reglagesChamp(string $nom, string $libelle, string $valeur, string $attr = '', string $type = 'text'): string
+{
+    return '<label class="ios-ligne ios-champ"><span>' . e($libelle) . '</span><input type="' . $type . '"' . ($nom !== '' ? ' name="' . e($nom) . '"' : '') . ' value="' . e($valeur) . '" ' . $attr . '></label>';
+}
+
+/** Liste de choix : valeur => libellé. */
+function reglagesListe(string $nom, string $libelle, array $options, string $choisie): string
+{
+    $o = '';
+    foreach ($options as $v => $l) {
+        $o .= '<option value="' . e((string)$v) . '"' . ((string)$v === $choisie ? ' selected' : '') . '>' . e($l) . '</option>';
+    }
+    return '<label class="ios-ligne ios-champ ios-choix"><span>' . e($libelle) . '</span><select name="' . e($nom) . '">' . $o . '</select></label>';
+}
+
+/** Case ou choix unique, avec une explication facultative. */
+function reglagesCoche(string $type, string $nom, string $valeur, string $titre, string $detail, bool $coche): string
+{
+    return '<label class="ios-ligne"><span class="ios-nom">' . e($titre) . ($detail !== '' ? '<small>' . e($detail) . '</small>' : '') . '</span><input type="' . $type . '" class="ios-coche" name="' . e($nom) . '" value="' . e($valeur) . '"' . ($coche ? ' checked' : '') . '></label>';
 }
 
 /** Ce qui attend l'administrateur : candidatures, tchat du site, fiches des praticiens. */

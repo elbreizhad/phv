@@ -111,11 +111,12 @@ $isEdit = $editedUser !== null;
         <div class="card-header"><h3>Accès au compte</h3></div>
         <div class="card-body" style="display:grid;gap:1.2rem;">
             <?php if ($editedUser['role'] !== 'admin'):
-                $st = $db->prepare('SELECT statut, date_fin FROM subscriptions WHERE user_id = ?');
+                $st = $db->prepare('SELECT * FROM subscriptions WHERE user_id = ?');
                 $st->execute([$userId]);
                 $abo = $st->fetch() ?: null;
                 $fini = $abo && $abo['date_fin'] && $abo['date_fin'] < date('Y-m-d'); ?>
             <p style="margin:0"><?= !$abo ? 'Aucun abonnement.' : e(['essai' => 'Essai', 'actif' => 'Abonnement', 'annule' => 'Abonnement annulé'][$abo['statut']] ?? 'Accès') . ($abo['date_fin'] ? ($fini ? ' terminé le ' : ' jusqu\'au ') . formatDate($abo['date_fin']) : ' sans date de fin') . '.' ?></p>
+            <?php if (!empty($abo['stripe_client'])): ?><p style="margin:0"><a href="https://dashboard.stripe.com/<?= ($abo['stripe_mode'] ?? '') === 'reel' ? '' : 'test/' ?>customers/<?= e(rawurlencode($abo['stripe_client'])) ?>" target="_blank" rel="noopener">Ouvrir dans Stripe</a></p><?php endif; ?>
             <form method="POST" style="display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;" onsubmit="return confirm('Accorder ' + this.jours.value + ' jours d\'essai ? Cela remplace l\'accès actuel.');">
                 <input type="hidden" name="action" value="admin-user-grant-trial">
                 <input type="hidden" name="user_id" value="<?= $userId ?>">

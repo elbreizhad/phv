@@ -116,6 +116,11 @@ $pages = ['dashboard', 'agenda', 'demandes', 'clients', 'client-new', "client-vi
 $admin = new Nav($base);
 $admin->connecter('test_admin', $mdp);
 $pagesAdmin = ['admin', 'admin-catalogue', 'admin-site&onglet=tchat', 'admin-site&onglet=candidatures', 'admin-site&onglet=relecteurs', 'admin-users', "admin-user-edit&id={$ids['test_a']}", 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-fiches', 'admin-site'];
+foreach (['admin-ia' => ['cle', 'modeles', 'transcription', 'credits', 'limites', 'acces', 'conso', 'appels'], 'admin-abonnements' => ['suivi', 'offre', 'page', 'prix', 'webhook']] as $p => $rubs) {
+    foreach ($rubs as $rub) {
+        $pagesAdmin[] = "$p&rub=$rub";
+    }
+}
 foreach ([[$a, $pages], [$admin, $pagesAdmin]] as [$nav, $liste]) {
     foreach ($liste as $p) {
         $r = $nav->aller($p);
@@ -125,6 +130,67 @@ foreach ([[$a, $pages], [$admin, $pagesAdmin]] as [$nav, $liste]) {
 }
 foreach ($pagesAdmin as $p) {
     verifie("page $p interdite à un praticien", $a->aller($p)['code'] === 302);
+}
+// IA et Abonnements : chaque rubrique n'enregistre que ses champs, le reste ne bouge pas
+$dossier = __DIR__ . '/../../app/config/';
+$avantConfig = [];
+foreach (['ia', 'abonnements'] as $f) {
+    $avantConfig[$f] = is_file("$dossier$f.php") ? file_get_contents("$dossier$f.php") : null;
+}
+$ecrire = fn(string $f, array $c) => file_put_contents("$dossier$f.php", '<?php return ' . var_export($c, true) . ';');
+$lire = function (string $f) use ($dossier) {
+    return eval('?>' . file_get_contents("$dossier$f.php"));
+};
+$envoyer = function (string $page, string $f, string $rub, array $champs, array $attendu) use ($admin, $lire) {
+    $avant = $lire($f);
+    $admin->aller("$page&rub=$rub", ['action' => "$page-save", 'quoi' => $rub] + $champs);
+    $apres = $lire($f);
+    $faux = array_filter($attendu, fn($v, $k) => $apres[$k] != $v, ARRAY_FILTER_USE_BOTH);
+    $touche = array_filter(array_diff_key($avant, $attendu), fn($v, $k) => $apres[$k] != $v, ARRAY_FILTER_USE_BOTH);
+    verifie("$page : rubrique $rub enregistrée seule", !$faux && !$touche, 'non enregistré : ' . implode(', ', array_keys($faux)) . ' ; modifié à tort : ' . implode(', ', array_keys($touche)));
+};
+try {
+    require_once __DIR__ . '/../../app/data/ia.php';
+    require_once __DIR__ . '/../../app/data/abonnements.php';
+    $c = array_diff_key(iaReglagesDefaut(), array_flip(['seances_mois', 'seances_mois_pro', 'credit_unite_eur', 'credit_pack_nb']));
+    $ecrire('ia', ['cle' => 'cle-de-test', 'cle_mistral' => 'cle-de-test', 'plafond_minutes' => 77, 'plafond_brouillons' => 3, 'credits_mois' => 555, 'cout_seance' => 7] + $c);
+    $envoyer('admin-ia', 'ia', 'active', [], ['active' => false]);
+    $x = ['modele_questions' => 'claude-opus-5-5', 'modele_brouillon' => 'claude-opus-5-5', 'modele_corrections' => 'claude-sonnet-5-5', 'modele_import' => 'claude-sonnet-5-5', 'modele_import_long' => 'claude-opus-5-5', 'import_seuil_pages' => '9'];
+    $envoyer('admin-ia', 'ia', 'modeles', $x, $x);
+    $x = ['transcription' => 'voxtral', 'modele_transcription' => 'voxtral-small-transcribe-3', 'plafond_minutes' => '120'];
+    $envoyer('admin-ia', 'ia', 'transcription', $x + ['cle_mistral' => ''], $x);
+    $x = ['credits_mois' => '400', 'credits_mois_pro' => '60', 'cout_seance' => '11', 'cout_biblio_question' => '2', 'cout_biblio_phv' => '4', 'cout_langage_simple' => '3', 'import_pages_par_credit' => '5',
+        'credit_prix_eur' => '0.35', 'credit_min_achat' => '12', 'credit_pack_credits' => '150', 'credit_pack_eur' => '19.5'];
+    $envoyer('admin-ia', 'ia', 'credits', $x, $x);
+    $x = ['plafond_brouillons' => '8', 'plafond_questions' => '9', 'taux_eur' => '0.88'];
+    $envoyer('admin-ia', 'ia', 'limites', $x, $x);
+    $r = $admin->aller('admin-ia&rub=cle', ['action' => 'admin-ia-save', 'quoi' => 'cle', 'cle' => 'mauvaise']);
+    verifie('admin-ia : clé refusée sans rien perdre', str_contains($r['vers'], 'rub=cle') && $lire('ia')['cle'] === 'cle-de-test');
+    verifie('admin-ia : clé jamais affichée en entier', !str_contains($admin->aller('admin-ia&rub=cle')['corps'], 'cle-de-test'));
+    $admin->aller('admin-ia&rub=acces', ['action' => 'admin-ia-save', 'quoi' => 'acces', 'praticiens' => [$ids['test_b']], 'ia' => [$ids['test_b']]]);
+    $premium = fn() => (int)$db->query("SELECT ia_premium FROM users WHERE id = {$ids['test_b']}")->fetchColumn();
+    $oui = $premium();
+    $admin->aller('admin-ia&rub=acces', ['action' => 'admin-ia-save', 'quoi' => 'acces', 'praticiens' => [$ids['test_b']]]);
+    verifie('admin-ia : accès Premium donné puis retiré', $oui === 1 && $premium() === 0);
+
+    $px = 'price_' . str_repeat('A1', 6);
+    $vide = aboReglagesDefaut()['prix_test'];
+    $ecrire('abonnements', ['prix_test' => ['pro' => ['mensuel' => $px, 'annuel' => '']] + $vide, 'webhook_compte_test' => 'secret-de-test', 'message_accueil' => 'Bonjour'] + aboReglagesDefaut());
+    $envoyer('admin-abonnements', 'abonnements', 'ouverture', ['inscription_ouverte' => '1'], ['inscription_ouverte' => true]);
+    $envoyer('admin-abonnements', 'abonnements', 'offre', ['formules' => ['pro', 'premium'], 'formule_conseillee' => 'premium', 'periodicites' => ['mensuel'], 'essai_jours' => '15', 'carte_a_l_essai' => '0'],
+        ['formules' => ['pro', 'premium'], 'formule_conseillee' => 'premium', 'periodicites' => ['mensuel'], 'essai_jours' => 15, 'carte_a_l_essai' => false]);
+    $x = ['url_conditions' => 'https://example.com/cgv', 'message_accueil' => 'Bienvenue'];
+    $envoyer('admin-abonnements', 'abonnements', 'page', $x, $x);
+    $prix = ['premium' => ['mensuel' => $px . 'B', 'annuel' => ''], 'pro' => ['mensuel' => $px, 'annuel' => '']] + $vide;
+    $envoyer('admin-abonnements', 'abonnements', 'prix', ['prix_test' => $prix, 'prix_reel' => $vide], ['prix_test' => $prix]);
+    $envoyer('admin-abonnements', 'abonnements', 'webhook', ['webhook_compte_test' => '', 'webhook_compte_reel' => ''], []);
+    $admin->aller('admin-abonnements&rub=page', ['action' => 'admin-abonnements-save', 'quoi' => 'page', 'url_conditions' => 'pas-un-lien', 'message_accueil' => 'Perdu']);
+    verifie('admin-abonnements : saisie fausse refusée', $lire('abonnements')['message_accueil'] === 'Bienvenue');
+    verifie("admin-abonnements : l'offre arrive sur la page d'inscription", str_contains((new Nav($base))->aller('inscription')['corps'], 'Bienvenue'));
+} finally {
+    foreach ($avantConfig as $f => $contenu) {
+        $contenu === null ? @unlink("$dossier$f.php") : file_put_contents("$dossier$f.php", $contenu);
+    }
 }
 // Une seule page d'administration : tout s'ouvre depuis elle, et ce qui attend y est signalé
 $db->exec("INSERT INTO candidatures_fondateurs (prenom, nom, email, statut) VALUES ('Test', 'Candidat', 'candidat@example.com', 'nouvelle')");

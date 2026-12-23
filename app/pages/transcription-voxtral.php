@@ -84,7 +84,7 @@ label.opt{display:flex;gap:8px;align-items:center;font-size:15px;margin:0 0 12px
         <li>Modèle : <b><?= e($modeles[$modele][0] ?? $modele) ?></b></li>
         <li>Ce mois-ci : <b><?= number_format($minutes, 1, ',', ' ') ?> min</b> transcrites<?= $plafond > 0 ? ' sur ' . $plafond . ' min de plafond' : ' (pas de plafond)' ?></li>
     </ul>
-    <?php if (isAdmin()): ?><p style="margin:10px 0 0"><a href="<?= e(url('admin-ia')) ?>#transcription">Ouvrir Administration &gt; IA</a></p><?php endif; ?>
+    <?php if (isAdmin()): ?><p style="margin:10px 0 0"><a href="<?= e(url('admin-ia', ['rub' => 'transcription'])) ?>">Ouvrir Administration &gt; IA</a></p><?php endif; ?>
 </div>
 
 <?php if ($pret): ?>

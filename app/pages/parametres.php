@@ -112,11 +112,6 @@ $euros = static fn($v) => (float)$v > 0 ? preg_replace('/,00$/', '', number_form
 $debut = substr((string)($reg['premiere_heure_agenda'] ?? '08:00'), 0, 5);
 $fin = substr((string)($reg['derniere_heure_agenda'] ?? '20:00'), 0, 5);
 
-/** Champ d'une liste groupée : libellé à gauche, saisie à droite. */
-$champ = static function (string $nom, string $libelle, string $valeur, string $attr = '', string $type = 'text'): string {
-    return '<label class="ios-ligne ios-champ"><span>' . e($libelle) . '</span><input type="' . $type . '" name="' . $nom . '" value="' . e($valeur) . '" ' . $attr . '></label>';
-};
-
 if ($rub !== ''):
     $seance = null;
     if ($rub === 'seance' && $seanceId) {
@@ -149,46 +144,46 @@ if ($rub !== ''):
         <input type="hidden" name="action" value="reglage">
         <?php if ($rub === 'profil'): ?>
         <div class="ios-groupe">
-            <?= $champ('prenom', 'Prénom', $val('prenom', $user['prenom']), 'maxlength="100" autocomplete="given-name"') ?>
-            <?= $champ('nom', 'Nom', $val('nom', $user['nom']), 'maxlength="100" autocomplete="family-name"') ?>
-            <?= $champ('email', 'E-mail', $val('email', $user['email']), 'maxlength="255" autocomplete="email"', 'email') ?>
+            <?= reglagesChamp('prenom', 'Prénom', $val('prenom', $user['prenom']), 'maxlength="100" autocomplete="given-name"') ?>
+            <?= reglagesChamp('nom', 'Nom', $val('nom', $user['nom']), 'maxlength="100" autocomplete="family-name"') ?>
+            <?= reglagesChamp('email', 'E-mail', $val('email', $user['email']), 'maxlength="255" autocomplete="email"', 'email') ?>
         </div>
         <p class="ios-note">Cet e-mail sert à vous connecter et à recevoir les messages de l'appli. Celui que voient vos clients se règle dans « Cabinet et factures ».</p>
 
         <?php elseif ($rub === 'cabinet'): ?>
         <h2>Coordonnées</h2>
         <div class="ios-groupe">
-            <?= $champ('nom_cabinet', 'Nom du cabinet', $val('nom_cabinet', $reg['nom_cabinet'] ?? ''), 'maxlength="255" placeholder="' . e(trim($user['prenom'] . ' ' . $user['nom'])) . '"') ?>
+            <?= reglagesChamp('nom_cabinet', 'Nom du cabinet', $val('nom_cabinet', $reg['nom_cabinet'] ?? ''), 'maxlength="255" placeholder="' . e(trim($user['prenom'] . ' ' . $user['nom'])) . '"') ?>
             <?php $adr = adresseCabinet($reg, $user); ?>
-            <?= $champ('rue_cabinet', 'Adresse', $val('rue_cabinet', preg_replace('/\s*\R\s*/u', ', ', $adr['rue'])), 'maxlength="255" autocomplete="street-address" placeholder="Numéro et rue"') ?>
-            <?= $champ('code_postal_cabinet', 'Code postal', $val('code_postal_cabinet', $adr['code_postal']), 'maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="27000"') ?>
-            <?= $champ('ville_cabinet', 'Ville', $val('ville_cabinet', $adr['ville']), 'maxlength="100" autocomplete="address-level2"') ?>
-            <?= $champ('telephone_cabinet', 'Téléphone', $val('telephone_cabinet', ($reg['telephone_cabinet'] ?? '') ?: ($user['telephone'] ?? '')), 'maxlength="20" autocomplete="tel"', 'tel') ?>
-            <?= $champ('email_cabinet', 'E-mail', $val('email_cabinet', ($reg['email_cabinet'] ?? '') ?: ($user['email'] ?? '')), 'maxlength="255"', 'email') ?>
-            <?= $champ('site_web', 'Site web', $val('site_web', $reg['site_web'] ?? ''), 'maxlength="255" placeholder="Facultatif"', 'url') ?>
+            <?= reglagesChamp('rue_cabinet', 'Adresse', $val('rue_cabinet', preg_replace('/\s*\R\s*/u', ', ', $adr['rue'])), 'maxlength="255" autocomplete="street-address" placeholder="Numéro et rue"') ?>
+            <?= reglagesChamp('code_postal_cabinet', 'Code postal', $val('code_postal_cabinet', $adr['code_postal']), 'maxlength="6" inputmode="numeric" autocomplete="postal-code" placeholder="27000"') ?>
+            <?= reglagesChamp('ville_cabinet', 'Ville', $val('ville_cabinet', $adr['ville']), 'maxlength="100" autocomplete="address-level2"') ?>
+            <?= reglagesChamp('telephone_cabinet', 'Téléphone', $val('telephone_cabinet', ($reg['telephone_cabinet'] ?? '') ?: ($user['telephone'] ?? '')), 'maxlength="20" autocomplete="tel"', 'tel') ?>
+            <?= reglagesChamp('email_cabinet', 'E-mail', $val('email_cabinet', ($reg['email_cabinet'] ?? '') ?: ($user['email'] ?? '')), 'maxlength="255"', 'email') ?>
+            <?= reglagesChamp('site_web', 'Site web', $val('site_web', $reg['site_web'] ?? ''), 'maxlength="255" placeholder="Facultatif"', 'url') ?>
         </div>
         <p class="ios-note">Une seule saisie : ces coordonnées sont reprises sur vos factures et vos PHV.</p>
         <h2>Factures</h2>
         <div class="ios-groupe">
-            <?= $champ('siret', 'SIRET', $val('siret', ($reg['siret'] ?? '') ?: (($user['siret'] ?? '') ?: ($pp['siret'] ?? ''))), 'maxlength="20" inputmode="numeric" placeholder="14 chiffres"') ?>
+            <?= reglagesChamp('siret', 'SIRET', $val('siret', ($reg['siret'] ?? '') ?: (($user['siret'] ?? '') ?: ($pp['siret'] ?? ''))), 'maxlength="20" inputmode="numeric" placeholder="14 chiffres"') ?>
             <label class="ios-ligne ios-champ ios-haut"><span>Mentions en bas de facture</span><textarea name="mentions_facture" rows="3" maxlength="2000"><?= e($val('mentions_facture', factureMentionsDefaut($reg['mentions_facture'] ?? ''))) ?></textarea></label>
         </div>
         <p class="ios-note">L'adresse et le SIRET sont obligatoires pour émettre une facture.</p>
 
         <?php elseif ($rub === 'agenda'): ?>
         <div class="ios-groupe">
-            <?= $champ('debut', 'Début de journée', $val('debut', $debut), '', 'time') ?>
-            <?= $champ('fin', 'Fin de journée', $val('fin', $fin), '', 'time') ?>
-            <?= $champ('duree', 'Durée d\'un rendez-vous (min)', $val('duree', reglagesDureeRdv($db, $userId)), 'min="5" max="480" step="5"', 'number') ?>
+            <?= reglagesChamp('debut', 'Début de journée', $val('debut', $debut), '', 'time') ?>
+            <?= reglagesChamp('fin', 'Fin de journée', $val('fin', $fin), '', 'time') ?>
+            <?= reglagesChamp('duree', 'Durée d\'un rendez-vous (min)', $val('duree', reglagesDureeRdv($db, $userId)), 'min="5" max="480" step="5"', 'number') ?>
         </div>
         <p class="ios-note">La durée est proposée pour un suivi, une téléconsultation ou un autre rendez-vous. Une première consultation reste à <?= demarrageDuree(RDV_TYPES['premiere_consultation']['duree']) ?>, un appel à <?= demarrageDuree(RDV_TYPES['telephone']['duree']) ?>. Vous pouvez la changer à chaque rendez-vous.</p>
 
         <?php elseif ($rub === 'seance'): ?>
         <div class="ios-groupe">
-            <?= $champ('nom', 'Nom', $val('nom', $seance['nom'] ?? ''), 'maxlength="255" placeholder="Séance de suivi"') ?>
-            <?= $champ('duree', 'Durée (min)', $val('duree', $seance['duree_minutes'] ?? 60), 'min="5" max="480" step="5"', 'number') ?>
-            <?= $champ('tarif', 'Tarif (€)', $val('tarif', $seance ? preg_replace('/,00$/', '', number_format((float)$seance['tarif'], 2, ',', '')) : ''), 'inputmode="decimal" maxlength="12" placeholder="70"') ?>
-            <?= $champ('description', 'Description', $val('description', $seance['description'] ?? ''), 'maxlength="1000" placeholder="Facultatif"') ?>
+            <?= reglagesChamp('nom', 'Nom', $val('nom', $seance['nom'] ?? ''), 'maxlength="255" placeholder="Séance de suivi"') ?>
+            <?= reglagesChamp('duree', 'Durée (min)', $val('duree', $seance['duree_minutes'] ?? 60), 'min="5" max="480" step="5"', 'number') ?>
+            <?= reglagesChamp('tarif', 'Tarif (€)', $val('tarif', $seance ? preg_replace('/,00$/', '', number_format((float)$seance['tarif'], 2, ',', '')) : ''), 'inputmode="decimal" maxlength="12" placeholder="70"') ?>
+            <?= reglagesChamp('description', 'Description', $val('description', $seance['description'] ?? ''), 'maxlength="1000" placeholder="Facultatif"') ?>
         </div>
         <?php endif; ?>
         <button type="submit" class="btn btn-primary btn-lg ios-ok">Enregistrer</button>
@@ -228,9 +223,6 @@ $aboTexte = isAdmin() ? 'Administrateur' : (!empty($lectureSeule) ? 'Terminé' :
 $solde = $pro ? iaSolde($db, $userId) : null;
 $totp = !empty($user['totp_cle']);
 $manque = $em['adresse'] === '' || $em['siret'] === '';
-$inter = static function (string $ic, string $couleur, string $nom, string $champ, bool $coche) use ($lectureSeule): string {
-    return '<label class="ios-ligne">' . reglagesIcone($ic, $couleur) . '<span class="ios-nom">' . e($nom) . '</span><input type="checkbox" role="switch" class="ios-inter" name="' . $champ . '" value="1"' . ($coche ? ' checked' : '') . (!empty($lectureSeule) ? ' disabled' : '') . '></label>';
-};
 ?>
 <div class="ios">
     <h1>Réglages</h1>
@@ -255,14 +247,14 @@ $inter = static function (string $ic, string $couleur, string $nom, string $cham
 
     <?php if (array_key_exists('auto_rappel', $user)): ?>
     <h2 id="envois">Envois automatiques</h2>
-    <form method="POST" action="<?= url('parametres') ?>" id="iosAuto">
+    <form method="POST" action="<?= url('parametres') ?>" data-inter>
         <input type="hidden" name="action" value="automatismes-reglages">
         <div class="ios-groupe">
-            <?= $inter('rappel', '#c4704b', 'Rappel la veille', 'auto_rappel', !empty($user['auto_rappel'])) ?>
-            <?= $inter('suivi', '#6b4a9b', 'Suivi à J+7 et J+21', 'auto_suivi', !empty($user['auto_suivi'])) ?>
+            <?= reglagesInter('rappel', '#c4704b', 'Rappel la veille', 'auto_rappel', !empty($user['auto_rappel']), !empty($lectureSeule)) ?>
+            <?= reglagesInter('suivi', '#6b4a9b', 'Suivi à J+7 et J+21', 'auto_suivi', !empty($user['auto_suivi']), !empty($lectureSeule)) ?>
         </div>
         <noscript><button type="submit" class="btn btn-secondary btn-sm">Enregistrer</button></noscript>
-        <p class="ios-note" id="iosAutoEtat" role="status">Envoyés par e-mail à votre nom avant un rendez-vous ou après le partage du PHV, aux clients qui ont une adresse dans leur fiche. Le suivi est un court questionnaire.</p>
+        <p class="ios-note" role="status">Envoyés par e-mail à votre nom avant un rendez-vous ou après le partage du PHV, aux clients qui ont une adresse dans leur fiche. Le suivi est un court questionnaire.</p>
     </form>
     <?php endif; ?>
 
@@ -286,22 +278,4 @@ $inter = static function (string $ic, string $couleur, string $nom, string $cham
     </div>
     <div class="ios-groupe"><a class="ios-ligne ios-action ios-rouge" href="<?= url('logout') ?>">Se déconnecter</a></div>
 </div>
-<script>
-// Interrupteurs : enregistrés tout de suite, remis en place si l'envoi échoue
-(function () {
-    var f = document.getElementById('iosAuto'), etat = document.getElementById('iosAutoEtat');
-    if (!f) return;
-    f.addEventListener('change', function (ev) {
-        var c = ev.target, coches = f.querySelectorAll('.ios-inter'), corps = new FormData(f);
-        coches.forEach(function (i) { i.disabled = true; });
-        fetch(f.action, { method: 'POST', body: corps }).then(function (r) {
-            if (!r.ok || !/page=parametres/.test(r.url)) throw new Error();
-            etat.textContent = c.checked ? 'Activé.' : 'Désactivé.';
-        }).catch(function () {
-            c.checked = !c.checked;
-            etat.textContent = 'Non enregistré : vérifiez votre connexion et réessayez.';
-        }).then(function () { coches.forEach(function (i) { i.disabled = false; }); c.focus(); });
-    });
-})();
-</script>
 <?php endif; ?>
