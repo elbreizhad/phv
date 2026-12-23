@@ -1,0 +1,48 @@
+<?php
+/** Facturation > Règlements : paiements demandés aux clients et leur état. */
+require_once __DIR__ . '/../data/paiements.php';
+$db = getDB();
+$userId = currentUserId();
+$reglements = [];
+$actif = false;
+try {
+    $st = $db->prepare("SELECT p.*, c.prenom AS c_prenom, c.nom AS c_nom, d.prenom AS d_prenom, d.nom AS d_nom, COALESCE(c.email, d.email, p.email) AS email_cliente
+        FROM paiements_seance p LEFT JOIN clients c ON c.id = p.client_id LEFT JOIN demandes_rdv d ON d.id = p.demande_id
+        WHERE p.user_id = ? ORDER BY p.id DESC LIMIT 50");
+    $st->execute([$userId]);
+    $reglements = $st->fetchAll();
+    $actif = payPraticienActif(payPraticien($db, $userId));
+} catch (PDOException $e) {
+    // tables créées au prochain déploiement
+}
+?>
+<div class="page-header">
+    <div>
+        <h1>Facturation</h1>
+        <p class="subtitle">Les règlements demandés à vos clients</p>
+    </div>
+</div>
+
+<div class="page-body animate-in">
+    <?= facturationOnglets('reglements') ?>
+    <?php if (!$actif): ?>
+        <div class="alert alert-info mb-2"><span>Choisissez d'abord comment vos clients vous règlent : <a href="<?= url('paiements') ?>">Réglages › Moyens de paiement</a>.</span></div>
+    <?php endif; ?>
+    <div class="card mb-2">
+        <div class="card-body">
+            <?php if (empty($reglements)): ?>
+                <p class="text-muted" style="margin:0">Aucun règlement demandé pour l'instant. Vous pouvez en demander un depuis la visio (salle d'attente), une facture ou une demande de rendez-vous.</p>
+            <?php else: ?>
+                <?php foreach ($reglements as $r):
+                    $qui = trim(($r['c_prenom'] ?? $r['d_prenom'] ?? '') . ' ' . ($r['c_nom'] ?? $r['d_nom'] ?? '')); ?>
+                    <div style="border-top:1px solid var(--cream-200,#eee);padding:.75rem 0">
+                        <p class="text-sm text-muted" style="margin:0 0 .25rem"><?= e(date('d/m/Y', strtotime($r['created_at']))) ?><?= $qui !== '' ? ' · ' . e($qui) : '' ?>
+                            · <?= e(payMoments()[$r['contexte']][0] ?? $r['contexte']) ?><?= $r['origine'] === 'site' ? ' · venue par le site' : '' ?>
+                            <?= $r['commission_cents'] > 0 && $r['statut'] === 'paye' ? ' · commission ' . e(payEuros((int)$r['commission_cents'])) : '' ?></p>
+                        <?= payBlocLien($r, $r['email_cliente'] ?: null, ['retour' => 'reglements']) ?>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>

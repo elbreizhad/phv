@@ -2479,3 +2479,48 @@ table.table:not(.table-editable) td .row-detail-label { font-size: 0.8rem; }
 .dem-etapes .fait span { background: var(--sage-200); color: var(--sage-800); }
 .dem-etapes .ici { color: var(--sage-800); font-weight: 600; }
 .dem-etapes .ici span { background: var(--sage-600); color: #fff; }
+
+/* Réglages : listes groupées */
+.ios { max-width: 660px; margin: 0 auto; padding: 1.8rem 1.2rem 3rem; }
+.ios h1 { font-size: 1.9rem; margin: 0 0 1.1rem; }
+.ios h2 { font-family: 'Inter', sans-serif; font-size: .85rem; font-weight: 500; color: var(--text-muted); margin: 0 0 .4rem 1rem; }
+.ios-groupe { background: #fff; border-radius: 14px; margin-bottom: 1.6rem; overflow: hidden; box-shadow: 0 0 0 1px var(--cream-300); }
+.ios-ligne { position: relative; display: flex; align-items: center; gap: .8rem; width: 100%; min-height: 50px; padding: .5rem 1rem; color: var(--text-primary); text-decoration: none; font: inherit; background: none; border: 0; text-align: left; }
+.ios-ligne + .ios-ligne::before { content: ''; position: absolute; top: 0; right: 0; left: 1rem; height: 1px; background: var(--cream-300); }
+.ios-ligne:has(.ios-ic) + .ios-ligne::before { left: 3.55rem; }
+a.ios-ligne, button.ios-ligne, label.ios-ligne:has(.ios-inter) { cursor: pointer; }
+a.ios-ligne:hover, button.ios-ligne:hover { background: var(--cream-100); color: var(--text-primary); }
+a.ios-ligne:active, button.ios-ligne:active { background: var(--cream-200); }
+a.ios-ligne:focus-visible, button.ios-ligne:focus-visible, .ios-champ:focus-within { outline: 2px solid var(--sage-600); outline-offset: -2px; border-radius: 14px; }
+.ios-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; color: #fff; }
+.ios-ic svg { width: 18px; height: 18px; }
+.ios-nom { flex: 1 1 auto; min-width: 0; }
+.ios-nom small { display: block; color: var(--text-muted); font-size: .85rem; overflow-wrap: anywhere; }
+.ios-val { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+.ios-alerte { color: var(--terra-600); font-weight: 500; }
+.ios-fl { flex: none; width: 8px; height: 8px; margin-right: 2px; border: solid var(--text-light); border-width: 2px 2px 0 0; transform: rotate(45deg); opacity: .6; }
+.ios-profil { padding: .8rem 1rem; }
+.ios-profil strong { font-size: 1.15rem; }
+.ios-avatar { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--sage-100); color: var(--sage-700); font-weight: 600; font-size: 1.2rem; }
+.ios-note { margin: -1.1rem 1rem 1.6rem; font-size: .85rem; color: var(--text-muted); }
+.ios-action { justify-content: center; color: var(--sage-600); font-weight: 500; }
+a.ios-action:hover { color: var(--sage-700); }
+.ios-rouge, a.ios-rouge:hover, button.ios-rouge:hover { color: var(--danger); }
+.ios-champ > span { flex: 0 0 38%; }
+.ios-champ input, .ios-champ textarea { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--text-primary); padding: .35rem 0; outline: none; }
+.ios-champ textarea { resize: vertical; line-height: 1.45; }
+.ios-haut { flex-direction: column; align-items: stretch; gap: 0; padding-top: .8rem; }
+.ios-ok { width: 100%; justify-content: center; margin-bottom: 1.6rem; }
+.ios-inter { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 50px; height: 30px; margin: 0; border-radius: 15px; background: var(--cream-400); cursor: pointer; transition: background .2s; }
+.ios-inter::after { content: ''; position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); transition: transform .2s; }
+.ios-inter:checked { background: var(--sage-500); }
+.ios-inter:checked::after { transform: translateX(20px); }
+.ios-inter:disabled { opacity: .6; }
+.ios-inter:focus-visible { outline: 2px solid var(--sage-600); outline-offset: 2px; }
+.ios-retour { display: inline-flex; align-items: center; gap: .15rem; margin: 0 0 .5rem -.4rem; min-height: 32px; color: var(--sage-600); text-decoration: none; font-weight: 500; }
+.ios-retour:hover { text-decoration: underline; }
+.ios-segment { display: flex; max-width: 340px; margin: 0 0 1.3rem; padding: 3px; border-radius: 10px; background: var(--cream-300); }
+.ios-segment a { flex: 1; text-align: center; padding: .45rem .8rem; border-radius: 8px; color: var(--text-secondary); text-decoration: none; font-weight: 500; }
+.ios-segment a[aria-current] { background: #fff; color: var(--sage-800); box-shadow: var(--shadow-sm); }
+@media (max-width: 420px) { .ios-champ > span { flex-basis: 34%; } .ios { padding-left: .9rem; padding-right: .9rem; } }
+@media (prefers-reduced-motion: reduce) { .ios-inter, .ios-inter::after { transition: none; } }

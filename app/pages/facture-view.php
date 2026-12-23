@@ -107,8 +107,8 @@ $emetteur = factureEmetteur($db, $userId);
                     <p class="text-sm text-muted">
                         <?php if (trim((string)($settings['nom_cabinet'] ?? '')) !== ''): ?><?= e($praticien['prenom'] . ' ' . $praticien['nom']) ?><br><?php endif; ?>
                         <?= nl2br(e($emetteur['adresse'])) ?><br>
-                        <?php if ($praticien['telephone']): ?>Tel: <?= e($praticien['telephone']) ?><br><?php endif; ?>
-                        <?php if ($praticien['email']): ?>Email: <?= e($praticien['email']) ?><br><?php endif; ?>
+                        <?php if ($emetteur['telephone']): ?>Tel: <?= e($emetteur['telephone']) ?><br><?php endif; ?>
+                        <?php if ($emetteur['email']): ?>Email: <?= e($emetteur['email']) ?><br><?php endif; ?>
                         <?php if ($emetteur['siret']): ?>SIRET: <?= e($emetteur['siret']) ?><?php endif; ?>
                     </p>
                 </div>

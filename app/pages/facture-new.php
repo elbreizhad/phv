@@ -60,7 +60,7 @@ $consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
 
 <div class="page-body animate-in">
     <?php if ($manqueFacture = factureManque($db, $userId)): ?>
-    <div class="alert alert-warning mb-2"><?= e($manqueFacture) ?> <a href="<?= url('parametres') ?>">Ouvrir les paramètres</a></div>
+    <div class="alert alert-warning mb-2"><?= e($manqueFacture) ?> <a href="<?= url('parametres', ['rub' => 'cabinet']) ?>">Compléter mon cabinet</a></div>
     <?php endif; ?>
     <form method="POST" action="<?= url('factures') ?>" id="facture-form">
         <input type="hidden" name="action" value="facture-save">
@@ -126,7 +126,7 @@ $consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
                             <span>Total</span>
                             <span id="total-ttc">0,00 €</span>
                         </div>
-                        <p class="text-sm text-muted" style="margin:.5rem 0 0">Pas de TVA à ajouter : la mention « TVA non applicable » figure en bas de la facture (réglable dans Paramètres).</p>
+                        <p class="text-sm text-muted" style="margin:.5rem 0 0">Pas de TVA à ajouter : la mention « TVA non applicable » figure en bas de la facture (réglable dans Réglages).</p>
                     </div>
                     <input type="hidden" name="montant_ht" id="montant_ht" value="0">
                     <input type="hidden" name="montant_tva" id="montant_tva" value="0">

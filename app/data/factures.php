@@ -80,12 +80,14 @@ const FACTURE_MENTIONS_DEFAUT = 'Naturopathe - Non conventionné - Règlement à
 /** Identité portée sur les factures : le cabinet (Paramètres), sinon le profil. */
 function factureEmetteur(PDO $db, int $userId): array
 {
-    $st = $db->prepare("SELECT u.siret, u.adresse, s.siret AS s_siret, s.adresse_cabinet FROM users u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.id = ?");
+    $st = $db->prepare("SELECT u.siret, u.adresse, u.telephone, u.email, s.siret AS s_siret, s.adresse_cabinet, s.telephone_cabinet, s.email_cabinet FROM users u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.id = ?");
     $st->execute([$userId]);
     $l = $st->fetch() ?: [];
     return [
         'siret' => trim((string)($l['s_siret'] ?? '')) ?: trim((string)($l['siret'] ?? '')),
         'adresse' => trim((string)($l['adresse_cabinet'] ?? '')) ?: trim((string)($l['adresse'] ?? '')),
+        'telephone' => trim((string)($l['telephone_cabinet'] ?? '')) ?: trim((string)($l['telephone'] ?? '')),
+        'email' => trim((string)($l['email_cabinet'] ?? '')) ?: trim((string)($l['email'] ?? '')),
     ];
 }
 
@@ -94,7 +96,7 @@ function factureManque(PDO $db, int $userId): ?string
 {
     $em = factureEmetteur($db, $userId);
     $manque = array_keys(array_filter(['votre SIRET' => $em['siret'] === '', 'votre adresse' => $em['adresse'] === '']));
-    return $manque ? 'Avant d\'émettre une facture, renseignez ' . implode(' et ', $manque) . ' dans « Paramètres › Cabinet » : c\'est obligatoire sur une facture.' : null;
+    return $manque ? 'Avant d\'émettre une facture, renseignez ' . implode(' et ', $manque) . ' dans « Réglages › Cabinet et factures » : c\'est obligatoire sur une facture.' : null;
 }
 
 function factureMentionsDefaut(?string $mentions): string

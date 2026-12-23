@@ -78,7 +78,8 @@ switch ($vue) {
         break;
 }
 
-// Heures affichées : celles des Paramètres, élargies si un rendez-vous est plus tôt ou plus tard
+$dureeHabituelle = reglagesDureeRdv($db, $userId);
+// Heures affichées : celles des Réglages, élargies si un rendez-vous est plus tôt ou plus tard
 $horStmt = $db->prepare("SELECT HOUR(premiere_heure_agenda), HOUR(derniere_heure_agenda) FROM user_settings WHERE user_id = ?");
 $horStmt->execute([$userId]);
 [$heureDebut, $heureFin] = $horStmt->fetch(PDO::FETCH_NUM) ?: [8, 20];
@@ -388,7 +389,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                         <label class="form-label">Type de RDV</label>
                         <select name="type_rdv" id="rdv_type" class="form-control" onchange="updateDuree()">
                             <?php foreach (RDV_TYPES as $key => $type): ?>
-                                <option value="<?= $key ?>" data-duree="<?= $type['duree'] ?>" data-couleur="<?= $type['couleur'] ?>"><?= $type['label'] ?></option>
+                                <option value="<?= $key ?>" data-duree="<?= in_array($key, ['suivi', 'visio', 'autre'], true) ? $dureeHabituelle : $type['duree'] ?>" data-couleur="<?= $type['couleur'] ?>"><?= $type['label'] ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
@@ -414,7 +415,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Durée (min)</label>
-                        <input type="number" name="duree_minutes" id="rdv_duree" class="form-control" value="90" min="15" step="15">
+                        <input type="number" name="duree_minutes" id="rdv_duree" class="form-control" value="90" min="5" step="5">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Tarif (€)</label>

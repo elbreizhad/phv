@@ -87,6 +87,7 @@ $caMois = $caMoisStmt->fetchColumn() ?: 0;
 </div>
 
 <div class="page-body animate-in">
+    <?= empty($lectureSeule) ? facturationOnglets('factures') : '' ?>
     <!-- Stats -->
     <div class="stats-grid">
         <div class="stat-card">

@@ -9,7 +9,7 @@ require_once __DIR__ . '/../../data/factures.php';
 
 $db = getDB();
 $userId = currentUserId();
-$retour = getPost('retour') === 'demandes' ? 'demandes' : (getPost('retour') === 'facture-view' ? 'facture-view' : 'paiements');
+$retour = getPost('retour') === 'demandes' ? 'demandes' : (getPost('retour') === 'facture-view' ? 'facture-view' : 'reglements');
 $params = $retour === 'facture-view' ? ['id' => (int)getPost('facture_id')] : ($retour === 'demandes' ? ['statut' => getPost('statut_retour') ?: 'nouvelle'] : []);
 
 try {
@@ -33,7 +33,7 @@ try {
     // paiement-demander
     $p = payPraticien($db, $userId);
     if (!payPraticienActif($p)) {
-        flashSet('error', "Choisissez d'abord vos moyens de paiement (Configuration › Paiements).");
+        flashSet('error', "Choisissez d'abord vos moyens de paiement (Réglages › Moyens de paiement).");
         redirect('paiements');
     }
     $montant = (int)round((float)str_replace(',', '.', getPost('montant')) * 100);

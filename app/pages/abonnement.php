@@ -76,6 +76,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
 
 <div class="page-header">
     <div>
+        <?= reglagesRetour() ?>
         <h1>Abonnement</h1>
         <p class="subtitle">Votre formule NaturoVisio et vos prélèvements</p>
     </div>

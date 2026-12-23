@@ -77,7 +77,7 @@ if (in_array($page, $adminPages)) {
 // Verrouillage abonnement : un praticien sans abonnement actif (ni essai en
 // cours) ne peut accéder qu'à la page Abonnement. Les administrateurs ne
 // sont jamais verrouillés.
-$subscriptionExemptPages = ['abonnement', 'securite', 'logout', 'aide-tchat-api', 'aide'];
+$subscriptionExemptPages = ['abonnement', 'parametres', 'securite', 'logout', 'aide-tchat-api', 'aide'];
 // Une fois l'essai ou l'abonnement terminé, les dossiers et les factures restent
 // consultables et exportables, sans pouvoir être modifiés.
 $pagesLecture = ['clients', 'client-view', 'client-export', 'client-timeline', 'client-evolution', 'factures', 'facture-view', 'facture-export', 'phv-beta-print', 'export-complet'];
@@ -215,8 +215,6 @@ $validPages = [
     'statistiques',
     // Paramètres
     'parametres',
-    'parametres-cabinet',
-    'parametres-prestations',
     // Abonnement
     'abonnement',
     // Site public NaturoVisio
@@ -238,6 +236,7 @@ $validPages = [
     'double-auth',
     'securite',
     'paiements',
+    'reglements',
     'payer',
 ];
 
@@ -460,10 +459,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             break;
 
         // Paramètres
-        case 'settings-save':
-            require __DIR__ . '/pages/actions/settings-save.php';
-            break;
-
         case 'site-update':
             requireAdmin();
             require __DIR__ . '/pages/actions/site-update.php';
@@ -578,23 +573,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'admin-code-toggle':
             requireAdmin();
             require __DIR__ . '/pages/actions/admin-code-toggle.php';
-            break;
-
-        case 'prestation-save':
-            require __DIR__ . '/pages/actions/prestation-save.php';
-            break;
-
-        case 'prestation-delete':
-            $prestationId = (int)getPost('prestation_id');
-            $db = getDB();
-            $del = $db->prepare("DELETE FROM prestations WHERE id = ? AND user_id = ?");
-            $del->execute([$prestationId, currentUserId()]);
-            if ($del->rowCount() > 0) {
-                flashSet('success', 'Prestation supprimée.');
-            } else {
-                flashSet('error', "Élément introuvable, ou élément de la bibliothèque commune (non supprimable).");
-            }
-            redirect('parametres');
             break;
 
         // Recettes

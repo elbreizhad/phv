@@ -14,10 +14,10 @@ $restants = count(json_decode((string)($compte['totp_secours'] ?? ''), true) ?: 
 ?>
 <div class="page-header">
     <div>
+        <?php if (!$impose) { echo reglagesRetour(); } ?>
         <h1>Sécurité</h1>
         <p class="subtitle">Votre mot de passe et la double authentification</p>
     </div>
-    <?php if (!$impose): ?><a href="<?= url('parametres') ?>" class="btn btn-secondary">Paramètres</a><?php endif; ?>
 </div>
 
 <div class="page-body animate-in" style="max-width:760px">

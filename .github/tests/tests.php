@@ -106,7 +106,7 @@ verifie('création consultation', $consult > 0);
 $pages = ['dashboard', 'agenda', 'demandes', 'clients', 'client-new', "client-view&id=$client", "client-edit&id=$client", "client-evolution&id=$client",
     "client-objectifs&id=$client", "client-timeline&id=$client", "client-export&id=$client", 'consultations', 'consultation-new', "consultation-beta&id=$consult",
     "phv-beta&id=$consult", 'phv-modeles', 'bibliotheque', 'fiches', 'ressources', 'produits', 'protocoles', 'recettes', 'phv-templates', 'factures', 'facture-new',
-    'paiements', 'ma-page-publique', 'abonnement', 'parametres', 'demarrage', 'demarrage&etape=cabinet', 'demarrage&etape=seances', 'demarrage&etape=reglement', 'demarrage&etape=page', 'demarrage&etape=fin', 'securite', 'statistiques', 'aide'];
+    'paiements', 'ma-page-publique', 'abonnement', 'reglements', 'parametres', 'parametres&rub=profil', 'parametres&rub=cabinet', 'parametres&rub=seances', 'parametres&rub=seance', 'parametres&rub=agenda', 'demarrage', 'demarrage&etape=cabinet', 'demarrage&etape=seances', 'demarrage&etape=reglement', 'demarrage&etape=page', 'demarrage&etape=fin', 'securite', 'statistiques', 'aide'];
 $admin = new Nav($base);
 $admin->connecter('test_admin', $mdp);
 $pagesAdmin = ['admin-users', "admin-user-edit&id={$ids['test_a']}", 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-fiches', 'admin-site'];
@@ -264,7 +264,31 @@ if (is_file($fichierAbo)) {
     verifie('page publiée avec le tarif', $pp && (int)$pp['publie'] === 1 && str_contains((string)$pp['prix_premiere'], '72,5') && $pp['presentation'] === 'Bonjour' && $pp['themes'] === 'stress', json_encode($pp));
     $r = $n1->aller('demarrage');
     verifie('cabinet prêt', str_contains($r['corps'], 'Votre cabinet est prêt') && !preg_match('/(Warning|Notice|Deprecated|Fatal error)<\/b>/', $r['corps']));
+    // --- Réglages ---
+    $rub = fn(string $r, array $d) => $n1->aller("parametres&rub=$r", ['action' => 'reglage'] + $d);
+    $r = $n1->aller('parametres');
+    verifie('réglages : état affiché', str_contains($r['corps'], '07:00 – 21:00') && str_contains($r['corps'], '1 séance') && str_contains($r['corps'], 'En ligne'));
+    verifie('réglages : e-mail vide ou déjà pris refusé', $rub('profil', ['prenom' => 'Zoé', 'nom' => 'Été', 'email' => ''])['code'] === 200
+        && $rub('profil', ['prenom' => 'Zoé', 'nom' => 'Été', 'email' => 'test_b@example.com'])['code'] === 200 && $statut("SELECT email FROM users WHERE id = ?", [$neuf]) === 'nouvelle@example.com');
+    $rub('cabinet', ['adresse_cabinet' => '5 rue Neuve', 'telephone_cabinet' => '0203040506', 'email_cabinet' => 'cabinet@example.com', 'siret' => '98765432100022', 'site_web' => 'exemple.fr', 'mentions_facture' => 'Merci']);
+    verifie('réglages : une seule saisie du cabinet', $statut("SELECT CONCAT(telephone, siret) FROM users WHERE id = ?", [$neuf]) === '020304050698765432100022'
+        && $statut("SELECT siret FROM praticien_pages WHERE user_id = ?", [$neuf]) === '98765432100022' && str_starts_with((string)$statut("SELECT premiere_heure_agenda FROM user_settings WHERE user_id = ?", [$neuf]), '07:00'));
+    $db->exec("INSERT INTO clients (user_id, nom, prenom) VALUES ($neuf, 'Test', 'Client')");
+    $n1->aller('facture-new', ['client_id' => (int)$db->lastInsertId()] + $facture);
+    $idf = (int)$statut("SELECT id FROM factures WHERE user_id = ? ORDER BY id DESC LIMIT 1", [$neuf]);
+    verifie('facture : coordonnées du cabinet', str_contains($n1->aller("facture-export&id=$idf")['corps'], '0203040506') && str_contains($n1->aller("facture-view&id=$idf")['corps'], 'cabinet@example.com'));
+    $rub("seance&id=$autre", ['nom' => 'Bilan', 'duree' => '80', 'tarif' => '62,50 €']);
+    verifie('réglages : tarif avec virgule', (float)$statut("SELECT tarif FROM prestations WHERE id = ?", [$autre]) === 62.5);
+    $a->aller("parametres&rub=seance&id=$autre", ['action' => 'reglage', 'nom' => 'Pris', 'duree' => '60', 'tarif' => '1']);
+    $a->aller("parametres&rub=seance&id=$autre", ['action' => 'reglage-supprimer']);
+    verifie("réglages : séances d'un autre praticien intouchables", $statut("SELECT nom FROM prestations WHERE id = ?", [$autre]) === 'Bilan');
+    $rub('agenda', ['debut' => '09:00', 'fin' => '18:00', 'duree' => '50']);
+    verifie("réglages : durée proposée par l'agenda", str_contains($n1->aller('agenda')['corps'], 'value="suivi" data-duree="50"'));
+    $n1->aller('parametres', ['action' => 'automatismes-reglages', 'auto_suivi' => '1']);
+    verifie('réglages : interrupteurs', $statut("SELECT CONCAT(auto_rappel, auto_suivi) FROM users WHERE id = ?", [$neuf]) === '01');
     $db->exec("UPDATE subscriptions SET statut = 'expire' WHERE user_id = $neuf");
+    $n1->aller('parametres&rub=seance', ['action' => 'reglage', 'nom' => 'Interdit', 'duree' => '60', 'tarif' => '1']);
+    verifie('réglages en lecture seule sans abonnement', str_contains($n1->aller('parametres')['corps'], 'Votre accès est terminé') && !$statut("SELECT 1 FROM prestations WHERE user_id = ? AND nom = 'Interdit'", [$neuf]));
     verifie('configuration fermée sans abonnement', str_contains($n1->aller('demarrage')['vers'], 'abonnement'));
     $db->exec("DELETE FROM users WHERE id = $neuf");
 }

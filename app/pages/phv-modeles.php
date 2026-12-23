@@ -75,6 +75,7 @@ function pmVignette(array $c, array $titres, array $groupes, array $sectionsDef,
 ?>
 <div class="page-header">
     <div>
+        <?= reglagesRetour() ?>
         <h1>Modèles de PHV</h1>
         <p class="subtitle">Préparez vos programmes types hors consultation. Ils se proposent ensuite dans tous vos PHV.</p>
     </div>

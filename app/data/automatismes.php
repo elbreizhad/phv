@@ -12,7 +12,7 @@
  * index.php?page=automatismes&cle=… (conseillé, toutes les heures) ; à
  * défaut, l'appli fait le tour elle-même au plus toutes les 30 minutes quand
  * quelqu'un l'utilise.
- * Chaque praticien peut couper l'un ou l'autre dans Paramètres. Rien n'est
+ * Chaque praticien peut couper l'un ou l'autre dans Réglages. Rien n'est
  * envoyé pour un compte sans abonnement en cours, ni la nuit (21 h – 8 h).
  */
 require_once __DIR__ . '/email.php';

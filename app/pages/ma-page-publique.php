@@ -41,6 +41,8 @@ if ($brouillon) {
 $app = ppApparenceNettoyer(json_decode((string) ($val['apparence'] ?? ''), true));
 $themesChoisis = array_filter(explode(',', (string) $val['themes']));
 
+require_once __DIR__ . '/../data/factures.php';
+$siretCabinet = factureEmetteur($db, $userId)['siret'] ?: (string)$pp['siret'];
 $urlPublique = pagePubliqueUrl($pp['slug']);
 $aboOk = isAdmin() || hasActiveSubscription($userId);
 
@@ -60,6 +62,7 @@ $conf = [
 ?>
 <div class="page-header">
     <div>
+        <?= reglagesRetour() ?>
         <h1>Ma page publique</h1>
         <p class="subtitle">Composez votre page module par module : l'aperçu se met à jour pendant que vous écrivez.</p>
     </div>
@@ -161,7 +164,7 @@ $conf = [
                     <div class="form-group"><label class="form-label">Adresse de la page *</label>
                         <input type="text" name="slug" class="form-control" required pattern="[a-z0-9\-]{3,60}" maxlength="60" value="<?= e($val['slug']) ?>">
                         <p class="form-hint">Lettres minuscules, chiffres et tirets. Évitez de la changer une fois publiée (Google l'aura référencée).</p></div>
-                    <div class="form-group"><label class="form-label">SIRET</label><input type="text" name="siret" class="form-control" maxlength="20" value="<?= e($val['siret']) ?>"></div>
+                    <p class="form-hint">SIRET affiché : <?= e($siretCabinet) ?: 'non renseigné' ?> (<a href="<?= url('parametres', ['rub' => 'cabinet']) ?>">Réglages › Cabinet et factures</a>).</p>
                     <label class="form-check" style="margin:0"><input type="checkbox" name="publie" value="1" <?= !empty($val['publie']) ? 'checked' : '' ?>> <span><strong>Publier ma page</strong> (visible par le public et par Google)</span></label>
                     <p class="form-hint" style="margin-top:.6rem">Rappel : pas de promesse de guérison, pas de témoignage inventé, pas d'arrêt de traitement.</p>
                 </div>

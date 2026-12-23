@@ -112,7 +112,7 @@ try {
     <div class="card mb-2">
         <div class="card-header"><h3>Envois automatiques</h3></div>
         <div class="card-body">
-            <p class="text-sm" style="margin-top:0">Rappels la veille des rendez-vous et questionnaires de suivi J+7 / J+21, au nom de chaque praticien (qui peut les couper dans ses Paramètres). Envoyés entre 8 h et 21 h.</p>
+            <p class="text-sm" style="margin-top:0">Rappels la veille des rendez-vous et questionnaires de suivi J+7 / J+21, au nom de chaque praticien (qui peut les couper dans ses Réglages). Envoyés entre 8 h et 21 h.</p>
             <p class="text-sm">Dernier passage : <strong><?= $autoDernier ? e(date('d/m/Y à H:i', strtotime($autoDernier['maj_at']))) : 'jamais' ?></strong>
                 <?php if ($autoCr): ?> — <?= (int)($autoCr['rappels'] ?? 0) ?> rappel(s), <?= (int)($autoCr['suivis'] ?? 0) ?> suivi(s), <?= (int)($autoCr['liens'] ?? 0) ?> lien(s) créé(s)<?= !empty($autoCr['echecs']) ? ', <strong>' . (int)$autoCr['echecs'] . ' échec(s)</strong>' : '' ?><?php endif; ?></p>
             <?php if ($cronUrl): ?>

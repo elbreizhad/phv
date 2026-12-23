@@ -69,13 +69,16 @@ function demarrageReglages(PDO $db, int $userId, array $champs): void
         ->execute([$userId, ...array_values($champs)]);
 }
 
-/** @throws RuntimeException message lisible */
-function demarrageCabinet(PDO $db, int $userId, array $in): void
+/**
+ * Coordonnées du cabinet : une seule saisie, reprise sur les factures, les PHV
+ * et la page publique. @throws RuntimeException message lisible
+ */
+function demarrageCabinet(PDO $db, int $userId, array $in, bool $adresseObligatoire = true): void
 {
     $t = static fn(string $k, int $max) => mb_substr(trim((string)($in[$k] ?? '')), 0, $max);
     $siret = preg_replace('/\D+/', '', $t('siret', 40));
     $email = $t('email_cabinet', 255);
-    if ($t('adresse_cabinet', 500) === '') {
+    if ($adresseObligatoire && $t('adresse_cabinet', 500) === '') {
         throw new RuntimeException('Indiquez votre adresse professionnelle : elle est obligatoire sur vos factures.');
     }
     if ($siret !== '' && strlen($siret) !== 14) {
@@ -84,15 +87,32 @@ function demarrageCabinet(PDO $db, int $userId, array $in): void
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         throw new RuntimeException('L\'adresse e-mail du cabinet n\'est pas valide.');
     }
-    demarrageReglages($db, $userId, [
+    $champs = [
         'nom_cabinet' => $t('nom_cabinet', 255),
         'adresse_cabinet' => $t('adresse_cabinet', 500),
         'telephone_cabinet' => $t('telephone_cabinet', 20),
         'email_cabinet' => $email,
         'siret' => $siret,
-    ]);
-    if ($siret !== '') {
-        $db->prepare('UPDATE users SET siret = ? WHERE id = ?')->execute([$siret, $userId]);
+    ];
+    if (isset($in['site_web'])) {
+        $site = $t('site_web', 255);
+        $site = $site !== '' && !preg_match('#^https?://#i', $site) ? 'https://' . $site : $site;
+        if ($site !== '' && !filter_var($site, FILTER_VALIDATE_URL)) {
+            throw new RuntimeException('L\'adresse du site web n\'est pas valide.');
+        }
+        $champs['site_web'] = $site;
+    }
+    if (isset($in['mentions_facture'])) {
+        $champs['mentions_facture'] = $t('mentions_facture', 2000);
+    }
+    demarrageReglages($db, $userId, $champs);
+    // Repris par le profil et la page publique : une seule valeur partout
+    $db->prepare('UPDATE users SET siret = ?, adresse = ?, telephone = ? WHERE id = ?')
+        ->execute([$siret, $champs['adresse_cabinet'], $champs['telephone_cabinet'], $userId]);
+    try {
+        $db->prepare('UPDATE praticien_pages SET siret = ? WHERE user_id = ?')->execute([$siret ?: null, $userId]);
+    } catch (PDOException $e) {
+        // table créée au prochain déploiement
     }
 }
 
@@ -106,7 +126,7 @@ function demarrageSeances(PDO $db, int $userId, array $in): void
     foreach (array_slice((array)($in['prestations'] ?? []), 0, 30) as $p) {
         $p = (array)$p;
         $nom = mb_substr(trim((string)($p['nom'] ?? '')), 0, 255);
-        $tarif = str_replace([' ', "\u{00A0}", "\u{202F}", '€', ','], ['', '', '', '', '.'], (string)($p['tarif'] ?? ''));
+        $tarif = trim((string)($p['tarif'] ?? ''));
         $duree = (int)($p['duree'] ?? 0);
         if ($tarif === '') {
             if ((int)($p['id'] ?? 0)) {
@@ -117,7 +137,8 @@ function demarrageSeances(PDO $db, int $userId, array $in): void
         if ($nom === '') {
             throw new RuntimeException('Donnez un nom à chaque séance qui a un tarif.');
         }
-        if (!preg_match('/^\d{1,5}(\.\d{1,2})?$/', $tarif)) {
+        $tarif = reglagesTarif($tarif);
+        if ($tarif === null) {
             throw new RuntimeException('Tarif de « ' . $nom . ' » : écrivez un montant, par exemple 70 ou 62,50.');
         }
         if ($duree < 5 || $duree > 480) {

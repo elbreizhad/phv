@@ -505,7 +505,7 @@ body.plein-ecran .main-content{margin-left:0!important}
                         <label class="pc-coche"><input type="checkbox" data-st-info="<?= e($k) ?>" <?= in_array($k, $style['infos'], true) ? 'checked' : '' ?>> <?= e($l) ?></label>
                     <?php endforeach; ?>
                     <div class="pc-champ" style="margin-top:.4rem"><label for="stMention">Ma mention</label><input type="text" id="stMention" data-st="mention" maxlength="120" value="<?= e($style['mention']) ?>" placeholder="Ex. : Naturopathe certifiée"></div>
-                    <p class="pc-note">Nom, adresse, téléphone, e-mail et site viennent de <a href="<?= url('parametres') ?>">Paramètres</a>.</p>
+                    <p class="pc-note">Nom, adresse, téléphone, e-mail et site viennent de <a href="<?= url('parametres', ['rub' => 'cabinet']) ?>">Réglages › Cabinet</a>.</p>
                 </fieldset>
                 <fieldset><legend>Citation d'ouverture</legend>
                     <label class="pc-coche"><input type="checkbox" data-st="citation_afficher" <?= $style['citation_afficher'] ? 'checked' : '' ?>> Afficher une citation sous l'en-tête</label>

@@ -6,6 +6,7 @@
  */
 require_once __DIR__ . '/../../data/site-schema.php';
 require_once __DIR__ . '/../../data/site-public.php';
+require_once __DIR__ . '/../../data/factures.php';
 
 $db = getDB();
 $userId = (int) currentUserId();
@@ -54,10 +55,13 @@ if ($erreurs) {
 $data = $identite + [
     'slug' => $slug,
     'publie' => !empty($_POST['publie']) ? 1 : 0,
-    'siret' => mb_substr(trim((string) getPost('siret')), 0, 20) ?: null,
     'blocs' => json_encode($blocs, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
     'apparence' => json_encode($apparence),
 ] + ppColonnesHeritees($blocs);
+// SIRET : celui du cabinet (Réglages) ; s'il est vide, la page garde le sien
+if ($siret = factureEmetteur($db, $userId)['siret']) {
+    $data['siret'] = mb_substr($siret, 0, 20);
+}
 
 $cols = array_keys($data);
 $existe = $db->prepare("SELECT 1 FROM praticien_pages WHERE user_id = ?");
