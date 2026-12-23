@@ -268,7 +268,7 @@ $capture = function (string $nom, string $titre, string $texte): string {
 <section class="fd-plain" id="fonctions">
   <div class="wrap">
     <h2 class="fd-h2">Toutes les fonctions, étape par étape</h2>
-    <p class="fd-sub">Ce que vous avez entre les mains, au fil d'un accompagnement. Captures de l'appli : personnes et données fictives, touchez une image pour l'agrandir.</p>
+    <p class="fd-sub">Ce que vous avez entre les mains, au fil d'un accompagnement. Captures de l'appli : personnes et données fictives, touchez une image pour l'ouvrir et zoomer.</p>
     <?php $n = 0; foreach ($moments as $moment => $feats): $n++; ?>
     <div class="fd-moment">
       <h3><span><?= $n ?></span><?= h($moment) ?></h3>
@@ -368,4 +368,5 @@ $faqFondateurs = [
     </div>
   </div>
 </section>
+<script src="<?= h(siteUrl('/assets/visionneuse.js')) ?>?v=<?= @filemtime(__DIR__ . '/../assets/visionneuse.js') ?: 1 ?>" defer></script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

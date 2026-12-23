@@ -356,6 +356,22 @@ legend .opt{font-weight:400;color:var(--ink-soft)}
 .fd-caps-tel .fd-cap:not(:only-child) img{aspect-ratio:1280/680}
 .fd-caps-tel .fd-cap-tel:not(:only-child) img{aspect-ratio:390/621}
 }
+.fd-cap a{cursor:zoom-in}
+.vis{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#14201a;color:#f1f6f0;overflow:hidden}
+.vis[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.vis-scene{display:grid;place-items:center;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;padding:12px;min-height:0;min-width:0}
+.vis-scene.zoome{cursor:grab}.vis-scene.zoome:active{cursor:grabbing}
+.vis-scene img{grid-area:1/1;max-width:100%;max-height:100%;width:auto;height:auto;min-width:0;min-height:0;object-fit:contain;border-radius:6px;transform-origin:center;-webkit-touch-callout:none}
+.vis-haut{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:max(12px,env(safe-area-inset-top)) 14px 10px;background:#14201a;position:relative;z-index:1}
+.vis-legende{margin:0;line-height:1.4;color:#cfe0d3}
+.vis-legende b{color:#fff;display:block}
+.vis-barre{display:flex;justify-content:center;gap:8px;padding:12px 12px max(14px,env(safe-area-inset-bottom));background:#14201a;position:relative;z-index:1}
+.vis button{min-width:46px;height:46px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:#24382d;color:#fff;font-family:inherit;font-weight:600;font-size:1.6rem;line-height:1;cursor:pointer;padding:0 10px}
+.vis button[data-v=ajuster]{min-width:76px;font-size:.95rem}
+.vis button:hover:not(:disabled){background:#35513f}
+.vis button:disabled{opacity:.4;cursor:default}
+.vis button:focus-visible{outline:3px solid #e6a07f;outline-offset:2px}
+.vis .vis-fermer{flex:none;border-radius:50%;padding:0;font-size:1.2rem}
 @media(max-width:859px){.fd-cap-tel{max-width:300px;margin-inline:auto}}
 .fd-feats{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
 .fd-feats>li{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:.8rem}
