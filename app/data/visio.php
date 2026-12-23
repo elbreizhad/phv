@@ -41,15 +41,100 @@ function syncVisioSchema(PDO $db): array
     return ['Tables de la visio vérifiées (visio_salles, visio_signaux).'];
 }
 
-/** Serveurs STUN/TURN : config/visio.php (VISIO_ICE_SERVERS) s'il existe, sinon un STUN public. */
-function visioIceServers(): array
+/** Réglage manuel sur le serveur (config/visio.php, VISIO_ICE_SERVERS) : prioritaire s'il existe. */
+function visioFichierManuel(): ?array
 {
     $fichier = __DIR__ . '/../config/visio.php';
-    if (file_exists($fichier)) {
+    if (is_file($fichier)) {
         require_once $fichier;
     }
-    if (defined('VISIO_ICE_SERVERS') && is_array(VISIO_ICE_SERVERS) && VISIO_ICE_SERVERS) {
-        return VISIO_ICE_SERVERS;
+    return defined('VISIO_ICE_SERVERS') && is_array(VISIO_ICE_SERVERS) && VISIO_ICE_SERVERS ? VISIO_ICE_SERVERS : null;
+}
+
+/** Clé du relais Cloudflare (Administration > Visio), dans config/visio-relais.php : jamais dans Git. */
+function visioRelaisConfig(): array
+{
+    $cfg = ['cle_id' => '', 'secret' => ''];
+    $fichier = __DIR__ . '/../config/visio-relais.php';
+    if (is_file($fichier)) {
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($fichier, true);
+        }
+        $lu = (static fn() => include $fichier)();
+        if (is_array($lu)) {
+            $cfg = array_merge($cfg, array_intersect_key($lu, $cfg));
+        }
+    }
+    return array_map(static fn($v) => trim((string)$v), $cfg);
+}
+
+function visioRelaisPret(): bool
+{
+    $cfg = visioRelaisConfig();
+    return $cfg['cle_id'] !== '' && $cfg['secret'] !== '' && function_exists('curl_init');
+}
+
+/** @throws RuntimeException */
+function visioRelaisEnregistrer(array $cfg): void
+{
+    $dossier = __DIR__ . '/../config';
+    $tmp = $dossier . '/visio-relais.php.tmp' . bin2hex(random_bytes(4));
+    $contenu = "<?php\n// Relais de la visio (Administration > Visio). Ne jamais mettre ce fichier dans Git.\nreturn " . var_export($cfg, true) . ";\n";
+    if (!is_writable($dossier) || file_put_contents($tmp, $contenu, LOCK_EX) === false || !rename($tmp, $dossier . '/visio-relais.php')) {
+        @unlink($tmp);
+        throw new RuntimeException("Impossible d'écrire config/visio-relais.php sur le serveur (droits du dossier config/).");
+    }
+    @chmod($dossier . '/visio-relais.php', 0640);
+}
+
+/**
+ * Accès temporaires au relais : la clé ne quitte jamais le serveur, les
+ * navigateurs ne reçoivent qu'un identifiant qui expire. Rien sur le client
+ * ni la séance n'est envoyé à Cloudflare ici.
+ * @throws RuntimeException
+ */
+function visioRelaisAcces(array $cfg, int $duree): array
+{
+    if ($cfg['cle_id'] === '' || $cfg['secret'] === '' || !function_exists('curl_init')) {
+        throw new RuntimeException("Le relais n'est pas réglé.");
+    }
+    $ch = curl_init('https://rtc.live.cloudflare.com/v1/turn/keys/' . rawurlencode($cfg['cle_id']) . '/credentials/generate-ice-servers');
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 3, CURLOPT_TIMEOUT => 5,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $cfg['secret'], 'Content-Type: application/json'],
+        CURLOPT_POSTFIELDS => json_encode(['ttl' => $duree])]);
+    $corps = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    if (in_array($code, [400, 401, 403, 404], true)) {
+        throw new RuntimeException("Cloudflare refuse la clé : vérifiez l'identifiant et le code secret.");
+    }
+    $serveurs = [];
+    $relais = false;
+    foreach ((array)(json_decode((string)$corps, true)['iceServers'] ?? []) as $s) {
+        // le port 53 est bloqué par les navigateurs et ralentit la connexion
+        $urls = array_values(array_filter((array)($s['urls'] ?? []), static fn($u) => is_string($u) && preg_match('/^(stun|turns?):(?!.*:53(\?|$))/', $u)));
+        if ($urls) {
+            $relais = $relais || !empty($s['credential']);
+            $serveurs[] = ['urls' => $urls] + array_intersect_key($s, ['username' => 1, 'credential' => 1]);
+        }
+    }
+    if ($code < 200 || $code > 299 || !$relais) {
+        throw new RuntimeException('Cloudflare ne répond pas correctement (code ' . $code . '). Réessayez dans un instant.');
+    }
+    return $serveurs;
+}
+
+/** Serveurs de mise en relation donnés aux deux navigateurs. Relais en panne : l'appel part quand même en direct. */
+function visioIceServers(): array
+{
+    if ($manuel = visioFichierManuel()) {
+        return $manuel;
+    }
+    if (visioRelaisPret()) {
+        try {
+            return visioRelaisAcces(visioRelaisConfig(), 12 * 3600);
+        } catch (RuntimeException $e) {
+            error_log('Visio, relais indisponible : ' . $e->getMessage());
+        }
     }
     return [['urls' => 'stun:stun.l.google.com:19302']];
 }

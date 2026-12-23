@@ -3,7 +3,7 @@
  * Administration : une seule page de listes groupées, comme les Réglages.
  * Chaque ligne montre l'état actuel (en orange : à faire) et ouvre sa rubrique.
  */
-foreach (['abonnements', 'ia', 'email', 'automatismes', 'sauvegardes', 'catalogue-complements'] as $f) {
+foreach (['abonnements', 'ia', 'email', 'automatismes', 'visio', 'sauvegardes', 'catalogue-complements'] as $f) {
     require_once __DIR__ . '/../data/' . $f . '.php';
 }
 $db = getDB();
@@ -67,6 +67,7 @@ $copieVieille = !$copie || strtotime($copie) < time() - 30 * 86400;
         <?= reglagesLigne('paiements', '#4a7a9b', 'Paiements par carte', $payTexte, url('admin-paiements'), !payCle()) ?>
         <?= reglagesLigne('ia', '#6b4a9b', 'IA', $iaTexte, url('admin-ia'), iaCle() === null) ?>
         <?= reglagesLigne('email', '#c4704b', 'E-mails', emailPret() ? 'Envoi prêt' : 'À configurer', url('admin-emails'), !emailPret()) ?>
+        <?= reglagesLigne('visio', '#4a6741', 'Visio', visioRelaisPret() || visioFichierManuel() ? 'Avec relais' : 'Sans relais', url('admin-visio')) ?>
     </div>
 
     <h2 id="systeme">Système</h2>

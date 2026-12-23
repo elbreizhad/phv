@@ -29,7 +29,7 @@ require __DIR__ . '/../includes/header.php';
     <p><strong>Sur quelle base ?</strong> Votre consentement pour vos données de santé, que vous pouvez retirer à tout moment auprès de votre naturopathe ; la loi pour les factures.</p>
 
     <h3>La visio</h3>
-    <p>L'image et le son passent d'un appareil à l'autre. Si une liaison directe est impossible, ils peuvent transiter, chiffrés, par un serveur relais. Ils ne sont pas enregistrés. Pour relier les deux appareils, leurs adresses IP sont transmises à un serveur technique de Google.</p>
+    <p>L'image et le son passent d'un appareil à l'autre. Si une liaison directe est impossible, ils peuvent transiter, chiffrés, par un serveur relais. Ils ne sont pas enregistrés. Pour relier les deux appareils, leurs adresses IP sont transmises à un serveur technique de Cloudflare ou de Google, et ce relais, s'il sert, est celui de Cloudflare (sociétés américaines).</p>
 
     <h3>La transcription et l'IA, seulement avec votre accord</h3>
     <ul>

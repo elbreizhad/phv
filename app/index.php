@@ -69,7 +69,7 @@ if (!empty($_SESSION['mdp_a_changer']) && isLoggedIn() && !in_array($page, ['sec
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin', 'admin-site', 'admin-site-export', 'admin-fiches', 'admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
+$adminPages = ['admin', 'admin-site', 'admin-site-export', 'admin-fiches', 'admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-visio', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -230,6 +230,7 @@ $validPages = [
     'admin-paiements',
     'admin-abonnements',
     'admin-emails',
+    'admin-visio',
     'admin-catalogue',
     'admin-site',
     'inscription',
@@ -540,6 +541,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'fiche-import-annuler':
         case 'admin-fiche':
             require __DIR__ . '/pages/actions/fiche-actions.php';
+            break;
+
+        case 'admin-visio-save':
+            requireAdmin();
+            require __DIR__ . '/pages/actions/admin-visio-save.php';
             break;
 
         case 'admin-emails-save':

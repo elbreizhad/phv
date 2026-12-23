@@ -12,7 +12,7 @@ const SITE_AUTEUR = "L'équipe NaturoVisio";
  * contrat sur les données (à changer en même temps que CONDITIONS_VERSION
  * dans app/config/app.php).
  */
-const SITE_JURIDIQUE_MAJ = '2026-12-22';
+const SITE_JURIDIQUE_MAJ = '2026-12-23';
 
 function siteEditeur(): array
 {

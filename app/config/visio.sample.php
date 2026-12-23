@@ -1,5 +1,8 @@
 <?php
 /**
+ * Le plus simple est Administration > Visio (relais Cloudflare). Ce fichier sert
+ * pour un autre relais, et passe avant ce réglage.
+ *
  * Réglages de la visio (facultatif). À copier en config/visio.php sur le
  * serveur, jamais dans Git si vous y mettez des identifiants.
  *

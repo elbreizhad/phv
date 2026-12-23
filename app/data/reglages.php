@@ -44,6 +44,7 @@ function reglagesSvg(string $cle): string
         'voir' => '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
         'catalogue' => '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
         'stats' => '<path d="M18 20V10M12 20V4M6 20v-6"/>',
+        'visio' => '<path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
         'maj' => '<path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/>',
         'email' => '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',
     ];
@@ -64,7 +65,7 @@ function menuSous(string $cle, bool $ouvert, string $page, array $faire = []): s
         'praticiens' => ['Praticiens', 'praticiens', ['admin-users', 'admin-user-edit', 'admin-abonnements', 'admin-codes'], 0],
         'site' => ['Site public', 'page', ['admin-site'], ($faire['candidatures'] ?? 0) + ($faire['tchat'] ?? 0)],
         'contenus' => ['Contenus', 'catalogue', ['admin-fiches', 'admin-catalogue'], $faire['fiches'] ?? 0],
-        'services' => ['Services', 'services', ['admin-paiements', 'admin-ia', 'admin-emails'], 0],
+        'services' => ['Services', 'services', ['admin-paiements', 'admin-ia', 'admin-emails', 'admin-visio'], 0],
         'systeme' => ['Système', 'maj', ['admin-systeme'], 0],
     ] : [
         'activite' => ['Mon activité', 'cabinet', ['cabinet', 'seances', 'seance', 'agenda', 'paiements'], 0],

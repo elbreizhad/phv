@@ -115,7 +115,7 @@ $pages = ['dashboard', 'agenda', 'demandes', 'clients', 'client-new', "client-vi
     'paiements', 'ma-page-publique', 'abonnement', 'reglements', 'parametres', 'parametres&rub=profil', 'parametres&rub=cabinet', 'parametres&rub=seances', 'parametres&rub=seance', 'parametres&rub=agenda', 'demarrage', 'demarrage&etape=cabinet', 'demarrage&etape=seances', 'demarrage&etape=reglement', 'demarrage&etape=page', 'demarrage&etape=fin', 'securite', 'statistiques', 'aide'];
 $admin = new Nav($base);
 $admin->connecter('test_admin', $mdp);
-$pagesAdmin = ['admin', 'admin-catalogue', 'admin-site&onglet=tchat', 'admin-site&onglet=candidatures', 'admin-site&onglet=relecteurs', 'admin-users', "admin-user-edit&id={$ids['test_a']}", 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-fiches', 'admin-site'];
+$pagesAdmin = ['admin', 'admin-catalogue', 'admin-site&onglet=tchat', 'admin-site&onglet=candidatures', 'admin-site&onglet=relecteurs', 'admin-users', "admin-user-edit&id={$ids['test_a']}", 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-visio', 'admin-fiches', 'admin-site'];
 foreach (['admin-ia' => ['cle', 'modeles', 'transcription', 'credits', 'limites', 'acces', 'conso', 'appels'], 'admin-abonnements' => ['suivi', 'offre', 'page', 'prix', 'webhook']] as $p => $rubs) {
     foreach ($rubs as $rub) {
         $pagesAdmin[] = "$p&rub=$rub";
@@ -197,7 +197,7 @@ $db->exec("INSERT INTO candidatures_fondateurs (prenom, nom, email, statut) VALU
 $h = $admin->aller('admin')['corps'];
 $menu = strstr($h, '</aside>', true);
 $oublis = array_filter(['admin-users', 'admin-abonnements', 'admin-codes', 'onglet=candidatures', 'onglet=tchat', 'onglet=attente', 'onglet=relecteurs', 'admin-fiches', 'admin-catalogue',
-    'admin-paiements', 'admin-ia', 'admin-emails', 'admin-systeme'], fn($l) => !str_contains(strstr($h, '</aside>'), $l));
+    'admin-paiements', 'admin-ia', 'admin-emails', 'admin-visio', 'admin-systeme'], fn($l) => !str_contains(strstr($h, '</aside>'), $l));
 verifie('administration : tout sur une page', !$oublis && !str_contains($menu, 'page=admin-'), implode(', ', $oublis));
 verifie('administration : candidature signalée', (bool)preg_match('/ios-alerte">\d+ nouvelle/', $h) && str_contains($menu, 'à traiter'));
 preg_match_all('/page=(admin|parametres)#([a-z]+)"/', $menu, $m, PREG_SET_ORDER);
@@ -214,6 +214,9 @@ $admin->aller("admin-user-edit&id={$ids['test_b']}", ['action' => 'admin-user-gr
 verifie('essai offert depuis la fiche', $db->query("SELECT CONCAT(statut, date_fin) FROM subscriptions WHERE user_id = {$ids['test_b']}")->fetchColumn() === 'essai' . date('Y-m-d', strtotime('+20 days'))
     && (int)$db->query("SELECT actif FROM users WHERE id = {$ids['test_b']}")->fetchColumn() === 1);
 $db->prepare("UPDATE subscriptions SET statut = 'actif', date_fin = CURDATE() + INTERVAL 1 YEAR WHERE user_id = ?")->execute([$ids['test_b']]);
+$r = $admin->aller('admin-visio', ['action' => 'admin-visio-save', 'quoi' => 'cle', 'cle_id' => 'court', 'secret' => 'x']);
+verifie('visio : clé de relais mal formée refusée', str_contains($r['vers'], 'admin-visio') && !is_file(__DIR__ . '/../../app/config/visio-relais.php'));
+verifie('visio : accès au relais fermé à un praticien', !str_contains($a->aller('admin-visio', ['action' => 'admin-visio-save', 'quoi' => 'test'])['corps'], '"ok"'));
 $visiteur = new Nav($base);
 foreach (['dashboard', "client-view&id=$client", 'admin', 'admin-systeme', 'consultation-beta-api', 'securite'] as $p) {
     verifie("page $p fermée sans connexion", str_contains($visiteur->aller($p)['vers'], 'login'));

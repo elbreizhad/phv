@@ -71,7 +71,8 @@ require __DIR__ . '/../includes/header.php';
           <tr><th scope="row">Anthropic</th><td>Aide à la rédaction par IA, si vous l'utilisez</td><td>Notes et profil, sans nom ni coordonnées ; documents que vous importez</td><td>États-Unis</td></tr>
           <tr><th scope="row">Brevo</th><td>Envoi des e-mails, si ce service est activé</td><td>Nom, e-mail et contenu du message</td><td>France</td></tr>
           <tr><th scope="row">Stripe</th><td>Règlement par carte, si vous le proposez</td><td>Montant, e-mail, moyen de paiement</td><td>Irlande et États-Unis</td></tr>
-          <tr><th scope="row">Google (serveur STUN)</th><td>Mise en relation des deux appareils au début d'une visio</td><td>Adresses IP, ni image ni son</td><td>États-Unis</td></tr>
+          <tr><th scope="row">Cloudflare (relais de la visio)</th><td>Mise en relation des deux appareils et, si la liaison directe échoue, passage de l'image et du son, quand ce relais est activé</td><td>Adresses IP et durée ; image et son chiffrés, qu'il ne peut pas lire</td><td>États-Unis</td></tr>
+          <tr><th scope="row">Google (serveur STUN)</th><td>Mise en relation des deux appareils au début d'une visio, sans le relais Cloudflare</td><td>Adresses IP, ni image ni son</td><td>États-Unis</td></tr>
         </tbody>
       </table>
     </div>
