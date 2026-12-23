@@ -68,7 +68,8 @@ $dash = 'https://dashboard.stripe.com/' . ($mode === 'test' ? 'test/' : '');
 
 <div class="page-header">
     <div>
-        <h1>Administration — Abonnements</h1>
+        <?= adminRetour() ?>
+        <h1>Abonnements</h1>
         <p class="subtitle">Création des comptes praticiens, formules et prélèvements automatiques par Stripe</p>
     </div>
 </div>

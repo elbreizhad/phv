@@ -31,8 +31,8 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
 
 <div class="page-header">
     <div>
-        <h1>Administration — Site public</h1>
-        <p class="subtitle">Liste d'attente, candidatures de naturopathes fondateurs, relecteurs des articles et tchat du site</p>
+        <?= adminRetour() ?>
+        <h1><?= ['attente' => "Liste d'attente", 'candidatures' => 'Candidatures', 'relecteurs' => 'Relecteurs des articles', 'tchat' => 'Tchat du site'][$onglet] ?></h1>
     </div>
 </div>
 
@@ -40,14 +40,6 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
     <?php if (!$schemaOk): ?>
         <div class="alert alert-warning">Les tables ne sont pas encore créées : lancez un déploiement (deploy.php) pour les mettre en place.</div>
     <?php endif; ?>
-
-    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.5rem;">
-        <a class="btn <?= $onglet === 'attente' ? 'btn-primary' : 'btn-outline' ?>" href="<?= url('admin-site', ['onglet' => 'attente']) ?>">Liste d'attente (<?= count($attente) ?>)</a>
-        <a class="btn <?= $onglet === 'candidatures' ? 'btn-primary' : 'btn-outline' ?>" href="<?= url('admin-site', ['onglet' => 'candidatures']) ?>">Candidatures fondateurs (<?= count($candidatures) ?><?= $nbNouvelles ? ', ' . $nbNouvelles . ' nouvelle' . ($nbNouvelles > 1 ? 's' : '') : '' ?>)</a>
-        <a class="btn <?= $onglet === 'relecteurs' ? 'btn-primary' : 'btn-outline' ?>" href="<?= url('admin-site', ['onglet' => 'relecteurs']) ?>">Relecteurs des articles (<?= count($relecteurs) ?>)</a>
-        <?php $nbNonLus = count(array_filter($fils, fn($f) => !$f['lu'])); ?>
-        <a class="btn <?= $onglet === 'tchat' ? 'btn-primary' : 'btn-outline' ?>" href="<?= url('admin-site', ['onglet' => 'tchat']) ?>">Tchat (<?= count($fils) ?><?= $nbNonLus ? ', ' . $nbNonLus . ' à lire' : '' ?>)</a>
-    </div>
 
 <?php if ($onglet === 'attente'): ?>
     <div class="card" style="margin-bottom:1.5rem;">
@@ -186,46 +178,6 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
     $tgEtat = ($tr['token'] !== '' && getGet('etat') === '1' && $dossierSite) ? telegramEtat($tr['token']) : null;
     $filOuvert = (string) getGet('fil');
 ?>
-    <div class="card" style="margin-bottom:1.5rem;">
-        <div class="card-body">
-            <h3 style="margin-top:0;">Réglages : bulle « Une question ? » et Telegram</h3>
-            <p class="text-sm text-muted">Les visiteurs posent leur question dans la bulle du site. Vous recevez une alerte Telegram ; appuyez longuement dessus, « Répondre » : votre réponse s'affiche dans la bulle (ou part par e-mail si le visiteur a quitté le site). Telegram ne reçoit que le prénom et les messages, jamais l'e-mail ni le téléphone.</p>
-            <ol class="text-sm">
-                <li>Dans Telegram, écrivez à <strong>@BotFather</strong>, envoyez <code>/newbot</code> et choisissez un nom (ex. « NaturoVisio questions »). Il vous donne une clé.</li>
-                <li>Collez la clé ci-dessous, ouvrez votre nouveau bot dans Telegram et envoyez-lui <code>/start</code>.</li>
-                <li>Cliquez « Trouver mon identifiant », puis « Envoyer un test ». Cochez « Afficher la bulle » et enregistrez.</li>
-            </ol>
-            <?php if (!$dossierSite): ?><div class="alert alert-warning">Dossier du site public introuvable depuis l'appli : réglez SITE_TARGET_DIR.</div><?php endif; ?>
-            <form method="POST" style="display:grid;gap:.8rem;max-width:560px;">
-                <input type="hidden" name="action" value="admin-tchat-reglages">
-                <label>Clé du bot<input type="password" name="telegram_token" class="form-control" value="<?= e($tr['token']) ?>" autocomplete="off" placeholder="123456789:AA…"></label>
-                <label>Identifiant de discussion<input type="text" name="telegram_chat_id" class="form-control" value="<?= e($tr['chat']) ?>" placeholder="rempli par « Trouver mon identifiant »"></label>
-                <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_actif" value="1"<?= $tr['actif'] ? ' checked' : '' ?>> Afficher la bulle « Une question ? » sur le site</label>
-                <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_appli" value="1"<?= $tr['appli'] ? ' checked' : '' ?>> Afficher la bulle « Aide » dans l'appli, pour les praticiens</label>
-                <fieldset style="border:1px solid var(--border,#e5e0d5);border-radius:10px;padding:.7rem .9rem;margin:0;">
-                    <legend class="text-sm" style="padding:0 .3rem;"><strong>Assistant IA</strong> : répond tout de suite, vous gardez la main</legend>
-                    <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_ia_site" value="1"<?= $tr['ia_site'] ? ' checked' : '' ?>> Dans la bulle du site (visiteurs)</label>
-                    <label style="display:flex;gap:.5rem;align-items:center;margin-top:.3rem;"><input type="checkbox" name="tchat_ia_appli" value="1"<?= $tr['ia_appli'] ? ' checked' : '' ?>> Dans la bulle « Aide » de l'appli (praticiens)</label>
-                    <p class="text-sm text-muted" style="margin:.5rem 0 0;">Il utilise la clé Claude et le modèle « questions » d'<a href="<?= url('admin-ia') ?>">Administration &gt; IA</a><?= $iaPrete ? '' : ' <strong style="color:var(--danger,#b00);">(clé absente ou IA désactivée : l\'assistant ne répondra pas)</strong>' ?>. Pas de conseil de santé personnalisé, pas de dosage, pas de tarif ; il renvoie vers les articles, un naturopathe ou un médecin. Chaque réponse vous arrive sur Telegram ; si vous répondez, il se tait 30 minutes. Plafonds : 12 réponses par discussion, 400 par jour.</p>
-                </fieldset>
-                <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
-                    <button type="submit" class="btn btn-primary">Enregistrer</button>
-                    <button type="submit" name="op" value="trouver" class="btn btn-outline">Trouver mon identifiant</button>
-                    <button type="submit" name="op" value="tester" class="btn btn-outline">Envoyer un test</button>
-                    <a class="btn btn-outline" href="<?= url('admin-site', ['onglet' => 'tchat', 'etat' => 1]) ?>">Vérifier le branchement</a>
-                </div>
-            </form>
-            <?php if ($tgEtat !== null): ?>
-                <p class="text-sm" style="margin:.8rem 0 0;">Réponses Telegram envoyées à : <code><?= e($tgEtat['url'] ?? '(aucune adresse)') ?></code>
-                <?= !empty($tgEtat['last_error_message']) ? '<br>Dernière erreur : ' . e($tgEtat['last_error_message']) : '' ?>
-                <?= !empty($tgEtat['pending_update_count']) ? '<br>Messages en attente : ' . (int) $tgEtat['pending_update_count'] : '' ?></p>
-            <?php elseif (getGet('etat') === '1'): ?>
-                <p class="text-sm" style="margin:.8rem 0 0;color:var(--danger,#b00);">Telegram ne répond pas : vérifiez la clé du bot.</p>
-            <?php endif; ?>
-            <p class="text-sm text-muted" style="margin:.8rem 0 0;">Tant que la bulle n'est pas affichée, vous la voyez quand même sur le site en aperçu administrateur.</p>
-        </div>
-    </div>
-
     <?php if (!$fils): ?>
         <p class="text-muted">Aucune discussion pour le moment.</p>
     <?php endif; ?>
@@ -276,5 +228,45 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
         </div>
     </div>
     <?php endforeach; ?>
+
+    <details class="card" style="margin-top:1.5rem;"<?= !$tr['actif'] || getGet('etat') === '1' ? ' open' : '' ?>>
+        <summary class="card-body" style="cursor:pointer;font-weight:600;">Réglages du tchat et de Telegram</summary>
+        <div class="card-body" style="padding-top:0;">
+            <p class="text-sm text-muted">Les visiteurs posent leur question dans la bulle du site. Vous recevez une alerte Telegram ; appuyez longuement dessus, « Répondre » : votre réponse s'affiche dans la bulle (ou part par e-mail si le visiteur a quitté le site). Telegram ne reçoit que le prénom et les messages, jamais l'e-mail ni le téléphone.</p>
+            <ol class="text-sm">
+                <li>Dans Telegram, écrivez à <strong>@BotFather</strong>, envoyez <code>/newbot</code> et choisissez un nom (ex. « NaturoVisio questions »). Il vous donne une clé.</li>
+                <li>Collez la clé ci-dessous, ouvrez votre nouveau bot dans Telegram et envoyez-lui <code>/start</code>.</li>
+                <li>Cliquez « Trouver mon identifiant », puis « Envoyer un test ». Cochez « Afficher la bulle » et enregistrez.</li>
+            </ol>
+            <?php if (!$dossierSite): ?><div class="alert alert-warning">Dossier du site public introuvable depuis l'appli : réglez SITE_TARGET_DIR.</div><?php endif; ?>
+            <form method="POST" style="display:grid;gap:.8rem;max-width:560px;">
+                <input type="hidden" name="action" value="admin-tchat-reglages">
+                <label>Clé du bot<input type="password" name="telegram_token" class="form-control" value="<?= e($tr['token']) ?>" autocomplete="off" placeholder="123456789:AA…"></label>
+                <label>Identifiant de discussion<input type="text" name="telegram_chat_id" class="form-control" value="<?= e($tr['chat']) ?>" placeholder="rempli par « Trouver mon identifiant »"></label>
+                <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_actif" value="1"<?= $tr['actif'] ? ' checked' : '' ?>> Afficher la bulle « Une question ? » sur le site</label>
+                <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_appli" value="1"<?= $tr['appli'] ? ' checked' : '' ?>> Afficher la bulle « Aide » dans l'appli, pour les praticiens</label>
+                <fieldset style="border:1px solid var(--border,#e5e0d5);border-radius:10px;padding:.7rem .9rem;margin:0;">
+                    <legend class="text-sm" style="padding:0 .3rem;"><strong>Assistant IA</strong> : répond tout de suite, vous gardez la main</legend>
+                    <label style="display:flex;gap:.5rem;align-items:center;"><input type="checkbox" name="tchat_ia_site" value="1"<?= $tr['ia_site'] ? ' checked' : '' ?>> Dans la bulle du site (visiteurs)</label>
+                    <label style="display:flex;gap:.5rem;align-items:center;margin-top:.3rem;"><input type="checkbox" name="tchat_ia_appli" value="1"<?= $tr['ia_appli'] ? ' checked' : '' ?>> Dans la bulle « Aide » de l'appli (praticiens)</label>
+                    <p class="text-sm text-muted" style="margin:.5rem 0 0;">Il utilise la clé Claude et le modèle « questions » d'<a href="<?= url('admin-ia') ?>">Administration &gt; IA</a><?= $iaPrete ? '' : ' <strong style="color:var(--danger,#b00);">(clé absente ou IA désactivée : l\'assistant ne répondra pas)</strong>' ?>. Pas de conseil de santé personnalisé, pas de dosage, pas de tarif ; il renvoie vers les articles, un naturopathe ou un médecin. Chaque réponse vous arrive sur Telegram ; si vous répondez, il se tait 30 minutes. Plafonds : 12 réponses par discussion, 400 par jour.</p>
+                </fieldset>
+                <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                    <button type="submit" name="op" value="trouver" class="btn btn-outline">Trouver mon identifiant</button>
+                    <button type="submit" name="op" value="tester" class="btn btn-outline">Envoyer un test</button>
+                    <a class="btn btn-outline" href="<?= url('admin-site', ['onglet' => 'tchat', 'etat' => 1]) ?>">Vérifier le branchement</a>
+                </div>
+            </form>
+            <?php if ($tgEtat !== null): ?>
+                <p class="text-sm" style="margin:.8rem 0 0;">Réponses Telegram envoyées à : <code><?= e($tgEtat['url'] ?? '(aucune adresse)') ?></code>
+                <?= !empty($tgEtat['last_error_message']) ? '<br>Dernière erreur : ' . e($tgEtat['last_error_message']) : '' ?>
+                <?= !empty($tgEtat['pending_update_count']) ? '<br>Messages en attente : ' . (int) $tgEtat['pending_update_count'] : '' ?></p>
+            <?php elseif (getGet('etat') === '1'): ?>
+                <p class="text-sm" style="margin:.8rem 0 0;color:var(--danger,#b00);">Telegram ne répond pas : vérifiez la clé du bot.</p>
+            <?php endif; ?>
+            <p class="text-sm text-muted" style="margin:.8rem 0 0;">Tant que la bulle n'est pas affichée, vous la voyez quand même sur le site en aperçu administrateur.</p>
+        </div>
+    </details>
 <?php endif; ?>
 </div>

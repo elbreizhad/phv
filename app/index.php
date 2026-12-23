@@ -69,7 +69,7 @@ if (!empty($_SESSION['mdp_a_changer']) && isLoggedIn() && !in_array($page, ['sec
 }
 
 // Pages réservées aux administrateurs
-$adminPages = ['admin-site', 'admin-site-export', 'admin-fiches', 'admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
+$adminPages = ['admin', 'admin-site', 'admin-site-export', 'admin-fiches', 'admin-users', 'admin-user-edit', 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-catalogue', 'pdf-test', 'transcription-test', 'transcription-voxtral'];
 if (in_array($page, $adminPages)) {
     requireAdmin();
 }
@@ -221,6 +221,7 @@ $validPages = [
     'ma-page-publique',
     'demandes',
     // Administration (accès admin uniquement, vérifié plus bas)
+    'admin',
     'admin-users',
     'admin-user-edit',
     'admin-systeme',

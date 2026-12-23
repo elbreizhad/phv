@@ -228,28 +228,8 @@ $aboTexte = isAdmin() ? 'Administrateur' : (!empty($lectureSeule) ? 'Terminé' :
 $solde = $pro ? iaSolde($db, $userId) : null;
 $totp = !empty($user['totp_cle']);
 $manque = $em['adresse'] === '' || $em['siret'] === '';
-$svg = [
-    'cabinet' => '<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/>',
-    'seances' => '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><path d="M7 7h.01"/>',
-    'agenda' => '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
-    'paiements' => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
-    'rappel' => '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',
-    'suivi' => '<path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h4"/>',
-    'page' => '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>',
-    'phv' => '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/>',
-    'abo' => '<path d="M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.700 21.500l1.600-7.200L2 9.600 9 9z"/>',
-    'ia' => '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-    'securite' => '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-    'export' => '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
-    'aide' => '<circle cx="12" cy="12" r="10"/><path d="M9.100 9a3 3 0 0 1 5.800 1c0 2-3 3-3 3M12 17h.01"/>',
-    'guide' => '<path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
-];
-$icone = static fn(string $k, string $c) => '<span class="ios-ic" style="background:' . $c . '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . $svg[$k] . '</svg></span>';
-$ligne = static function (string $ic, string $couleur, string $nom, string $valeur, string $lien, bool $alerte = false) use ($icone): string {
-    return '<a class="ios-ligne" href="' . e($lien) . '">' . $icone($ic, $couleur) . '<span class="ios-nom">' . e($nom) . '</span><span class="ios-val' . ($alerte ? ' ios-alerte' : '') . '">' . e($valeur) . '</span><i class="ios-fl"></i></a>';
-};
-$inter = static function (string $ic, string $couleur, string $nom, string $champ, bool $coche) use ($icone, $lectureSeule): string {
-    return '<label class="ios-ligne">' . $icone($ic, $couleur) . '<span class="ios-nom">' . e($nom) . '</span><input type="checkbox" role="switch" class="ios-inter" name="' . $champ . '" value="1"' . ($coche ? ' checked' : '') . (!empty($lectureSeule) ? ' disabled' : '') . '></label>';
+$inter = static function (string $ic, string $couleur, string $nom, string $champ, bool $coche) use ($lectureSeule): string {
+    return '<label class="ios-ligne">' . reglagesIcone($ic, $couleur) . '<span class="ios-nom">' . e($nom) . '</span><input type="checkbox" role="switch" class="ios-inter" name="' . $champ . '" value="1"' . ($coche ? ' checked' : '') . (!empty($lectureSeule) ? ' disabled' : '') . '></label>';
 };
 ?>
 <div class="ios">
@@ -261,16 +241,16 @@ $inter = static function (string $ic, string $couleur, string $nom, string $cham
             <span class="ios-avatar" aria-hidden="true"><?= e(mb_strtoupper(mb_substr((string)$user['prenom'], 0, 1) . mb_substr((string)$user['nom'], 0, 1))) ?></span>
             <span class="ios-nom"><strong><?= e(trim($user['prenom'] . ' ' . $user['nom'])) ?></strong><small><?= e((string)$user['email']) ?></small></span><i class="ios-fl"></i></a>
         <?php if ($reste && empty($lectureSeule)): ?>
-        <?= $ligne('guide', '#c4704b', 'Terminer la configuration', count($reste) . ' étape' . (count($reste) > 1 ? 's' : ''), url('demarrage'), true) ?>
+        <?= reglagesLigne('guide', '#c4704b', 'Terminer la configuration', count($reste) . ' étape' . (count($reste) > 1 ? 's' : ''), url('demarrage'), true) ?>
         <?php endif; ?>
     </div>
 
     <h2>Mon activité</h2>
     <div class="ios-groupe">
-        <?= $ligne('cabinet', '#4a6741', 'Cabinet et factures', $manque ? 'À compléter' : (string)($reg['nom_cabinet'] ?? ''), url('parametres', ['rub' => 'cabinet']), $manque) ?>
-        <?= $ligne('seances', '#b8863b', 'Séances et tarifs', $seances ? count($seances) . ' séance' . (count($seances) > 1 ? 's' : '') : 'À remplir', url('parametres', ['rub' => 'seances']), !$seances) ?>
-        <?= $ligne('agenda', '#b54a3a', 'Agenda', $debut . ' – ' . $fin, url('parametres', ['rub' => 'agenda'])) ?>
-        <?= $ligne('paiements', '#4a7a9b', 'Moyens de paiement', $modes ? (count($modes) > 2 ? count($modes) . ' moyens' : implode(', ', $modes)) : 'À choisir', url('paiements'), !$modes) ?>
+        <?= reglagesLigne('cabinet', '#4a6741', 'Cabinet et factures', $manque ? 'À compléter' : (string)($reg['nom_cabinet'] ?? ''), url('parametres', ['rub' => 'cabinet']), $manque) ?>
+        <?= reglagesLigne('seances', '#b8863b', 'Séances et tarifs', $seances ? count($seances) . ' séance' . (count($seances) > 1 ? 's' : '') : 'À remplir', url('parametres', ['rub' => 'seances']), !$seances) ?>
+        <?= reglagesLigne('agenda', '#b54a3a', 'Agenda', $debut . ' – ' . $fin, url('parametres', ['rub' => 'agenda'])) ?>
+        <?= reglagesLigne('paiements', '#4a7a9b', 'Moyens de paiement', $modes ? (count($modes) > 2 ? count($modes) . ' moyens' : implode(', ', $modes)) : 'À choisir', url('paiements'), !$modes) ?>
     </div>
 
     <?php if (array_key_exists('auto_rappel', $user)): ?>
@@ -288,21 +268,21 @@ $inter = static function (string $ic, string $couleur, string $nom, string $cham
 
     <h2>Mon image</h2>
     <div class="ios-groupe">
-        <?= $pro ? $ligne('page', '#4a7a9b', 'Ma page publique', !$pp ? 'À créer' : ($pp['publie'] ? (!empty($lectureSeule) ? 'Masquée' : 'En ligne') : 'Brouillon'), url('ma-page-publique')) : $ligne('page', '#8b9382', 'Ma page publique', 'Formule Pro', url('abonnement')) ?>
-        <?= $ligne('phv', '#4a6741', 'Modèles de PHV', $nbModeles ? $nbModeles . ' modèle' . ($nbModeles > 1 ? 's' : '') : 'Logo, couleurs', url('phv-modeles')) ?>
+        <?= $pro ? reglagesLigne('page', '#4a7a9b', 'Ma page publique', !$pp ? 'À créer' : ($pp['publie'] ? (!empty($lectureSeule) ? 'Masquée' : 'En ligne') : 'Brouillon'), url('ma-page-publique')) : reglagesLigne('page', '#8b9382', 'Ma page publique', 'Formule Pro', url('abonnement')) ?>
+        <?= reglagesLigne('phv', '#4a6741', 'Modèles de PHV', $nbModeles ? $nbModeles . ' modèle' . ($nbModeles > 1 ? 's' : '') : 'Logo, couleurs', url('phv-modeles')) ?>
     </div>
 
     <h2>Mon compte</h2>
     <div class="ios-groupe">
-        <?= $ligne('abo', '#b8863b', 'Abonnement', $aboTexte, url('abonnement')) ?>
-        <?php if ($solde): ?><?= $ligne('ia', '#6b4a9b', 'Crédits IA', $solde['mois'] ? ($solde['reste_mois'] + $solde['achetes']) . ' restants' : 'Sans limite', url('abonnement') . '#ia-credits') ?><?php endif; ?>
-        <?= $ligne('securite', '#5c6553', 'Sécurité', $totp ? 'Double authentification' : 'Mot de passe', url('securite')) ?>
-        <?= $ligne('export', '#4a7a9b', 'Exporter mes données', 'ZIP', url('export-complet')) ?>
+        <?= reglagesLigne('abo', '#b8863b', 'Abonnement', $aboTexte, url('abonnement')) ?>
+        <?php if ($solde): ?><?= reglagesLigne('ia', '#6b4a9b', 'Crédits IA', $solde['mois'] ? ($solde['reste_mois'] + $solde['achetes']) . ' restants' : 'Sans limite', url('abonnement') . '#ia-credits') ?><?php endif; ?>
+        <?= reglagesLigne('securite', '#5c6553', 'Sécurité', $totp ? 'Double authentification' : 'Mot de passe', url('securite')) ?>
+        <?= reglagesLigne('export', '#4a7a9b', 'Exporter mes données', 'ZIP', url('export-complet')) ?>
     </div>
 
     <div class="ios-groupe">
-        <?= $ligne('guide', '#4a6741', 'Configuration guidée', '', url('demarrage', ['etape' => 'cabinet'])) ?>
-        <?= $ligne('aide', '#5c6553', 'Aide', '', url('aide')) ?>
+        <?= reglagesLigne('guide', '#4a6741', 'Configuration guidée', '', url('demarrage', ['etape' => 'cabinet'])) ?>
+        <?= reglagesLigne('aide', '#5c6553', 'Aide', '', url('aide')) ?>
     </div>
     <div class="ios-groupe"><a class="ios-ligne ios-action ios-rouge" href="<?= url('logout') ?>">Se déconnecter</a></div>
 </div>

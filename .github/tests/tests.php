@@ -115,7 +115,7 @@ $pages = ['dashboard', 'agenda', 'demandes', 'clients', 'client-new', "client-vi
     'paiements', 'ma-page-publique', 'abonnement', 'reglements', 'parametres', 'parametres&rub=profil', 'parametres&rub=cabinet', 'parametres&rub=seances', 'parametres&rub=seance', 'parametres&rub=agenda', 'demarrage', 'demarrage&etape=cabinet', 'demarrage&etape=seances', 'demarrage&etape=reglement', 'demarrage&etape=page', 'demarrage&etape=fin', 'securite', 'statistiques', 'aide'];
 $admin = new Nav($base);
 $admin->connecter('test_admin', $mdp);
-$pagesAdmin = ['admin-users', "admin-user-edit&id={$ids['test_a']}", 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-fiches', 'admin-site'];
+$pagesAdmin = ['admin', 'admin-catalogue', 'admin-site&onglet=tchat', 'admin-site&onglet=candidatures', 'admin-site&onglet=relecteurs', 'admin-users', "admin-user-edit&id={$ids['test_a']}", 'admin-systeme', 'admin-codes', 'admin-ia', 'admin-paiements', 'admin-abonnements', 'admin-emails', 'admin-fiches', 'admin-site'];
 foreach ([[$a, $pages], [$admin, $pagesAdmin]] as [$nav, $liste]) {
     foreach ($liste as $p) {
         $r = $nav->aller($p);
@@ -126,8 +126,25 @@ foreach ([[$a, $pages], [$admin, $pagesAdmin]] as [$nav, $liste]) {
 foreach ($pagesAdmin as $p) {
     verifie("page $p interdite à un praticien", $a->aller($p)['code'] === 302);
 }
+// Une seule page d'administration : tout s'ouvre depuis elle, et ce qui attend y est signalé
+$db->exec("INSERT INTO candidatures_fondateurs (prenom, nom, email, statut) VALUES ('Test', 'Candidat', 'candidat@example.com', 'nouvelle')");
+$h = $admin->aller('admin')['corps'];
+$menu = strstr($h, '</aside>', true);
+$oublis = array_filter(['admin-users', 'admin-abonnements', 'admin-codes', 'onglet=candidatures', 'onglet=tchat', 'onglet=attente', 'onglet=relecteurs', 'admin-fiches', 'admin-catalogue',
+    'admin-paiements', 'admin-ia', 'admin-emails', 'admin-systeme'], fn($l) => !str_contains(strstr($h, '</aside>'), $l));
+verifie('administration : tout sur une page', !$oublis && substr_count($menu, 'page=admin') === 1, implode(', ', $oublis));
+verifie('administration : candidature signalée', (bool)preg_match('/ios-alerte">\d+ nouvelle/', $h) && str_contains($menu, 'à traiter'));
+verifie('administration absente du menu praticien', !str_contains($a->aller('dashboard')['corps'], 'page=admin'));
+$db->exec("DELETE FROM candidatures_fondateurs WHERE email = 'candidat@example.com'");
+$r = $admin->aller("admin-user-edit&id={$ids['test_b']}", ['action' => 'admin-user-toggle', 'user_id' => $ids['test_b']]);
+verifie('compte désactivé depuis la fiche', str_contains($r['vers'], 'admin-user-edit') && str_contains($admin->aller('admin-users')['corps'], 'Désactivé'));
+$admin->aller("admin-user-edit&id={$ids['test_b']}", ['action' => 'admin-user-toggle', 'user_id' => $ids['test_b']]);
+$admin->aller("admin-user-edit&id={$ids['test_b']}", ['action' => 'admin-user-grant-trial', 'user_id' => $ids['test_b'], 'jours' => '20']);
+verifie('essai offert depuis la fiche', $db->query("SELECT CONCAT(statut, date_fin) FROM subscriptions WHERE user_id = {$ids['test_b']}")->fetchColumn() === 'essai' . date('Y-m-d', strtotime('+20 days'))
+    && (int)$db->query("SELECT actif FROM users WHERE id = {$ids['test_b']}")->fetchColumn() === 1);
+$db->prepare("UPDATE subscriptions SET statut = 'actif', date_fin = CURDATE() + INTERVAL 1 YEAR WHERE user_id = ?")->execute([$ids['test_b']]);
 $visiteur = new Nav($base);
-foreach (['dashboard', "client-view&id=$client", 'admin-systeme', 'consultation-beta-api', 'securite'] as $p) {
+foreach (['dashboard', "client-view&id=$client", 'admin', 'admin-systeme', 'consultation-beta-api', 'securite'] as $p) {
     verifie("page $p fermée sans connexion", str_contains($visiteur->aller($p)['vers'], 'login'));
 }
 $h = $a->aller('dashboard')['entetes'];

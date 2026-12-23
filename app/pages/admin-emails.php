@@ -28,7 +28,8 @@ try {
 
 <div class="page-header">
     <div>
-        <h1>Administration — E-mails</h1>
+        <?= adminRetour() ?>
+        <h1>E-mails</h1>
         <p class="subtitle">Bienvenue, mot de passe oublié, confirmation de rendez-vous, avis d'inscription</p>
     </div>
 </div>

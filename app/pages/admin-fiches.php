@@ -10,7 +10,8 @@ $proposees = fbProposees($db);
 ?>
 <div class="page-header">
     <div>
-        <h1>Fiches des praticiens</h1>
+        <?= adminRetour() ?>
+        <h1>Fiches proposées</h1>
         <p class="subtitle">Nouvelles fiches et fiches communes modifiées, à ajouter à la base commune si elles sont pertinentes</p>
     </div>
     <div class="d-flex gap-1" style="flex-wrap:wrap">

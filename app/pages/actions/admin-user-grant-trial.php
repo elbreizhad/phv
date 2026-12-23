@@ -23,4 +23,4 @@ $db->prepare("
 ")->execute([$targetId, $dateFin]);
 
 flashSet('success', "Essai accordé à {$target['prenom']} {$target['nom']} jusqu'au " . formatDate($dateFin) . '.');
-redirect('admin-users');
+redirect('admin-user-edit', ['id' => $targetId]);

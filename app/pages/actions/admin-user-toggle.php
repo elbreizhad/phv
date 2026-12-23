@@ -21,4 +21,4 @@ if ($actif === false) {
 
 $db->prepare("UPDATE users SET actif = ? WHERE id = ?")->execute([$actif ? 0 : 1, $userId]);
 flashSet('success', $actif ? 'Compte désactivé.' : 'Compte réactivé.');
-redirect('admin-users');
+redirect('admin-user-edit', ['id' => $userId]);

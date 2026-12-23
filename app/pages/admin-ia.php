@@ -65,7 +65,8 @@ $libStatut = ['ok' => ['Réussi', 'badge-success'], 'erreur' => ['Erreur', 'badg
 
 <div class="page-header">
     <div>
-        <h1>Administration — IA</h1>
+        <?= adminRetour() ?>
+        <h1>IA</h1>
         <p class="subtitle">Claude (pack Premium) : questions pendant la séance et brouillon du PHV</p>
     </div>
 </div>

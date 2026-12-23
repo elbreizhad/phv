@@ -16,7 +16,8 @@ $codes = $db->query("
 
 <div class="page-header">
     <div>
-        <h1>Administration — Codes d'essai</h1>
+        <?= adminRetour() ?>
+        <h1>Codes d'essai</h1>
         <p class="subtitle">Générez des codes pour débloquer une période d'essai aux praticiens</p>
     </div>
 </div>

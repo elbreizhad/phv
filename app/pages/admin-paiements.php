@@ -24,7 +24,8 @@ $libMode = $cfg['mode'] === 'reel' ? 'réel' : 'test';
 
 <div class="page-header">
     <div>
-        <h1>Administration — Paiements</h1>
+        <?= adminRetour() ?>
+        <h1>Paiements par carte</h1>
         <p class="subtitle">Stripe Connect : chaque praticien encaisse sur son propre compte, la commission NaturoVisio est prélevée automatiquement</p>
     </div>
 </div>

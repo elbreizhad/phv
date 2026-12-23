@@ -6,7 +6,8 @@
 
 <div class="page-header">
     <div>
-        <h1>Administration — Système</h1>
+        <?= adminRetour() ?>
+        <h1>Mise à jour et sauvegardes</h1>
         <p class="subtitle">Réservé aux administrateurs</p>
     </div>
 </div>

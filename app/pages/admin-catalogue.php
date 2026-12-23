@@ -16,6 +16,7 @@ $enCours = in_array($etat['etape'] ?? '', ['telechargement', 'lecture'], true);
 ?>
 <div class="page-header">
     <div>
+        <?= adminRetour() ?>
         <h1>Catalogue officiel</h1>
         <p class="subtitle">Compléments alimentaires déclarés en France (data.gouv.fr), proposés aux praticiens pour bâtir leurs PHV</p>
     </div>
