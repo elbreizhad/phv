@@ -40,14 +40,14 @@ $copieVieille = !$copie || strtotime($copie) < time() - 30 * 86400;
 <div class="ios">
     <h1>Administration</h1>
 
-    <h2>Praticiens</h2>
+    <h2 id="praticiens">Praticiens</h2>
     <div class="ios-groupe">
         <?= reglagesLigne('praticiens', '#4a6741', 'Praticiens', $pluriel($nbPraticiens, 'compte'), url('admin-users')) ?>
         <?= reglagesLigne('abo', '#b8863b', 'Abonnements', $aboTexte, url('admin-abonnements'), $aboAlerte) ?>
         <?= reglagesLigne('seances', '#c4704b', "Codes d'essai", $nbCodes ? $nbCodes . ' utilisable' . ($nbCodes > 1 ? 's' : '') : 'Aucun', url('admin-codes')) ?>
     </div>
 
-    <h2>Site public</h2>
+    <h2 id="site">Site public</h2>
     <div class="ios-groupe">
         <?= reglagesLigne('guide', '#4a6741', 'Candidatures', $faire['candidatures'] ? $pluriel($faire['candidatures'], 'nouvelle') : ($nbCandidatures ? $nbCandidatures . ' en tout' : 'Aucune'), url('admin-site', ['onglet' => 'candidatures']), $faire['candidatures'] > 0) ?>
         <?= reglagesLigne('tchat', '#4a7a9b', 'Tchat du site', $faire['tchat'] ? $faire['tchat'] . ' à lire' : 'Rien à lire', url('admin-site', ['onglet' => 'tchat']), $faire['tchat'] > 0) ?>
@@ -56,20 +56,20 @@ $copieVieille = !$copie || strtotime($copie) < time() - 30 * 86400;
         <?= reglagesLigne('voir', '#5c6553', 'Voir le site', 'Aperçu', url('apercu-site'), false, true) ?>
     </div>
 
-    <h2>Contenus</h2>
+    <h2 id="contenus">Contenus</h2>
     <div class="ios-groupe">
         <?= reglagesLigne('phv', '#4a6741', 'Fiches proposées', $faire['fiches'] ? $faire['fiches'] . ' à lire' : 'Aucune', url('admin-fiches'), $faire['fiches'] > 0) ?>
         <?= reglagesLigne('catalogue', '#b8863b', 'Catalogue officiel', $nbCatalogue ? $pluriel($nbCatalogue, 'produit') : 'À importer', url('admin-catalogue'), !$nbCatalogue) ?>
     </div>
 
-    <h2>Services</h2>
+    <h2 id="services">Services</h2>
     <div class="ios-groupe">
         <?= reglagesLigne('paiements', '#4a7a9b', 'Paiements par carte', $payTexte, url('admin-paiements'), !payCle()) ?>
         <?= reglagesLigne('ia', '#6b4a9b', 'IA', $iaTexte, url('admin-ia'), iaCle() === null) ?>
         <?= reglagesLigne('email', '#c4704b', 'E-mails', emailPret() ? 'Envoi prêt' : 'À configurer', url('admin-emails'), !emailPret()) ?>
     </div>
 
-    <h2>Système</h2>
+    <h2 id="systeme">Système</h2>
     <div class="ios-groupe">
         <?= reglagesLigne('maj', '#4a6741', 'Mise à jour du site', '', url('admin-systeme')) ?>
         <?= reglagesLigne('export', '#5c6553', 'Sauvegardes', $copieVieille ? 'À télécharger' : 'Copie du ' . date('d/m', strtotime($copie)), url('admin-systeme') . '#sauvegardes', $copieVieille) ?>

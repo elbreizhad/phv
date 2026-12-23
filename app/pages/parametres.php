@@ -245,7 +245,7 @@ $inter = static function (string $ic, string $couleur, string $nom, string $cham
         <?php endif; ?>
     </div>
 
-    <h2>Mon activité</h2>
+    <h2 id="activite">Mon activité</h2>
     <div class="ios-groupe">
         <?= reglagesLigne('cabinet', '#4a6741', 'Cabinet et factures', $manque ? 'À compléter' : (string)($reg['nom_cabinet'] ?? ''), url('parametres', ['rub' => 'cabinet']), $manque) ?>
         <?= reglagesLigne('seances', '#b8863b', 'Séances et tarifs', $seances ? count($seances) . ' séance' . (count($seances) > 1 ? 's' : '') : 'À remplir', url('parametres', ['rub' => 'seances']), !$seances) ?>
@@ -254,7 +254,7 @@ $inter = static function (string $ic, string $couleur, string $nom, string $cham
     </div>
 
     <?php if (array_key_exists('auto_rappel', $user)): ?>
-    <h2>Envois automatiques</h2>
+    <h2 id="envois">Envois automatiques</h2>
     <form method="POST" action="<?= url('parametres') ?>" id="iosAuto">
         <input type="hidden" name="action" value="automatismes-reglages">
         <div class="ios-groupe">
@@ -266,13 +266,13 @@ $inter = static function (string $ic, string $couleur, string $nom, string $cham
     </form>
     <?php endif; ?>
 
-    <h2>Mon image</h2>
+    <h2 id="image">Mon image</h2>
     <div class="ios-groupe">
         <?= $pro ? reglagesLigne('page', '#4a7a9b', 'Ma page publique', !$pp ? 'À créer' : ($pp['publie'] ? (!empty($lectureSeule) ? 'Masquée' : 'En ligne') : 'Brouillon'), url('ma-page-publique')) : reglagesLigne('page', '#8b9382', 'Ma page publique', 'Formule Pro', url('abonnement')) ?>
         <?= reglagesLigne('phv', '#4a6741', 'Modèles de PHV', $nbModeles ? $nbModeles . ' modèle' . ($nbModeles > 1 ? 's' : '') : 'Logo, couleurs', url('phv-modeles')) ?>
     </div>
 
-    <h2>Mon compte</h2>
+    <h2 id="compte">Mon compte</h2>
     <div class="ios-groupe">
         <?= reglagesLigne('abo', '#b8863b', 'Abonnement', $aboTexte, url('abonnement')) ?>
         <?php if ($solde): ?><?= reglagesLigne('ia', '#6b4a9b', 'Crédits IA', $solde['mois'] ? ($solde['reste_mois'] + $solde['achetes']) . ' restants' : 'Sans limite', url('abonnement') . '#ia-credits') ?><?php endif; ?>

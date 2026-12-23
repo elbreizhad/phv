@@ -65,6 +65,29 @@ document.addEventListener('DOMContentLoaded', function() {
     const menuToggle = document.getElementById('menuToggle');
     const sidebar = document.getElementById('sidebar');
     const sidebarOverlay = document.getElementById('sidebarOverlay');
+    // Sous-rubriques du menu : la flèche déplie, un lien vers la page en cours referme le menu du téléphone
+    const montrerSous = function(sous) { // amène le sous-menu ouvert dans la partie visible du menu
+        const manque = sous.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom + 12;
+        if (manque > 0) sidebar.scrollTop += manque;
+    };
+    const sousOuvert = document.querySelector('.nav-sous:not([hidden])');
+    if (sousOuvert) montrerSous(sousOuvert);
+    document.querySelectorAll('.nav-plier').forEach(function(b) {
+        b.addEventListener('click', function() {
+            const ouvrir = b.getAttribute('aria-expanded') !== 'true';
+            b.setAttribute('aria-expanded', ouvrir);
+            const sous = document.getElementById(b.getAttribute('aria-controls'));
+            sous.hidden = !ouvrir;
+            if (ouvrir) montrerSous(sous);
+        });
+    });
+    document.querySelectorAll('.nav-sous a').forEach(function(l) {
+        l.addEventListener('click', function() {
+            sidebar.classList.remove('open');
+            if (sidebarOverlay) sidebarOverlay.classList.remove('open');
+        });
+    });
+
     if (menuToggle && sidebar && sidebarOverlay) {
         menuToggle.addEventListener('click', function() {
             sidebar.classList.toggle('open');
