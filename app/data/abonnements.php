@@ -300,18 +300,38 @@ function aboCheckout(PDO $db, int $userId, string $formule, string $periodicite)
     return $url;
 }
 
-/** Espace client Stripe (carte, formule, factures, résiliation). @throws RuntimeException */
-function aboPortail(PDO $db, int $userId): string
+/**
+ * Espace client Stripe (carte, formule, factures, résiliation).
+ * $but ouvre directement un écran : 'carte', 'formule' ou 'resilier'. S'il
+ * n'est pas activé dans Stripe, l'accueil de l'espace client s'ouvre.
+ * @throws RuntimeException
+ */
+function aboPortail(PDO $db, int $userId, string $but = ''): string
 {
     $ligne = aboLigne($db, $userId);
     if (!$ligne || empty($ligne['stripe_client']) || ($ligne['stripe_mode'] ?? '') !== payConfig()['mode']) {
         throw new RuntimeException('Aucun abonnement Stripe pour ce compte.');
     }
-    $s = stripeAppel('POST', '/v1/billing_portal/sessions', [
+    $demande = [
         'customer' => $ligne['stripe_client'],
         'return_url' => payUrlAbsolue('abonnement'),
         'locale' => 'fr',
-    ]);
+    ];
+    $abo = (string)($ligne['stripe_abonnement'] ?? '');
+    $ecran = match (true) {
+        $but === 'carte' => ['type' => 'payment_method_update'],
+        $but === 'formule' && $abo !== '' => ['type' => 'subscription_update', 'subscription_update' => ['subscription' => $abo]],
+        $but === 'resilier' && $abo !== '' => ['type' => 'subscription_cancel', 'subscription_cancel' => ['subscription' => $abo]],
+        default => null,
+    };
+    try {
+        $s = stripeAppel('POST', '/v1/billing_portal/sessions', $demande + ($ecran ? ['flow_data' => $ecran] : []));
+    } catch (RuntimeException $e) {
+        if (!$ecran) {
+            throw $e;
+        }
+        $s = stripeAppel('POST', '/v1/billing_portal/sessions', $demande);
+    }
     $url = (string)($s['url'] ?? '');
     if (!preg_match('#^https?://#', $url)) {
         throw new RuntimeException('Stripe n\'a pas ouvert l\'espace client.');
@@ -449,6 +469,77 @@ function aboActualiser(PDO $db, int $userId): bool
     }
     $sub = stripeAppel('GET', '/v1/subscriptions/' . rawurlencode($ligne['stripe_abonnement']));
     return aboAppliquerAbonnement($db, $sub, $userId);
+}
+
+/**
+ * Pied du menu : l'abonnement en une ligne, et de quoi le gérer.
+ * Renvoie formule, ligne (sous le nom), etiquette, alerte (bool), phrase,
+ * credits (null : pas de jauge, sinon reste / mois / achetes),
+ * bouton (null ou une action, toujours visible) et actions [[libellé, lien] ou
+ * [libellé, null, écran de l'espace client Stripe], …].
+ */
+function aboPiedMenu(PDO $db, int $userId): array
+{
+    if (isAdmin()) {
+        return ['formule' => 'Administrateur', 'ligne' => 'Administrateur · accès complet', 'etiquette' => '', 'alerte' => false,
+            'phrase' => 'Aucun abonnement : votre compte gère la plateforme.', 'credits' => null, 'bouton' => null,
+            'actions' => [['Comptes des praticiens', url('admin-users')], ['Réglages des abonnements', url('admin-abonnements')]]];
+    }
+    $mois = ['', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    $court = static function (?string $d) use ($mois): string {
+        $t = $d ? strtotime($d) : false;
+        return $t ? date('j', $t) . ' ' . $mois[(int)date('n', $t)] . (date('Y', $t) !== date('Y') && $t > strtotime('+10 months') ? ' ' . date('Y', $t) : '') : '';
+    };
+    $actif = hasActiveSubscription($userId); // d'abord : fige le statut s'il vient d'expirer
+    $sub = getSubscription($userId);
+    $stripe = aboGereParStripe($sub);
+    $client = $sub && !empty($sub['stripe_client']) && ($sub['stripe_mode'] ?? '') === payConfig()['mode'];
+    $etat = $stripe ? (string)$sub['stripe_statut'] : '';
+    $page = url('abonnement');
+    $nom = formulesListe()[formuleDe($userId)] ?? '';
+    $r = ['formule' => $nom, 'etiquette' => 'Actif', 'alerte' => false, 'credits' => null, 'bouton' => null];
+
+    if (!$actif) {
+        $jamais = !$sub || $sub['statut'] === 'aucun';
+        $attente = $etat === 'incomplete';
+        $choisir = [$attente ? 'Voir mon abonnement' : 'Choisir une formule', $page];
+        return ['formule' => $jamais ? 'Sans abonnement' : 'Lecture seule', 'etiquette' => $attente ? 'À confirmer' : ($jamais ? '' : 'Terminé'), 'alerte' => true,
+            'ligne' => $attente ? 'Paiement à confirmer' : ($jamais ? 'Aucun abonnement' : 'Terminé · lecture seule'),
+            'phrase' => $attente ? 'Le paiement doit encore être confirmé auprès de votre banque.' : ($jamais ? 'Choisissez une formule pour commencer.' : 'Votre agenda et vos dossiers restent consultables.'),
+            'bouton' => $choisir, 'actions' => array_merge([$choisir], $client ? [['Factures', null, '']] : [])] + $r;
+    }
+
+    $fin = $stripe ? $sub['prochain_prelevement'] : $sub['date_fin'];
+    $essai = $stripe ? $etat === 'trialing' : $sub['statut'] === 'essai';
+    $arret = $stripe && (int)$sub['fin_programmee'] === 1;
+    if ($etat === 'past_due') {
+        $carte = ['Mettre ma carte à jour', null, 'carte'];
+        $r = ['ligne' => 'Paiement refusé', 'etiquette' => 'À régler', 'alerte' => true, 'bouton' => $carte,
+            'phrase' => 'Le dernier prélèvement a échoué. Mettez votre carte à jour pour garder l\'accès.',
+            'actions' => [$carte, ['Factures', null, ''], ['Changer de formule', null, 'formule'], ['Résilier', null, 'resilier']]] + $r;
+    } elseif ($arret) {
+        $r = ['ligne' => $nom . ($fin ? ' · jusqu\'au ' . $court($fin) : ' · résilié'), 'etiquette' => 'Résilié', 'alerte' => true,
+            'phrase' => 'Accès complet' . ($fin ? ' jusqu\'au ' . formatDate($fin) : '') . '. Plus rien ne sera prélevé.',
+            'actions' => [['Reprendre l\'abonnement', null, ''], ['Factures', null, '']]] + $r;
+    } elseif ($essai) {
+        $jours = $fin ? max(0, (int)round((strtotime(substr($fin, 0, 10)) - strtotime(date('Y-m-d'))) / 86400)) : null;
+        $r = ['ligne' => 'Essai ' . $nom . ($jours === null ? '' : ($jours === 0 ? ' · dernier jour' : ' · encore ' . $jours . ' jour' . ($jours > 1 ? 's' : ''))), 'etiquette' => 'Essai',
+            'phrase' => ($fin ? 'Gratuit jusqu\'au ' . formatDate($fin) . '.' : 'Essai gratuit.') . ($stripe ? ' Premier prélèvement à cette date.' : ' Rien ne sera prélevé.')] + $r;
+    } else {
+        $r = ['ligne' => $nom . ($fin ? ($stripe ? ' · renouvelé le ' : ' · jusqu\'au ') . $court($fin) : ' · actif'),
+            'phrase' => $fin ? ($stripe ? 'Prochain prélèvement le ' . formatDate($fin) . '.' : 'Valable jusqu\'au ' . formatDate($fin) . '.') : 'Votre abonnement est actif.'] + $r;
+    }
+    $r['actions'] ??= $stripe && $client
+        ? [[$nom === 'Essentiel' ? 'Passer à Pro ou Premium' : 'Changer de formule', null, 'formule'], ['Carte bancaire et factures', null, ''], ['Résilier', null, 'resilier']]
+        : [['Voir mon abonnement', $page]];
+
+    // Crédits IA : ce qui reste ce mois-ci
+    require_once __DIR__ . '/ia.php';
+    if (iaAccesBrouillon($userId) && ($s = iaSolde($db, $userId))['mois'] > 0) {
+        $r['credits'] = ['reste' => (int)$s['reste_mois'], 'mois' => (int)$s['mois'], 'achetes' => (int)$s['achetes']];
+        array_splice($r['actions'], -1, 0, [['Crédits IA', $page . '#ia-credits']]);
+    }
+    return $r;
 }
 
 /** Libellé lisible du statut Stripe. */

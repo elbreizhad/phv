@@ -8,7 +8,7 @@ require_once __DIR__ . '/../../data/abonnements.php';
 try {
     $db = getDB();
     $url = getPost('action') === 'abonnement-portail'
-        ? aboPortail($db, currentUserId())
+        ? aboPortail($db, currentUserId(), (string)getPost('but'))
         : aboCheckout($db, currentUserId(), (string)getPost('formule'), (string)getPost('periodicite', 'mensuel'));
     header('Location: ' . $url, true, 303);
     exit;

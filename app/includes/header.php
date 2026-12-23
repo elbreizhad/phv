@@ -79,10 +79,7 @@
             <?php endif; ?>
         </nav>
 
-        <div class="sidebar-footer">
-            <span><?= e(currentUserName()) ?></span>
-            <a href="<?= url('logout') ?>">Quitter</a>
-        </div>
+        <?php require __DIR__ . '/pied-menu.php'; ?>
     </aside>
 
     <!-- Overlay mobile (ferme le menu au clic en dehors) -->

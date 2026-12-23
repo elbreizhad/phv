@@ -86,9 +86,18 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
+    // Pied du menu : le nom ouvre le volet de l'abonnement
+    const piedMenu = document.getElementById('piedMenu'), pmMoi = document.getElementById('pmMoi'), pmVolet = document.getElementById('pmVolet');
+    if (pmMoi && pmVolet) {
+        const volet = function(ouvrir) { pmVolet.hidden = !ouvrir; pmMoi.setAttribute('aria-expanded', ouvrir); };
+        pmMoi.addEventListener('click', function() { volet(pmVolet.hidden); });
+        document.addEventListener('click', function(ev) { if (!pmVolet.hidden && (!piedMenu.contains(ev.target) || ev.target.closest('.pm-ligne'))) volet(false); });
+        document.addEventListener('keydown', function(ev) { if (ev.key === 'Escape' && !pmVolet.hidden) { volet(false); pmMoi.focus(); } });
+    }
+
     // Sous-rubriques du menu : la flèche déplie, un lien vers la page en cours referme le menu du téléphone
     const montrerSous = function(sous) { // amène le sous-menu ouvert dans la partie visible du menu
-        const manque = sous.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom + 12;
+        const manque = sous.getBoundingClientRect().bottom - sidebar.getBoundingClientRect().bottom + 12 + (piedMenu ? piedMenu.offsetHeight : 0);
         if (manque > 0) sidebar.scrollTop += manque;
     };
     const sousOuvert = document.querySelector('.nav-sous:not([hidden])');

@@ -196,7 +196,7 @@ try {
 // Une seule page d'administration : tout s'ouvre depuis elle, et ce qui attend y est signalé
 $db->exec("INSERT INTO candidatures_fondateurs (prenom, nom, email, statut) VALUES ('Test', 'Candidat', 'candidat@example.com', 'nouvelle')");
 $h = $admin->aller('admin')['corps'];
-$menu = strstr($h, '</aside>', true);
+$menu = strstr($h, 'id="piedMenu"', true); // le pied (nom, abonnement) a ses propres raccourcis
 $oublis = array_filter(['admin-users', 'admin-abonnements', 'admin-codes', 'onglet=candidatures', 'onglet=tchat', 'onglet=attente', 'onglet=relecteurs', 'admin-fiches', 'admin-catalogue',
     'admin-paiements', 'admin-ia', 'admin-emails', 'admin-visio', 'admin-systeme'], fn($l) => !str_contains(strstr($h, '</aside>'), $l));
 verifie('administration : tout sur une page', !$oublis && !str_contains($menu, 'page=admin-'), implode(', ', $oublis));
@@ -616,6 +616,17 @@ $nbRdv = (int)$statut("SELECT COUNT(*) FROM rendez_vous WHERE user_id = $ua", []
 $a->aller('agenda', ['action' => 'rdv-save', 'client_id' => $cAlix, 'type_rdv' => 'suivi', 'date_rdv' => date('Y-m-d', strtotime('+21 days')), 'heure_debut' => '10:00']);
 verifie('lecture seule : aucun rendez-vous créé', (int)$statut("SELECT COUNT(*) FROM rendez_vous WHERE user_id = $ua", []) === $nbRdv);
 $db->exec("UPDATE subscriptions SET statut = 'actif', date_fin = CURDATE() + INTERVAL 1 YEAR WHERE user_id = $ua");
+
+// --- Pied du menu : l'abonnement et les crédits d'un coup d'œil ---
+$pied = static fn(): string => preg_match('~id="piedMenu">.*?</button>\s*</div>~s', $a->aller('clients')['corps'], $m) ? $m[0] : '';
+$abo = static fn(string $sql) => $db->exec("UPDATE subscriptions SET $sql WHERE user_id = $ua");
+$abo("statut = 'essai', date_fin = CURDATE() + INTERVAL 9 DAY");
+verifie('pied de menu : essai et jours restants', str_contains($pied(), 'Essai Pro · encore 9 jours'), strip_tags($pied()));
+$abo("statut = 'expire', date_fin = CURDATE() - INTERVAL 1 DAY");
+verifie('pied de menu : abonnement terminé, bouton visible, sans jauge', str_contains($x = $pied(), 'Terminé · lecture seule') && str_contains($x, 'pm-alerte') && !str_contains($x, 'pm-jauge'));
+$abo("statut = 'actif', date_fin = CURDATE() + INTERVAL 1 YEAR");
+verifie('pied de menu : abonnement actif, sans alerte', str_contains($x = $pied(), 'Pro · jusqu') && !str_contains($x, 'pm-alerte'), strip_tags($x));
+verifie('pied de menu : administrateur sans abonnement', str_contains($admin->aller('clients')['corps'], 'Administrateur · accès complet'));
 
 // --- Suppression du compte ---
 $db->prepare("INSERT INTO users (username, password_hash, nom, prenom, email, role, formule, actif) VALUES ('test_parti', ?, 'Test', 'Parti', 'parti@example.com', 'praticien', 'pro', 1)")->execute([password_hash($mdp, PASSWORD_DEFAULT)]);
