@@ -179,11 +179,12 @@ foreach ($mesures as $m) {
                 <div class="card-header">
                     <h3>Historique</h3>
                 </div>
-                <div class="card-body" style="max-height: 300px; overflow-y: auto;">
+                <div class="card-body" style="max-height: 300px; overflow: auto;">
                     <?php if (empty($mesures)): ?>
                         <p class="text-muted text-center">Aucune mesure enregistrée.</p>
                     <?php else: ?>
-                        <table class="table">
+                        <style>.evo-histo th,.evo-histo td{word-break:normal;overflow-wrap:normal;padding:.5rem .35rem;font-size:.82rem}.evo-histo th{letter-spacing:0}</style>
+                        <table class="table evo-histo">
                             <thead>
                                 <tr>
                                     <th>Date</th>

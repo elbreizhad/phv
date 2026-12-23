@@ -511,7 +511,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
     <p class="cb-etape" id="cbEtape" hidden></p>
 
     <div class="cb-zone">
-        <nav class="cb-onglets" aria-label="Aller à"><a href="#cbNotesCard">Notes</a><a href="#cbReperesCard">Repères</a><a href="#cbFichesCard">Fiches</a><a href="#cbCtxCard">Cliente</a></nav>
+        <nav class="cb-onglets" aria-label="Aller à"><a href="#cbNotesCard">Notes</a><a href="#cbReperesCard">Repères</a><a href="#cbFichesCard">Fiches</a><a href="#cbCtxCard">Client</a></nav>
         <div class="cb-grid">
         <aside class="cb-gauche">
             <?php if ($visioDispo): ?>
@@ -1024,7 +1024,7 @@ function rendreNotes(){
   const fil=$('#cbFil'), bas=fil.scrollHeight-fil.scrollTop-fil.clientHeight<60;
   const libelle=Object.fromEntries(REPERES.map(r=>[r.cle,r.raccourci||r.label]));
   fil.innerHTML=state.notes.length?state.notes.map(n=>`<div class="cb-note${n.source==='voix'?' voix'+(n.qui==='naturo'?' naturo':''):''}${n.cle?' cle':''}" data-id="${esc(n.id)}">
-      <time>${esc(heure(n.t))}</time>${n.source==='voix'?`<button type="button" class="cb-qui" data-qui title="Toucher pour changer qui parle">${n.qui==='naturo'?'Vous':'Cliente'}</button>`:''}
+      <time>${esc(heure(n.t))}</time>${n.source==='voix'?`<button type="button" class="cb-qui" data-qui title="Toucher pour changer qui parle">${n.qui==='naturo'?'Vous':'Client'}</button>`:''}
       <div class="cb-txt">${n.theme?`<span class="cb-tag">${esc(libelle[n.theme]||n.theme)}</span>`:''}${esc(n.texte)}</div>
       <div class="cb-acts"><button type="button" class="${n.cle?'etoile':''}" title="${n.cle?'Moment clé (toucher pour retirer)':'Marquer comme moment clé'}" aria-pressed="${n.cle?'true':'false'}" data-cle>${n.cle?'★':'☆'}<small>Clé</small></button><button type="button" title="Modifier" data-modif>✎<small>Modifier</small></button><button type="button" title="Supprimer" data-suppr>✕<small>Retirer</small></button></div>
     </div>`).join(''):'<p class="cb-vide">Notez ici, en quelques mots, ce que le client vous confie. Les repères et les alertes se mettent à jour tout seuls.</p>';

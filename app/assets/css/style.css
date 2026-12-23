@@ -90,6 +90,13 @@ body, p, h1, h2, h3, h4, td, th, .subtitle, .badge, .form-control {
     word-break: break-word;
 }
 
+/* Sur ordinateur, un titre de colonne n'est jamais coupé au milieu d'un mot */
+@media (min-width: 900px) {
+    th {
+        word-break: normal;
+    }
+}
+
 html {
     font-size: 16px; /* lisibilité : 16 px = taille de lecture standard */
     scroll-behavior: smooth;

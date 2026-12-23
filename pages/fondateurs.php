@@ -202,6 +202,40 @@ $moments = [
         ['cadenas', 'Les données protégées', ['Textes pseudonymisés avant l\'IA', 'Audio jamais conservé', 'Export du dossier sur demande'], 'les bons réflexes RGPD sans y passer de temps'],
     ],
 ];
+
+// Captures de l'appli (données fictives) pour les temps forts : [fichier, titre, texte]
+$captures = [
+    'Avant la séance' => [
+        ['agenda', 'Votre semaine d\'un coup d\'œil', 'Cabinet et visio dans le même agenda.'],
+        ['tableau', 'La journée est prête', 'Le prochain rendez-vous est là : un clic et la séance démarre.'],
+    ],
+    'Pendant la séance, au cabinet ou en visio' => [
+        ['seance', 'Vous écoutez, les notes s\'écrivent', 'Chaque phrase est attribuée à vous ou au client. À droite, l\'alerte : un traitement a été cité, l\'appli rappelle les plantes et compléments qui demandent de la prudence.'],
+    ],
+    'Après la séance' => [
+        ['phv', 'Le constructeur de PHV', 'Vos blocs à gauche, le document au centre, le plan à droite.'],
+        ['client', 'Ce que reçoit votre client', 'Le programme sur son téléphone, sans compte.'],
+    ],
+    'Dans la durée' => [
+        ['dossier', 'Les progrès en courbes', 'Stress, sommeil, énergie : séance après séance.'],
+        ['biblio', 'Une seule recherche', 'Fiches, plantes, produits et protocoles répondent ensemble.'],
+    ],
+    'La gestion du cabinet' => [
+        ['factures', 'Vos factures suivies', 'Numérotées, envoyées, encaissées.'],
+        ['stats', 'Votre activité en clair', 'Chiffre d\'affaires et motifs de consultation.'],
+    ],
+];
+$capture = function (string $nom, string $titre, string $texte): string {
+    $chemin = '/assets/captures/' . $nom . '.webp';
+    [$l, $ht] = @getimagesize(__DIR__ . '/..' . $chemin) ?: [0, 0];
+    if (!$l) {
+        return '';
+    }
+    $src = h($chemin . '?v=' . filemtime(__DIR__ . '/..' . $chemin));
+    return '<figure class="fd-cap' . ($nom === 'client' ? ' fd-cap-tel' : '') . '"><a href="' . $src . '" target="_blank" rel="noopener" title="Agrandir">'
+        . '<img src="' . $src . '" width="' . $l . '" height="' . $ht . '" loading="lazy" decoding="async" alt="Capture de l\'appli : ' . h($titre) . '"></a>'
+        . '<figcaption><b>' . h($titre) . '</b> ' . h($texte) . '</figcaption></figure>';
+};
 ?>
 <section class="fd-plain fd-cocon" id="avec-vous">
   <div class="wrap">
@@ -234,10 +268,13 @@ $moments = [
 <section class="fd-plain" id="fonctions">
   <div class="wrap">
     <h2 class="fd-h2">Toutes les fonctions, étape par étape</h2>
-    <p class="fd-sub">Ce que vous avez entre les mains, au fil d'un accompagnement.</p>
+    <p class="fd-sub">Ce que vous avez entre les mains, au fil d'un accompagnement. Captures de l'appli : personnes et données fictives, touchez une image pour l'agrandir.</p>
     <?php $n = 0; foreach ($moments as $moment => $feats): $n++; ?>
     <div class="fd-moment">
       <h3><span><?= $n ?></span><?= h($moment) ?></h3>
+      <?php if (!empty($captures[$moment])): ?>
+      <div class="fd-caps<?= $moment === 'Après la séance' ? ' fd-caps-tel' : '' ?>"><?php foreach ($captures[$moment] as $c) echo $capture(...$c); ?></div>
+      <?php endif; ?>
       <ul class="fd-feats">
         <?php foreach ($feats as [$i, $t, $pts, $gain]): ?>
         <li>
