@@ -52,13 +52,13 @@ try {
             try {
                 flashSet('success', 'Réglages enregistrés. ' . stripeTesterCle($cle));
             } catch (RuntimeException $e) {
-                flashSet('error', 'Réglages enregistrés, mais le test a échoué : ' . $e->getMessage());
+                flashSet('error', 'Réglages enregistrés, mais le test a échoué : ' . messageErreur($e));
             }
         }
     } else {
         flashSet('success', 'Réglages des paiements enregistrés.');
     }
 } catch (RuntimeException $e) {
-    flashSet('error', $e->getMessage());
+    flashSet('error', messageErreur($e));
 }
 redirect('admin-paiements');

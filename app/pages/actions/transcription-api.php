@@ -71,7 +71,7 @@ try {
     $res = voxTranscrire($db, $userId, $consultId, $f['tmp_name'], $duree);
     transFin(200, ['ok' => true, 'piste' => $piste, 'debut' => $debutMs, 'segments' => $res['segments'], 'modele' => $res['modele']]);
 } catch (RuntimeException $e) {
-    transFin(502, ['ok' => false, 'erreur' => $e->getMessage()]);
+    transFin(502, ['ok' => false, 'erreur' => messageErreur($e)]);
 } catch (PDOException $e) {
     transFin(500, ['ok' => false, 'erreur' => 'Tables absentes : lancez le déploiement (deux fois).']);
 } finally {

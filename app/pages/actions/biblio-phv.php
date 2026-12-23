@@ -41,6 +41,6 @@ if (!in_array($type, ['fiche', 'ressource', 'protocole', 'recette', 'produit', '
 try {
     flashSet('success', brEnvoyerAuPhv($db, $userId, $phv, $type, (string)getPost('cle')));
 } catch (RuntimeException $e) {
-    flashSet('error', $e->getMessage());
+    flashSet('error', messageErreur($e));
 }
 redirect($pageRetour, $params);

@@ -21,7 +21,7 @@ require __DIR__ . '/../includes/header.php';
     <ul>
       <li><a href="<?= h(siteUrl('/')) ?>">Accueil</a></li>
       <li><a href="<?= h(siteUrl('/questions')) ?>">Toutes les questions</a></li>
-      <li><a href="<?= h(siteUrl('/naturopathes')) ?>"><?= rdvOuvert() ? 'Trouver un naturopathe en visio' : 'Rendez-vous en visio (bientôt)' ?></a></li>
+      <li><a href="<?= h(siteUrl('/naturopathes')) ?>"><?= rdvOuvert() ? 'Trouver un naturopathe' : 'Rendez-vous en visio (bientôt)' ?></a></li>
       <li><a href="<?= h(siteUrl('/praticiens')) ?>">Vous êtes naturopathe ?</a></li>
       <li><a href="<?= h(siteUrl('/a-propos')) ?>">Qui sommes-nous</a></li>
       <li><a href="<?= h(siteUrl('/mentions-legales')) ?>">Mentions légales</a></li>

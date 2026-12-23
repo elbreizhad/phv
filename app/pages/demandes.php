@@ -9,9 +9,12 @@ $db = getDB();
 $userId = currentUserId();
 
 require_once __DIR__ . '/../data/reservation-suite.php';
+require_once __DIR__ . '/../data/demandes.php';
 $siteOuvert = siteRdvOuvert();
 $aConfirmer = resaEnAttente($db, (int)$userId);
 $resaActive = resaOuverte($db, (int)$userId);
+
+$lecture = !empty($lectureSeule); // abonnement terminé : consultation seulement
 
 // Conservation limitée à 12 mois (engagement de la politique de confidentialité du site).
 $db->prepare("DELETE FROM demandes_rdv WHERE user_id = ? AND created_at < (NOW() - INTERVAL 12 MONTH)")->execute([$userId]);
@@ -58,7 +61,7 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
         <h1>Demandes de RDV</h1>
         <p class="subtitle">Demandes envoyées depuis votre page publique NaturoVisio</p>
     </div>
-    <a class="btn btn-secondary" href="<?= url('reservation') ?>">Réservation en ligne : <?= $resaActive ? 'activée' : 'désactivée' ?></a>
+    <a class="btn btn-secondary" href="<?= url($lecture ? 'abonnement' : 'reservation') ?>">Réservation en ligne : <?= $resaActive ? 'activée' : 'désactivée' ?></a>
 </div>
 
 <div class="page-body animate-in">
@@ -82,9 +85,9 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
                     <?= e($r['prestation_nom'] . ' · ' . resaDuree((int)$r['duree_minutes']) . ' · ' . resaPrix($r['tarif']) . ' · ' . mb_strtolower(RESA_LIEUX[$r['resa_lieu']] ?? '')) ?><br>
                     <a href="mailto:<?= e($r['resa_email']) ?>"><?= e($r['resa_email']) ?></a><?= $r['resa_telephone'] ? ' · ' . e($r['resa_telephone']) : '' ?></p>
                 <div class="d-flex" style="gap:.5rem;flex-wrap:wrap">
-                    <?php foreach (['resa-accepter' => ['Accepter', 'btn-primary', ''], 'resa-refuser' => ['Refuser', 'btn-secondary', ' onsubmit="return confirm(\'Refuser ce rendez-vous ? Le client sera prévenu par e-mail.\')"']] as $act => [$lib, $cls, $attr]): ?>
+                    <?php if (!$lecture): foreach (['resa-accepter' => ['Accepter', 'btn-primary', ''], 'resa-refuser' => ['Refuser', 'btn-secondary', ' onsubmit="return confirm(\'Refuser ce rendez-vous ? Le client sera prévenu par e-mail.\')"']] as $act => [$lib, $cls, $attr]): ?>
                     <form method="POST" style="display:inline"<?= $attr ?>><input type="hidden" name="action" value="<?= $act ?>"><input type="hidden" name="rdv_id" value="<?= (int)$r['id'] ?>"><button type="submit" class="btn <?= $cls ?> btn-sm"><?= $lib ?></button></form>
-                    <?php endforeach; ?>
+                    <?php endforeach; endif; ?>
                     <a class="btn btn-secondary btn-sm" href="<?= url('agenda', ['date' => $r['date_rdv'], 'vue' => 'jour']) ?>">Voir la journée</a>
                 </div>
             </div>
@@ -105,8 +108,8 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
         </div></div>
     <?php endif; ?>
 
-    <?php foreach ($demandes as $d): ?>
-        <div class="card mb-2">
+    <?php foreach ($demandes as $d): $dClient = demandeClient($db, (int)$userId, $d); ?>
+        <div class="card mb-2" id="dem-<?= (int)$d['id'] ?>">
             <div class="card-header">
                 <h3><?= e($d['prenom'] . ' ' . $d['nom']) ?></h3>
                 <span class="text-muted">Reçue <?= e(timeAgo($d['created_at'])) ?></span>
@@ -123,7 +126,7 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
                 <?php if ($d['message']): ?>
                     <p style="white-space:pre-line;background:var(--cream-100,#f6f6f2);padding:.8rem;border-radius:8px"><?= e($d['message']) ?></p>
                 <?php endif; ?>
-                <?php if ($payActif):
+                <?php if ($payActif && !$lecture):
                     $payLien = paySeanceLiee($db, $userId, 'demande_id', (int)$d['id']); ?>
                     <div style="border:1px solid var(--cream-200,#eee);border-radius:10px;padding:.75rem;margin-bottom:.75rem">
                         <?php if ($payLien && $payLien['statut'] !== 'annule'): ?>
@@ -148,9 +151,19 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
                     </div>
                 <?php endif; ?>
                 <div class="d-flex" style="gap:.5rem;flex-wrap:wrap">
-                    <a class="btn btn-primary btn-sm" href="<?= url('client-new', ['demande' => $d['id']]) ?>">Créer la fiche client</a>
-                    <a class="btn btn-secondary btn-sm" href="<?= url('agenda') ?>">Ouvrir l'agenda</a>
-                    <?php foreach (['traitee' => 'Marquer traitée', 'archivee' => 'Archiver', 'nouvelle' => 'Remettre en nouvelle'] as $s => $lib): ?>
+                    <?php if (!$lecture && $d['statut'] === 'nouvelle'): ?>
+                        <form method="POST" style="display:inline">
+                            <input type="hidden" name="action" value="demande-planifier">
+                            <input type="hidden" name="demande_id" value="<?= (int) $d['id'] ?>">
+                            <button type="submit" class="btn btn-primary btn-sm" title="Ouvre l'agenda avec la séance et le lieu demandés<?= $dClient ? '' : ' ; la fiche client est créée avec ses coordonnées' ?>">Fixer le rendez-vous</button>
+                        </form>
+                    <?php endif; ?>
+                    <?php if ($dClient): ?>
+                        <a class="btn btn-secondary btn-sm" href="<?= url('client-view', ['id' => $dClient]) ?>">Voir sa fiche client</a>
+                    <?php elseif (!$lecture): ?>
+                        <a class="btn btn-secondary btn-sm" href="<?= url('client-new', ['demande' => $d['id']]) ?>">Créer la fiche client</a>
+                    <?php endif; ?>
+                    <?php if (!$lecture): foreach (['traitee' => 'Marquer traitée', 'archivee' => 'Archiver', 'nouvelle' => 'Remettre en nouvelle'] as $s => $lib): ?>
                         <?php if ($s !== $d['statut']): ?>
                             <form method="POST" style="display:inline">
                                 <input type="hidden" name="action" value="demande-statut">
@@ -160,7 +173,7 @@ $pagePubliee = (int) ($pageStmt->fetchColumn() ?: 0);
                                 <button type="submit" class="btn btn-secondary btn-sm"><?= $lib ?></button>
                             </form>
                         <?php endif; ?>
-                    <?php endforeach; ?>
+                    <?php endforeach; endif; ?>
                 </div>
             </div>
         </div>

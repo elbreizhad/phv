@@ -91,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         error_log('Réservation en ligne : ' . $e->getMessage());
         $erreur = 'Enregistrement impossible pour le moment. Réessayez dans quelques minutes.';
     } catch (RuntimeException $e) {
-        $erreur = $e->getMessage();
+        $erreur = messageErreur($e);
     }
 }
 

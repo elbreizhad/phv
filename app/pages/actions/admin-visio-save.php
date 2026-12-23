@@ -13,7 +13,7 @@ if ($quoi === 'test') {
     try {
         echo json_encode(['ok' => true, 'ice' => visioRelaisAcces(visioRelaisConfig(), 600)]);
     } catch (RuntimeException $e) {
-        echo json_encode(['ok' => false, 'erreur' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['ok' => false, 'erreur' => messageErreur($e)], JSON_UNESCAPED_UNICODE);
     }
     exit;
 }
@@ -41,6 +41,6 @@ try {
         flashSet('success', 'Relais enregistré, Cloudflare accepte la clé. Touchez « Tester le relais » pour finir.');
     }
 } catch (RuntimeException $e) {
-    flashSet('error', $e->getMessage());
+    flashSet('error', messageErreur($e));
 }
 redirect('admin-visio');

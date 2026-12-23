@@ -371,7 +371,7 @@ function phvBetaProchainRdv(PDO $db, int $userId, int $clientId): array
 {
     $vide = phvBetaDonneesDefaut('rdv');
     try {
-        $st = $db->prepare("SELECT date_rdv, heure_debut, type_rdv, lieu FROM rendez_vous WHERE user_id = ? AND client_id = ? AND date_rdv >= CURDATE()
+        $st = $db->prepare("SELECT * FROM rendez_vous WHERE user_id = ? AND client_id = ? AND date_rdv > CURDATE()
             AND statut IN ('planifie','confirme') ORDER BY date_rdv, heure_debut LIMIT 1");
         $st->execute([$userId, $clientId]);
         $r = $st->fetch();
@@ -387,9 +387,17 @@ function phvBetaProchainRdv(PDO $db, int $userId, int $clientId): array
     $court = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     $m = (int)date('n', $ts) - 1;
     $heure = (int)date('G', $ts) . ' h' . (date('i', $ts) !== '00' ? ' ' . date('i', $ts) : '');
+    $lieu = trim((string)$r['lieu']);
+    $note = match (true) {
+        !empty($r['visio_enabled']) || $r['type_rdv'] === 'visio' || $lieu === 'En visio' => 'En visio : le lien vous est envoyé avant le rendez-vous.',
+        $r['type_rdv'] === 'telephone' || $lieu === 'Par téléphone' => 'Par téléphone.',
+        $lieu === '' => '',
+        in_array(mb_strtolower($lieu), ['cabinet', 'au cabinet'], true) => 'Au cabinet.',
+        default => 'Au cabinet : ' . rtrim($lieu, '.') . '.',
+    };
     return ['jour' => date('j', $ts), 'mois' => $court[$m],
             'quand' => ucfirst($jours[(int)date('w', $ts)]) . ' ' . date('j', $ts) . ' ' . $mois[$m] . ' ' . date('Y', $ts) . ' · ' . $heure,
-            'note' => $r['type_rdv'] === 'visio' ? 'En visio : le lien vous est envoyé avant le rendez-vous.' : ($r['type_rdv'] === 'telephone' ? 'Par téléphone.' : ($r['lieu'] ? 'Au ' . mb_strtolower($r['lieu'] === 'Cabinet' ? 'cabinet' : $r['lieu']) . '.' : ''))];
+            'note' => $note];
 }
 
 /**
@@ -453,6 +461,39 @@ function phvBetaVide(array $contenu): bool
 }
 
 const PHV_MESSAGE_VIDE = "ce PHV est vide. Écrivez au moins un conseil ou ajoutez un produit avant de l'envoyer.";
+
+/**
+ * Blocs visibles qui contiennent encore les textes d'exemple du constructeur
+ * (« Première priorité », « Habitude 1 »…) : ils ne doivent pas partir au client.
+ */
+function phvBetaExemplesRestants(array $contenu): array
+{
+    $noms = phvBetaTypesLibres();
+    $exemples = [];
+    foreach (['priorites', 'suivi'] as $t) {
+        $exemples[$t] = phvBetaDonneesDefaut($t)['items'];
+    }
+    $exemples['cure'] = ['Produit 1'];
+    $out = [];
+    foreach (phvBetaModules($contenu) as $m) {
+        if ($m['masque'] || !isset($exemples[$m['type']])) {
+            continue;
+        }
+        $textes = array_map(fn($x) => trim(is_array($x) ? (string)($x['n'] ?? '') : (string)$x), $m['d']['items'] ?? []);
+        if (array_intersect($textes, $exemples[$m['type']])) {
+            $nom = $noms[$m['type']];
+            $out[] = $m['titre'] !== '' ? $m['titre'] : (is_array($nom) ? (string)($nom['nom'] ?? $nom['titre'] ?? $nom[0] ?? $m['type']) : (string)$nom);
+        }
+    }
+    return array_values(array_unique($out));
+}
+
+/** Refus de partage à cause d'exemples restants (null : rien à redire). */
+function phvBetaRefusExemples(array $contenu): ?string
+{
+    $r = phvBetaExemplesRestants($contenu);
+    return $r ? 'il reste des textes d\'exemple dans ' . implode(', ', array_map(fn($x) => '« ' . $x . ' »', $r)) . '. Remplacez-les ou retirez le bloc.' : null;
+}
 
 /** Partage le PHV (lien à jeton) : la séance est alors terminée. */
 function phvBetaPartager(PDO $db, int $consultId, int $userId): void

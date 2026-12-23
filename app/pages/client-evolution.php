@@ -25,28 +25,55 @@ $mesuresStmt = $db->prepare("
 $mesuresStmt->execute([$clientId]);
 $mesures = $mesuresStmt->fetchAll();
 
+// Notes de 1 à 10 des questionnaires remplis par le client : des mesures comme les autres.
+// La question porte sur la sérénité (10 = très serein) : le stress est l'inverse.
+require_once __DIR__ . '/../data/questionnaires.php';
+foreach (questRemplis($db, (int)$userId, $clientId) as $q) {
+    $note = static fn(string $k): ?int => ($v = (int)($q['reponses'][$k] ?? 0)) >= 1 && $v <= 10 ? $v : null;
+    if ($note('energie') === null && $note('sommeil') === null && $note('serenite') === null) {
+        continue;
+    }
+    $mesures[] = ['date_mesure' => substr((string)$q['rempli_at'], 0, 10), 'poids_kg' => null, 'qualite_sommeil' => $note('sommeil'), 'niveau_energie' => $note('energie'),
+        'niveau_stress' => $note('serenite') !== null ? 11 - $note('serenite') : null, 'origine' => $q['titre']];
+}
+usort($mesures, fn($a, $b) => strcmp((string)$a['date_mesure'], (string)$b['date_mesure']));
+
 // Récupérer les objectifs
 $objectifsStmt = $db->prepare("SELECT * FROM client_objectifs WHERE client_id = ? ORDER BY date_debut DESC");
 $objectifsStmt->execute([$clientId]);
 $objectifs = $objectifsStmt->fetchAll();
 
 // Dernière mesure
-$derniereMesure = !empty($mesures) ? end($mesures) : null;
+// (dernière valeur connue de chaque paramètre : un questionnaire n'a pas de poids)
+$derniereMesure = $mesures ? ['poids_kg' => null, 'niveau_stress' => null, 'qualite_sommeil' => null, 'niveau_energie' => null] : null;
+foreach ($mesures as $m) {
+    foreach (array_keys($derniereMesure) as $k) {
+        $derniereMesure[$k] = $m[$k] ?? $derniereMesure[$k];
+    }
+}
 
 // Préparer données pour graphiques
 $dates = [];
+$datesPoids = [];
 $poids = [];
 $stress = [];
 $sommeil = [];
 $energie = [];
 
 foreach ($mesures as $m) {
-    $dates[] = date('d/m', strtotime($m['date_mesure']));
-    $poids[] = $m['poids_kg'];
-    $stress[] = $m['niveau_stress'];
-    $sommeil[] = $m['qualite_sommeil'];
-    $energie[] = $m['niveau_energie'];
+    if ($m['poids_kg']) {
+        $datesPoids[] = date('d/m', strtotime($m['date_mesure']));
+        $poids[] = (float)$m['poids_kg'];
+    }
+    if (isset($m['niveau_stress']) || isset($m['qualite_sommeil']) || isset($m['niveau_energie'])) {
+        $dates[] = date('d/m', strtotime($m['date_mesure']));
+        $stress[] = isset($m['niveau_stress']) ? (int)$m['niveau_stress'] : null;
+        $sommeil[] = isset($m['qualite_sommeil']) ? (int)$m['qualite_sommeil'] : null;
+        $energie[] = isset($m['niveau_energie']) ? (int)$m['niveau_energie'] : null;
+    }
 }
+$courbePoids = count($poids) >= 2;
+$courbeBien = count($dates) >= 2;
 ?>
 
 <div class="page-header">
@@ -56,10 +83,10 @@ foreach ($mesures as $m) {
     </div>
     <div class="d-flex gap-1">
         <a href="<?= url('client-view', ['id' => $clientId]) ?>" class="btn btn-secondary">Retour au profil</a>
-        <button type="button" class="btn btn-primary" onclick="openMesureModal()">
+        <?php if (empty($lectureSeule)): ?><button type="button" class="btn btn-primary" onclick="openMesureModal()">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Nouvelle mesure
-        </button>
+        </button><?php endif; ?>
     </div>
 </div>
 
@@ -81,16 +108,16 @@ foreach ($mesures as $m) {
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
             </div>
             <div class="stat-info">
-                <h3><?= $derniereMesure['niveau_stress'] ?? '-' ?>/10</h3>
+                <h3><?= $derniereMesure['niveau_stress'] !== null ? (int)$derniereMesure['niveau_stress'] . '/10' : '-' ?></h3>
                 <p>Stress</p>
             </div>
         </div>
         <div class="stat-card">
-            <div class="stat-icon <?= $derniereMesure['qualite_sommeil'] < 5 ? 'terra' : 'green' ?>">
+            <div class="stat-icon <?= $derniereMesure['qualite_sommeil'] !== null && $derniereMesure['qualite_sommeil'] < 5 ? 'terra' : 'green' ?>">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
             </div>
             <div class="stat-info">
-                <h3><?= $derniereMesure['qualite_sommeil'] ?? '-' ?>/10</h3>
+                <h3><?= $derniereMesure['qualite_sommeil'] !== null ? (int)$derniereMesure['qualite_sommeil'] . '/10' : '-' ?></h3>
                 <p>Sommeil</p>
             </div>
         </div>
@@ -99,7 +126,7 @@ foreach ($mesures as $m) {
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             </div>
             <div class="stat-info">
-                <h3><?= $derniereMesure['niveau_energie'] ?? '-' ?>/10</h3>
+                <h3><?= $derniereMesure['niveau_energie'] !== null ? (int)$derniereMesure['niveau_energie'] . '/10' : '-' ?></h3>
                 <p>Énergie</p>
             </div>
         </div>
@@ -109,7 +136,8 @@ foreach ($mesures as $m) {
     <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
         <!-- Graphiques -->
         <div>
-            <?php if (count($mesures) >= 2): ?>
+            <?php if ($courbePoids || $courbeBien): ?>
+            <?php if ($courbePoids): ?>
             <div class="card" style="margin-bottom: 1.5rem;">
                 <div class="card-header">
                     <h3>Évolution du poids</h3>
@@ -119,6 +147,8 @@ foreach ($mesures as $m) {
                 </div>
             </div>
 
+            <?php endif; ?>
+            <?php if ($courbeBien): ?>
             <div class="card">
                 <div class="card-header">
                     <h3>Paramètres de bien-être</h3>
@@ -127,14 +157,15 @@ foreach ($mesures as $m) {
                     <canvas id="bienEtreChart" height="200"></canvas>
                 </div>
             </div>
+            <?php endif; ?>
             <?php else: ?>
             <div class="card">
                 <div class="card-body">
                     <div class="empty-state">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="48" height="48"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
                         <h3>Pas assez de données</h3>
-                        <p>Ajoutez au moins 2 mesures pour voir les graphiques d'évolution.</p>
-                        <button type="button" class="btn btn-primary" onclick="openMesureModal()">Ajouter une mesure</button>
+                        <p>Il faut au moins 2 mesures pour voir les graphiques. Les questionnaires remplis par votre client comptent aussi.</p>
+                        <?php if (empty($lectureSeule)): ?><button type="button" class="btn btn-primary" onclick="openMesureModal()">Ajouter une mesure</button><?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -146,7 +177,7 @@ foreach ($mesures as $m) {
             <div class="card">
                 <div class="card-header">
                     <h3>Objectifs</h3>
-                    <a href="<?= url('client-objectifs', ['id' => $clientId]) ?>" class="btn btn-outline btn-sm">Gérer</a>
+                    <?php if (empty($lectureSeule)): ?><a href="<?= url('client-objectifs', ['id' => $clientId]) ?>" class="btn btn-outline btn-sm">Gérer</a><?php endif; ?>
                 </div>
                 <div class="card-body">
                     <?php if (empty($objectifs)): ?>
@@ -196,10 +227,10 @@ foreach ($mesures as $m) {
                             <tbody>
                             <?php foreach (array_reverse($mesures) as $m): ?>
                                 <tr>
-                                    <td><?= formatDate($m['date_mesure']) ?></td>
+                                    <td><?= formatDate($m['date_mesure']) ?><?php if (!empty($m['origine'])): ?><br><small class="text-muted">Questionnaire<?= $m['origine'] === 'Avant la séance' ? '' : ' ' . e(str_replace('Suivi ', '', $m['origine'])) ?></small><?php endif; ?></td>
                                     <td><?= $m['poids_kg'] ? number_format($m['poids_kg'], 1) : '-' ?></td>
-                                    <td><?= $m['niveau_stress'] ?? '-' ?>/10</td>
-                                    <td><?= $m['qualite_sommeil'] ?? '-' ?>/10</td>
+                                    <td><?= isset($m['niveau_stress']) ? (int)$m['niveau_stress'] . '/10' : '-' ?></td>
+                                    <td><?= isset($m['qualite_sommeil']) ? (int)$m['qualite_sommeil'] . '/10' : '-' ?></td>
                                 </tr>
                             <?php endforeach; ?>
                             </tbody>
@@ -282,20 +313,21 @@ foreach ($mesures as $m) {
 .progress-text { font-size: 0.8rem; color: var(--text-muted); min-width: 35px; text-align: right; }
 </style>
 
-<?php if (count($mesures) >= 2): ?>
+<?php if ($courbePoids || $courbeBien): ?>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
 const dates = <?= json_encode($dates) ?>;
+const datesPoids = <?= json_encode($datesPoids) ?>;
 const poidsData = <?= json_encode($poids) ?>;
 const stressData = <?= json_encode($stress) ?>;
 const sommeilData = <?= json_encode($sommeil) ?>;
 const energieData = <?= json_encode($energie) ?>;
 
 // Graphique Poids
-new Chart(document.getElementById('poidsChart'), {
+if (document.getElementById('poidsChart')) new Chart(document.getElementById('poidsChart'), {
     type: 'line',
     data: {
-        labels: dates,
+        labels: datesPoids,
         datasets: [{
             label: 'Poids (kg)',
             data: poidsData,
@@ -314,7 +346,7 @@ new Chart(document.getElementById('poidsChart'), {
 });
 
 // Graphique Bien-être
-new Chart(document.getElementById('bienEtreChart'), {
+if (document.getElementById('bienEtreChart')) new Chart(document.getElementById('bienEtreChart'), {
     type: 'line',
     data: {
         labels: dates,
@@ -344,6 +376,7 @@ new Chart(document.getElementById('bienEtreChart'), {
     },
     options: {
         responsive: true,
+        spanGaps: true,
         scales: { y: { min: 0, max: 10 } }
     }
 });

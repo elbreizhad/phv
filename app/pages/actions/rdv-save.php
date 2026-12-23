@@ -160,6 +160,17 @@ if (getPost('envoyer_confirmation') === '1' && $clientId && !empty($rdvEnregistr
     flashSet(str_starts_with($msgConf, 'Confirmation envoyée') ? 'success' : 'warning', 'Rendez-vous enregistré. ' . $msgConf);
 }
 
+// Rendez-vous fixé depuis une demande de la page publique : elle est classée
+$demandeClassee = false;
+if (!$rdvId && $clientId && (int)getPost('demande_id')) {
+    require_once __DIR__ . '/../../data/demandes.php';
+    demandeRelier($db, (int)$userId, (int)getPost('demande_id'), (int)$clientId);
+    $demandeClassee = demandeClasser($db, (int)$userId, (int)getPost('demande_id'));
+}
+if ($demandeClassee && !empty($_SESSION['flash'])) {
+    $_SESSION['flash']['message'] .= ' La demande est classée dans « Traitées ».';
+}
+
 if ($overlap) {
     flashSet('warning', 'Rendez-vous enregistré, mais attention : il chevauche « ' . $overlap['titre'] . ' » (' . substr($overlap['heure_debut'], 0, 5) . ').');
 }

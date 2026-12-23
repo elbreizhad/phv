@@ -48,6 +48,7 @@ function syncSiteSchema(PDO $db): array
         theme VARCHAR(50) NULL,
         disponibilites VARCHAR(255) NOT NULL,
         message VARCHAR(500) NULL,
+        client_id INT NULL,
         statut ENUM('nouvelle','traitee','archivee') NOT NULL DEFAULT 'nouvelle',
         ip_hash CHAR(64) NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

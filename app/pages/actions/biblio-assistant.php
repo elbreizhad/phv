@@ -84,7 +84,7 @@ try {
             break;
     }
 } catch (RuntimeException $e) {
-    flashSet('error', $e->getMessage());
+    flashSet('error', messageErreur($e));
     if (in_array($op, ['simple', 'appliquer', 'retirer'], true)) {
         $_SESSION['ba_ouvrir'] = 'tiroir';
     } elseif ($op !== '') {

@@ -52,12 +52,24 @@ $premiersPas = [
     ['done' => $nbConsultations > 0, 'titre' => 'Démarrer une séance', 'texte' => "Prenez vos notes pendant l'échange (à la main ou avec l'aide de l'IA), et retenez les fiches utiles.", 'lien' => url('consultation-new'), 'bouton' => 'Nouvelle séance'],
     ['done' => $nbTerminees > 0, 'titre' => 'Rédiger et partager le PHV', 'texte' => "Cliquez sur « Rédiger le PHV » : le programme d'hygiène vitale est préparé à partir de vos notes. Relisez-le, puis « Valider et partager » pour l'envoyer à votre client.", 'lien' => null, 'bouton' => null],
 ];
+require_once __DIR__ . '/../data/formules.php';
+if (formuleAuMoins($userId, 'pro')) { // page publique et réservation : Pro et Premium
+    require_once __DIR__ . '/../data/reservation.php';
+    try {
+        $resaPrete = resaOuverte($db, (int)$userId);
+    } catch (PDOException $e) {
+        $resaPrete = false; // tables créées à la prochaine mise à niveau
+    }
+    array_splice($premiersPas, 1, 0, [['done' => $resaPrete, 'titre' => 'Ouvrir la réservation en ligne', 'texte' => 'Facultatif : indiquez vos horaires, vos clients choisissent leur créneau sur votre page publique.', 'lien' => url('reservation'), 'bouton' => 'Régler mes horaires']]);
+}
 $afficherPremiersPas = (int) $nbTerminees === 0;
 
 // Derniers clients
 $recentClients = $db->prepare("SELECT * FROM clients WHERE user_id = ? AND archive_at IS NULL ORDER BY created_at DESC LIMIT 5");
 $recentClients->execute([$userId]);
 $dernClients = $recentClients->fetchAll();
+
+$aVenir = consultBetaAVenir($db, (int)$userId);
 
 // La journée, « À faire » et chiffres clés (data/tableau.php)
 require_once __DIR__ . '/../data/tableau.php';
@@ -288,21 +300,7 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
                         <?php foreach ($dernieres as $c): ?>
                             <?php
                             $stepPage = 'consultation-step' . $c['current_step'];
-                            $statusBadge = match($c['statut']) {
-                                'terminee' => 'badge-success',
-                                'en_cours', 'questionnaire' => 'badge-warning',
-                                'synthese' => 'badge-info',
-                                'phv' => 'badge-sage',
-                                default => 'badge-warning',
-                            };
-                            $statusLabel = match($c['statut']) {
-                                'terminee' => 'Terminée',
-                                'en_cours' => 'En cours',
-                                'questionnaire' => 'Questionnaire',
-                                'synthese' => 'Synthèse',
-                                'phv' => 'PHV',
-                                default => $c['statut'],
-                            };
+                            [$statusLabel, $statusBadge, $statusBouton] = consultStatut((string)$c['statut'], isset($aVenir[(int)$c['id']]));
                             ?>
                             <tr>
                                 <td><strong><?= e($c['client_prenom'] . ' ' . $c['client_nom']) ?></strong></td>
@@ -321,10 +319,10 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
                                         $continueUrl = url($stepPage, ['id' => $c['id']]);
                                     }
                                     if (isset($betaIds[(int)$c['id']])) {
-                                        $continueUrl = url($c['statut'] === 'terminee' ? 'phv-beta' : 'consultation-beta', ['id' => $c['id']]);
+                                        $continueUrl = url(in_array($c['statut'], ['terminee', 'phv'], true) ? 'phv-beta' : 'consultation-beta', ['id' => $c['id']]);
                                     }
                                     ?>
-                                    <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm"><?= $c['statut'] === 'terminee' ? 'Voir' : 'Continuer' ?></a>
+                                    <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm"><?= $statusBouton ?></a>
                                     <form method="POST" action="<?= url('dashboard') ?>" style="display:inline;" onsubmit="return confirm('Supprimer cette consultation ?');">
                                         <input type="hidden" name="action" value="consultation-delete">
                                         <input type="hidden" name="consultation_id" value="<?= $c['id'] ?>">

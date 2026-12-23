@@ -31,7 +31,7 @@ try {
         try {
             flashSet('success', 'Clé enregistrée. ' . iaTesterCle($cfg['cle']));
         } catch (RuntimeException $e) {
-            throw new RuntimeException('Clé enregistrée, mais le test a échoué : ' . $e->getMessage());
+            throw new RuntimeException('Clé enregistrée, mais le test a échoué : ' . messageErreur($e));
         }
     } elseif ($quoi === 'modeles') {
         foreach (['modele_questions', 'modele_brouillon', 'modele_corrections', 'modele_import', 'modele_import_long'] as $k) {
@@ -84,7 +84,7 @@ try {
                 try {
                     flashSet('success', 'Réglages enregistrés. ' . voxTesterCle($cfg['cle_mistral']));
                 } catch (RuntimeException $e) {
-                    flashSet('error', 'Réglages enregistrés, mais le test a échoué : ' . $e->getMessage());
+                    flashSet('error', 'Réglages enregistrés, mais le test a échoué : ' . messageErreur($e));
                 }
             }
         } else {
@@ -112,7 +112,7 @@ try {
 } catch (PDOException $e) {
     flashSet('error', "Tables de l'IA absentes : lancez le déploiement (deux fois).");
 } catch (RuntimeException $e) {
-    flashSet('error', $e->getMessage());
+    flashSet('error', messageErreur($e));
     redirect('admin-ia', in_array($quoi, ['cle', 'transcription'], true) ? ['rub' => $quoi] : []); // on reste où il faut corriger
 }
 redirect('admin-ia');

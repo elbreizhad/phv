@@ -87,7 +87,7 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($praticiens): ?>
 <section class="phv">
   <div class="wrap" style="display:block">
-    <span class="eyebrow">Ils consultent en visio</span>
+    <span class="eyebrow">Ils consultent en visio ou au cabinet</span>
     <h2>Nos naturopathes</h2>
     <div class="cards">
       <?php foreach ($praticiens as $p): ?><?= praticienCard($p) ?><?php endforeach; ?>

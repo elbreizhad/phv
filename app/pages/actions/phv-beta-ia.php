@@ -43,7 +43,7 @@ try {
     $brouillon = iaBrouillonPhv($db, $userId, $consultation, $seance, $options);
     $erreur = null;
 } catch (RuntimeException $e) {
-    $erreur = $e->getMessage();
+    $erreur = messageErreur($e);
 }
 session_start();
 if ($erreur !== null) {

@@ -130,7 +130,7 @@ try {
                 paySeanceCreer($db, $userId, ['libelle' => $libelle, 'montant_cents' => $montant, 'contexte' => 'avant_visio',
                     'consultation_id' => $consultId, 'client_id' => $cl['id'] ?? null, 'email' => $cl['email'] ?? null]);
             } catch (RuntimeException $e) {
-                visioFin(400, ['ok' => false, 'erreur' => $e->getMessage()]);
+                visioFin(400, ['ok' => false, 'erreur' => messageErreur($e)]);
             }
             visioFin(200, ['ok' => true, 'etat' => visioEtat($s)]);
         case 'fiche':

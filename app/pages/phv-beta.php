@@ -327,7 +327,8 @@ body.plein-ecran .main-content{margin-left:0!important}
 .pc-flash{margin:0 auto 1rem;max-width:820px}
 .pc-liens a{display:block;padding:.35rem 0;color:#3b5234}
 /* fenêtres */
-.pc-dlg{border:0;border-radius:16px;padding:1.3rem;width:min(620px,calc(100% - 24px));max-height:calc(100% - 24px);box-shadow:0 30px 80px rgba(0,0,0,.3)}
+.pc-dlg{margin:auto;border:0;border-radius:16px;padding:1.3rem;width:min(620px,calc(100% - 24px));max-height:calc(100% - 24px);box-shadow:0 30px 80px rgba(0,0,0,.3)}
+.pc-dlg .btn:disabled{opacity:.45;cursor:not-allowed}
 .pc-dlg::backdrop{background:rgba(20,25,18,.45)}
 .pc-dlg h3{font:700 1.3rem/1.2 Georgia,serif;margin:0 0 .3rem;color:#2f4129}
 .pc-dlg .m{color:#6b7280;font-size:.88rem;margin:0 0 .8rem}
@@ -708,6 +709,7 @@ body.plein-ecran .main-content{margin-left:0!important}
         <?php else: ?>
         <p class="m">L'envoi d'e-mails n'est pas configuré : vous copierez le lien pour le transmettre au client.</p>
         <?php endif; ?>
+        <div class="alert alert-warning" id="pbProvisoires" role="alert" hidden style="margin:.8rem 0 0;display:block"></div>
         <div class="d-flex gap-1" style="flex-wrap:wrap;justify-content:flex-end;margin-top:1rem">
             <button type="button" class="btn btn-secondary" data-fermer>Annuler</button>
             <button type="button" class="btn <?= $envoiPossible ? 'btn-secondary' : 'btn-primary' ?>" data-partager="0"><?= $envoiPossible ? 'Valider sans envoyer' : 'Valider et créer le lien' ?></button>
@@ -1191,8 +1193,24 @@ form.addEventListener('submit',e=>{
 $('#pcApercu')?.addEventListener('click',()=>{$('#pbApres').value='apercu'});
 $('#pbPartager')?.addEventListener('click',()=>{
   if(cbIa&&!cbIa.checked){if(!confirm("Confirmez-vous avoir relu et validé le brouillon rédigé par l'IA ?"))return;cbIa.checked=true;majIa()}
+  majProvisoires();
   $('#pbDlgPartage').showModal();
 });
+/* Textes d'exemple (bloquants) et passages encore « à préciser » (simple rappel) */
+function majProvisoires(){
+  const bloc=[],rappel=[];
+  [...zone.children].filter(s=>s.classList.contains('pb-mod')&&!s.classList.contains('pb-masque')).forEach(sec=>{
+    const t=sec.innerText+'\n'+[...sec.querySelectorAll('textarea,input:not([type=hidden])')].map(i=>i.value).join('\n');
+    const nom=(S[sec.dataset.id]?.titre||sec.querySelector('h2,h3,[data-titre]')?.innerText||'un bloc').trim();
+    if(/(Première|Deuxième|Troisième) priorité|Habitude [123](?!\d)|Produit 1(?!\d)/.test(t))bloc.push(nom);
+    else if(/à préciser/i.test(t))rappel.push(nom);
+  });
+  const z=$('#pbProvisoires');z.hidden=!bloc.length&&!rappel.length;z.style.display=z.hidden?'none':'block';z.replaceChildren();
+  const ligne=t=>{const p=document.createElement('p');p.style.margin='.2rem 0';p.textContent=t;z.append(p)};
+  if(bloc.length)ligne('Il reste des textes d\'exemple dans : '+bloc.join(', ')+'. Remplacez-les ou retirez le bloc avant de valider.');
+  if(rappel.length)ligne('Encore « à préciser » dans : '+rappel.join(', ')+'. Votre client le lira tel quel.');
+  $$('[data-partager]').forEach(b=>b.disabled=bloc.length>0);
+}
 $$('[data-partager]').forEach(b=>b.addEventListener('click',()=>{
   $('#pbApres').value='partager';$('#pbEnvoyerOui').value=b.dataset.partager;$('#pbDlgPartage').close();form.requestSubmit();
 }));

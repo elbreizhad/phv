@@ -10,9 +10,14 @@ if ($editMode) {
     if (!$client) { redirect('clients'); }
 } elseif (getGet('demande') !== '') {
     // Pré-remplissage depuis une demande de rendez-vous du site public
-    $stmt = getDB()->prepare('SELECT prenom, nom, email, telephone FROM demandes_rdv WHERE id = ? AND user_id = ?');
-    $stmt->execute([(int) getGet('demande'), currentUserId()]);
-    $client = $stmt->fetch() ?: null;
+    require_once __DIR__ . '/../data/demandes.php';
+    $demande = demandeLire(getDB(), (int)currentUserId(), (int)getGet('demande'));
+    if ($demande && ($dejaClient = demandeClient(getDB(), (int)currentUserId(), $demande))) {
+        demandeRelier(getDB(), (int)currentUserId(), (int)$demande['id'], $dejaClient);
+        flashSet('info', $demande['prenom'] . ' ' . $demande['nom'] . ' a déjà une fiche : la voici.');
+        redirect('client-view', ['id' => $dejaClient]);
+    }
+    $client = $demande ? array_intersect_key($demande, ['prenom' => 1, 'nom' => 1, 'email' => 1, 'telephone' => 1]) : null;
 }
 ?>
 
@@ -31,6 +36,8 @@ if ($editMode) {
                 <input type="hidden" name="action" value="client-save">
                 <?php if ($editMode): ?>
                     <input type="hidden" name="id" value="<?= $client['id'] ?>">
+                <?php elseif (!empty($demande)): ?>
+                    <input type="hidden" name="demande_id" value="<?= (int)$demande['id'] ?>">
                 <?php endif; ?>
 
                 <div class="form-section">

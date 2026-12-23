@@ -111,6 +111,9 @@ function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modifica
     } elseif (!empty($rdv['lieu']) && $rdv['type_rdv'] !== 'telephone') {
         $paragraphes[] = 'Lieu : ' . $rdv['lieu'] . '.';
     }
+    if (!$rappel && $rdv['tarif'] !== null && $rdv['tarif'] !== '') {
+        $paragraphes[] = (float)$rdv['tarif'] > 0 ? 'Tarif : ' . resaPrix($rdv['tarif']) . '.' : 'Cette séance vous est offerte.';
+    }
     $page = $jeton !== '' ? appUrlAbsolue() . '/index.php?page=rdv-client&t=' . $jeton : null;
     $paragraphes[] = 'Un empêchement ? ' . ($page ? 'Annulez depuis la page de votre rendez-vous' . ($lien ? ' (' . $page . ')' : '') . ', ou répondez à ce message.' : 'Répondez simplement à ce message.');
 

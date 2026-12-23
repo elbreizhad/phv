@@ -25,7 +25,7 @@ $bmCats = [
         '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>'],
 ];
 ?>
-<div class="page-body" style="padding-bottom:0">
+<div class="page-body" style="padding-top:1.5rem;padding-bottom:0">
     <div class="bm-tete">
         <?php $bmH = $page === 'bibliotheque' ? 'h1' : 'div'; ?><<?= $bmH ?> class="bm-h1">Bibliothèque</<?= $bmH ?>>
         <form method="GET" action="<?= url('bibliotheque') ?>" class="bm-cherche" role="search">
@@ -105,6 +105,10 @@ addEventListener('popstate',()=>{pageDe(location.href)?aller(location.href,false
 .bm-t small { display:block; font-size:.76rem; color:var(--text-muted); margin-top:.15rem; line-height:1.25; }
 .bm-cat.actif small { color:rgba(255,255,255,.8); }
 .bm-ajout { border-style:dashed; }
+.br-bandeau + .ap, .br-bandeau { margin-bottom:.9rem; }
+.bl-ex { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin:.6rem 0 0; }
+.bl-ex a { padding:.3rem .8rem; border-radius:999px; background:#fff; border:1px solid var(--cream-300, #e2d8c6); color:var(--sage-700, #48663f); text-decoration:none; font-size:.9rem; font-weight:500; }
+.bl-ex a:hover { border-color:var(--sage-400, #8faa83); }
 #blZone { transition:opacity .15s; scroll-margin-top:12px; }
 @media (max-width:1024px) { #blZone { scroll-margin-top:72px; } }
 #blZone.bl-charge { opacity:.45; pointer-events:none; }

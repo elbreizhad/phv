@@ -227,11 +227,11 @@ function tdbTaches(PDO $db, int $uid): array
             'detail' => implode(' · ', array_filter([$type, ($d['lieu'] ?? '') === 'cabinet' ? 'au cabinet' : (($d['lieu'] ?? '') === 'visio' ? 'en visio' : null),
                 'disponibilités : ' . mb_substr($d['disponibilites'], 0, 90), tdbIlYa($d['created_at'])])),
             'actions' => [
-                ['libelle' => 'Répondre', 'principal' => true, 'mailto' => tdbMailto($d['email'], 'Votre demande de rendez-vous',
+                ['libelle' => 'Fixer le rendez-vous', 'principal' => true, 'url' => url('demandes') . '#dem-' . (int)$d['id']],
+                ['libelle' => 'Répondre', 'mailto' => tdbMailto($d['email'], 'Votre demande de rendez-vous',
                     'Bonjour ' . $d['prenom'] . ",\n\nMerci pour votre demande. Je vous propose le créneau suivant : \n\nBien à vous,\n" . currentUserName())],
                 ['libelle' => 'Marquer traitée', 'api' => ['op' => 'demande', 'id' => (int)$d['id'], 'statut' => 'traitee'],
                     'annuler' => ['op' => 'demande', 'id' => (int)$d['id'], 'statut' => 'nouvelle'], 'fait' => "Demande de $nom marquée comme traitée."],
-                ['libelle' => 'Voir', 'url' => url('demandes')],
             ]];
     }
     // 2. PHV pas encore envoyés (séances des 30 derniers jours)
@@ -252,6 +252,8 @@ function tdbTaches(PDO $db, int $uid): array
             ]];
     }
     // 3. Questionnaires reçus (avant séance, et suivis J+7 / J+21)
+    require_once __DIR__ . '/questionnaires.php';
+    require_once __DIR__ . '/consultation-beta.php';
     foreach (tdbLignes($db, "SELECT q.id, q.type, q.jour, q.rempli_at, q.reponses, q.client_id, c.prenom, c.nom, c.email,
                 (SELECT MIN(r.date_rdv) FROM rendez_vous r WHERE r.user_id = q.user_id AND r.client_id = q.client_id AND r.date_rdv >= CURDATE() AND r.statut NOT IN ('annule','no_show')) AS prochain
             FROM questionnaires_cliente q JOIN clients c ON c.id = q.client_id
@@ -266,6 +268,14 @@ function tdbTaches(PDO $db, int $uid): array
         $fait = ['op' => 'vu', 'cle' => $cle];
         $actions = [['libelle' => 'Lire', 'principal' => true, 'url' => url('client-view', ['id' => (int)$q['client_id']])],
             ['libelle' => 'Marquer comme lu', 'api' => $fait, 'annuler' => ['op' => 'pasvu', 'cle' => $cle], 'fait' => 'Marqué comme lu.']];
+        // Signe d'alerte écrit par le client : mêmes règles fixes qu'en séance, tâche en tête de liste
+        $alerte = current(array_filter(consultBetaAlertesTexte(questTexteLibre($q['type'], $rep)), fn($a) => $a[0] === 'medecin')) ?: null;
+        if ($alerte) {
+            $t[] = ['cle' => $cle, 't' => 'suivi', 'ic' => '⚠️', 'urgent' => true, 'titre' => 'À lire en priorité · ' . $nom,
+                'detail' => $alerte[1] . ' : ' . lcfirst($alerte[2]) . ' « ' . mb_strimwidth(questTexteLibre($q['type'], $rep), 0, 140, '…') . ' »', 'actions' => array_merge($actions,
+                    $q['email'] ? [['libelle' => 'Écrire', 'mailto' => tdbMailto($q['email'], 'Votre questionnaire', 'Bonjour ' . $q['prenom'] . ",\n\nJ'ai bien lu vos réponses. \n\nBien à vous,\n" . currentUserName())]] : [])];
+            continue;
+        }
         if ($q['type'] === 'suivi') {
             $mot = trim((string)($rep['textes']['commentaire'] ?? $rep['commentaire'] ?? ''));
             if ($q['email']) {
@@ -318,6 +328,7 @@ function tdbTaches(PDO $db, int $uid): array
         $t[] = ['cle' => $cle, 't' => 'suivi', 'ic' => '⏳', 'titre' => 'À revoir · ' . trim($c['prenom'] . ' ' . $c['nom']),
             'detail' => 'Dernière séance ' . tdbIlYa($c['derniere']) . ' · pas de rendez-vous prévu', 'actions' => $actions];
     }
+    usort($t, fn($a, $b) => !empty($b['urgent']) <=> !empty($a['urgent'])); // tri stable : le reste garde son ordre
     return $t;
 }
 

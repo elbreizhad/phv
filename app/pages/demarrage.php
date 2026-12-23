@@ -38,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'demarrage' &
         error_log('Configuration guidée (' . $etape . ') : ' . $e->getMessage());
         $erreur = 'Enregistrement impossible pour le moment. Réessayez dans quelques minutes.';
     } catch (RuntimeException $e) {
-        $erreur = $e->getMessage();
+        $erreur = messageErreur($e);
     }
 }
 

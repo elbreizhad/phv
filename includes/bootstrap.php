@@ -444,6 +444,29 @@ function notFound(): void
     exit;
 }
 
+/** Où consulte ce praticien : « en visio », « au cabinet à Rennes », « à Rennes et en visio ». */
+function praticienOu(array $p): string
+{
+    $ville = (string) ($p['ville'] ?? '');
+    return match ($p['modalites'] ?? 'visio') {
+        'cabinet' => 'au cabinet' . ($ville !== '' ? ' à ' . $ville : ''),
+        'mixte' => ($ville !== '' ? 'à ' . $ville . ' et ' : 'au cabinet et ') . 'en visio',
+        default => 'en visio',
+    };
+}
+
+/** Le visiteur choisit-il son créneau en ligne sur la page de ce praticien ? */
+function praticienReservable(array $p): bool
+{
+    require_once __DIR__ . '/page-praticien.php';
+    foreach (ppBlocs($p) as $b) {
+        if ($b['type'] === 'rdv' && $b['visible']) {
+            return siteCreneaux((int) $p['user_id'], $b);
+        }
+    }
+    return siteCreneaux((int) $p['user_id'], []);
+}
+
 /** Carte de présentation d'un praticien (annuaire, accueil). */
 function praticienCard(array $p): string
 {
@@ -456,10 +479,10 @@ function praticienCard(array $p): string
     }
     return '<a class="card" href="' . h(praticienUrl($p['slug'])) . '">'
         . '<h3 style="margin:0">' . h($p['nom_affiche']) . '</h3>'
-        . '<span class="meta">' . h($p['titre']) . ' · en visio' . ($p['ville'] ? ' · ' . h($p['ville']) : '') . '</span>'
+        . '<span class="meta">' . h($p['titre']) . ' · ' . h(praticienOu($p)) . (($p['modalites'] ?? 'visio') === 'visio' && $p['ville'] ? ' · ' . h($p['ville']) : '') . '</span>'
         . ($p['accroche'] ? '<span>' . h($p['accroche']) . '</span>' : '')
         . ($tags ? '<span class="tags">' . $tags . '</span>' : '')
-        . '<span style="margin-top:auto;padding-top:.6em;font-weight:600;color:var(--sage)">Voir la page et réserver →</span>'
+        . '<span style="margin-top:auto;padding-top:.6em;font-weight:600;color:var(--sage)">' . (praticienReservable($p) ? 'Voir la page et réserver' : 'Voir la page et demander un rendez-vous') . ' →</span>'
         . '</a>';
 }
 

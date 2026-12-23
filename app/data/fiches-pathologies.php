@@ -1022,7 +1022,11 @@ function getFichesPathologiesBase(): array {
                 $f[$k] = $v;
             }
         }
-        $liste[] = $f + $vide;
+        $f += $vide;
+        if (trim($f['source']) === '') { // dit ce qu'on sait, sans inventer de référence
+            $f['source'] = 'Bibliothèque commune NaturoVisio, sans référence publiée précise. Repères généraux, à recouper avant de vous en servir.';
+        }
+        $liste[] = $f;
         $noms[mb_strtolower($f['nom'])] = true;
     }
     foreach ($maj['nouvelles'] as $f) {

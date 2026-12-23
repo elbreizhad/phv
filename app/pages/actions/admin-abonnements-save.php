@@ -93,6 +93,6 @@ try {
     aboEnregistrerConfig($cfg);
     flashSet($avert ? 'warning' : 'success', ($quoi === 'ouverture' ? ($cfg['inscription_ouverte'] ? 'Inscriptions ouvertes.' : 'Inscriptions fermées.') : 'Enregistré.') . ($avert ? ' Attention : ' . implode(' ; ', $avert) . '.' : ''));
 } catch (RuntimeException $e) {
-    flashSet('error', $e->getMessage());
+    flashSet('error', messageErreur($e));
 }
 redirect('admin-abonnements');

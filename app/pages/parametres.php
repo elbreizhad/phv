@@ -95,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $rub !== '' && in_array(getPost('ac
         error_log('Réglages (' . $rub . ') : ' . $e->getMessage());
         $erreur = 'Enregistrement impossible pour le moment. Réessayez dans quelques minutes.';
     } catch (RuntimeException $e) {
-        $erreur = $e->getMessage();
+        $erreur = messageErreur($e);
     }
 }
 $val = static fn(string $k, $defaut): string => $saisie ? (is_string($saisie[$k] ?? null) ? $saisie[$k] : '') : (string)$defaut;

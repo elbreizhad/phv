@@ -7,6 +7,15 @@ $userId = currentUserId();
 require_once __DIR__ . '/../data/formules.php';
 $visioPossible = formuleAuMoins($userId, 'pro'); // visio intégrée : Pro et Premium
 
+$lecture = !empty($lectureSeule); // abonnement terminé : l'agenda se consulte, sans modification
+
+// Rendez-vous à fixer depuis une demande de la page publique
+$demandeRdv = null;
+if (!$lecture && (int)getGet('demande') > 0) {
+    require_once __DIR__ . '/../data/demandes.php';
+    $demandeRdv = demandeLire($db, (int)$userId, (int)getGet('demande'));
+}
+
 // Paramètres de vue
 $vue = getGet('vue', 'semaine'); // jour, semaine, mois
 $dateParam = getGet('date', date('Y-m-d'));
@@ -125,12 +134,12 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
             <?php endif; ?>
         </p>
     </div>
-    <div class="d-flex gap-1">
+    <?php if (!$lecture): ?><div class="d-flex gap-1">
         <button type="button" class="btn btn-primary" onclick="openRdvModal()">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Nouveau RDV
         </button>
-    </div>
+    </div><?php endif; ?>
 </div>
 
 <div class="page-body animate-in">
@@ -387,7 +396,13 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
         <form id="rdv-form" method="POST" action="<?= url('agenda') ?>">
             <input type="hidden" name="action" value="rdv-save">
             <input type="hidden" name="rdv_id" id="rdv_id" value="">
+            <?php if ($demandeRdv): ?><input type="hidden" name="demande_id" id="rdv_demande" value="<?= (int)$demandeRdv['id'] ?>"><?php endif; ?>
             <div class="modal-body">
+                <?php if ($demandeRdv): ?>
+                <div class="alert alert-info" id="rdv_demande_info" style="margin-bottom:1rem"><span><strong>Demande de <?= e($demandeRdv['prenom'] . ' ' . $demandeRdv['nom']) ?></strong> :
+                    <?= e(implode(' · ', array_filter([($demandeRdv['offre'] ?? '') ?: ($demandeRdv['type_seance'] === 'suivi' ? 'suivi' : 'première séance'), ($demandeRdv['lieu'] ?? '') === 'cabinet' ? 'au cabinet' : (($demandeRdv['lieu'] ?? '') === 'visio' ? 'en visio' : null)]))) ?>.
+                    Disponibilités : <strong><?= e($demandeRdv['disponibilites']) ?></strong></span></div>
+                <?php endif; ?>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Client</label>
@@ -489,9 +504,11 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
 </div>
 
 <script>
+const AGENDA_LECTURE = <?= $lecture ? 'true' : 'false' ?>;
 function openRdvModal(date = null, hour = null) {
     document.getElementById('rdv-modal').style.display = 'flex';
     document.getElementById('modal-title').textContent = 'Nouveau rendez-vous';
+    demandeAffichee(false);
     document.getElementById('rdv_id').value = '';
     document.getElementById('rdv-form').reset();
 
@@ -530,6 +547,14 @@ function seancePourClient() {
     const s = SEANCES.find(x => x.public === veut) || SEANCES.find(x => x.public === 'tous') || SEANCES[0];
     if (s) sel.value = s.id;
     choisirSeance();
+}
+
+/* La demande de la page publique n'accompagne que le rendez-vous ouvert depuis elle */
+function demandeAffichee(oui) {
+    const info = document.getElementById('rdv_demande_info'), champ = document.getElementById('rdv_demande');
+    if (info) info.hidden = !oui;
+    if (info) info.style.display = oui ? '' : 'none';
+    if (champ) champ.disabled = !oui;
 }
 
 function closeRdvModal() {
@@ -633,6 +658,11 @@ function viewRdv(id) {
 
             const champ = (nom, val) => `<input type="hidden" name="${nom}" value="${escHtml(val)}">`;
             let actions = `<button type="button" class="btn btn-secondary" onclick="closeViewModal()">Fermer</button>`;
+            if (AGENDA_LECTURE) {
+                document.getElementById('rdv-view-actions').innerHTML = actions;
+                document.getElementById('rdv-view-modal').style.display = 'flex';
+                return;
+            }
             actions += `<button type="button" class="btn btn-outline" onclick="editRdv(${rid})">Modifier</button>`;
             if (rdv.statut === 'planifie') {
                 actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-confirm')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-success">Confirmer</button></form>`;
@@ -705,16 +735,28 @@ function editRdv(id) {
 
 // Retour d'une action sur un rendez-vous : on le rouvre
 <?php if ((int)getGet('voir') > 0): ?>viewRdv(<?= (int)getGet('voir') ?>);<?php endif; ?>
-<?php if ((int)getGet('nouveau') > 0): // depuis la fiche d'un client ?>
+<?php if (!$lecture && (int)getGet('nouveau') > 0): // depuis la fiche d'un client ?>
 openRdvModal();
 document.getElementById('rdv_client_id').value = '<?= (int)getGet('nouveau') ?>';
 seancePourClient();
 updateTitreVisibility();
+<?php if ($demandeRdv): ?>
+(() => {
+    const d = <?= json_encode(['offre' => (string)($demandeRdv['offre'] ?? ''), 'type' => $demandeRdv['type_seance'] === 'suivi' ? 'suivi' : 'nouveau', 'lieu' => (string)($demandeRdv['lieu'] ?? '')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const sel = document.getElementById('rdv_prestation'), lieu = document.getElementById('rdv_lieu');
+    const s = SEANCES.find(x => x.nom === d.offre) || SEANCES.find(x => x.public === d.type);
+    if (sel && s) { sel.value = s.id; choisirSeance(); }
+    if ([...lieu.options].some(o => o.value === d.lieu)) lieu.value = d.lieu;
+    document.getElementById('rdv_confirmation').checked = true;
+    demandeAffichee(true);
+})();
+<?php endif; ?>
 <?php endif; ?>
 
 // Click sur cellule pour créer RDV
 document.querySelectorAll('.week-cell, .hour-slot').forEach(cell => {
     cell.addEventListener('dblclick', function() {
+        if (AGENDA_LECTURE) return;
         const date = this.dataset.date;
         const hour = this.dataset.hour;
         openRdvModal(date, hour);

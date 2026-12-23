@@ -560,6 +560,63 @@ verifie('règlement : deux signaux, une seule facture', (int)$statut('SELECT COU
 verifie('type de séance réservée : nom et public', resaPublic(['public_vise' => 'tous', 'nom' => 'Première séance']) === 'nouveau' && resaPublic(['public_vise' => 'tous', 'nom' => 'Séance de suivi']) === 'suivi' && resaPublic(['public_vise' => 'tous', 'nom' => 'Séance']) === 'tous');
 verifie('motifs devinés', motifCategorie('Ballonnements après les repas') === 'digestif' && motifCategorie('Je dors mal') === 'stress_sommeil' && motifCategorie('Encourager') === 'autre');
 
+// --- Demande de rendez-vous : une fiche, un rendez-vous, une demande classée ---
+$db->prepare("INSERT INTO demandes_rdv (user_id, prenom, nom, email, type_seance, lieu, disponibilites) VALUES (?, 'Alix', 'Demande', 'alix@example.com', 'premiere', 'cabinet', 'mardi soir')")->execute([$ua]);
+$dem = (int)$db->lastInsertId();
+$nbAlix = fn() => (int)$statut("SELECT COUNT(*) FROM clients WHERE user_id = $ua AND email = 'alix@example.com'", []);
+$b->aller('demandes', ['action' => 'demande-planifier', 'demande_id' => $dem]);
+verifie("demande : un autre praticien n'y touche pas", $statut('SELECT client_id FROM demandes_rdv WHERE id = ?', [$dem]) === null && $nbAlix() === 0);
+$r = $a->aller('demandes', ['action' => 'demande-planifier', 'demande_id' => $dem]);
+$a->aller('demandes', ['action' => 'demande-planifier', 'demande_id' => $dem]);
+$a->aller('clients', ['action' => 'client-save', 'demande_id' => $dem, 'prenom' => 'Alix', 'nom' => 'Demande', 'email' => 'alix@example.com']);
+verifie('demande : agenda prérempli, jamais de fiche en double', str_contains($r['vers'], 'demande=' . $dem) && $nbAlix() === 1, $r['vers'] . ' ' . $nbAlix());
+$cAlix = (int)$statut('SELECT client_id FROM demandes_rdv WHERE id = ?', [$dem]);
+$a->aller('agenda', ['action' => 'rdv-save', 'client_id' => $cAlix, 'demande_id' => $dem, 'type_rdv' => 'premiere_consultation', 'date_rdv' => date('Y-m-d', strtotime('+20 days')), 'heure_debut' => '18:00', 'duree_minutes' => 60]);
+verifie('demande : classée une fois le rendez-vous fixé', $statut('SELECT statut FROM demandes_rdv WHERE id = ?', [$dem]) === 'traitee'
+    && (int)$statut('SELECT COUNT(*) FROM rendez_vous WHERE client_id = ?', [$cAlix]) === 1);
+
+// --- Questionnaires : signe d'alerte vu partout, notes dans l'évolution ---
+require_once $app . '/data/questionnaires.php';
+verifie('alerte : repérée dans un texte, médecin en premier', (consultBetaAlertesTexte('Sous Eliquis, je saigne du nez')[0][0] ?? '') === 'medecin' && consultBetaAlertesTexte('Je dors mieux') === []);
+foreach ([[7, 4, 3, 'Je dors mieux', '-14 days'], [21, 6, 8, 'Je saigne du nez, selles noires', '-1 hour']] as [$j, $e, $ser, $txt, $quand]) {
+    $db->prepare("INSERT INTO questionnaires_cliente (user_id, client_id, type, jour, token, reponses, envoye_at, rempli_at, expire_at) VALUES (?, ?, 'suivi', ?, ?, ?, NOW(), ?, NOW() + INTERVAL 30 DAY)")
+        ->execute([$ua, $cAlix, $j, bin2hex(random_bytes(16)), json_encode(['energie' => $e, 'sommeil' => $e, 'serenite' => $ser, 'commentaire' => $txt]), date('Y-m-d H:i:s', strtotime($quand))]);
+}
+verifie('alerte : en tête du tableau de bord', str_contains($a->aller('dashboard')['corps'], 'À lire en priorité · Alix'));
+$evo = $a->aller("client-evolution&id=$cAlix")['corps'];
+verifie('évolution : questionnaires pris en compte, stress = inverse de la sérénité', str_contains($evo, 'stressData = [8,3]') && str_contains($evo, 'energieData = [4,6]'));
+$db->prepare("INSERT INTO consultations (client_id, user_id, motif, date_consultation, type_seance, statut) VALUES (?, ?, 'Fatigue', CURDATE(), 'premiere', 'en_cours')")->execute([$cAlix, $ua]);
+$sAlix = (int)$db->lastInsertId();
+$db->prepare('INSERT INTO consultation_beta (consultation_id, user_id) VALUES (?, ?)')->execute([$sAlix, $ua]);
+verifie('alerte : réponses lues par la séance', str_contains($a->aller("consultation-beta&id=$sAlix")['corps'], 'REPONSES_QUEST="Je saigne du nez, selles noires'));
+
+// --- PHV : aucun texte d'exemple n'arrive au client ---
+$exemple = fn(string $x) => ['sections' => ['rappels' => 'Boire'], 'modules' => [['id' => 'rappels', 'type' => 'std', 'cle' => 'rappels'], ['id' => 'mabcd', 'type' => 'priorites', 'd' => ['items' => [$x]]]]];
+verifie('PHV : textes d\'exemple repérés', phvBetaExemplesRestants($exemple('Première priorité')) === ['À retenir'] && phvBetaExemplesRestants($exemple('Dormir à 22 h')) === []);
+$db->prepare('INSERT INTO phv_beta (consultation_id, user_id, contenu) VALUES (?, ?, ?)')->execute([$sAlix, $ua, json_encode($exemple('Première priorité'))]);
+$a->aller("phv-beta&id=$sAlix", ['action' => 'phv-beta-partager', 'consultation_id' => $sAlix, 'op' => 'partager']);
+verifie('PHV : partage refusé tant qu\'il en reste', str_contains($a->aller("phv-beta&id=$sAlix")['corps'], 'textes d&#039;exemple') && $statut('SELECT statut FROM consultations WHERE id = ?', [$sAlix]) !== 'terminee');
+$db->prepare("INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, statut, date_rdv, heure_debut, heure_fin, lieu) VALUES (?, ?, 'x', 'suivi', 'planifie', CURDATE(), '23:58', '23:59', 'Cabinet')")->execute([$ua, $cAlix]);
+verifie('PHV : prochain rendez-vous, pas celui du jour', str_contains(phvBetaProchainRdv($db, $ua, $cAlix)['quand'], '18 h'));
+
+// --- Messages d'erreur et page publique ---
+require_once $app . '/includes/helpers.php';
+verifie('erreur technique jamais affichée', !str_contains(messageErreur(new PDOException('SQLSTATE[42S22] Unknown column')), 'SQL') && messageErreur(new RuntimeException('Tarif invalide.')) === 'Tarif invalide.');
+require_once dirname($app) . '/includes/page-praticien.php';
+$vides = array_filter(array_keys(ppModules()), fn($t) => ppBlocVide(['titre' => 'T', 'type' => $t] + array_map(fn($d) => $d['t'] === 'liste' ? [] : '', ppChamps()[$t])));
+verifie('page publique : modules vides non publiés', !array_diff(['presentation', 'texte', 'approche', 'cabinet', 'faq', 'contact'], $vides) && !in_array('rdv', $vides, true)
+    && !ppBlocVide(['type' => 'cabinet', 'adresse' => '1 rue du Test']));
+
+// --- Abonnement terminé : l'agenda et les demandes se lisent, sans rien modifier ---
+$db->exec("UPDATE subscriptions SET statut = 'expire', date_fin = CURDATE() - INTERVAL 1 DAY WHERE user_id = $ua");
+$r = $a->aller('agenda');
+verifie('lecture seule : agenda consultable, sans création', $r['code'] === 200 && !str_contains($r['corps'], 'onclick="openRdvModal()"'), (string)$r['code']);
+verifie('lecture seule : demandes consultables, sans action', ($r = $a->aller('demandes&statut=traitee'))['code'] === 200 && str_contains($r['corps'], 'Alix') && !str_contains($r['corps'], 'demande-statut'));
+$nbRdv = (int)$statut("SELECT COUNT(*) FROM rendez_vous WHERE user_id = $ua", []);
+$a->aller('agenda', ['action' => 'rdv-save', 'client_id' => $cAlix, 'type_rdv' => 'suivi', 'date_rdv' => date('Y-m-d', strtotime('+21 days')), 'heure_debut' => '10:00']);
+verifie('lecture seule : aucun rendez-vous créé', (int)$statut("SELECT COUNT(*) FROM rendez_vous WHERE user_id = $ua", []) === $nbRdv);
+$db->exec("UPDATE subscriptions SET statut = 'actif', date_fin = CURDATE() + INTERVAL 1 YEAR WHERE user_id = $ua");
+
 // --- Suppression du compte ---
 $db->prepare("INSERT INTO users (username, password_hash, nom, prenom, email, role, formule, actif) VALUES ('test_parti', ?, 'Test', 'Parti', 'parti@example.com', 'praticien', 'pro', 1)")->execute([password_hash($mdp, PASSWORD_DEFAULT)]);
 $parti = (int)$db->lastInsertId();

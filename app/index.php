@@ -37,11 +37,11 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 14;
+const SCHEMA_APPLI_VERSION = 15;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
-    foreach (['reservation' => 'syncReservationSchema', 'adresses' => 'syncAdresseSchema', 'rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncPhvEnvoi'] as $f => $fn) {
+    foreach (['demandes' => 'syncDemandesSchema', 'reservation' => 'syncReservationSchema', 'adresses' => 'syncAdresseSchema', 'rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncPhvEnvoi'] as $f => $fn) {
         try {
             require_once __DIR__ . '/data/' . $f . '.php';
             $fn(getDB());
@@ -79,9 +79,9 @@ if (in_array($page, $adminPages)) {
 // cours) ne peut accéder qu'à la page Abonnement. Les administrateurs ne
 // sont jamais verrouillés.
 $subscriptionExemptPages = ['abonnement', 'parametres', 'securite', 'logout', 'aide-tchat-api', 'aide'];
-// Une fois l'essai ou l'abonnement terminé, les dossiers et les factures restent
+// Une fois l'essai ou l'abonnement terminé, l'agenda, les dossiers et les factures restent
 // consultables et exportables, sans pouvoir être modifiés.
-$pagesLecture = ['clients', 'client-view', 'client-export', 'client-timeline', 'client-evolution', 'factures', 'facture-view', 'facture-export', 'phv-beta-print', 'export-complet'];
+$pagesLecture = ['agenda', 'agenda-api', 'demandes', 'clients', 'client-view', 'client-export', 'client-timeline', 'client-evolution', 'factures', 'facture-view', 'facture-export', 'phv-beta-print', 'export-complet'];
 $lectureSeule = !in_array($page, $publicPages, true) && !isAdmin() && !hasActiveSubscription(currentUserId());
 if ($lectureSeule && !in_array($page, $subscriptionExemptPages, true) && !in_array($page, $pagesLecture, true)) {
     redirect('abonnement');
@@ -282,7 +282,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('abonnement');
     }
 
-    if (in_array($action, ['page-publique-save', 'demande-statut', 'resa-accepter', 'resa-refuser'], true) && isLoggedIn() && !isAdmin()) {
+    if (in_array($action, ['page-publique-save', 'demande-statut', 'demande-planifier', 'resa-accepter', 'resa-refuser'], true) && isLoggedIn() && !isAdmin()) {
         require_once __DIR__ . '/data/formules.php';
         if (!formuleAuMoins(currentUserId(), 'pro')) {
             flashSet('error', 'Fonction comprise dans les formules Pro et Premium.');
@@ -533,6 +533,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'resa-accepter':
         case 'resa-refuser':
             require __DIR__ . '/pages/actions/reservation-repondre.php';
+            break;
+
+        case 'demande-planifier': // fiche reprise ou créée, puis agenda prérempli
+            require_once __DIR__ . '/data/demandes.php';
+            $dem = demandeLire(getDB(), (int)currentUserId(), (int)getPost('demande_id'));
+            if (!$dem) {
+                redirect('demandes');
+            }
+            redirect('agenda', ['nouveau' => demandeClientOuCreer(getDB(), (int)currentUserId(), $dem), 'demande' => (int)$dem['id']]);
             break;
 
         case 'demande-statut':

@@ -100,6 +100,13 @@ foreach ($seance['reperes'] as $k => $r) {
         $manuels[$k] = !empty($r['coche']);
     }
 }
+// Réponses écrites des questionnaires des deux derniers mois : lues par les alertes
+$texteQuest = '';
+foreach (questRemplis($db, (int)$userId, (int)$consultation['client_id']) as $qr) {
+    if ($qr['rempli_at'] >= date('Y-m-d', strtotime('-60 days'))) {
+        $texteQuest .= questTexteLibre($qr['type'], $qr['reponses']) . "\n";
+    }
+}
 $contexte = trim(implode("\n", array_filter([
     (string)$consultation['motif'],
     (string)$consultation['client_sante'],
@@ -458,7 +465,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
 <div class="page-header cb-page-header">
     <div class="cb-ident">
         <h1><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?></h1>
-        <p class="subtitle"><?= in_array($consultation['statut'], ['phv', 'terminee'], true) ? 'Séance terminée' : ($consultation['date_consultation'] > date('Y-m-d') ? 'Séance à venir' : 'Séance en cours') ?><?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?><?php if (!empty($consultation['motif'])): ?> <span class="cb-motif" title="<?= e($consultation['motif']) ?>"><?= e($consultation['motif']) ?></span><?php endif; ?> <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span></p>
+        <p class="subtitle"><?= in_array($consultation['statut'], ['phv', 'terminee'], true) ? 'Séance terminée' : ($consultation['date_consultation'] > date('Y-m-d') ? 'Séance à venir' : (isset(consultBetaAVenir($db, (int)$userId)[(int)$consultId]) ? 'Séance pas commencée' : 'Séance en cours')) ?><?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?><?php if (!empty($consultation['motif'])): ?> <span class="cb-motif" title="<?= e($consultation['motif']) ?>"><?= e($consultation['motif']) ?></span><?php endif; ?> <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span></p>
     </div>
     <div class="d-flex gap-1 cb-actions" style="flex-wrap:wrap">
         <button type="button" class="btn btn-secondary cb-outils" id="cbOutils" aria-pressed="false">Plus d'outils</button>
@@ -714,6 +721,7 @@ const QCONSEILS=<?= json_encode(questSuivi(), $jsonOpts) ?>;
 const CLIENT={prenom:<?= json_encode((string)$consultation['client_prenom'], $jsonOpts) ?>,email:<?= json_encode((string)($coord['email'] ?? ''), $jsonOpts) ?>,tel:<?= json_encode(preg_replace('/[^0-9+]/', '', (string)($coord['telephone'] ?? '')), $jsonOpts) ?>};
 const URL_INTERACTIONS=<?= json_encode(url('interactions'), $jsonOpts) ?>;
 const CONTEXTE=<?= json_encode($contexte, $jsonOpts) ?>;
+const REPONSES_QUEST=<?= json_encode(trim($texteQuest), $jsonOpts) ?>;
 const MOTIF_CONNU=<?= trim((string)$consultation['motif']) !== '' ? 'true' : 'false' ?>;
 const IA=<?= $iaDispo ? 'true' : 'false' ?>, IA_BROUILLON=<?= $iaBrouillon ? 'true' : 'false' ?>, SANS_IA=<?= $sansIa ? 'true' : 'false' ?>, PHV_EXISTE=<?= $phvExiste ? 'true' : 'false' ?>;
 const $=s=>document.querySelector(s);
@@ -1105,13 +1113,13 @@ $('#cbPhases').addEventListener('click',e=>{
   state.phase=b.dataset.phase;state.debutPhase=Date.now();rendrePhases();montrerEtape();modifie(true);
 });
 function rendreAlertes(){
-  const tNotes=texteNotes(), tCtx=norm(CONTEXTE), html=[];
+  const tNotes=texteNotes(), tCtx=norm(CONTEXTE), tQuest=norm(REPONSES_QUEST), html=[];
   ALERTES.forEach(a=>{
-    const src=[a.re.test(tNotes)&&'séance',a.re.test(tCtx)&&'dossier du client'].filter(Boolean);
+    const src=[a.re.test(tNotes)&&'séance',a.re.test(tCtx)&&'dossier du client',a.re.test(tQuest)&&'questionnaire'].filter(Boolean);
     if(src.length)html.push(`<div class="cb-alerte ${a.niveau}"><strong>${a.niveau==='medecin'?'Orienter vers un médecin — ':'Vigilance — '}${esc(a.titre)}</strong>${esc(a.conduite)}<small>Repéré dans : ${src.join(', ')}</small></div>`);
   });
   // Interactions : le produit naturel et le médicament cités (séance ou fiche client)
-  const tout=tNotes+'\n'+tCtx;
+  const tout=tNotes+'\n'+tCtx+'\n'+tQuest;
   INTERACTIONS.forEach(i=>{
     if(i.reP.test(tout)&&i.reM.test(tout))html.push(`<div class="cb-alerte vigilance interaction"><strong>Interaction — ${esc(i.produit)} et ${esc(i.medic)}</strong>${esc(i.risque)} <b>${esc(i.conduite)}</b><small>Source : ${esc(i.source)} · <a href="${esc(URL_INTERACTIONS)}" target="_blank" rel="noopener">voir la base</a></small></div>`);
   });

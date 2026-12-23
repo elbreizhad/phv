@@ -333,3 +333,34 @@ function ppColonnesHeritees(array $blocs): array
     }
     return $c;
 }
+
+/**
+ * Module sans rien à montrer : il n'est pas publié (sinon, un titre seul).
+ * Mêmes règles que l'affichage de pages/praticien.php ; « articles » et
+ * « seances » dépendent d'autres données et sont vérifiés là-bas.
+ */
+function ppBlocVide(array $b, array $p = []): bool
+{
+    $rempli = static function ($liste, string ...$cles): bool {
+        foreach ((array) $liste as $x) {
+            foreach ($cles as $c) {
+                if (trim((string) ($x[$c] ?? '')) !== '') {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    return match ($b['type']) {
+        'presentation' => !$rempli([$b], 'texte', 'photo'),
+        'texte', 'citation' => !$rempli([$b], 'texte'),
+        'approche', 'deroule' => !$rempli([$b], 'intro') && !$rempli($b['etapes'] ?? [], 'titre', 'texte'),
+        'themes' => !$rempli([$b], 'intro') && !$rempli($b['cartes'] ?? [], 'titre'),
+        'parcours' => !$rempli($b['elements'] ?? [], 'libelle'),
+        'cabinet' => !$rempli([$b], 'adresse', 'acces', 'horaires', 'photo'),
+        'infos' => !$rempli($b['lignes'] ?? [], 'titre', 'texte'),
+        'faq' => !$rempli($b['questions'] ?? [], 'q'),
+        'contact' => !$rempli([$b], 'instagram', 'facebook', 'linkedin', 'site') && !$rempli([$p], 'email_public', 'telephone_public'),
+        default => false,
+    };
+}

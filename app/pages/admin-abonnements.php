@@ -176,7 +176,7 @@ if ($rub === ''):
                     }
                     asort($prixStripe);
                 } catch (RuntimeException $e) {
-                    $erreur = $e->getMessage();
+                    $erreur = messageErreur($e);
                 }
             } ?>
         <h2>Mode <?= e($libM) ?><?= $m === $mode ? ' (en cours)' : '' ?></h2>

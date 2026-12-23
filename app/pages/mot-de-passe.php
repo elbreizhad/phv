@@ -31,7 +31,7 @@ if ($jeton !== '') {
             flashSet('success', 'Mot de passe changé : connectez-vous avec le nouveau.');
             redirect('login');
         } catch (RuntimeException $e) {
-            $erreur = $e->getMessage();
+            $erreur = messageErreur($e);
         }
     }
 } elseif ($formOk && getPost('action') === 'mdp-demander') {

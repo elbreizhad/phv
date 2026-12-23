@@ -28,11 +28,12 @@ $retour = e($_SERVER['QUERY_STRING'] ?? '');
 <div class="page-body animate-in">
 
     <?php if ($q === ''): ?>
-        <p class="text-sm text-muted" style="margin:0">Choisissez une rubrique ci-dessus ou cherchez dans toute la bibliothèque. Exemples :
+        <p class="text-sm text-muted" style="margin:.9rem 0 0">Choisissez une rubrique ci-dessus ou cherchez dans toute la bibliothèque.</p>
+        <div class="bl-ex"><span class="text-sm text-muted">Exemples :</span>
             <?php foreach (['sommeil', 'digestion', 'stress', 'fatigue', 'peau', 'immunité'] as $ex): ?>
-                <a class="br-puce" href="<?= url('bibliotheque', ['q' => $ex]) ?>"><?= e($ex) ?></a>
+                <a href="<?= url('bibliotheque', ['q' => $ex]) ?>"><?= e($ex) ?></a>
             <?php endforeach; ?>
-        </p>
+        </div>
     <?php elseif (!$resultats): ?>
         <div class="card" style="margin-top:1rem"><div class="card-body">Rien ne correspond à « <?= e($q) ?> ». Essayez un autre mot, ou <a href="<?= url('phv-templates') ?>">ajoutez-le à votre bibliothèque</a>.</div></div>
     <?php else: ?>

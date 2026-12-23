@@ -13,6 +13,6 @@ try {
     header('Location: ' . $url, true, 303);
     exit;
 } catch (RuntimeException $e) {
-    flashSet('error', $e->getMessage());
+    flashSet('error', messageErreur($e));
 }
 redirect('abonnement');

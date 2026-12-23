@@ -117,6 +117,8 @@ if (getPost('apres') === 'partager') {
         flashSet('error', "PHV enregistré, mais pas partagé : cochez « J'ai relu et validé ce brouillon » avant de l'envoyer au client.");
     } elseif (phvBetaVide(phvBetaContenu($db, $consultId))) {
         flashSet('error', 'PHV enregistré, mais pas partagé : ' . PHV_MESSAGE_VIDE);
+    } elseif ($refus = phvBetaRefusExemples(phvBetaContenu($db, $consultId))) {
+        flashSet('error', 'PHV enregistré, mais pas partagé : ' . $refus);
     } else {
         try {
             phvBetaPartager($db, $consultId, $userId);

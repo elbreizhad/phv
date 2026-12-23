@@ -44,7 +44,7 @@ $pThemes = array_values(array_filter(explode(',', (string) $p['themes']), fn($t)
 $url = praticienUrl($p['slug']);
 $modalite = $p['modalites'] ?? 'visio';
 $ville = (string) ($p['ville'] ?? '');
-$ouTexte = ['visio' => 'en visio', 'cabinet' => 'au cabinet' . ($ville !== '' ? ' à ' . $ville : ''), 'mixte' => ($ville !== '' ? 'à ' . $ville . ' et ' : 'au cabinet et ') . 'en visio'][$modalite];
+$ouTexte = praticienOu($p);
 $titreBas = mb_strtolower($p['titre'], 'UTF-8');
 $desc = $p['accroche'] ?: ($p['nom_affiche'] . ', ' . $titreBas . ' ' . $ouTexte . '. Programme d\'hygiène vitale personnalisé.');
 $photoUrl = fn(?string $f) => $f ? rtrim(SITE_APP_URL, '/') . '/uploads/' . $f : null;
@@ -125,7 +125,7 @@ require __DIR__ . '/../includes/header.php';
       <span class="eyebrow"><?= h($p['titre']) ?> · <?= h($ouTexte) ?></span>
       <h1><?= h($p['nom_affiche']) ?></h1>
       <?php if ($p['accroche']): ?><p class="lead"><?= h($p['accroche']) ?></p><?php endif; ?>
-      <?php if (!empty($p['certification'])): ?><p class="cred">Certification : <?= h($p['certification']) ?></p><?php endif; ?>
+      <?php if (!empty($p['certification'])): ?><p class="cred"><?= preg_match('/^\s*(certif|dipl[oô]m)/iu', $p['certification']) ? '' : 'Certification : ' ?><?= h($p['certification']) ?></p><?php endif; ?>
       <?php if ($pThemes): ?>
         <div class="tagline"><?php foreach ($pThemes as $t): ?><span><?= h($themes[$t]) ?></span><?php endforeach; ?></div>
       <?php endif; ?>
@@ -153,7 +153,13 @@ require __DIR__ . '/../includes/header.php';
         $relus = array_values(array_filter(array_map('siteQuestionBySlug', articlesReluesPar((int) $p['user_id']))));
         if (!$relus) { $alt = !$alt; continue; }
     }
-    if ($t === 'citation' && $b['texte'] === '') { $alt = !$alt; continue; }
+    if (ppBlocVide($b, $p) || ($t === 'seances' && !array_filter($offres, fn($o) => $o['nom'] !== '') && $b['note'] === '')) {
+        $alt = !$alt;
+        if ($apercu): ?>
+<section class="pp-m" id="<?= h($ancre) ?>"><div class="wrap"><p class="rv-note">« <?= h($titre ?: ppModules()[$t]['label']) ?> » est vide : les visiteurs ne le voient pas. Remplissez-le ou retirez-le.</p></div></section>
+        <?php endif;
+        continue;
+    }
 
     if ($t === 'rdv'):
         $rdvTexte = $b['intro'] ?: ($creneaux ? 'Choisissez votre séance et l\'heure qui vous convient' . (resaReglages(db(), (int) $p['user_id'])['validation'] ? ' : ' . $p['nom_affiche'] . ' confirme ensuite votre rendez-vous.' : ' : votre rendez-vous est confirmé tout de suite.') : 'Indiquez vos disponibilités : ' . $p['nom_affiche'] . ' vous recontacte pour confirmer le créneau' . ($modalite === 'cabinet' ? '.' : ' et, pour une séance en visio, vous envoyer le lien.'));
@@ -226,8 +232,8 @@ require __DIR__ . '/../includes/header.php';
         </select></div>
       <div class="f full"><label for="dispo">Vos disponibilités</label><input id="dispo" name="disponibilites" maxlength="255" placeholder="Ex. : mardi ou jeudi en fin de journée" required value="<?= $v('disponibilites') ?>"></div>
       <div class="f full"><label for="msg">Un mot pour présenter votre demande <span class="opt">(facultatif)</span></label><textarea id="msg" name="message" maxlength="400" placeholder="En une ou deux phrases, sans détail médical."><?= $v('message') ?></textarea></div>
-      <label class="check full f" style="flex-direction:row"><input type="checkbox" name="ok_medical" value="1" required> J'ai compris que la naturopathie ne remplace pas un avis ou un traitement médical.</label>
-      <label class="check full f" style="flex-direction:row"><input type="checkbox" name="ok_rgpd" value="1" required> J'accepte que mes coordonnées soient transmises à <?= h($p['nom_affiche']) ?> pour traiter ma demande (<a href="<?= h(siteUrl('/mentions-legales#confidentialite')) ?>">confidentialité</a>).</label>
+      <label class="check full f" style="flex-direction:row"><input type="checkbox" name="ok_medical" value="1" required> <span>J'ai compris que la naturopathie ne remplace pas un avis ou un traitement médical.</span></label>
+      <label class="check full f" style="flex-direction:row"><input type="checkbox" name="ok_rgpd" value="1" required> <span>J'accepte que mes coordonnées soient transmises à <?= h($p['nom_affiche']) ?> pour traiter ma demande (<a href="<?= h(siteUrl('/mentions-legales#confidentialite')) ?>">confidentialité</a>).</span></label>
       <div class="f full"><button class="btn btn-primary" type="submit" style="justify-content:center"<?= $apercu ? ' disabled title="Aperçu"' : '' ?>>Envoyer ma demande</button></div>
     </form>
     <?php if ($creneaux): ?></details><?php endif; ?>

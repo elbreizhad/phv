@@ -90,7 +90,7 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
                 header('Location: ' . $url, true, 303);
                 exit;
             } catch (RuntimeException $e) {
-                flashSet('error', 'Votre compte est créé, mais la page de paiement n\'a pas pu s\'ouvrir : ' . $e->getMessage() . ' Réessayez ci-dessous.');
+                flashSet('error', 'Votre compte est créé, mais la page de paiement n\'a pas pu s\'ouvrir : ' . messageErreur($e) . ' Réessayez ci-dessous.');
                 redirect('abonnement');
             }
         }
@@ -103,7 +103,7 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
         if (isset($db) && $db->inTransaction()) {
             $db->rollBack();
         }
-        $erreur = $e->getMessage();
+        $erreur = messageErreur($e);
     } catch (PDOException $e) {
         if (isset($db) && $db->inTransaction()) {
             $db->rollBack();

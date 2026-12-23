@@ -56,12 +56,28 @@ if ($id) {
     flashSet('success', 'Client mis à jour.');
     redirect('client-view', ['id' => $id]);
 } else {
-    // Création
+    // Création (depuis une demande de rendez-vous : jamais deux fiches pour la même personne)
+    $demande = null;
+    if ((int)getPost('demande_id')) {
+        require_once __DIR__ . '/../../data/demandes.php';
+        $demande = demandeLire($db, (int)$userId, (int)getPost('demande_id'));
+        $dejaClient = $demande ? demandeClient($db, (int)$userId, ['client_id' => $demande['client_id'] ?? null] + $data) : 0;
+        if ($dejaClient) {
+            demandeRelier($db, (int)$userId, (int)$demande['id'], $dejaClient);
+            flashSet('info', $data['prenom'] . ' ' . $data['nom'] . ' a déjà une fiche : la voici. Aucun doublon n\'a été créé.');
+            redirect('client-view', ['id' => $dejaClient]);
+        }
+    }
     $data['user_id'] = $userId;
     $cols = implode(', ', array_keys($data));
     $placeholders = implode(', ', array_fill(0, count($data), '?'));
     $db->prepare("INSERT INTO clients ($cols) VALUES ($placeholders)")->execute(array_values($data));
     $newId = $db->lastInsertId();
+    if ($demande) {
+        demandeRelier($db, (int)$userId, (int)$demande['id'], (int)$newId);
+        flashSet('success', 'Fiche créée. Choisissez maintenant le créneau du rendez-vous.');
+        redirect('agenda', ['nouveau' => $newId, 'demande' => (int)$demande['id']]);
+    }
     flashSet('success', 'Client créé avec succès.');
     redirect('client-view', ['id' => $newId]);
 }

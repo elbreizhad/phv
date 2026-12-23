@@ -32,7 +32,7 @@ if (getPost('ia') === '1') {
         $brouillon = iaBrouillonPhv($db, $userId, $consultation, $seance);
         $erreur = null;
     } catch (RuntimeException $e) {
-        $erreur = $e->getMessage();
+        $erreur = messageErreur($e);
     }
     session_start();
     if ($erreur !== null) {

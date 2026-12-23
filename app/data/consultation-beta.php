@@ -108,6 +108,9 @@ function consultBetaAlertes(): array
         ['medecin', 'Sang dans les selles ou les urines',
             "Ne pas retarder l'avis médical.",
             'sang[^.\n]{0,40}(selle|urine|pipi)|(selle|urine)s?[^.\n]{0,40}sang|rectorragi|hematuri|melena|selles noires'],
+        ['medecin', 'Saignements',
+            "Saignements signalés : ne pas retarder l'avis médical, surtout avec un anticoagulant ou un antiagrégant.",
+            'saigne|hemorragi|epistaxis'],
         ['medecin', 'Fièvre',
             "Fièvre signalée : orienter vers un médecin si elle est inexpliquée ou persistante.",
             'fievre|febrile'],
@@ -127,6 +130,23 @@ function consultBetaAlertes(): array
             "Risque de saignement et d'interactions : éviter ou faire valider ginkgo, curcuma et ail en compléments, oméga-3 et vitamine E à forte dose, saule, reine-des-prés, harpagophytum, millepertuis.",
             'kardegic|aspirine|anticoagul|antiagreg|previscan|fluindione|coumadine|warfarin|sintrom|acenocoumarol|xarelto|rivaroxaban|eliquis|apixaban|pradaxa|dabigatran|plavix|clopidogrel|heparine|lovenox'],
     ];
+}
+
+/**
+ * Règles déclenchées par un texte (réponses d'un questionnaire) : les mêmes
+ * qu'en séance, « médecin » d'abord. Renvoie [[niveau, titre, conduite], …].
+ */
+function consultBetaAlertesTexte(string $texte): array
+{
+    $t = consultBetaNormaliser($texte);
+    $out = [];
+    foreach (consultBetaAlertes() as [$niveau, $titre, $conduite, $motif]) {
+        if ($t !== '' && preg_match('~' . $motif . '~u', $t)) {
+            $out[] = [$niveau, $titre, $conduite];
+        }
+    }
+    usort($out, fn($a, $b) => ($b[0] === 'medecin') <=> ($a[0] === 'medecin'));
+    return $out;
 }
 
 /** Texte sans accents, en minuscules (même règle que la page, côté navigateur). */

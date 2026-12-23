@@ -28,7 +28,7 @@ if (getGet('stripe') === 'ok' && getGet('session') !== '') {
             : 'Paiement reçu par Stripe : la confirmation arrive dans quelques instants (actualisez la page).';
         $retourType = 'success';
     } catch (RuntimeException $e) {
-        $retour = 'Confirmation en attente : ' . $e->getMessage();
+        $retour = 'Confirmation en attente : ' . messageErreur($e);
         $retourType = 'warning';
     }
 } elseif (getGet('credits') === 'ok' && getGet('session') !== '') {

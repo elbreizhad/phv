@@ -20,7 +20,7 @@ try {
         try {
             $p = stripeActualiser($db, $userId);
         } catch (RuntimeException $e) {
-            $msgRetour = ['error', $e->getMessage()];
+            $msgRetour = ['error', messageErreur($e)];
         }
         if (getGet('stripe') === 'retour' && $p) {
             $msgRetour = $p['pret'] ? ['success', 'Votre compte Stripe est prêt : vos clients peuvent payer par carte.']

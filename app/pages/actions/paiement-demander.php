@@ -79,7 +79,7 @@ try {
         flashSet('success', 'Lien de règlement prêt : envoyez-le avec la confirmation du rendez-vous.');
     }
 } catch (RuntimeException $e) {
-    flashSet('error', $e->getMessage());
+    flashSet('error', messageErreur($e));
 } catch (PDOException $e) {
     flashSet('error', "Les paiements ne sont pas encore installés sur le serveur : l'administrateur doit lancer le déploiement.");
 }

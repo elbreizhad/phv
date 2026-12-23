@@ -81,7 +81,7 @@ try {
             $questions = iaQuestions($userId, $consultation, $etat);
             consultBetaApiFin(200, $base + ['questions' => $questions]);
         } catch (RuntimeException $e) {
-            consultBetaApiFin(200, $base + ['erreur_ia' => $e->getMessage()]);
+            consultBetaApiFin(200, $base + ['erreur_ia' => messageErreur($e)]);
         }
     }
 
@@ -99,7 +99,7 @@ try {
         try {
             consultBetaApiFin(200, $base + ['synthese' => iaSynthese($userId, $consultation, $prec)]);
         } catch (RuntimeException $e) {
-            consultBetaApiFin(200, $base + ['erreur_ia' => $e->getMessage()]);
+            consultBetaApiFin(200, $base + ['erreur_ia' => messageErreur($e)]);
         }
     }
 
@@ -114,7 +114,7 @@ try {
         try {
             consultBetaApiFin(200, $base + ['corrections' => iaCorrections($db, $userId, $consultation, $etat, $ids)]);
         } catch (RuntimeException $e) {
-            consultBetaApiFin(200, $base + ['erreur_ia' => $e->getMessage()]);
+            consultBetaApiFin(200, $base + ['erreur_ia' => messageErreur($e)]);
         }
     }
 

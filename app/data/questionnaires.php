@@ -102,6 +102,30 @@ function questParToken(PDO $db, string $token): ?array
     return $st->fetch() ?: null;
 }
 
+/** Ce que le client a écrit librement dans ses réponses (sans les notes de 1 à 10). */
+function questTexteLibre(string $type, ?array $reponses): string
+{
+    return trim(implode("\n", array_filter(array_map(fn($k) => trim((string)($reponses[$k] ?? '')), array_keys(questTextes($type))), 'strlen')));
+}
+
+/** Questionnaires remplis par ce client, du plus récent au plus ancien. */
+function questRemplis(PDO $db, int $userId, int $clientId): array
+{
+    try {
+        $st = $db->prepare("SELECT id, type, jour, reponses, rempli_at FROM questionnaires_cliente
+            WHERE user_id = ? AND client_id = ? AND rempli_at IS NOT NULL ORDER BY rempli_at DESC LIMIT 60");
+        $st->execute([$userId, $clientId]);
+        $lignes = $st->fetchAll();
+    } catch (PDOException $e) {
+        return []; // table créée à la prochaine mise à niveau
+    }
+    return array_map(static function (array $q): array {
+        $q['reponses'] = json_decode((string)$q['reponses'], true) ?: [];
+        $q['titre'] = $q['type'] === 'suivi' ? 'Suivi' . ($q['jour'] ? ' J+' . (int)$q['jour'] : '') : 'Avant la séance';
+        return $q;
+    }, $lignes);
+}
+
 /** Valide et enregistre les réponses (une seule fois). */
 function questEnregistrer(PDO $db, array $q, array $post): bool
 {

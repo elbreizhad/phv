@@ -77,7 +77,7 @@ switch (getPost('action')) {
         try {
             compteSupprimer($db, $userId);
         } catch (RuntimeException $e) {
-            $refuser($e->getMessage());
+            $refuser(messageErreur($e));
         }
         require_once __DIR__ . '/../../data/email.php';
         if (emailPret() && $compte['email']) {

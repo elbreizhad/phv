@@ -62,6 +62,6 @@ try {
     emailEnregistrerConfig($cfg);
     flashSet($erreurs ? 'warning' : 'success', $erreurs ? 'Enregistré, sauf : ' . implode(' ', $erreurs) : 'Réglages des e-mails enregistrés.');
 } catch (RuntimeException $e) {
-    flashSet('error', $e->getMessage());
+    flashSet('error', messageErreur($e));
 }
 redirect('admin-emails');

@@ -64,27 +64,27 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
         <p class="subtitle"><?= $age ? $age . ' ans' : '' ?><?= $client['profession'] ? ' - ' . e($client['profession']) : '' ?></p>
     </div>
     <div class="d-flex gap-1">
-        <a href="<?= url('client-edit', ['id' => $clientId]) ?>" class="btn btn-outline">Modifier</a>
+        <?php if (empty($lectureSeule)): ?><a href="<?= url('client-edit', ['id' => $clientId]) ?>" class="btn btn-outline">Modifier</a><?php endif; ?>
         <a href="<?= url('client-export', ['id' => $clientId]) ?>" class="btn btn-outline" target="_blank" rel="noopener" title="Toutes ses données dans un fichier, à lui remettre sur demande (RGPD)">Télécharger le dossier</a>
-        <a href="<?= url('agenda', ['nouveau' => $clientId]) ?>" class="btn btn-outline">Prendre un rendez-vous</a>
+        <?php if (empty($lectureSeule)): ?><a href="<?= url('agenda', ['nouveau' => $clientId]) ?>" class="btn btn-outline">Prendre un rendez-vous</a>
         <a href="<?= url('consultation-new', ['client_id' => $clientId]) ?>" class="btn btn-terra">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Nouvelle consultation
-        </a>
+        </a><?php endif; ?>
     </div>
 </div>
 
 <div class="page-body animate-in">
     <nav class="cv-liens" aria-label="Suivi du client">
         <a href="<?= url('client-evolution', ['id' => $clientId]) ?>">Évolution et mesures</a>
-        <a href="<?= url('client-objectifs', ['id' => $clientId]) ?>">Objectifs</a>
+        <?php if (empty($lectureSeule)): ?><a href="<?= url('client-objectifs', ['id' => $clientId]) ?>">Objectifs</a><?php endif; ?>
         <a href="<?= url('client-timeline', ['id' => $clientId]) ?>">Historique complet</a>
     </nav>
     <div style="display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr); gap: 1.5rem;">
         <!-- Santé et infos client -->
         <div>
         <div class="card mb-2">
-            <div class="card-header"><h3>Santé</h3><a class="text-sm" href="<?= url('client-edit', ['id' => $clientId]) ?>#sante">Modifier</a></div>
+            <div class="card-header"><h3>Santé</h3><?php if (empty($lectureSeule)): ?><a class="text-sm" href="<?= url('client-edit', ['id' => $clientId]) ?>#sante">Modifier</a><?php endif; ?></div>
             <div class="card-body" style="display:grid;gap:.8rem">
                 <?php foreach (['traitements_en_cours' => 'Traitements et compléments', 'antecedents_medicaux' => 'Antécédents', 'allergies' => 'Allergies'] as $col => $lib): ?>
                 <div><div class="text-sm text-muted"><?= $lib ?></div><div class="text-sm"><?= trim((string)$client[$col]) !== '' ? nl2br(e(trim($client[$col]))) : 'Non renseigné' ?></div></div>
@@ -165,7 +165,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
         <div>
         <!-- Rendez-vous -->
         <div class="card mb-2">
-            <div class="card-header"><h3>Rendez-vous</h3><a href="<?= url('agenda', ['nouveau' => $clientId]) ?>" class="btn btn-primary btn-sm">Nouveau</a></div>
+            <div class="card-header"><h3>Rendez-vous</h3><?php if (empty($lectureSeule)): ?><a href="<?= url('agenda', ['nouveau' => $clientId]) ?>" class="btn btn-primary btn-sm">Nouveau</a><?php endif; ?></div>
             <div class="card-body">
                 <?php if (!$rdvs): ?><p class="text-muted" style="margin:0">Aucun rendez-vous.</p><?php else: ?>
                 <ul class="cv-rdvs">
@@ -197,7 +197,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
         <div class="card">
             <div class="card-header">
                 <h3>Historique des consultations</h3>
-                <a href="<?= url('consultation-new', ['client_id' => $clientId]) ?>" class="btn btn-primary btn-sm">Nouvelle</a>
+                <?php if (empty($lectureSeule)): ?><a href="<?= url('consultation-new', ['client_id' => $clientId]) ?>" class="btn btn-primary btn-sm">Nouvelle</a><?php endif; ?>
             </div>
             <div class="card-body cv-histo" style="padding:0;">
                 <?php if (empty($consultations)): ?>
@@ -243,6 +243,13 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                                         $continueUrl = url(in_array($c['statut'], ['terminee', 'phv'], true) ? 'phv-beta' : 'consultation-beta', ['id' => $c['id']]);
                                     }
                                     ?>
+                                    <?php if (!empty($lectureSeule)) { // seul le PHV remis reste consultable
+                                        if (isset($betaIds[(int)$c['id']]) && in_array($c['statut'], ['terminee', 'phv'], true)) {
+                                            echo '<a href="' . url('phv-beta-print', ['id' => $c['id']]) . '" class="btn btn-outline btn-sm">Voir le PHV</a>';
+                                        }
+                                        echo '</td></tr>';
+                                        continue;
+                                    } ?>
                                     <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm">
                                         <?= $statusBouton ?>
                                     </a>

@@ -117,6 +117,19 @@ function getReponseValue(array $reponses, string $key, string $default = ''): st
     return $reponses[$key]['reponse'] ?? $default;
 }
 
+/**
+ * Message d'une erreur, sans danger pour l'écran : une erreur de base de
+ * données (PDOException est aussi une RuntimeException) part dans le journal
+ * et laisse place à une phrase claire.
+ */
+function messageErreur(Throwable $e): string {
+    if ($e instanceof PDOException) {
+        error_log('Base de données : ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+        return 'Un problème technique est survenu : réessayez dans un instant. S\'il persiste, écrivez-nous.';
+    }
+    return $e->getMessage();
+}
+
 // Tronquer un texte à une longueur maximale
 function truncateText(?string $text, int $maxLength = 100): string {
     if ($text === null || $text === '') return '';
