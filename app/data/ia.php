@@ -325,9 +325,23 @@ function iaContexteSeance(array $consultation, array $seance, ?int $limiteOral =
         'Motif : ' . ($consultation['motif'] ?: 'non renseigné'),
         'Traitements (fiche client) : ' . (($consultation['client_traitements'] ?? '') ?: 'non renseignés'),
         'Antécédents (fiche client) : ' . (($consultation['client_antecedents'] ?? '') ?: 'non renseignés'),
-        '',
-        'Notes de séance (horodatées) :',
+        'Allergies (fiche client) : ' . (($consultation['client_allergies'] ?? '') ?: 'non renseignées'),
     ];
+    if (!empty($consultation['client_grossesse'])) { $lignes[] = 'Grossesse en cours.'; }
+    if (!empty($consultation['client_allaitement'])) { $lignes[] = 'Allaitement en cours.'; }
+    $reprises = santeTexte($consultation['client_reprise'] ?? [], null, true);
+    if ($reprises !== '') {
+        $lignes[] = "Traitements et antécédents cités à une séance précédente ou dans un questionnaire (toujours à prendre en compte ; à faire confirmer) :\n- " . str_replace("\n", "\n- ", $reprises);
+    }
+    // Séance précédente : programme donné et réponses du client depuis
+    $prec = !empty($consultation['id']) && !empty($consultation['user_id']) ? consultBetaPrecedente(getDB(), (int)$consultation['user_id'], $consultation) : null;
+    if ($prec) {
+        $lignes[] = '';
+        $lignes[] = 'Séance précédente (le programme à écrire la prolonge : garder ce qui marche, adapter le reste) :';
+        $lignes[] = implode("\n", iaTextePrecedente($prec));
+    }
+    $lignes[] = '';
+    $lignes[] = 'Notes de séance (horodatées) :';
     if ($oral) {
         $lignes[] = '(Les lignes « oral » sont la transcription automatique de la séance. Qui parle (naturopathe ou cliente) est deviné automatiquement et peut être faux ; des mots peuvent être mal reconnus. Une question de la naturopathe n\'est pas une information sur le client : ne retiens que ce que le client dit ou confirme. Les autres lignes sont les notes tapées par la naturopathe.)';
     }
@@ -345,7 +359,7 @@ function iaContexteSeance(array $consultation, array $seance, ?int $limiteOral =
     // Alertes de sécurité détectées par les règles fixes
     $texte = consultBetaNormaliser(implode("\n", array_merge(
         array_column(array_filter($seance['notes'], fn($n) => ($n['qui'] ?? '') !== 'naturo'), 'texte'),
-        [(string)$consultation['motif'], (string)($consultation['client_traitements'] ?? ''), (string)($consultation['client_antecedents'] ?? '')]
+        [(string)$consultation['motif'], (string)($consultation['client_sante'] ?? '')]
     )));
     $alertes = [];
     foreach (consultBetaAlertes() as [$niveau, $titre, $conduite, $motif]) {
@@ -525,19 +539,16 @@ function iaQuestions(int $userId, array $consultation, array $seance): array
     return $out;
 }
 
-/**
- * Synthèse d'ouverture : la séance précédente et le suivi, en 5 lignes au plus,
- * pour démarrer la séance sans relire tout le dossier. Pseudonymisé, sans diagnostic.
- * @return string[] lignes
- */
-function iaSynthese(int $userId, array $consultation, array $prec): array
+/** La séance précédente en quelques lignes : objectifs, conseils, fiches, moments clés, réponses au suivi. */
+function iaTextePrecedente(array $prec): array
 {
     $echelles = questEchelles();
     $txt = ["Séance précédente du " . $prec['date'] . " — motif : " . ($prec['motif'] ?: 'non renseigné')];
     if ($prec['objectifs']) { $txt[] = 'Objectifs fixés : ' . implode(' ; ', $prec['objectifs']); }
     if ($prec['conseils']) { $txt[] = 'Principaux conseils donnés : ' . implode(' ; ', $prec['conseils']); }
     if ($prec['fiches']) { $txt[] = 'Fiches utilisées : ' . implode(', ', $prec['fiches']); }
-    if ($prec['cles']) { $txt[] = 'Moments clés notés : ' . implode(' ; ', $prec['cles']); }
+    // Notes d'une séance sans accord pour l'IA : jamais envoyées
+    if ($prec['cles'] && $prec['accord']) { $txt[] = 'Moments clés notés : ' . implode(' ; ', $prec['cles']); }
     foreach ($prec['suivis'] as $q) {
         $r = $q['reponses'];
         $notes = [];
@@ -547,6 +558,17 @@ function iaSynthese(int $userId, array $consultation, array $prec): array
         $txt[] = "Suivi J+{$q['jour']} : " . implode(', ', $notes) . (!empty($r['conseils']) ? ' ; conseils suivis : ' . (questSuivi()[$r['conseils']] ?? '') : '')
             . (!empty($r['commentaire']) ? ' ; commentaire : « ' . $r['commentaire'] . ' »' : '');
     }
+    return $txt;
+}
+
+/**
+ * Synthèse d'ouverture : la séance précédente et le suivi, en 5 lignes au plus,
+ * pour démarrer la séance sans relire tout le dossier. Pseudonymisé, sans diagnostic.
+ * @return string[] lignes
+ */
+function iaSynthese(int $userId, array $consultation, array $prec): array
+{
+    $txt = iaTextePrecedente($prec);
     $age = phvBetaAge($consultation['client_dob'] ?? null);
     $consigne = 'Client : ' . ($age !== null ? "$age ans" : 'âge non renseigné') . (!empty($consultation['client_profession']) ? ', ' . $consultation['client_profession'] : '') . "\n"
         . "Motif de la séance d'aujourd'hui : " . ($consultation['motif'] ?: 'non renseigné') . "\n\n"
@@ -855,7 +877,7 @@ function iaCorrections(PDO $db, int $userId, array $consultation, array $seance,
         . "Cette reconnaissance déforme souvent les noms de médicaments, de plantes, d'huiles essentielles, de compléments alimentaires "
         . "et les termes de santé ou de naturopathie (émonctoires, terrain, cure, drainage, microbiote, cohérence cardiaque…), "
         . "en les découpant en mots courants qui se prononcent pareil.\n\n"
-        . "Traitements notés sur la fiche du client : " . (($consultation['client_traitements'] ?? '') ?: 'non renseignés') . "\n"
+        . "Traitements connus : " . (trim(($consultation['client_traitements'] ?? '') . "\n" . santeTexte($consultation['client_reprise'] ?? [], 'traitements', true)) ?: 'non renseignés') . "\n"
         . "Antécédents notés sur la fiche : " . (($consultation['client_antecedents'] ?? '') ?: 'non renseignés') . "\n"
         . "Motif : " . ($consultation['motif'] ?: 'non renseigné') . "\n\n"
         . "Produits du catalogue de la naturopathe : " . ($produits ? implode(', ', $produits) : 'aucun') . "\n"

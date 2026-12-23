@@ -154,7 +154,9 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
                 <p class="text-sm text-muted" style="margin:.4rem 0 0">Le prix est affiché sur chaque bouton avant de lancer l'action. Une séance avec l'IA ne compte qu'une fois, quel que soit le nombre de transcriptions, questions ou brouillons.</p>
             </details>
 
-            <?php if (iaCreditsDispo()): ?>
+            <?php if (!empty($lectureSeule)): ?>
+                <p class="text-sm text-muted" style="margin-bottom:0">Les crédits servent avec un abonnement en cours : choisissez d'abord une formule. Vos crédits achetés restent disponibles.</p>
+            <?php elseif (iaCreditsDispo()): ?>
             <h4 style="margin:0 0 .5rem">Ajouter des crédits</h4>
             <div class="d-flex gap-1" style="flex-wrap:wrap;align-items:flex-end">
                 <?php if ($iaT['prix'] > 0): ?>

@@ -620,14 +620,99 @@ function paySeanceMarquerPaye(PDO $db, array $paiement, string $moyen, array $st
     $maj = $db->prepare("UPDATE paiements_seance SET statut = 'paye', moyen = ?, payee_at = NOW(),
             stripe_paiement = COALESCE(?, stripe_paiement), commission_cents = ? WHERE id = ? AND statut = 'a_payer'");
     $maj->execute([$moyen, $stripe['paiement'] ?? null, (int)($stripe['commission'] ?? 0), $paiement['id']]);
-    if ($maj->rowCount() && $paiement['facture_id']) {
-        require_once __DIR__ . '/factures.php';
+    if (!$maj->rowCount()) {
+        return;
+    }
+    require_once __DIR__ . '/factures.php';
+    if (!$paiement['facture_id'] && $paiement['client_id']) {
+        try {
+            $paiement['facture_id'] = paySeanceFacturer($db, $paiement);
+        } catch (Throwable $e) {
+            // le règlement reste noté : il compte dans le chiffre d'affaires même sans facture
+            error_log('Facture du règlement ' . (int)$paiement['id'] . ' non créée : ' . $e->getMessage());
+        }
+    }
+    if ($paiement['facture_id']) {
         factureAttribuerNumero($db, (int)$paiement['facture_id'], (int)$paiement['user_id']);
         $modeFacture = ['stripe' => 'cb', 'virement' => 'virement', 'especes' => 'especes', 'cheque' => 'cheque', 'carte' => 'cb'][$moyen] ?? 'autre';
         $db->prepare("UPDATE factures SET statut = 'payee', mode_paiement = ?, date_paiement = CURDATE(),
                 reference_paiement = COALESCE(?, reference_paiement) WHERE id = ? AND user_id = ? AND statut <> 'payee'")
             ->execute([$modeFacture, isset($stripe['paiement']) ? mb_substr($stripe['paiement'], 0, 100) : null, $paiement['facture_id'], $paiement['user_id']]);
     }
+}
+
+/**
+ * Facture d'un règlement reçu sans facture : celle qui attend déjà ce montant
+ * pour ce client, sinon une nouvelle. Renvoie son id à encaisser, ou null si
+ * elle ne peut pas encore être numérotée (SIRET ou adresse manquants) : elle
+ * reste alors en brouillon, liée au règlement.
+ */
+function paySeanceFacturer(PDO $db, array $paiement): ?int
+{
+    $uid = (int)$paiement['user_id'];
+    $montant = (int)$paiement['montant_cents'] / 100;
+    $st = $db->prepare("SELECT id, statut FROM factures WHERE user_id = ? AND client_id = ? AND montant_ttc = ? AND statut <> 'annulee'
+            AND ((consultation_id IS NOT NULL AND consultation_id = ?) OR (statut <> 'payee' AND date_facture >= CURDATE() - INTERVAL 30 DAY))
+            AND NOT EXISTS (SELECT 1 FROM paiements_seance p WHERE p.facture_id = factures.id AND p.statut = 'paye')
+        ORDER BY (consultation_id <=> ?) DESC, id DESC LIMIT 1");
+    $st->execute([$uid, (int)$paiement['client_id'], $montant, $paiement['consultation_id'], $paiement['consultation_id']]);
+    $f = $st->fetch() ?: null;
+    $db->beginTransaction();
+    try {
+        $id = (int)($f['id'] ?? 0);
+        if (!$id) {
+            $st = $db->prepare('SELECT mentions_facture FROM user_settings WHERE user_id = ?');
+            $st->execute([$uid]);
+            $db->prepare("INSERT INTO factures (user_id, client_id, consultation_id, numero_facture, date_facture, montant_ht, taux_tva, montant_tva, montant_ttc, statut, mentions_legales)
+                    VALUES (?, ?, ?, ?, CURDATE(), ?, 0, 0, ?, 'brouillon', ?)")
+                ->execute([$uid, (int)$paiement['client_id'], $paiement['consultation_id'], factureNumeroProvisoire(), $montant, $montant, factureMentionsDefaut((string)($st->fetchColumn() ?: ''))]);
+            $id = (int)$db->lastInsertId();
+            $db->prepare('INSERT INTO facture_lignes (facture_id, description, quantite, prix_unitaire, montant) VALUES (?, ?, 1, ?, ?)')
+                ->execute([$id, mb_substr($paiement['libelle'], 0, 250), $montant, $montant]);
+        }
+        $db->prepare('UPDATE paiements_seance SET facture_id = ? WHERE id = ?')->execute([$id, (int)$paiement['id']]);
+        $db->commit();
+    } catch (Throwable $e) {
+        $db->rollBack();
+        throw $e;
+    }
+    return factureManque($db, $uid) === null ? $id : null;
+}
+
+/** Phrase d'état après un règlement noté comme reçu. */
+function paySeanceBilan(PDO $db, int $paiementId): string
+{
+    $st = $db->prepare('SELECT f.statut, f.numero_facture FROM paiements_seance p LEFT JOIN factures f ON f.id = p.facture_id WHERE p.id = ?');
+    $st->execute([$paiementId]);
+    $f = $st->fetch();
+    return match ($f['statut'] ?? null) {
+        null => '.',
+        'payee' => ' (facture ' . factureNumeroAffiche($f['numero_facture']) . ' payée).',
+        default => '. Une facture est prête en brouillon : complétez votre SIRET et votre adresse dans « Réglages › Cabinet et factures » pour l\'émettre.',
+    };
+}
+
+/**
+ * Encaissements par mois (euros), [1 => …, 12 => …] : factures payées, plus
+ * les règlements reçus dont la facture n'est pas (encore) payée.
+ */
+function payEncaissements(PDO $db, int $userId, int $annee): array
+{
+    $mois = array_fill(1, 12, 0.0);
+    foreach (["SELECT MONTH(date_paiement) m, SUM(montant_ttc) ca FROM factures WHERE user_id = ? AND statut = 'payee' AND YEAR(date_paiement) = ? GROUP BY m",
+        "SELECT MONTH(p.payee_at) m, SUM(p.montant_cents) / 100 ca FROM paiements_seance p LEFT JOIN factures f ON f.id = p.facture_id
+            WHERE p.user_id = ? AND p.statut = 'paye' AND (f.id IS NULL OR f.statut <> 'payee') AND YEAR(p.payee_at) = ? GROUP BY m"] as $sql) {
+        try {
+            $st = $db->prepare($sql);
+            $st->execute([$userId, $annee]);
+            foreach ($st->fetchAll() as $l) {
+                $mois[(int)$l['m']] += (float)$l['ca'];
+            }
+        } catch (PDOException $e) {
+            // table des règlements créée au prochain déploiement
+        }
+    }
+    return $mois;
 }
 
 /**

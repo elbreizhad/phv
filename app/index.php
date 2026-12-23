@@ -27,6 +27,7 @@ ob_start(static function (string $sortie): string {
 getDB();
 ob_end_flush();
 require_once __DIR__ . '/config/app.php';
+dbHeureParis(getDB());
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/subscription.php';
@@ -36,11 +37,11 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 13;
+const SCHEMA_APPLI_VERSION = 14;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
-    foreach (['reservation' => 'syncReservationSchema', 'adresses' => 'syncAdresseSchema', 'rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncStatutsPhvPartages'] as $f => $fn) {
+    foreach (['reservation' => 'syncReservationSchema', 'adresses' => 'syncAdresseSchema', 'rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncPhvEnvoi'] as $f => $fn) {
         try {
             require_once __DIR__ . '/data/' . $f . '.php';
             $fn(getDB());
@@ -361,6 +362,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             require __DIR__ . '/pages/actions/client-save.php';
             break;
 
+        case 'client-sante-reprendre':
+            require_once __DIR__ . '/data/profil-sante.php';
+            $n = santeAjouterFiche(getDB(), currentUserId(), (int)getPost('client_id'));
+            flashSet('success', $n ? 'Fiche complétée. Relisez-la et retirez ce qui n\'est plus d\'actualité.' : 'Rien à ajouter.');
+            redirect('client-view', ['id' => (int)getPost('client_id')]);
+            break;
+
         case 'client-delete':
             require __DIR__ . '/pages/actions/client-delete.php';
             break;
@@ -400,8 +408,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'automatismes-reglages':
             try {
-                getDB()->prepare("UPDATE users SET auto_rappel = ?, auto_suivi = ? WHERE id = ?")
-                    ->execute([getPost('auto_rappel') === '1' ? 1 : 0, getPost('auto_suivi') === '1' ? 1 : 0, currentUserId()]);
+                getDB()->prepare("UPDATE users SET auto_rappel = ?, auto_avant = ?, auto_suivi = ? WHERE id = ?")
+                    ->execute([getPost('auto_rappel') === '1' ? 1 : 0, getPost('auto_avant') === '1' ? 1 : 0, getPost('auto_suivi') === '1' ? 1 : 0, currentUserId()]);
                 flashSet('success', 'Envois automatiques enregistrés.');
             } catch (PDOException $e) {
                 flashSet('error', 'Relancez le déploiement pour activer les envois automatiques.');
@@ -439,8 +447,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $stmt = $db->prepare("UPDATE rendez_vous SET statut = 'annule' WHERE id = ? AND user_id = ?");
             $stmt->execute([$rdvId, currentUserId()]);
-            flashSet('success', 'Rendez-vous annulé.');
+            flashSet('success', $resa ? "Rendez-vous annulé. Son heure est passée : aucun e-mail n'est parti au client." : 'Rendez-vous annulé.');
             redirect('agenda');
+            break;
+
+        case 'rdv-statut':
+            // Séance passée : faite, ou client absent
+            $rdvId = (int)getPost('rdv_id');
+            $nouveau = getPost('statut') === 'no_show' ? 'no_show' : 'termine';
+            $stmt = getDB()->prepare("UPDATE rendez_vous SET statut = ? WHERE id = ? AND user_id = ? AND statut <> 'annule' AND TIMESTAMP(date_rdv, heure_debut) <= NOW()");
+            $stmt->execute([$nouveau, $rdvId, currentUserId()]);
+            flashSet('success', $nouveau === 'no_show' ? 'Absence notée.' : 'Séance notée comme faite.');
+            redirect('agenda');
+            break;
+
+        case 'rdv-questionnaire':
+            require_once __DIR__ . '/data/agenda.php';
+            try {
+                $erreur = rdvEnvoyerQuestionnaire(getDB(), (int)getPost('rdv_id'), currentUserId());
+            } catch (PDOException $e) {
+                $erreur = 'Relancez le déploiement pour envoyer les questionnaires.';
+            }
+            flashSet($erreur === null ? 'success' : 'error', $erreur ?? 'Questionnaire envoyé au client. Ses réponses apparaîtront dans sa séance.');
+            redirect('agenda', ['voir' => (int)getPost('rdv_id')]);
             break;
 
         // Factures

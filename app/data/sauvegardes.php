@@ -131,13 +131,14 @@ function sauvegardeEcrire(callable $ecrire): void
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => false,
     ]);
+    $db->exec("SET time_zone = '+00:00'"); // dates lues et relues dans le même fuseau
     $db->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
     $db->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT');
     $tables = $db->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_COLUMN);
     if (!in_array('users', $tables, true)) {
         throw new RuntimeException('base encore vide');
     }
-    $ecrire('-- Sauvegarde ' . date('Y-m-d H:i:s') . "\nSET NAMES " . DB_CHARSET . ";\nSET FOREIGN_KEY_CHECKS = 0;\n");
+    $ecrire('-- Sauvegarde ' . date('Y-m-d H:i:s') . "\nSET NAMES " . DB_CHARSET . ";\nSET time_zone = '+00:00';\nSET FOREIGN_KEY_CHECKS = 0;\n");
     foreach ($tables as $t) {
         $q = '`' . str_replace('`', '``', $t) . '`';
         $creation = $db->query("SHOW CREATE TABLE $q")->fetchAll(PDO::FETCH_NUM)[0][1];

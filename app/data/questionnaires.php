@@ -77,12 +77,15 @@ function questUrl(string $token): string
 }
 
 /** Crée un lien de questionnaire et renvoie son jeton. */
-function questCreer(PDO $db, int $userId, int $clientId, ?int $consultId, string $type, ?int $jour = null, ?string $echeance = null): string
+function questCreer(PDO $db, int $userId, int $clientId, ?int $consultId, string $type, ?int $jour = null, ?string $echeance = null, ?int $rdvId = null): string
 {
     $token = bin2hex(random_bytes(16));
     $expire = date('Y-m-d H:i:s', strtotime(($echeance ?? 'today') . ' +30 days'));
     $db->prepare("INSERT INTO questionnaires_cliente (user_id, client_id, consultation_id, type, jour, token, echeance, expire_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
         ->execute([$userId, $clientId, $consultId, $type, $jour, $token, $echeance, $expire]);
+    if ($rdvId) {
+        $db->prepare('UPDATE questionnaires_cliente SET rdv_id = ? WHERE token = ?')->execute([$rdvId, $token]);
+    }
     return $token;
 }
 
@@ -124,6 +127,18 @@ function questEnregistrer(PDO $db, array $q, array $post): bool
  */
 function questPourSeance(PDO $db, int $userId, int $clientId, int $consultId): array
 {
+    // Envoyé avant que la séance n'existe : on le rattache à celle du même rendez-vous ou du même jour
+    try {
+        $db->prepare("UPDATE questionnaires_cliente q
+                JOIN rendez_vous r ON r.id = q.rdv_id AND r.user_id = q.user_id
+                JOIN consultations c ON c.id = ? AND c.user_id = q.user_id AND c.client_id = q.client_id
+                SET q.consultation_id = c.id
+                WHERE q.user_id = ? AND q.client_id = ? AND q.type = 'avant' AND q.consultation_id IS NULL
+                  AND (r.consultation_id = c.id OR (r.consultation_id IS NULL AND r.date_rdv = DATE(c.date_consultation)))")
+            ->execute([$consultId, $userId, $clientId]);
+    } catch (PDOException $e) {
+        // colonne créée à la prochaine mise à niveau
+    }
     $st = $db->prepare("SELECT q.*, c.date_consultation FROM questionnaires_cliente q
         LEFT JOIN consultations c ON c.id = q.consultation_id
         WHERE q.user_id = ? AND q.client_id = ? ORDER BY COALESCE(q.rempli_at, q.created_at)");

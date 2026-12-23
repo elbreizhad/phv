@@ -4,6 +4,7 @@ $db = getDB();
 $clientId = (int) getGet('id');
 $userId = currentUserId();
 $betaIds = consultBetaIds($db, $userId);
+$aVenir = consultBetaAVenir($db, (int)$userId);
 
 $stmt = $db->prepare('SELECT * FROM clients WHERE id = ? AND user_id = ?');
 $stmt->execute([$clientId, $userId]);
@@ -34,6 +35,25 @@ try {
     $consultations = $fallback->fetchAll();
 }
 
+// Rendez-vous (à venir d'abord) et questionnaires remplis
+$rdvs = $quests = [];
+require_once __DIR__ . '/../data/agenda.php';
+require_once __DIR__ . '/../data/questionnaires.php';
+rdvCloturer($db, (int)$userId);
+try {
+    $st = $db->prepare("SELECT id, date_rdv, heure_debut, type_rdv, statut, lieu, visio_enabled, prestation_nom, resa_etat FROM rendez_vous
+        WHERE client_id = ? AND user_id = ? ORDER BY date_rdv < CURDATE(), CASE WHEN date_rdv >= CURDATE() THEN date_rdv END, date_rdv DESC, heure_debut LIMIT 12");
+    $st->execute([$clientId, $userId]);
+    $rdvs = $st->fetchAll();
+    $st = $db->prepare("SELECT type, jour, rempli_at, reponses FROM questionnaires_cliente WHERE client_id = ? AND user_id = ? AND rempli_at IS NOT NULL ORDER BY rempli_at DESC LIMIT 8");
+    $st->execute([$clientId, $userId]);
+    $quests = $st->fetchAll();
+} catch (PDOException $e) {
+    // colonnes créées à la prochaine mise à niveau
+}
+require_once __DIR__ . '/../data/profil-sante.php';
+$reprise = santeReprise($db, (int)$userId, $clientId);
+
 // Calcul âge
 $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->diff(new DateTime())->y : $client['age'];
 ?>
@@ -46,6 +66,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
     <div class="d-flex gap-1">
         <a href="<?= url('client-edit', ['id' => $clientId]) ?>" class="btn btn-outline">Modifier</a>
         <a href="<?= url('client-export', ['id' => $clientId]) ?>" class="btn btn-outline" target="_blank" rel="noopener" title="Toutes ses données dans un fichier, à lui remettre sur demande (RGPD)">Télécharger le dossier</a>
+        <a href="<?= url('agenda', ['nouveau' => $clientId]) ?>" class="btn btn-outline">Prendre un rendez-vous</a>
         <a href="<?= url('consultation-new', ['client_id' => $clientId]) ?>" class="btn btn-terra">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Nouvelle consultation
@@ -54,8 +75,30 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
 </div>
 
 <div class="page-body animate-in">
+    <nav class="cv-liens" aria-label="Suivi du client">
+        <a href="<?= url('client-evolution', ['id' => $clientId]) ?>">Évolution et mesures</a>
+        <a href="<?= url('client-objectifs', ['id' => $clientId]) ?>">Objectifs</a>
+        <a href="<?= url('client-timeline', ['id' => $clientId]) ?>">Historique complet</a>
+    </nav>
     <div style="display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr); gap: 1.5rem;">
-        <!-- Infos client -->
+        <!-- Santé et infos client -->
+        <div>
+        <div class="card mb-2">
+            <div class="card-header"><h3>Santé</h3><a class="text-sm" href="<?= url('client-edit', ['id' => $clientId]) ?>#sante">Modifier</a></div>
+            <div class="card-body" style="display:grid;gap:.8rem">
+                <?php foreach (['traitements_en_cours' => 'Traitements et compléments', 'antecedents_medicaux' => 'Antécédents', 'allergies' => 'Allergies'] as $col => $lib): ?>
+                <div><div class="text-sm text-muted"><?= $lib ?></div><div class="text-sm"><?= trim((string)$client[$col]) !== '' ? nl2br(e(trim($client[$col]))) : 'Non renseigné' ?></div></div>
+                <?php endforeach; ?>
+                <?php if (!empty($client['grossesse']) || !empty($client['allaitement'])): ?>
+                <div><span class="badge badge-warning"><?= !empty($client['grossesse']) ? 'Grossesse' : 'Allaitement' ?></span><?= !empty($client['grossesse']) && !empty($client['allaitement']) ? ' <span class="badge badge-warning">Allaitement</span>' : '' ?></div>
+                <?php endif; ?>
+                <?php if ($reprise): ?>
+                <div style="border-top:1px solid #eee7da;padding-top:.7rem"><div class="text-sm text-muted">Noté en séance ou dans un questionnaire</div>
+                    <ul class="text-sm" style="margin:.2rem 0 0;padding-left:1.1rem"><?php foreach (array_slice($reprise, 0, 6) as $rp): ?><li><?= e($rp['texte']) ?> <span class="text-muted">(<?= e(date('d/m/Y', strtotime($rp['date']))) ?>)</span></li><?php endforeach; ?></ul>
+                    <?php if (empty($lectureSeule)): ?><form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="margin:.5rem 0 0"><input type="hidden" name="action" value="client-sante-reprendre"><input type="hidden" name="client_id" value="<?= $clientId ?>"><button type="submit" class="btn btn-secondary btn-sm">Ajouter à sa fiche</button></form><?php endif; ?></div>
+                <?php endif; ?>
+            </div>
+        </div>
         <div class="card">
             <div class="card-header">
                 <h3>Informations</h3>
@@ -117,7 +160,39 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                 </div>
             </div>
         </div>
+        </div>
 
+        <div>
+        <!-- Rendez-vous -->
+        <div class="card mb-2">
+            <div class="card-header"><h3>Rendez-vous</h3><a href="<?= url('agenda', ['nouveau' => $clientId]) ?>" class="btn btn-primary btn-sm">Nouveau</a></div>
+            <div class="card-body">
+                <?php if (!$rdvs): ?><p class="text-muted" style="margin:0">Aucun rendez-vous.</p><?php else: ?>
+                <ul class="cv-rdvs">
+                    <?php foreach ($rdvs as $r): $attente = in_array($r['resa_etat'], ['nouvelle', 'attente'], true) && $r['statut'] === 'planifie'; ?>
+                    <li<?= $r['date_rdv'] < date('Y-m-d') ? ' class="passe"' : '' ?>><a href="<?= url('agenda', ['date' => $r['date_rdv'], 'voir' => (int)$r['id']]) ?>">
+                        <b><?= e(formatDate($r['date_rdv'])) ?> à <?= e(str_replace(':', 'h', substr($r['heure_debut'], 0, 5))) ?></b>
+                        <span><?= e($r['prestation_nom'] ?: (RDV_TYPES[$r['type_rdv']]['label'] ?? '')) ?><?= !empty($r['visio_enabled']) ? ' · visio' : '' ?></span>
+                        <span class="badge <?= $attente ? 'badge-warning' : (RDV_STATUTS[$r['statut']]['badge'] ?? 'badge-info') ?>"><?= e($attente ? 'À confirmer' : (RDV_STATUTS[$r['statut']]['label'] ?? $r['statut'])) ?></span></a></li>
+                    <?php endforeach; ?>
+                </ul>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php if ($quests): ?>
+        <div class="card mb-2">
+            <div class="card-header"><h3>Questionnaires reçus</h3></div>
+            <div class="card-body">
+                <?php foreach ($quests as $i => $q): $rep = json_decode((string)$q['reponses'], true) ?: []; ?>
+                <details class="cv-quest"<?= $i === 0 ? ' open' : '' ?>><summary><?= $q['type'] === 'suivi' ? 'Suivi J+' . (int)$q['jour'] : 'Avant la séance' ?> <span class="text-sm text-muted">rempli le <?= e(formatDate($q['rempli_at'])) ?></span></summary>
+                    <p class="text-sm"><?php $ech = []; foreach (questEchelles() as $k => [, $l]) { if (!empty($rep[$k])) { $ech[] = $l . ' ' . (int)$rep[$k] . '/10'; } } echo e(implode(' · ', $ech)); ?></p>
+                    <?php foreach (questTextes($q['type']) as $k => $def): if (trim((string)($rep[$k] ?? '')) !== ''): ?><p class="text-sm"><span class="text-muted"><?= e($def[0]) ?></span><br><?= nl2br(e($rep[$k])) ?></p><?php endif; endforeach; ?>
+                    <?php if (!empty($rep['conseils'])): ?><p class="text-sm"><span class="text-muted">Conseils suivis</span> : <?= e(questSuivi()[$rep['conseils']] ?? '') ?></p><?php endif; ?>
+                </details>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php endif; ?>
         <!-- Consultations -->
         <div class="card">
             <div class="card-header">
@@ -143,21 +218,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                         </thead>
                         <tbody>
                         <?php foreach ($consultations as $c):
-                            $statusBadge = match($c['statut']) {
-                                'terminee' => 'badge-success',
-                                'en_cours', 'questionnaire' => 'badge-warning',
-                                'synthese' => 'badge-info',
-                                'phv' => 'badge-sage',
-                                default => 'badge-warning',
-                            };
-                            $statusLabel = match($c['statut']) {
-                                'terminee' => 'Terminée',
-                                'en_cours' => 'En cours',
-                                'questionnaire' => 'Questionnaire',
-                                'synthese' => 'Synthèse',
-                                'phv' => 'PHV',
-                                default => $c['statut'],
-                            };
+                            [$statusLabel, $statusBadge, $statusBouton] = consultStatut((string)$c['statut'], isset($aVenir[(int)$c['id']]));
                         ?>
                             <tr>
                                 <td class="cv-date"><?= formatDate($c['date_consultation']) ?></td>
@@ -179,11 +240,11 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                                         $continueUrl = url('consultation-step' . max(1, min(6, (int)$c['current_step'])), ['id' => $c['id']]);
                                     }
                                     if (isset($betaIds[(int)$c['id']])) {
-                                        $continueUrl = url($c['statut'] === 'terminee' ? 'phv-beta' : 'consultation-beta', ['id' => $c['id']]);
+                                        $continueUrl = url(in_array($c['statut'], ['terminee', 'phv'], true) ? 'phv-beta' : 'consultation-beta', ['id' => $c['id']]);
                                     }
                                     ?>
                                     <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm">
-                                        <?= $c['statut'] === 'terminee' ? 'Voir' : 'Continuer' ?>
+                                        <?= $statusBouton ?>
                                     </a>
                                     <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="display:inline;margin-left:1.2rem;" onsubmit="return confirm('Supprimer cette consultation du <?= formatDate($c['date_consultation']) ?> ?');">
                                         <input type="hidden" name="action" value="consultation-delete">
@@ -198,6 +259,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                     </table>
                 <?php endif; ?>
             </div>
+        </div>
         </div>
     </div>
     <div class="card mt-3" style="border-color:#f5c5b8">
@@ -216,6 +278,17 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
 </div>
 
 <style>
+.cv-liens{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1.2rem}
+.cv-liens a{padding:.45rem .9rem;border:1px solid var(--sage-300,#c9d6c0);border-radius:999px;font-size:.88rem;text-decoration:none;background:#fff}
+.cv-liens a:hover{background:var(--cream-50,#faf7f0)}
+.cv-rdvs{list-style:none;margin:0;padding:0}
+.cv-rdvs a{display:flex;flex-wrap:wrap;gap:.2rem .8rem;align-items:center;padding:.5rem 0;color:inherit;text-decoration:none;font-size:.92rem}
+.cv-rdvs li+li{border-top:1px solid #eee7da}
+.cv-rdvs .badge{margin-left:auto}
+.cv-rdvs .passe b,.cv-rdvs .passe span:not(.badge){color:var(--text-muted);font-weight:500}
+.cv-quest+.cv-quest{margin-top:.6rem;padding-top:.6rem;border-top:1px solid #eee7da}
+.cv-quest summary{cursor:pointer;font-weight:600}
+.cv-quest p{margin:.4rem 0 0}
 @media (min-width: 769px) {
   .cv-histo { overflow-x: auto; }
   .cv-histo .table th, .cv-histo .table td { padding-left: .7rem; padding-right: .7rem; overflow-wrap: normal; word-break: normal; }

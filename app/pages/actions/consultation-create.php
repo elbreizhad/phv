@@ -10,7 +10,7 @@ $userId = currentUserId();
 
 $clientId = (int) getPost('client_id');
 $motif = getPost('motif');
-$motifCategorie = getPost('motif_categorie');
+$motifCategorie = getPost('motif_categorie') ?: null;
 $typeSeance = getPost('type_seance') === 'suivi' ? 'suivi' : 'premiere';
 $dateConsultation = getPost('date_consultation') ?: date('Y-m-d');
 $rdvId = (int) getPost('rdv_id');

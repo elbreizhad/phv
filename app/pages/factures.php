@@ -66,13 +66,9 @@ $statsStmt->execute([$userId]);
 $stats = $statsStmt->fetch();
 
 // CA mensuel
-$caMoisStmt = $db->prepare("
-    SELECT SUM(montant_ttc) as ca
-    FROM factures
-    WHERE user_id = ? AND statut = 'payee' AND MONTH(date_paiement) = MONTH(CURDATE()) AND YEAR(date_paiement) = YEAR(CURDATE())
-");
-$caMoisStmt->execute([$userId]);
-$caMois = $caMoisStmt->fetchColumn() ?: 0;
+require_once __DIR__ . '/../data/paiements.php';
+$encaisse = payEncaissements($db, (int)$userId, (int)date('Y'));
+$caMois = $encaisse[(int)date('n')];
 ?>
 
 <div class="page-header">

@@ -22,7 +22,7 @@ function syncPhvBetaSchema(PDO $db): array
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $log = ['Table du PHV bêta vérifiée (phv_beta).'];
     // Programme partagé avec la cliente (lien à jeton, après validation)
-    foreach (['partage_token' => 'CHAR(32) NULL UNIQUE', 'partage_at' => 'DATETIME NULL'] as $col => $def) {
+    foreach (['partage_token' => 'CHAR(32) NULL UNIQUE', 'partage_at' => 'DATETIME NULL', 'envoye_at' => 'DATETIME NULL'] as $col => $def) {
         if (!$db->query("SHOW COLUMNS FROM phv_beta LIKE " . $db->quote($col))->fetch()) {
             $db->exec("ALTER TABLE phv_beta ADD COLUMN $col $def");
             $log[] = "Colonne phv_beta.$col ajoutée.";
@@ -481,10 +481,18 @@ function syncStatutsPhvPartages(PDO $db): array
 function phvBetaConsultation(PDO $db, int $consultId, int $userId): ?array
 {
     $st = $db->prepare("SELECT c.*, cl.prenom AS client_prenom, cl.nom AS client_nom, cl.date_naissance AS client_dob,
-            cl.profession AS client_profession, cl.traitements_en_cours AS client_traitements, cl.antecedents_medicaux AS client_antecedents
+            cl.profession AS client_profession, cl.traitements_en_cours AS client_traitements, cl.antecedents_medicaux AS client_antecedents,
+            cl.allergies AS client_allergies, cl.grossesse AS client_grossesse, cl.allaitement AS client_allaitement
         FROM consultations c JOIN clients cl ON cl.id = c.client_id WHERE c.id = ? AND c.user_id = ?");
     $st->execute([$consultId, $userId]);
-    return $st->fetch() ?: null;
+    $c = $st->fetch() ?: null;
+    if ($c) {
+        // Traitements et antécédents cités à une autre séance, pas encore recopiés dans la fiche
+        require_once __DIR__ . '/profil-sante.php';
+        $c['client_reprise'] = santeReprise($db, $userId, (int)$c['client_id'], $consultId);
+        $c['client_sante'] = trim(implode("\n", array_filter([(string)$c['client_traitements'], (string)$c['client_antecedents'], santeTexte($c['client_reprise'])])));
+    }
+    return $c;
 }
 
 /** Contenu enregistré, ou pré-rempli depuis le PHV actuel s'il existe. */
@@ -646,6 +654,62 @@ function phvModeles(PDO $db, int $userId): array
     }
 }
 
+/** Mise à niveau : colonnes et tables du PHV, puis statut des séances déjà partagées. */
+function syncPhvEnvoi(PDO $db): array
+{
+    return array_merge(syncPhvBetaSchema($db), syncStatutsPhvPartages($db));
+}
+
+/**
+ * Envoie au client, par e-mail, le lien de son programme (déjà partagé).
+ * @return string|null message d'erreur, ou null si l'e-mail est parti
+ */
+function phvBetaEnvoyer(PDO $db, int $consultId, int $userId): ?string
+{
+    require_once __DIR__ . '/email.php';
+    require_once __DIR__ . '/questionnaires.php'; // appUrlAbsolue()
+    if (!emailPret()) {
+        return "l'envoi d'e-mails n'est pas encore configuré. Copiez le lien pour le transmettre.";
+    }
+    $st = $db->prepare("SELECT p.partage_token, p.envoye_at, c.prenom, c.nom, c.email, u.prenom AS p_prenom, u.nom AS p_nom, u.email AS p_email
+        FROM phv_beta p JOIN consultations s ON s.id = p.consultation_id JOIN clients c ON c.id = s.client_id JOIN users u ON u.id = p.user_id
+        WHERE p.consultation_id = ? AND p.user_id = ? AND p.partage_token IS NOT NULL");
+    $st->execute([$consultId, $userId]);
+    $r = $st->fetch();
+    if (!$r) {
+        return "le programme n'est pas partagé.";
+    }
+    if (!emailAdresseValide((string)$r['email'])) {
+        return "le client n'a pas d'adresse e-mail valide dans sa fiche.";
+    }
+    $nomP = trim($r['p_prenom'] . ' ' . $r['p_nom']);
+    $maj = !empty($r['envoye_at']);
+    $ok = emailEnvoyer((string)$r['email'], $maj ? "Votre programme d'hygiène vitale a été mis à jour" : "Votre programme d'hygiène vitale", emailGabarit($maj ? 'Votre programme est à jour' : 'Votre programme est prêt', [
+        'Bonjour ' . $r['prenom'] . ',',
+        $nomP . ($maj ? ' a mis à jour votre' : ' a préparé votre') . " programme d'hygiène vitale à la suite de votre séance. Il s'ouvre sur votre téléphone ou votre ordinateur, sans compte, et vous pouvez l'imprimer.",
+        'Gardez ce message : le lien montre toujours la dernière version. Une question ? Répondez simplement à ce message.',
+    ], ['texte' => 'Ouvrir mon programme', 'url' => appUrlAbsolue() . '/index.php?page=programme&t=' . $r['partage_token']], 'Message envoyé par ' . APP_NAME . ' pour ' . $nomP . '.'), [
+        'nom_destinataire' => trim($r['prenom'] . ' ' . $r['nom']),
+        'nom_expediteur' => $nomP !== '' ? $nomP . ' via ' . APP_NAME : APP_NAME,
+        'repondre_a' => (string)$r['p_email'],
+    ]);
+    if (!$ok) {
+        return "l'envoi a échoué. Réessayez, ou copiez le lien.";
+    }
+    $db->prepare('UPDATE phv_beta SET envoye_at = NOW(), updated_at = updated_at WHERE consultation_id = ? AND user_id = ?')->execute([$consultId, $userId]);
+    return null;
+}
+
+/** Dernier PHV de ce client avant cette séance : ['id' => consultation, 'date'] ou null. */
+function phvBetaPrecedent(PDO $db, int $userId, array $consultation): ?array
+{
+    $st = $db->prepare("SELECT s.id, s.date_consultation AS date FROM phv_beta p JOIN consultations s ON s.id = p.consultation_id
+        WHERE p.user_id = ? AND s.client_id = ? AND s.id <> ? AND (s.date_consultation < ? OR (s.date_consultation = ? AND s.id < ?))
+        ORDER BY s.date_consultation DESC, s.id DESC LIMIT 1");
+    $st->execute([$userId, (int)$consultation['client_id'], (int)$consultation['id'], $consultation['date_consultation'], $consultation['date_consultation'], (int)$consultation['id']]);
+    return $st->fetch() ?: null;
+}
+
 /** Modèles proposés d'office. */
 function phvModelesFixes(): array
 {
@@ -663,12 +727,15 @@ function phvModeleCharger(PDO $db, int $userId, string $cle): ?array
         return ['nom' => phvModelesFixes()[$cle], 'sections' => [], 'produits' => [],
                 'modules' => array_map(fn($c) => ['type' => 'std', 'cle' => $c, 'masque' => $cle === 'vide'], $groupes)];
     }
-    if (!ctype_digit($cle)) {
+    $seance = preg_match('/^seance-(\d{1,10})$/', $cle, $m) ? (int)$m[1] : 0; // PHV d'une séance passée
+    if (!$seance && !ctype_digit($cle)) {
         return null;
     }
     try {
-        $st = $db->prepare("SELECT nom, contenu FROM phv_modeles WHERE id = ? AND user_id = ?");
-        $st->execute([(int)$cle, $userId]);
+        $st = $db->prepare($seance
+            ? "SELECT CONCAT('PHV du ', DATE_FORMAT(s.date_consultation, '%d/%m/%Y')) AS nom, p.contenu FROM phv_beta p JOIN consultations s ON s.id = p.consultation_id WHERE p.consultation_id = ? AND p.user_id = ?"
+            : "SELECT nom, contenu FROM phv_modeles WHERE id = ? AND user_id = ?");
+        $st->execute([$seance ?: (int)$cle, $userId]);
         $r = $st->fetch();
     } catch (PDOException $e) {
         return null;

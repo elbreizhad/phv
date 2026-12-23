@@ -9,16 +9,10 @@ $annee = (int)getGet('annee', date('Y'));
 $moisActuel = (int)date('n');
 
 // CA par mois
-$caMensuel = [];
-for ($m = 1; $m <= 12; $m++) {
-    $stmt = $db->prepare("
-        SELECT COALESCE(SUM(montant_ttc), 0) as ca
-        FROM factures
-        WHERE user_id = ? AND statut = 'payee' AND MONTH(date_paiement) = ? AND YEAR(date_paiement) = ?
-    ");
-    $stmt->execute([$userId, $m, $annee]);
-    $caMensuel[$m] = (float)$stmt->fetchColumn();
-}
+require_once __DIR__ . '/../data/paiements.php';
+require_once __DIR__ . '/../data/agenda.php';
+$caMensuel = payEncaissements($db, (int)$userId, $annee);
+rdvCloturer($db, (int)$userId); // séances passées : « Terminés »
 
 // Consultations par mois
 $consultMensuel = [];
@@ -43,16 +37,12 @@ $stmt->execute([$userId, $annee]);
 $nouveauxClients = $stmt->fetchColumn();
 
 // Top motifs de consultation
-$stmt = $db->prepare("
-    SELECT motif_categorie, COUNT(*) as nb
-    FROM consultations
-    WHERE user_id = ? AND YEAR(date_consultation) = ? AND motif_categorie IS NOT NULL
-    GROUP BY motif_categorie
-    ORDER BY nb DESC
-    LIMIT 5
-");
+// (catégorie choisie, sinon devinée d'après le motif écrit)
+$stmt = $db->prepare("SELECT motif, motif_categorie FROM consultations WHERE user_id = ? AND YEAR(date_consultation) = ?");
 $stmt->execute([$userId, $annee]);
-$topMotifs = $stmt->fetchAll();
+$compteMotifs = array_count_values(array_map(static fn($c) => $c['motif_categorie'] ?: motifCategorie((string)$c['motif']), $stmt->fetchAll()));
+arsort($compteMotifs);
+$topMotifs = array_map(static fn($k, $n) => ['motif_categorie' => $k, 'nb' => $n], array_keys(array_slice($compteMotifs, 0, 5)), array_slice($compteMotifs, 0, 5));
 
 // Taux de suivi (clients avec > 1 consultation)
 $stmt = $db->prepare("

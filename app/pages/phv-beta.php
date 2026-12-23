@@ -40,7 +40,7 @@ try {
     $contenu = phvBetaContenu($db, $consultId);
     $partage = null;
     try {
-        $st = $db->prepare("SELECT partage_token, partage_at FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
+        $st = $db->prepare("SELECT * FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
         $st->execute([$consultId, $userId]);
         $partage = $st->fetch() ?: null;
     } catch (PDOException $e) {
@@ -52,6 +52,17 @@ try {
     return;
 }
 
+// Suivi : le PHV précédent du client peut servir de départ
+$phvAvant = $atelier ? null : phvBetaPrecedent($db, $userId, $consultation);
+// Adresse du client, pour l'envoi du programme
+require_once __DIR__ . '/../data/email.php';
+$coord = [];
+if (!$atelier) {
+    $stc = $db->prepare("SELECT email, telephone FROM clients WHERE id = ? AND user_id = ?");
+    $stc->execute([(int)$consultation['client_id'], $userId]);
+    $coord = $stc->fetch() ?: [];
+}
+$envoiPossible = !$atelier && emailPret() && emailAdresseValide((string)($coord['email'] ?? ''));
 [$texte, $liees] = phvBetaTexteConsultation($db, $consultation);
 $suggestions = phvBetaSuggestFiches($texte, $liees);
 $toutesFiches = getFichesPathologies();
@@ -387,6 +398,7 @@ body.plein-ecran .main-content{margin-left:0!important}
         <?php if (!$atelier): ?>
         <select id="pcModele" aria-label="Repartir d'un modèle" title="Repartir d'un modèle">
             <option value="">Modèle…</option>
+            <?php if ($phvAvant): ?><optgroup label="Ce client"><option value="seance-<?= (int)$phvAvant['id'] ?>">PHV du <?= e(date('d/m/Y', strtotime($phvAvant['date']))) ?></option></optgroup><?php endif; ?>
             <optgroup label="Modèles"><?php foreach (phvModelesFixes() as $k => $lib): ?><option value="<?= $k ?>"><?= e($lib) ?></option><?php endforeach; ?></optgroup>
             <?php if ($mesModeles): ?><optgroup label="Mes modèles"><?php foreach ($mesModeles as $id => $nom): ?><option value="<?= (int)$id ?>"><?= e($nom) ?></option><?php endforeach; ?></optgroup><?php endif; ?>
         </select>
@@ -394,7 +406,7 @@ body.plein-ecran .main-content{margin-left:0!important}
         <?php if ($iaDispo): ?>
             <button type="button" class="btn btn-ia" id="pcIaOuvrir">✨ <span class="pc-cache-m">Générer avec l'IA</span></button>
         <?php endif; ?>
-        <span class="pc-etat" id="pcEtat" aria-live="polite"><?= $contenu['nouveau'] ? 'Pas encore enregistré' : 'Enregistré' ?></span>
+        <span class="pc-etat" id="pcEtat" aria-live="polite"><?= $contenu['nouveau'] ? '' : 'Enregistré' ?></span>
         <?php if (!$atelier): ?><button type="submit" class="btn btn-secondary" id="pcApercu">Aperçu<span class="pc-cache-m"> / PDF</span></button><?php endif; ?>
         <button type="submit" class="btn btn-primary"><?= $atelier ? 'Enregistrer le modèle' : 'Enregistrer' ?></button>
         <?php if ($partage !== false): ?>
@@ -625,24 +637,29 @@ body.plein-ecran .main-content{margin-left:0!important}
 
             <?php if (!$contenu['nouveau'] && $partage !== false && !empty($partage['partage_token'])):
                 require_once __DIR__ . '/../data/questionnaires.php'; // appUrlAbsolue()
-                $stc = $db->prepare("SELECT email, telephone FROM clients WHERE id = ? AND user_id = ?");
-                $stc->execute([(int)$consultation['client_id'], $userId]);
-                $coord = $stc->fetch() ?: [];
                 $lienProg = appUrlAbsolue() . '/index.php?page=programme&t=' . $partage['partage_token'];
                 $message = 'Bonjour ' . $consultation['client_prenom'] . ", voici votre programme d'hygiène vitale, à garder sous la main :\n" . $lienProg; ?>
                 <div class="pc-carte" style="border:2px solid #7d9b6f">
-                    <strong>Programme envoyable au client</strong>
-                    <p class="text-sm text-muted" style="margin:.2rem 0 .5rem"><?= !empty($partage['partage_at']) ? 'Validé le ' . e(date('d/m/Y à H:i', strtotime($partage['partage_at']))) . '. ' : '' ?>Le lien montre toujours la dernière version enregistrée.</p>
+                    <strong><?= !empty($partage['envoye_at']) ? 'Programme envoyé au client' : 'Programme prêt à envoyer' ?></strong>
+                    <p class="text-sm text-muted" style="margin:.2rem 0 .5rem"><?= !empty($partage['partage_at']) ? 'Validé le ' . e(date('d/m/Y à H:i', strtotime($partage['partage_at']))) . '. ' : '' ?><?= !empty($partage['envoye_at']) ? 'Envoyé par e-mail le ' . e(date('d/m/Y à H:i', strtotime($partage['envoye_at']))) . '. ' : '' ?>Le lien montre toujours la dernière version enregistrée.</p>
+                    <?php if ($envoiPossible): ?><button type="submit" form="pbEnvoyer" class="btn btn-primary btn-sm" id="pbEnvoyerBtn" style="margin-bottom:.6rem"><?= !empty($partage['envoye_at']) ? 'Renvoyer' : 'Envoyer' ?> à <?= e($coord['email']) ?></button><?php endif; ?>
                     <div class="d-flex gap-1"><input class="form-control" readonly value="<?= e($lienProg) ?>" id="pbLienProg" style="flex:1;min-width:0;font-size:.8rem" aria-label="Lien du programme">
                         <button type="button" class="btn btn-secondary btn-sm" id="pbCopierProg" data-message="<?= e($message) ?>">Copier</button></div>
                     <div class="text-sm" style="margin-top:.4rem;display:flex;gap:.8rem;flex-wrap:wrap">
-                        <?php if (!empty($coord['email'])): ?><a href="mailto:<?= e($coord['email']) ?>?subject=<?= rawurlencode("Votre programme d'hygiène vitale") ?>&body=<?= rawurlencode($message) ?>">Par e-mail</a><?php endif; ?>
+                        <?php if (!empty($coord['email']) && !$envoiPossible): ?><a href="mailto:<?= e($coord['email']) ?>?subject=<?= rawurlencode("Votre programme d'hygiène vitale") ?>&body=<?= rawurlencode($message) ?>">Par e-mail</a><?php endif; ?>
                         <?php if (!empty($coord['telephone'])): ?><a href="sms:<?= e(preg_replace('/[^0-9+]/', '', $coord['telephone'])) ?>?&body=<?= rawurlencode($message) ?>">Par SMS</a><?php endif; ?>
                         <button type="submit" form="pbRetirer" class="btn btn-secondary btn-sm" onclick="return confirm('Le lien ne fonctionnera plus. Continuer ?')">Retirer le partage</button>
                     </div>
                 </div>
             <?php endif; ?>
 
+            <?php if ($phvAvant && $contenu['nouveau']): ?>
+                <div class="pc-carte" style="border:1px solid #c9d6c0">
+                    <strong>Repartir du PHV précédent ?</strong>
+                    <p class="text-sm text-muted" style="margin:.2rem 0 .5rem">Celui du <?= e(date('d/m/Y', strtotime($phvAvant['date']))) ?> : vous gardez ce qui marche et adaptez le reste.</p>
+                    <button type="button" class="btn btn-secondary btn-sm" id="pcReprendre" data-cle="seance-<?= (int)$phvAvant['id'] ?>">Reprendre ce PHV</button>
+                </div>
+            <?php endif; ?>
             <?php if (!empty($contenu['precedent'])): ?>
                 <div class="pc-carte">
                     <strong>Version d'avant gardée</strong>
@@ -680,6 +697,24 @@ body.plein-ecran .main-content{margin-left:0!important}
     </div>
 
     <?php if (!$atelier): ?>
+    <?php if ($partage !== false && !$atelier): ?>
+    <input type="hidden" name="envoyer" id="pbEnvoyerOui" value="">
+    <dialog class="pc-dlg" id="pbDlgPartage" aria-labelledby="pbDlgPartageT">
+        <h3 id="pbDlgPartageT">Valider ce programme</h3>
+        <?php if ($envoiPossible): ?>
+        <p class="m"><?= e($consultation['client_prenom']) ?> reçoit par e-mail (<?= e($coord['email']) ?>) un lien vers son programme, sans compte. Les questionnaires de suivi partent ensuite selon vos réglages.</p>
+        <?php elseif (emailPret()): ?>
+        <p class="m">Ce client n'a pas d'adresse e-mail dans sa fiche : vous copierez le lien pour le lui transmettre.</p>
+        <?php else: ?>
+        <p class="m">L'envoi d'e-mails n'est pas configuré : vous copierez le lien pour le transmettre au client.</p>
+        <?php endif; ?>
+        <div class="d-flex gap-1" style="flex-wrap:wrap;justify-content:flex-end;margin-top:1rem">
+            <button type="button" class="btn btn-secondary" data-fermer>Annuler</button>
+            <button type="button" class="btn <?= $envoiPossible ? 'btn-secondary' : 'btn-primary' ?>" data-partager="0"><?= $envoiPossible ? 'Valider sans envoyer' : 'Valider et créer le lien' ?></button>
+            <?php if ($envoiPossible): ?><button type="button" class="btn btn-primary" data-partager="1">Valider et envoyer</button><?php endif; ?>
+        </div>
+    </dialog>
+    <?php endif; ?>
     <dialog class="pc-dlg" id="pcDlgModele" aria-labelledby="pcDlgModeleT">
         <h3 id="pcDlgModeleT">Enregistrer comme modèle</h3>
         <p class="m">La composition du document (ordre, titres, blocs visuels) sera proposée dans la liste « Modèle » de tous vos PHV.</p>
@@ -718,6 +753,7 @@ body.plein-ecran .main-content{margin-left:0!important}
 </form>
 </div>
 <?php if (!empty($partage['partage_token'])): ?>
+<form method="POST" id="pbEnvoyer" action="<?= url('phv-beta', ['id' => $consultId]) ?>" hidden><input type="hidden" name="action" value="phv-beta-partager"><input type="hidden" name="consultation_id" value="<?= $consultId ?>"><input type="hidden" name="op" value="envoyer"></form>
 <form method="POST" id="pbRetirer" action="<?= url('phv-beta', ['id' => $consultId]) ?>" hidden><input type="hidden" name="action" value="phv-beta-partager"><input type="hidden" name="consultation_id" value="<?= $consultId ?>"><input type="hidden" name="op" value="retirer"></form>
 <?php endif; ?>
 <form method="POST" id="pcModGerer" action="<?= url('phv-beta', ['id' => $consultId]) ?>" hidden><input type="hidden" name="action" value="phv-modele"><input type="hidden" name="retour" value="<?= $consultId ?>"><input type="hidden" name="retour_page" value="<?= $atelier ? 'phv-modeles' : '' ?>"><input type="hidden" name="op"><input type="hidden" name="id"><input type="hidden" name="nom"></form>
@@ -1155,8 +1191,12 @@ form.addEventListener('submit',e=>{
 $('#pcApercu')?.addEventListener('click',()=>{$('#pbApres').value='apercu'});
 $('#pbPartager')?.addEventListener('click',()=>{
   if(cbIa&&!cbIa.checked){if(!confirm("Confirmez-vous avoir relu et validé le brouillon rédigé par l'IA ?"))return;cbIa.checked=true;majIa()}
-  $('#pbApres').value='partager';form.requestSubmit();
+  $('#pbDlgPartage').showModal();
 });
+$$('[data-partager]').forEach(b=>b.addEventListener('click',()=>{
+  $('#pbApres').value='partager';$('#pbEnvoyerOui').value=b.dataset.partager;$('#pbDlgPartage').close();form.requestSubmit();
+}));
+$('#pcReprendre')?.addEventListener('click',e=>{$('#pcModeleOp').value='appliquer';$('#pcModeleCle').value=e.currentTarget.dataset.cle;form.requestSubmit()});
 $('#pbCopierProg')?.addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(b.dataset.message)}catch(_){const i=$('#pbLienProg');i.select();document.execCommand('copy')}b.textContent='Copié ✓';setTimeout(()=>b.textContent='Copier',2000)});
 
 /* ---- modèles ---- */

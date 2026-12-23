@@ -396,7 +396,7 @@ function baProfilTexte(array $phv): string
     $l = ['Client' . ($p['age'] !== null ? ' de ' . $p['age'] . ' ans' : '')];
     if ($p['grossesse']) { $l[] = 'enceinte'; }
     if ($p['allaitement']) { $l[] = 'allaite'; }
-    $l[] = trim($p['traitements']) !== '' ? 'traitements notés : ' . mb_strimwidth($p['traitements'], 0, 300, '…') : 'aucun traitement noté';
+    $l[] = trim($p['traitements_ia']) !== '' ? 'traitements notés : ' . mb_strimwidth($p['traitements_ia'], 0, 300, '…') : 'aucun traitement noté';
     if ($p['allergies'] !== '') { $l[] = 'allergies : ' . mb_strimwidth($p['allergies'], 0, 150, '…'); }
     return implode(' ; ', $l);
 }

@@ -323,7 +323,7 @@ function resaReserver(PDO $db, int $userId, int $prestationId, string $lieu, str
             throw new RuntimeException('Ce créneau vient d\'être pris. Choisissez-en un autre.');
         }
         $jeton = bin2hex(random_bytes(16));
-        $type = $lieu === 'telephone' ? 'telephone' : ($prestation['public_vise'] === 'nouveau' ? 'premiere_consultation' : 'suivi');
+        $type = $lieu === 'telephone' ? 'telephone' : (resaPublic($prestation) === 'nouveau' || (resaPublic($prestation) === 'tous' && !resaConnu($db, $userId, $qui['email'])) ? 'premiere_consultation' : 'suivi');
         $db->prepare("INSERT INTO rendez_vous (user_id, titre, type_rdv, statut, date_rdv, heure_debut, heure_fin, duree_minutes, tarif, lieu, couleur, visio_enabled,
                 prestation_id, prestation_nom, resa_token, resa_etat, resa_lieu, resa_prenom, resa_nom, resa_email, resa_telephone, resa_ip_hash)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nouvelle', ?, ?, ?, ?, ?, ?)")
@@ -335,6 +335,24 @@ function resaReserver(PDO $db, int $userId, int $prestationId, string $lieu, str
     } finally {
         $db->prepare('SELECT RELEASE_LOCK(?)')->execute([$verrou]);
     }
+}
+
+/** À qui s'adresse la séance : le réglage du praticien, sinon ce que dit son nom. 'nouveau' | 'suivi' | 'tous' */
+function resaPublic(array $prestation): string
+{
+    if (($prestation['public_vise'] ?? 'tous') !== 'tous') {
+        return $prestation['public_vise'];
+    }
+    $nom = mb_strtolower((string)$prestation['nom'], 'UTF-8');
+    return preg_match('/premi[eè]r|1\s*[èe]re|découverte/u', $nom) ? 'nouveau' : (preg_match('/suivi/u', $nom) ? 'suivi' : 'tous');
+}
+
+/** Ce praticien a-t-il déjà vu quelqu'un avec cette adresse e-mail ? */
+function resaConnu(PDO $db, int $userId, string $email): bool
+{
+    $st = $db->prepare('SELECT 1 FROM clients c JOIN consultations s ON s.client_id = c.id WHERE c.user_id = ? AND c.email = ? LIMIT 1');
+    $st->execute([$userId, $email]);
+    return (bool)$st->fetchColumn();
 }
 
 /** « 1 h 15 », « 45 min ». */

@@ -156,7 +156,16 @@ function resaBrouillonBase(PDO $db, int $userId): array
         $p = [['id' => 0, 'nom' => 'Première séance', 'description' => '', 'duree' => 75, 'tarif' => null, 'pause' => 15, 'lieux' => $lieux, 'public' => 'nouveau', 'reservable' => true],
             ['id' => 0, 'nom' => 'Séance de suivi', 'description' => '', 'duree' => 45, 'tarif' => null, 'pause' => 15, 'lieux' => $lieux, 'public' => 'suivi', 'reservable' => true]];
     }
-    return ['prestations' => $p, 'horaires' => resaHoraires($db, $userId), 'regles' => array_diff_key(resaReglages($db, $userId), ['actif' => 1]), 'remarques' => [], 'source' => 'modele'];
+    $horaires = resaHoraires($db, $userId);
+    if (!$horaires) {
+        // Première configuration : un quart d'heure entre deux clients, et chaque séance à son public
+        foreach ($p as &$x) {
+            $x['pause'] = $x['pause'] ?: 15;
+            $x['public'] = resaPublic(['public_vise' => $x['public'], 'nom' => $x['nom']]);
+        }
+        unset($x);
+    }
+    return ['prestations' => $p, 'horaires' => $horaires, 'regles' => array_diff_key(resaReglages($db, $userId), ['actif' => 1]), 'remarques' => [], 'source' => 'modele'];
 }
 
 /** @throws RuntimeException */

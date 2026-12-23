@@ -3,6 +3,9 @@
  * Configuration générale de l'application
  */
 
+// Heure de Paris partout, quel que soit le réglage du serveur (la base suit : voir dbHeureParis)
+date_default_timezone_set('Europe/Paris');
+
 define('APP_NAME', 'NaturoVisio');
 define('APP_VERSION', '2.0.0');
 define('APP_URL', ''); // Racine du site (vide = racine)
@@ -35,6 +38,31 @@ define('MOTIF_CATEGORIES', [
     'general' => 'Bilan général / Prévention',
     'autre' => 'Autre',
 ]);
+
+/** Catégorie devinée d'après le motif écrit (statistiques, quand elle n'a pas été choisie). */
+function motifCategorie(string $motif): string
+{
+    foreach ([
+        'gyneco' => 'r[eè]gles|menstru|endom[eé]tr|sopk|vagin|mycose|grossesse|allait',
+        'hormonal' => 'thyro|hormon|m[eé]nopaus|pilule',
+        'digestif' => 'dig[eè]r|digest|ventre|ballonn|transit|constip|diarrh|reflux|estomac|intestin|colon|foie|naus',
+        'stress_sommeil' => 'stress|sommeil|insomn|anxi|angoiss|nerv|burn|surmen|dor[ms]|charge mentale',
+        'peau' => 'peau|ecz[eé]ma|psorias|acn[eé]|urticaire|cheveu',
+        'poids' => 'poids|maigri|mincir|kilos|surpoids|rétention',
+        'uro' => 'urin|cystite|prostate',
+        'cardio' => 'tension|cardio|\bc(oe|œ)ur|cholest|circulat|jambes lourdes',
+        'respiratoire' => 'asthm|respir|sinus|bronch|allerg|rhume',
+        'douleurs' => 'douleur|articul|arthro|muscul|tendin|migraine|mal de t[eê]te|\bdos\b',
+        'immunitaire' => 'fatigu|immunit|[eé]nergie|infection|[eé]puis',
+        'sportif' => '\bsport|marathon|course|entra[iî]nement',
+        'general' => 'bilan|pr[eé]vention|g[eé]n[eé]ral|premi[eè]re|hygi[eè]ne de vie',
+    ] as $cle => $motifs) {
+        if (preg_match('/' . $motifs . '/iu', $motif)) {
+            return $cle;
+        }
+    }
+    return 'autre';
+}
 
 // Systèmes corporels pour le bilan
 define('SYSTEMES', [
@@ -99,6 +127,12 @@ define('CONSULTATION_STEPS_V2', [
 ]);
 
 // Types de rendez-vous
+/** NOW() et CURDATE() à l'heure de Paris : même décalage que PHP (heure d'été comprise). */
+function dbHeureParis(PDO $db): void
+{
+    $db->exec("SET time_zone = '" . date('P') . "'");
+}
+
 define('RDV_TYPES', [
     'premiere_consultation' => ['label' => 'Première consultation', 'duree' => 90, 'couleur' => '#4a6741'],
     'suivi' => ['label' => 'Suivi', 'duree' => 60, 'couleur' => '#5a7a4c'],

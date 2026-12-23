@@ -3,6 +3,7 @@ require_once __DIR__ . '/../data/consultation-beta.php';
 $db = getDB();
 $userId = currentUserId();
 $betaIds = consultBetaIds($db, $userId);
+$aVenir = consultBetaAVenir($db, (int)$userId);
 
 $search = getGet('search');
 $statutFiltre = getGet('statut');
@@ -113,21 +114,7 @@ try {
                     <tbody>
                     <?php foreach ($consultations as $c):
                         $stepPage = 'consultation-step' . $c['current_step'];
-                        $statusBadge = match($c['statut']) {
-                            'terminee' => 'badge-success',
-                            'en_cours', 'questionnaire' => 'badge-warning',
-                            'synthese' => 'badge-info',
-                            'phv' => 'badge-sage',
-                            default => 'badge-warning',
-                        };
-                        $statusLabel = match($c['statut']) {
-                            'terminee' => 'Terminée',
-                            'en_cours' => 'En cours',
-                            'questionnaire' => 'Questionnaire',
-                            'synthese' => 'Synthèse',
-                            'phv' => 'PHV',
-                            default => $c['statut'],
-                        };
+                        [$statusLabel, $statusBadge, $statusBouton] = consultStatut((string)$c['statut'], isset($aVenir[(int)$c['id']]));
                         $isV2 = ($c['resolved_trame'] ?? 'v1') === 'v2';
                         if ($isV2) {
                             if ($c['statut'] === 'phv' || $c['statut'] === 'terminee') {
@@ -139,7 +126,7 @@ try {
                             $continueUrl = url($stepPage, ['id' => $c['id']]);
                         }
                         if (isset($betaIds[(int)$c['id']])) {
-                            $continueUrl = url($c['statut'] === 'terminee' ? 'phv-beta' : 'consultation-beta', ['id' => $c['id']]);
+                            $continueUrl = url(in_array($c['statut'], ['terminee', 'phv'], true) ? 'phv-beta' : 'consultation-beta', ['id' => $c['id']]);
                         }
                     ?>
                         <tr>
@@ -150,7 +137,7 @@ try {
                             <td><span class="badge <?= $statusBadge ?>"><?= $statusLabel ?></span></td>
                             <td class="text-sm text-muted"><?= timeAgo($c['updated_at']) ?></td>
                             <td class="actions">
-                                <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm">Continuer</a>
+                                <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm"><?= $statusBouton ?></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

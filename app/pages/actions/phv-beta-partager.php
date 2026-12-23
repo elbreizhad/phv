@@ -18,6 +18,13 @@ if ($contenu['nouveau']) {
 } elseif (getPost('op') === 'retirer') {
     phvBetaRetirerPartage($db, $consultId, $userId);
     flashSet('success', 'Partage retiré : le lien ne fonctionne plus.');
+} elseif (getPost('op') === 'envoyer') {
+    try {
+        $erreur = phvBetaEnvoyer($db, $consultId, $userId);
+    } catch (PDOException $e) {
+        $erreur = 'relancez le déploiement pour activer cet envoi.';
+    }
+    flashSet($erreur === null ? 'success' : 'error', $erreur === null ? 'Programme envoyé au client par e-mail.' : 'Programme non envoyé : ' . $erreur);
 } elseif (!empty($contenu['ia']['a_verifier'])) {
     flashSet('error', "Le brouillon de l'IA doit d'abord être relu et validé avant d'être envoyé au client.");
 } elseif (phvBetaVide($contenu)) {

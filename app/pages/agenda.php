@@ -32,6 +32,19 @@ switch ($vue) {
         break;
 }
 
+// Séances et tarifs du praticien, proposés dans le formulaire
+require_once __DIR__ . '/../data/agenda.php';
+rdvCloturer($db, (int)$userId); // séances passées : « Terminé »
+$seancesRdv = [];
+try {
+    foreach (resaPrestations($db, (int)$userId, false) as $p) {
+        $seancesRdv[] = ['id' => (int)$p['id'], 'nom' => $p['nom'], 'duree' => (int)$p['duree_minutes'], 'tarif' => $p['tarif'] !== null ? (float)$p['tarif'] : null, 'public' => resaPublic($p),
+            'lieux' => array_values(array_filter($p['lieux'], static fn($l) => $l !== 'visio' || $visioPossible)) ?: ['cabinet']];
+    }
+} catch (PDOException $e) {
+    // colonnes créées à la prochaine mise à niveau
+}
+
 // Récupérer les rendez-vous
 $stmt = $db->prepare("
     SELECT r.*, c.nom AS client_nom, c.prenom AS client_prenom, c.telephone AS client_tel
@@ -50,7 +63,7 @@ foreach ($rdvs as $rdv) {
 }
 
 // Liste des clients pour le formulaire
-$clientsStmt = $db->prepare("SELECT id, nom, prenom FROM clients WHERE user_id = ? AND archive_at IS NULL ORDER BY nom, prenom");
+$clientsStmt = $db->prepare("SELECT id, nom, prenom, EXISTS (SELECT 1 FROM consultations s WHERE s.client_id = clients.id AND s.date_consultation < CURDATE()) AS vu FROM clients WHERE user_id = ? AND archive_at IS NULL ORDER BY nom, prenom");
 $clientsStmt->execute([$userId]);
 $clients = $clientsStmt->fetchAll();
 
@@ -381,14 +394,31 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                         <select name="client_id" id="rdv_client_id" class="form-control">
                             <option value="">-- Sans client --</option>
                             <?php foreach ($clients as $c): ?>
-                                <option value="<?= $c['id'] ?>"><?= e($c['prenom'] . ' ' . $c['nom']) ?></option>
+                                <option value="<?= $c['id'] ?>" data-vu="<?= (int)($c['vu'] ?? 0) ?>"><?= e($c['prenom'] . ' ' . $c['nom']) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
+                    <?php if ($seancesRdv): ?>
                     <div class="form-group">
-                        <label class="form-label">Type de RDV</label>
+                        <label class="form-label" for="rdv_prestation">Séance</label>
+                        <select name="prestation_id" id="rdv_prestation" class="form-control" onchange="choisirSeance()">
+                            <?php foreach ($seancesRdv as $s): ?><option value="<?= $s['id'] ?>"><?= e($s['nom'] . ' · ' . resaDuree($s['duree']) . ($s['tarif'] !== null ? ' · ' . resaPrix($s['tarif']) : '')) ?></option><?php endforeach; ?>
+                            <option value="0">Autre (durée et tarif libres)</option>
+                        </select>
+                    </div>
+                    <?php endif; ?>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="rdv_lieu">Où</label>
+                        <select name="lieu_rdv" id="rdv_lieu" class="form-control">
+                            <?php foreach (RESA_LIEUX as $k => $l): if ($k !== 'visio' || $visioPossible): ?><option value="<?= $k ?>"><?= e($l) ?></option><?php endif; endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="rdv_type">Type</label>
                         <select name="type_rdv" id="rdv_type" class="form-control" onchange="updateDuree()">
-                            <?php foreach (RDV_TYPES as $key => $type): ?>
+                            <?php foreach (array_diff_key(RDV_TYPES, ['visio' => 1, 'telephone' => 1]) as $key => $type): ?>
                                 <option value="<?= $key ?>" data-duree="<?= in_array($key, ['suivi', 'visio', 'autre'], true) ? $dureeHabituelle : $type['duree'] ?>" data-couleur="<?= $type['couleur'] ?>"><?= $type['label'] ?></option>
                             <?php endforeach; ?>
                         </select>
@@ -432,14 +462,6 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                         <span class="form-check-label">Envoyer une confirmation par e-mail au client<?= $visioPossible ? ' (avec le lien de visio si le rendez-vous est en visio)' : '' ?></span>
                     </label>
                 </div>
-                <?php if ($visioPossible): ?>
-                <div class="form-group">
-                    <label class="form-check">
-                        <input type="checkbox" name="visio_enabled" id="rdv_visio" value="1">
-                        <span class="form-check-label">En visio (lien à envoyer au client depuis le rendez-vous)</span>
-                    </label>
-                </div>
-                <?php endif; ?>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="closeRdvModal()">Annuler</button>
@@ -478,10 +500,36 @@ function openRdvModal(date = null, hour = null) {
     }
     if (hour) {
         document.getElementById('rdv_heure_debut').value = hour.toString().padStart(2, '0') + ':00';
-        updateHeureFin();
     }
-
+    seancePourClient();
     updateTitreVisibility();
+}
+
+const SEANCES = <?= json_encode($seancesRdv, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+/* La séance choisie remplit la durée, le tarif, le type et le lieu */
+function choisirSeance() {
+    const sel = document.getElementById('rdv_prestation');
+    const s = sel && SEANCES.find(x => x.id === +sel.value);
+    if (!s) { updateDuree(); document.getElementById('rdv_tarif').value = ''; return; }
+    document.getElementById('rdv_type').value = s.public === 'nouveau' || (s.public === 'tous' && !clientVu()) ? 'premiere_consultation' : 'suivi';
+    document.getElementById('rdv_duree').value = s.duree;
+    document.getElementById('rdv_tarif').value = s.tarif === null ? '' : s.tarif;
+    const lieu = document.getElementById('rdv_lieu');
+    if (!s.lieux.includes(lieu.value)) lieu.value = s.lieux[0];
+    updateHeureFin();
+}
+function clientVu() {
+    const o = document.getElementById('rdv_client_id').selectedOptions[0];
+    return !!o && +(o.dataset.vu || 0) > 0;
+}
+/* Première séance pour un nouveau client, suivi pour un client déjà vu */
+function seancePourClient() {
+    const sel = document.getElementById('rdv_prestation');
+    if (!sel) { document.getElementById('rdv_type').value = clientVu() ? 'suivi' : 'premiere_consultation'; updateDuree(); return; }
+    const veut = clientVu() ? 'suivi' : 'nouveau';
+    const s = SEANCES.find(x => x.public === veut) || SEANCES.find(x => x.public === 'tous') || SEANCES[0];
+    if (s) sel.value = s.id;
+    choisirSeance();
 }
 
 function closeRdvModal() {
@@ -523,7 +571,10 @@ function updateTitreVisibility() {
     document.getElementById('rdv_conf_bloc').style.display = clientSelect.value ? '' : 'none';
 }
 
-document.getElementById('rdv_client_id').addEventListener('change', updateTitreVisibility);
+document.getElementById('rdv_client_id').addEventListener('change', () => {
+    updateTitreVisibility();
+    if (!document.getElementById('rdv_id').value) seancePourClient();
+});
 document.getElementById('rdv_duree').addEventListener('change', updateHeureFin);
 
 function escHtml(v) {
@@ -561,6 +612,9 @@ function viewRdv(id) {
             if (rdv.tarif) {
                 html += `<p><strong>Tarif :</strong> ${parseFloat(rdv.tarif).toFixed(2)} €</p>`;
             }
+            if (rdv.questionnaire) {
+                html += `<p><strong>Questionnaire avant la séance :</strong> ${escHtml(rdv.questionnaire)}</p>`;
+            }
             if (rdv.notes) {
                 html += `<p><strong>Notes :</strong> ${escHtml(rdv.notes)}</p>`;
             }
@@ -583,8 +637,14 @@ function viewRdv(id) {
             if (rdv.statut === 'planifie') {
                 actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-confirm')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-success">Confirmer</button></form>`;
             }
-            if (rdv.statut !== 'termine' && rdv.statut !== 'annule') {
-                actions += `<form method="POST" style="display:inline;" onsubmit="return confirm('${rdv.en_ligne ? 'Annuler ce rendez-vous ? Le client sera prévenu par e-mail.' : 'Annuler ce RDV ?'}');">${champ('action', 'rdv-cancel')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-danger">Annuler</button></form>`;
+            if (!['termine', 'annule', 'no_show'].includes(rdv.statut)) {
+                actions += `<form method="POST" style="display:inline;" onsubmit="return confirm('${rdv.en_ligne ? (rdv.commence ? 'Annuler ce rendez-vous ? Son heure est passée : le client ne sera pas prévenu.' : 'Annuler ce rendez-vous ? Le client sera prévenu par e-mail.') : 'Annuler ce rendez-vous ? Aucun e-mail ne part : prévenez le client.'}');">${champ('action', 'rdv-cancel')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-danger">Annuler</button></form>`;
+            }
+            if (rdv.commence && cid && rdv.statut !== 'annule') {
+                const absent = rdv.statut === 'no_show';
+                actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-statut')}${champ('rdv_id', rid)}${champ('statut', absent ? 'termine' : 'no_show')}<button type="submit" class="btn btn-outline">${absent ? 'Séance faite' : 'Client absent'}</button></form>`;
+            } else if (cid && ouvert && rdv.client_email && !rdv.questionnaire_rempli) {
+                actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-questionnaire')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-outline">${rdv.questionnaire ? 'Renvoyer' : 'Envoyer'} le questionnaire</button></form>`;
             }
             const enVisio = rdv.visio_possible && (rdv.visio_enabled == 1 || rdv.type_rdv === 'visio');
             if (cid && ouvert && enVisio) {
@@ -619,7 +679,17 @@ function editRdv(id) {
                 document.getElementById('modal-title').textContent = 'Modifier le rendez-vous';
                 document.getElementById('rdv_id').value = rdv.id;
                 document.getElementById('rdv_client_id').value = rdv.client_id || '';
-                document.getElementById('rdv_type').value = rdv.type_rdv;
+                document.getElementById('rdv_type').value = ['visio', 'telephone'].includes(rdv.type_rdv) ? (rdv.consultation_type === 'premiere' ? 'premiere_consultation' : 'suivi') : rdv.type_rdv;
+                const lieu = document.getElementById('rdv_lieu');
+                lieu.value = rdv.type_rdv === 'telephone' ? 'telephone' : (rdv.visio_enabled == 1 || rdv.type_rdv === 'visio' ? 'visio' : 'cabinet');
+                if (!lieu.value) lieu.selectedIndex = 0;
+                const seance = document.getElementById('rdv_prestation');
+                if (seance) {
+                    const pid = parseInt(rdv.prestation_id, 10) || 0;
+                    // Séance retirée des tarifs depuis : gardée pour ce rendez-vous
+                    if (pid && ![...seance.options].some(o => +o.value === pid)) seance.add(new Option(rdv.prestation_nom || 'Séance', pid), 0);
+                    seance.value = pid;
+                }
                 document.getElementById('rdv_titre').value = rdv.titre || '';
                 document.getElementById('rdv_date').value = rdv.date_rdv;
                 document.getElementById('rdv_heure_debut').value = rdv.heure_debut.substring(0, 5);
@@ -627,8 +697,6 @@ function editRdv(id) {
                 document.getElementById('rdv_duree').value = rdv.duree_minutes;
                 document.getElementById('rdv_tarif').value = rdv.tarif || '';
                 document.getElementById('rdv_notes').value = rdv.notes || '';
-                const caseVisio = document.getElementById('rdv_visio');
-                if (caseVisio) caseVisio.checked = rdv.visio_enabled == 1;
                 updateTitreVisibility();
                 document.getElementById('rdv-modal').style.display = 'flex';
             }
@@ -637,6 +705,12 @@ function editRdv(id) {
 
 // Retour d'une action sur un rendez-vous : on le rouvre
 <?php if ((int)getGet('voir') > 0): ?>viewRdv(<?= (int)getGet('voir') ?>);<?php endif; ?>
+<?php if ((int)getGet('nouveau') > 0): // depuis la fiche d'un client ?>
+openRdvModal();
+document.getElementById('rdv_client_id').value = '<?= (int)getGet('nouveau') ?>';
+seancePourClient();
+updateTitreVisibility();
+<?php endif; ?>
 
 // Click sur cellule pour créer RDV
 document.querySelectorAll('.week-cell, .hour-slot').forEach(cell => {

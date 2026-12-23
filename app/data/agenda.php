@@ -5,6 +5,7 @@
  */
 require_once __DIR__ . '/visio.php';
 require_once __DIR__ . '/consultation-beta.php';
+require_once __DIR__ . '/reservation.php'; // resaDuree()
 
 /**
  * Rattache au rendez-vous une consultation (écran de séance) et sa salle de
@@ -29,7 +30,7 @@ function rdvPreparerVisio(PDO $db, array $rdv, int $userId): int
             $st = $db->prepare("SELECT COUNT(*) FROM consultations WHERE user_id = ? AND client_id = ?");
             $st->execute([$userId, (int)$rdv['client_id']]);
             $typeSeance = ((int)$st->fetchColumn() === 0 && $rdv['type_rdv'] !== 'suivi') ? 'premiere' : 'suivi';
-            $motif = RDV_TYPES[$rdv['type_rdv']]['label'] ?? 'Consultation';
+            $motif = ($rdv['prestation_nom'] ?? '') ?: (RDV_TYPES[$rdv['type_rdv']]['label'] ?? 'Consultation');
             $db->prepare("INSERT INTO consultations (client_id, user_id, motif, date_consultation, type_seance, statut, current_step) VALUES (?, ?, ?, ?, ?, 'en_cours', 1)")
                 ->execute([(int)$rdv['client_id'], $userId, $motif, $rdv['date_rdv'], $typeSeance]);
             $consultId = (int)$db->lastInsertId();
@@ -99,7 +100,7 @@ function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modifica
     $paragraphes = [
         'Bonjour ' . $rdv['client_prenom'] . ',',
         ($rappel ? 'Petit rappel : votre' : ($modification ? 'Votre rendez-vous a été modifié. Votre' : 'Votre')) . ' rendez-vous avec ' . $nomPraticien . ' est prévu le ' . $quand
-            . ' (' . (($rdv['prestation_nom'] ?? '') ?: (RDV_TYPES[$rdv['type_rdv']]['label'] ?? 'consultation')) . ', ' . (int)$rdv['duree_minutes'] . ' minutes).',
+            . ' (' . (($rdv['prestation_nom'] ?? '') ?: (RDV_TYPES[$rdv['type_rdv']]['label'] ?? 'consultation')) . ', ' . resaDuree((int)$rdv['duree_minutes']) . ').',
     ];
     if ($lien) {
         $paragraphes[] = 'La séance a lieu en visio. Le jour venu, ouvrez le lien ci-dessous quelques minutes avant l\'heure : pas de compte ni d\'application à installer, un téléphone, une tablette ou un ordinateur avec micro et caméra suffit. Vous patienterez en salle d\'attente jusqu\'à ce que ' . $nomPraticien . ' vous fasse entrer.';
@@ -127,4 +128,68 @@ function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modifica
         return $ok ? 'Rappel envoyé.' : 'Échec du rappel.';
     }
     return $ok ? 'Confirmation envoyée par e-mail à ' . $rdv['client_email'] . '.' : "L'envoi de la confirmation a échoué : réessayez plus tard.";
+}
+
+/**
+ * Envoie au client le questionnaire « avant séance » d'un rendez-vous (créé au
+ * besoin ; le même lien repart s'il n'est pas encore rempli).
+ * @return string|null message d'erreur, ou null si l'e-mail est parti
+ */
+function rdvEnvoyerQuestionnaire(PDO $db, int $rdvId, int $userId): ?string
+{
+    require_once __DIR__ . '/email.php';
+    require_once __DIR__ . '/questionnaires.php';
+    require_once __DIR__ . '/comptes.php';
+    if (!emailPret()) {
+        return "L'envoi d'e-mails n'est pas encore configuré.";
+    }
+    $st = $db->prepare("SELECT r.*, c.prenom AS client_prenom, c.nom AS client_nom, c.email AS client_email, u.prenom AS p_prenom, u.nom AS p_nom, u.email AS p_email
+        FROM rendez_vous r JOIN clients c ON c.id = r.client_id AND c.user_id = r.user_id JOIN users u ON u.id = r.user_id WHERE r.id = ? AND r.user_id = ?");
+    $st->execute([$rdvId, $userId]);
+    $r = $st->fetch();
+    if (!$r || !emailAdresseValide((string)$r['client_email'])) {
+        return "Le client n'a pas d'adresse e-mail valide dans sa fiche.";
+    }
+    $consultId = (int)$r['consultation_id'] ?: null;
+    $st = $db->prepare("SELECT id, token, rempli_at FROM questionnaires_cliente WHERE user_id = ? AND client_id = ? AND type = 'avant'
+        AND (rdv_id = ? OR (consultation_id IS NOT NULL AND consultation_id = ?)) AND expire_at > NOW() ORDER BY rempli_at IS NULL, id DESC LIMIT 1");
+    $st->execute([$userId, (int)$r['client_id'], $rdvId, $consultId]);
+    $q = $st->fetch();
+    if ($q && $q['rempli_at']) {
+        return 'Le client a déjà rempli ce questionnaire.';
+    }
+    $token = $q ? $q['token'] : questCreer($db, $userId, (int)$r['client_id'], $consultId, 'avant', null, $r['date_rdv'], $rdvId);
+    $db->prepare('UPDATE questionnaires_cliente SET envoye_at = NOW() WHERE token = ?')->execute([$token]);
+    $nomP = trim($r['p_prenom'] . ' ' . $r['p_nom']);
+    $ok = emailEnvoyer((string)$r['client_email'], 'Avant votre séance : quelques questions', emailGabarit('Préparons votre séance', [
+        'Bonjour ' . $r['client_prenom'] . ',',
+        'Votre séance avec ' . $nomP . ' a lieu le ' . resaDateFr($r['date_rdv']) . ' à ' . str_replace(':', 'h', substr((string)$r['heure_debut'], 0, 5)) . '. Pour la préparer, ' . $nomP . ' vous propose un court questionnaire (2 minutes) : énergie, sommeil, digestion, traitements en cours et attentes.',
+        'Vos réponses ne vont qu\'à ' . $nomP . '.',
+    ], ['texte' => 'Répondre au questionnaire', 'url' => rtrim(compteUrlBase(), '/') . '/index.php?page=questionnaire&t=' . $token], 'Message envoyé par ' . APP_NAME . ' pour ' . $nomP . '.'), [
+        'nom_destinataire' => trim($r['client_prenom'] . ' ' . $r['client_nom']),
+        'nom_expediteur' => $nomP !== '' ? $nomP . ' via ' . APP_NAME : APP_NAME,
+        'repondre_a' => (string)$r['p_email'],
+    ]);
+    if (!$ok) {
+        $db->prepare('UPDATE questionnaires_cliente SET envoye_at = NULL WHERE token = ?')->execute([$token]); // l'agenda ne doit pas dire « envoyé »
+        return "L'envoi a échoué : réessayez plus tard.";
+    }
+    return null;
+}
+
+/**
+ * Passe à « Terminé » les rendez-vous dont la séance est faite (PHV commencé
+ * ou envoyé) ou dont l'heure de fin est passée depuis deux heures. Le
+ * praticien peut ensuite indiquer une absence.
+ */
+function rdvCloturer(PDO $db, ?int $userId = null): void
+{
+    try {
+        $db->prepare("UPDATE rendez_vous r LEFT JOIN consultations c ON c.id = r.consultation_id SET r.statut = 'termine'
+            WHERE r.statut IN ('planifie', 'confirme', 'en_cours') AND COALESCE(r.resa_etat, '') NOT IN ('nouvelle', 'attente')
+              AND (c.statut IN ('phv', 'terminee') OR TIMESTAMP(r.date_rdv, r.heure_fin) < NOW() - INTERVAL 2 HOUR)" . ($userId ? ' AND r.user_id = ?' : ''))
+            ->execute($userId ? [$userId] : []);
+    } catch (PDOException $e) {
+        // colonnes créées à la prochaine mise à niveau
+    }
 }

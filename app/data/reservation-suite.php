@@ -112,8 +112,9 @@ function resaFinaliser(PDO $db, array $rdv): void
     }
     $quoi = 'Le ' . resaQuand($rdv) . ' : ' . $rdv['prestation_nom'] . ' (' . mb_strtolower(RESA_LIEUX[$rdv['resa_lieu']] ?? '') . ').';
     if (!$attente) {
+        $inconnu = $rdv['type_rdv'] === 'suivi' && !resaConnu($db, (int)$rdv['user_id'], (string)$rdv['resa_email']);
         resaConfirmer($db, $rdv);
-        resaEcrirePraticien($rdv, 'Nouveau rendez-vous réservé en ligne', $quoi . ' Il est dans votre agenda.', 'agenda', ['date' => $rdv['date_rdv'], 'vue' => 'jour']);
+        resaEcrirePraticien($rdv, 'Nouveau rendez-vous réservé en ligne', $quoi . ' Il est dans votre agenda.' . ($inconnu ? ' À noter : une séance de suivi a été choisie, mais aucune séance passée n\'est enregistrée avec cette adresse e-mail.' : ''), 'agenda', ['date' => $rdv['date_rdv'], 'vue' => 'jour']);
         return;
     }
     resaEcrireClient($rdv, $rdv['resa_email'], 'Votre demande de rendez-vous est bien reçue', ['Bonjour ' . $rdv['resa_prenom'] . ',',
@@ -140,19 +141,22 @@ function resaClient(PDO $db, array $rdv): int
     return $id;
 }
 
+/** Nom et adresse du cabinet, sur une ligne. */
+function resaAdresseCabinet(PDO $db, int $userId): string
+{
+    require_once __DIR__ . '/adresses.php';
+    $st = $db->prepare('SELECT * FROM user_settings WHERE user_id = ?');
+    $st->execute([$userId]);
+    $reg = $st->fetch() ?: [];
+    $adresse = trim(preg_replace('/\s*\R\s*/u', ', ', (string)($reg['adresse_cabinet'] ?? '')));
+    return mb_substr($adresse !== '' ? trim(($reg['nom_cabinet'] ?? '') . ', ' . $adresse, ', ') : 'Au cabinet', 0, 255);
+}
+
 /** Rendez-vous confirmé : fiche client, puis e-mail de confirmation. Renvoie l'état de l'envoi. */
 function resaConfirmer(PDO $db, array $rdv): string
 {
     $uid = (int)$rdv['user_id'];
-    $lieu = RESA_LIEUX[$rdv['resa_lieu']] ?? '';
-    if ($rdv['resa_lieu'] === 'cabinet') {
-        require_once __DIR__ . '/adresses.php';
-        $st = $db->prepare('SELECT * FROM user_settings WHERE user_id = ?');
-        $st->execute([$uid]);
-        $reg = $st->fetch() ?: [];
-        $adresse = trim(preg_replace('/\s*\R\s*/u', ', ', (string)($reg['adresse_cabinet'] ?? '')));
-        $lieu = mb_substr($adresse !== '' ? trim(($reg['nom_cabinet'] ?? '') . ', ' . $adresse, ', ') : 'Au cabinet', 0, 255);
-    }
+    $lieu = $rdv['resa_lieu'] === 'cabinet' ? resaAdresseCabinet($db, $uid) : (RESA_LIEUX[$rdv['resa_lieu']] ?? '');
     $db->beginTransaction();
     try {
         // Un seul passage, et jamais après une annulation arrivée entre-temps

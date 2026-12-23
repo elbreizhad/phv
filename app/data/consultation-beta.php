@@ -384,12 +384,13 @@ function consultBetaPrecedente(PDO $db, int $userId, array $consultation): ?arra
     }
     $pid = (int)$prec['id'];
     $out = ['date' => substr((string)$prec['date_consultation'], 0, 10), 'motif' => (string)$prec['motif'],
-            'objectifs' => [], 'conseils' => [], 'cles' => [], 'fiches' => [], 'suivis' => []];
+            'objectifs' => [], 'conseils' => [], 'cles' => [], 'fiches' => [], 'suivis' => [], 'accord' => false, 'id' => $pid, 'phv' => false];
     try {
         $st = $db->prepare("SELECT contenu FROM phv_beta WHERE consultation_id = ? AND user_id = ?");
         $st->execute([$pid, $userId]);
         if ($c = json_decode((string)$st->fetchColumn(), true)) {
             $lignes = fn($t) => array_values(array_filter(array_map(fn($l) => mb_strimwidth(ltrim(trim($l), "-•* \t"), 0, 160, '…'), preg_split('/\R/u', (string)$t)), 'strlen'));
+            $out['phv'] = true;
             $out['objectifs'] = array_slice($lignes($c['sections']['objectifs'] ?? ''), 0, 6);
             foreach (['rappels', 'activite', 'stress', 'routine_soir', 'autres'] as $k) {
                 $out['conseils'] = array_merge($out['conseils'], array_slice($lignes($c['sections'][$k] ?? ''), 0, 2));
@@ -398,6 +399,7 @@ function consultBetaPrecedente(PDO $db, int $userId, array $consultation): ?arra
             $out['fiches'] = array_values((array)($c['fiches'] ?? []));
         }
         $s = consultBetaCharger($db, $pid, $userId);
+        $out['accord'] = $s['consentement_at'] !== null;
         foreach ($s['notes'] as $n) {
             if (!empty($n['cle'])) {
                 $out['cles'][] = mb_strimwidth($n['texte'], 0, 160, '…');
@@ -413,4 +415,30 @@ function consultBetaPrecedente(PDO $db, int $userId, array $consultation): ?arra
         // tables pas encore créées : on garde ce qu'on a
     }
     return $out;
+}
+
+/** Séances préparées à l'avance (rappel, lien de visio) et pas encore commencées : [id => true]. */
+function consultBetaAVenir(PDO $db, int $userId): array
+{
+    try {
+        $st = $db->prepare("SELECT c.id FROM consultations c JOIN consultation_beta b ON b.consultation_id = c.id
+            WHERE c.user_id = ? AND c.statut = 'en_cours' AND c.date_consultation >= CURDATE() AND b.debut_at IS NULL AND COALESCE(JSON_LENGTH(b.notes), 0) = 0");
+        $st->execute([$userId]);
+        return array_fill_keys(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
+    } catch (PDOException $e) {
+        return [];
+    }
+}
+
+/** Statut à afficher : [libellé, classe du badge, texte du bouton]. */
+function consultStatut(string $statut, bool $aVenir = false): array
+{
+    return match (true) {
+        $aVenir => ['Prévue', 'badge-info', 'Préparer'],
+        $statut === 'terminee' => ['Terminée', 'badge-success', 'Voir'],
+        $statut === 'phv' => ['PHV à envoyer', 'badge-sage', 'Continuer le PHV'],
+        $statut === 'synthese' => ['Synthèse', 'badge-info', 'Continuer'],
+        $statut === 'questionnaire' => ['Questionnaire', 'badge-warning', 'Continuer'],
+        default => ['En cours', 'badge-warning', 'Continuer'],
+    };
 }

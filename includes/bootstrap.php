@@ -9,6 +9,7 @@ if (!file_exists($configFile)) {
     exit('Site en cours de configuration (config/site-config.php manquant).');
 }
 require $configFile;
+date_default_timezone_set('Europe/Paris'); // quel que soit le réglage du serveur
 require __DIR__ . '/../data/questions.php';
 require __DIR__ . '/../data/editeur.php';
 
@@ -26,6 +27,7 @@ function db(): PDO
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]
         );
+        $pdo->exec("SET time_zone = '" . date('P') . "'"); // NOW() à l'heure de Paris, comme l'appli
     }
     return $pdo;
 }

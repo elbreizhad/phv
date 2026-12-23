@@ -230,6 +230,10 @@ function addLigne(description = '', quantite = 1, prix = 0) {
 }
 
 function addPrestation(prestation) {
+    // La ligne vide de départ laisse sa place
+    document.querySelectorAll('#lignes-body tr').forEach(tr => {
+        if (!tr.querySelector('[name$="[description]"]').value.trim() && !parseFloat(tr.querySelector('.ligne-prix').value)) tr.remove();
+    });
     addLigne(prestation.nom, 1, parseFloat(prestation.tarif));
 }
 
@@ -268,6 +272,7 @@ const lignesExistantes = <?= json_encode(array_map(fn($l) => [$l['description'],
 if (lignesExistantes.length) {
     lignesExistantes.forEach(l => addLigne(l[0], l[1], l[2]));
 } else {
-    addLigne('Consultation naturopathie', 1, 70);
+    <?= count($prestations) === 1 ? 'addPrestation(' . json_encode(['nom' => $prestations[0]['nom'], 'tarif' => $prestations[0]['tarif']], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ');' : "addLigne('', 1, '');" ?>
+
 }
 </script>

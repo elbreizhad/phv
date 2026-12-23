@@ -8,7 +8,8 @@ $db = getDB();
 $userId = currentUserId();
 $consultId = (int)getPost('consultation_id');
 
-if (!phvBetaConsultation($db, $consultId, $userId)) {
+$consultation = phvBetaConsultation($db, $consultId, $userId);
+if (!$consultation) {
     flashSet('error', 'Consultation introuvable.');
     redirect('consultations');
 }
@@ -88,12 +89,15 @@ if (in_array($opModele, ['enregistrer', 'appliquer', 'revenir'], true)) {
             phvModeleEnregistrer($db, $userId, $nom, $actuel, getPost('modele_textes') === '1', $remplacer ?: null);
             flashSet('success', 'PHV enregistré. Modèle « ' . (mb_substr($nom, 0, 120) ?: 'Mon modèle') . " » enregistré : il est dans la liste « Modèle » de tous vos PHV.");
         } elseif ($opModele === 'appliquer') {
-            $modele = phvModeleCharger($db, $userId, (string)getPost('modele_cle'));
+            $cleModele = (string)getPost('modele_cle');
+            // Un PHV passé ne se reprend que pour le même client
+            $precedentPhv = str_starts_with($cleModele, 'seance-') ? phvBetaPrecedent($db, $userId, $consultation) : null;
+            $modele = str_starts_with($cleModele, 'seance-') && $cleModele !== 'seance-' . (int)($precedentPhv['id'] ?? 0) ? null : phvModeleCharger($db, $userId, $cleModele);
             if (!$modele) {
                 flashSet('error', 'Modèle introuvable.');
             } else {
                 phvBetaEnregistrer($db, $consultId, $userId, phvModeleAppliquer($actuel, $modele, true));
-                flashSet('success', 'Modèle « ' . $modele['nom'] . " » appliqué. Vous pouvez revenir à la version d'avant (en haut à droite).");
+                flashSet('success', ($precedentPhv ? '' : 'Modèle ') . '« ' . $modele['nom'] . " » repris. Vous pouvez revenir à la version d'avant (en haut à droite).");
             }
         } elseif (!empty($actuel['precedent'])) {
             $p = $actuel['precedent'];
@@ -116,7 +120,9 @@ if (getPost('apres') === 'partager') {
     } else {
         try {
             phvBetaPartager($db, $consultId, $userId);
-            flashSet('success', 'PHV enregistré et validé : envoyez le lien au client.');
+            $erreur = getPost('envoyer') === '1' ? phvBetaEnvoyer($db, $consultId, $userId) : '';
+            flashSet($erreur ? 'warning' : 'success', $erreur === null ? 'Programme validé et envoyé au client par e-mail.'
+                : ($erreur === '' ? 'PHV enregistré et validé. Le lien à transmettre au client est prêt.' : 'PHV validé, mais non envoyé : ' . $erreur));
         } catch (PDOException $e) {
             flashSet('error', 'PHV enregistré, mais le partage sera disponible après le prochain déploiement.');
         }

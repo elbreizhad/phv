@@ -92,12 +92,17 @@ function mmProfil(PDO $db, int $clientId, int $userId): array
     } elseif (!empty($c['age'])) {
         $age = (int)$c['age'];
     }
+    // Cité à une séance ou dans un questionnaire sans être dans la fiche : compte aussi pour les alertes
+    require_once __DIR__ . '/profil-sante.php';
+    $reprise = $c ? santeReprise($db, $userId, $clientId) : [];
+    $avec = static fn(string $col, string $champ, bool $ia = false): string => trim((string)($c[$col] ?? '') . "\n" . santeTexte($reprise, $champ, $ia));
     return [
         'grossesse' => !empty($c['grossesse']),
         'allaitement' => !empty($c['allaitement']),
         'age' => $age,
-        'traitements' => trim((string)($c['traitements_en_cours'] ?? '')),
-        'antecedents' => trim((string)($c['antecedents_medicaux'] ?? '')),
+        'traitements' => $avec('traitements_en_cours', 'traitements'),
+        'traitements_ia' => $avec('traitements_en_cours', 'traitements', true), // sans ce qui a été noté hors accord IA
+        'antecedents' => $avec('antecedents_medicaux', 'antecedents'),
         'allergies' => trim((string)($c['allergies'] ?? '')),
     ];
 }

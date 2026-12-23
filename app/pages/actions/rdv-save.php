@@ -24,6 +24,31 @@ if ($typeRdv === 'visio') {
     $visioEnabled = true;
 }
 
+// Lieu choisi dans le formulaire (absent : ancien formulaire resté ouvert)
+require_once __DIR__ . '/../../data/agenda.php';
+require_once __DIR__ . '/../../data/reservation-suite.php';
+require_once __DIR__ . '/../../data/formules.php';
+$lieuRdv = isset(RESA_LIEUX[getPost('lieu_rdv')]) ? getPost('lieu_rdv') : null;
+if ($lieuRdv === 'visio' && !formuleAuMoins($userId, 'pro')) {
+    $lieuRdv = 'cabinet';
+}
+if ($lieuRdv !== null) {
+    $visioEnabled = $lieuRdv === 'visio';
+    if ($lieuRdv === 'telephone' && $typeRdv !== 'autre') {
+        $typeRdv = 'telephone';
+        $couleur = RDV_TYPES['telephone']['couleur'] ?? $couleur;
+    }
+}
+$lieuTexte = $lieuRdv === null ? null : ($lieuRdv === 'cabinet' ? resaAdresseCabinet($db, $userId) : RESA_LIEUX[$lieuRdv]);
+
+// Séance choisie parmi celles du praticien (même retirée depuis)
+$prestation = null;
+if ((int)getPost('prestation_id')) {
+    $st = $db->prepare('SELECT id, nom FROM prestations WHERE id = ? AND user_id = ?');
+    $st->execute([(int)getPost('prestation_id'), $userId]);
+    $prestation = $st->fetch() ?: null;
+}
+
 // Si client sélectionné, vérifier qu'il appartient au praticien et utiliser
 // son nom comme titre ; sinon on ignore le client fourni (ne doit pas
 // pouvoir rattacher un RDV au client d'un autre praticien).
@@ -52,6 +77,9 @@ if ($dateRdv === '' || $heureDebut === '') {
 if ($heureFin && strtotime($heureFin) <= strtotime($heureDebut)) {
     flashSet('error', "L'heure de fin doit être après l'heure de début.");
     redirect('agenda', ['date' => $dateRdv]);
+}
+if ($heureFin) {
+    $dureeMinutes = max(5, (int)((strtotime($heureFin) - strtotime($heureDebut)) / 60)); // l'heure de fin fait foi
 }
 
 // Chevauchement avec un autre rendez-vous non annulé du même praticien :
@@ -98,6 +126,20 @@ if ($rdvId) {
     ]);
     flashSet('success', 'Rendez-vous créé avec succès.');
     $rdvEnregistre = (int)$db->lastInsertId();
+}
+
+// Séance et lieu (colonnes de la réservation en ligne)
+try {
+    if (isset($_POST['prestation_id'])) {
+        $db->prepare('UPDATE rendez_vous SET prestation_id = ?, prestation_nom = ? WHERE id = ? AND user_id = ?')
+            ->execute([$prestation['id'] ?? null, $prestation['nom'] ?? null, $rdvEnregistre, $userId]);
+    }
+    if ($lieuTexte !== null) {
+        $db->prepare('UPDATE rendez_vous SET lieu = ?, resa_lieu = IF(resa_token IS NULL, resa_lieu, ?) WHERE id = ? AND user_id = ?')
+            ->execute([$lieuTexte, $lieuRdv, $rdvEnregistre, $userId]);
+    }
+} catch (PDOException $e) {
+    // colonnes créées à la prochaine mise à niveau
 }
 
 // Confirmation par e-mail à la cliente (avec le lien de visio si besoin)

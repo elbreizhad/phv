@@ -18,7 +18,7 @@ $formules = [
             'Tout Essentiel',
             'Visio intégrée, illimitée, sans compte pour le client',
             'Votre page praticien sur naturovisio.fr',
-            rdvOuvert() ? 'Demandes de rendez-vous depuis le site' : 'Demandes de rendez-vous depuis le site (bientôt)',
+            rdvOuvert() ? 'Réservation en ligne : le client choisit son créneau' : 'Réservation en ligne sur votre page (bientôt)',
             'Transcription de la séance par un service français (Mistral), avec l\'accord du client',
             'Brouillon du PHV rédigé par l\'IA, que vous corrigez et validez',
             'Bibliothèque reliée : vérification du PHV selon le profil du client',
@@ -116,8 +116,8 @@ require __DIR__ . '/../includes/header.php';
     <span class="eyebrow">Comment ça marche</span>
     <h2>Une séance, du premier contact au suivi</h2>
     <ol class="steps steps-6">
-      <li><h3>On vous trouve</h3><p>Votre page sur naturovisio.fr répond aux questions que les gens tapent dans Google. <?= rdvOuvert() ? 'Ils vous envoient une demande de rendez-vous.' : 'Bientôt, ils pourront vous y demander un rendez-vous.' ?></p></li>
-      <li><h3>Questionnaire avant</h3><p>Le client remplit son questionnaire en ligne. Vous arrivez en séance en connaissant déjà son contexte.</p></li>
+      <li><h3>On vous trouve</h3><p>Votre page sur naturovisio.fr répond aux questions que les gens tapent dans Google. <?= rdvOuvert() ? 'Ils y choisissent un créneau, ou vous envoient une demande.' : 'Bientôt, ils pourront y choisir un créneau.' ?></p></li>
+      <li><h3>Questionnaire avant</h3><p>Le client reçoit un court questionnaire par e-mail dans les jours qui précèdent. Vous arrivez en séance en connaissant déjà son contexte.</p></li>
       <li><h3>Au cabinet ou en visio</h3><p>Au cabinet, l'écran de consultation sur votre bureau. En visio, il ouvre un lien, sans compte ni mot de passe.</p></li>
       <li><h3>Les notes se prennent seules</h3><p>Avec son accord, la séance est transcrite par Mistral, au cabinet comme en visio, en distinguant votre voix de la sienne. Les repères, les alertes et les fiches restent sous vos yeux.</p></li>
       <li><h3>Le PHV en quelques minutes</h3><p>Vous partez du brouillon (ou d'une page blanche), ajoutez vos produits, et générez un PDF soigné que le client retrouve en ligne.</p></li>
@@ -178,7 +178,7 @@ require __DIR__ . '/../includes/header.php';
               ['Questionnaires avant séance, J+7, J+21', 1, 1, 1],
               ['Agenda, factures, statistiques', 1, 1, 1],
               ['Visio intégrée illimitée', 0, 1, 1],
-              [rdvOuvert() ? 'Page praticien et demandes de rendez-vous' : 'Page praticien (demandes de rendez-vous : bientôt)', 0, 1, 1],
+              [rdvOuvert() ? 'Page praticien et réservation en ligne' : 'Page praticien (réservation en ligne : bientôt)', 0, 1, 1],
               ['Idées de produits pour le client', 0, 1, 1],
               ['Transcription de la séance (Mistral, société française)', 0, 1, 1],
               ['Bibliothèque reliée et envoi au PHV en cours', 1, 1, 1],

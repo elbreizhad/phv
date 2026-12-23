@@ -9,7 +9,9 @@ $rvSeances = resaPrestations(db(), (int) $p['user_id']);
 $rvRegles = resaReglages(db(), (int) $p['user_id']);
 $rvChoisie = (int) ($old['prestation'] ?? 0);
 if (!in_array($rvChoisie, array_map('intval', array_column($rvSeances, 'id')), true)) {
-    $rvChoisie = (int) $rvSeances[0]['id'];
+    // Par défaut, une séance ouverte à une première venue
+    $rvOuvertes = array_filter($rvSeances, fn($s) => resaPublic($s) !== 'suivi') ?: $rvSeances;
+    $rvChoisie = (int) reset($rvOuvertes)['id'];
 }
 $rvUrl = fn(string $c) => SITE_SUBDOMAINS && !$apercu ? $c : siteUrl($c);
 $rv = fn(string $k) => isset($old['prestation']) ? h($old[$k] ?? '') : '';
@@ -26,7 +28,7 @@ $rv = fn(string $k) => isset($old['prestation']) ? h($old[$k] ?? '') : '';
   <fieldset class="f full rv-seances"><legend>Votre séance</legend>
     <?php foreach ($rvSeances as $s): ?>
     <label class="rv-seance"><input type="radio" name="prestation" value="<?= (int) $s['id'] ?>" data-lieux="<?= h(implode(',', $s['lieux'])) ?>"<?= (int) $s['id'] === $rvChoisie ? ' checked' : '' ?>>
-      <span><b><?= h($s['nom']) ?></b><small><?= h(resaDuree((int) $s['duree_minutes']) . ' · ' . resaPrix($s['tarif'])) ?><?= $s['public_vise'] === 'nouveau' ? ' · première venue' : ($s['public_vise'] === 'suivi' ? ' · si vous êtes déjà venu(e)' : '') ?></small></span></label>
+      <span><b><?= h($s['nom']) ?></b><small><?= h(resaDuree((int) $s['duree_minutes']) . ' · ' . resaPrix($s['tarif'])) ?><?= resaPublic($s) === 'nouveau' ? ' · première venue' : (resaPublic($s) === 'suivi' ? ' · si vous êtes déjà venu(e)' : '') ?></small></span></label>
     <?php endforeach; ?>
   </fieldset>
   <fieldset class="f full rv-lieux" hidden><legend>Où ?</legend><div class="radios">

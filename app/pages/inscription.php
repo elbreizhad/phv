@@ -171,7 +171,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
         <?php if ($erreur): ?><div class="alert alert-error" role="alert"><?= e($erreur) ?></div><?php endif; ?>
         <?php if ($cfg['message_accueil']): ?><div class="ins-note"><?= nl2br(e($cfg['message_accueil'])) ?></div><?php endif; ?>
 
-        <form method="POST" action="<?= url('inscription') ?>" novalidate>
+        <form method="POST" action="<?= url('inscription') ?>">
             <input type="hidden" name="action" value="inscription">
             <input type="hidden" name="jeton" value="<?= e($_SESSION['inscription_jeton']) ?>">
             <div class="ins-hp" aria-hidden="true"><label>Site web <input type="text" name="site_web" tabindex="-1" autocomplete="off"></label></div>

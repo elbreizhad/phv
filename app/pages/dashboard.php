@@ -86,7 +86,7 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
 <div class="page-header tdb-tete">
     <div>
         <h1>Bonjour <?= e($prenomPrat) ?></h1>
-        <p class="subtitle"><?= e($dateFr) ?> · <?= $nbJour ? $nbJour . ' rendez-vous aujourd\'hui' : 'aucun rendez-vous aujourd\'hui' ?> · <span id="tdbResume"><?= $nbTaches ? $nbTaches . ' chose' . ($nbTaches > 1 ? 's' : '') . ' à traiter' : 'tout est à jour' ?></span></p>
+        <p class="subtitle"><?= e($dateFr) ?> · <?= $nbJour ? $nbJour . ' rendez-vous aujourd\'hui' : 'aucun rendez-vous aujourd\'hui' ?> · <span id="tdbResume"><?= $nbTaches ? $nbTaches . ' chose' . ($nbTaches > 1 ? 's' : '') . ' à traiter' : ($resteConfig ? 'configuration à terminer' : 'tout est à jour') ?></span></p>
     </div>
     <div class="tdb-actions">
     <div class="tdb-cherche" id="tdbCherche">
@@ -105,7 +105,7 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
 <div class="page-body animate-in">
     <?php
     require_once __DIR__ . '/../data/ia.php';
-    if (!isAdmin() && iaAccesBrouillon($userId) && iaCreditsMois($userId) > 0):
+    if (empty($lectureSeule) && !isAdmin() && iaAccesBrouillon($userId) && iaCreditsMois($userId) > 0):
         require_once __DIR__ . '/../data/ia-credits.php';
         $dbS = iaSolde($db, $userId); $dbQuota = $dbS['mois']; $dbUtil = $dbS['utilises']; $dbReste = (int)$dbS['reste_mois']; $dbCredits = $dbS['achetes'];
         $dbBas = $dbReste <= max(10, (int)round($dbQuota * 0.15));
@@ -197,6 +197,14 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
                     <?php endforeach; ?>
                 </ul>
                 <?php endif; ?>
+                <?php if ($prochains = tdbProchains($db, (int)$userId)): ?>
+                <h4 class="tdb-suite">Les jours suivants</h4>
+                <ul class="tdb-prochains">
+                    <?php foreach ($prochains as $r): ?>
+                    <li><a href="<?= url('agenda', ['date' => $r['date'], 'vue' => 'jour']) ?>"><b><?= e($r['quand']) ?></b> <span><?= e($r['nom']) ?></span> <small><?= e($r['quoi']) ?></small></a></li>
+                    <?php endforeach; ?>
+                </ul>
+                <?php endif; ?>
             </div>
         </section>
 
@@ -228,7 +236,7 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
                     </li>
                     <?php endforeach; ?>
                 </ul>
-                <p class="tdb-vide tdb-ajour" id="tdbVide"<?= $nbTaches ? ' hidden' : '' ?>>🌿 Tout est à jour. Belle journée !</p>
+                <p class="tdb-vide tdb-ajour" id="tdbVide"<?= $nbTaches ? ' hidden' : '' ?>><?= $resteConfig ? 'Rien à traiter. Il reste à configurer : ' . e(mb_strtolower(implode(', ', $resteConfig))) . '. <a href="' . url('demarrage') . '">Terminer</a>' : '🌿 Tout est à jour. Belle journée !' ?></p>
             </div>
         </section>
     </div>
@@ -392,6 +400,11 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
 .tdb-grille{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:1.5rem;margin-bottom:1.5rem}
 @media(max-width:1100px){.tdb-grille{grid-template-columns:1fr}}
 .tdb-vide{color:var(--text-muted);margin:0}
+.tdb-suite{margin:1.1rem 0 .3rem;font-size:.85rem;color:var(--text-muted);font-weight:600}
+.tdb-prochains{list-style:none;margin:0;padding:0}
+.tdb-prochains a{display:flex;flex-wrap:wrap;gap:.15rem .6rem;padding:.45rem 0;border-top:1px solid #eee7da;color:inherit;text-decoration:none;font-size:.9rem}
+.tdb-prochains a:hover span{text-decoration:underline}
+.tdb-prochains small{color:var(--text-muted)}
 .tdb-ajour{text-align:center;color:var(--sage-600);font-weight:600;padding:1.5rem 0}
 .tdb-frise{margin-bottom:1rem}
 .tdb-heures{position:relative;height:1.1rem;font-size:.72rem;color:var(--text-muted);margin-bottom:.2rem}
@@ -488,7 +501,7 @@ async function appel(corps){const r=await fetch(API,{method:'POST',credentials:'
 
 /* ---- À faire : traiter sur place ---- */
 function compter(){const n=$$('#tdbTaches li:not(.fini)').length,b=$('#tdbNb');b.textContent=n;b.classList.toggle('zero',!n);b.classList.add('bump');setTimeout(()=>b.classList.remove('bump'),200);
-  $('#tdbVide').hidden=n>0;const r=$('#tdbResume');if(r)r.textContent=n?n+' chose'+(n>1?'s':'')+' à traiter':'tout est à jour'}
+  $('#tdbVide').hidden=n>0;const r=$('#tdbResume');if(r)r.textContent=n?n+' chose'+(n>1?'s':'')+' à traiter':<?= json_encode($resteConfig ? 'configuration à terminer' : 'tout est à jour') ?>}
 $('#tdbTaches')?.addEventListener('click',async e=>{
   const b=e.target.closest('[data-api]');if(!b)return;const li=b.closest('li');b.disabled=true;
   try{await appel(JSON.parse(b.dataset.api))}catch(err){b.disabled=false;toast(err.message);return}

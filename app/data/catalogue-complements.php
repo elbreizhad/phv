@@ -641,6 +641,7 @@ function catClientDeConsultation(PDO $db, int $consultId, int $userId): ?array
     try {
         $cons = phvBetaConsultation($db, $consultId, $userId);
         if ($cons) {
+            $texte[] = $cons['client_sante'];
             $texte[] = (string)(phvBetaTexteConsultation($db, $cons)[0] ?? '');
         }
     } catch (Throwable $e) {

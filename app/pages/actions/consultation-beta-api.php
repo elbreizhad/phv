@@ -48,6 +48,12 @@ try {
         'suggestions' => consultBetaSuggestions($db, $consultation),
     ];
 
+    // Traitements et antécédents des séances précédentes, recopiés dans la fiche du client
+    if (($in['action'] ?? '') === 'sante_fiche') {
+        santeAjouterFiche($db, $userId, (int)$consultation['client_id'], $consultId);
+        consultBetaApiFin(200, $base);
+    }
+
     // Questionnaires de la cliente (avant séance, suivi J+7 / J+21)
     $action = $in['action'] ?? '';
     if ($action === 'questionnaire_creer') {

@@ -25,7 +25,7 @@ try {
         } elseif ($quoi === 'paye' && $pay['statut'] === 'a_payer') {
             $moyen = in_array(getPost('moyen'), ['virement', 'especes', 'cheque', 'carte', 'lien'], true) ? getPost('moyen') : 'autre';
             paySeanceMarquerPaye($db, $pay, $moyen);
-            flashSet('success', 'Règlement noté comme reçu' . ($pay['facture_id'] ? ' (facture marquée payée).' : '.'));
+            flashSet('success', 'Règlement noté comme reçu' . paySeanceBilan($db, (int)$pay['id']));
         }
         redirect($retour, $params);
     }

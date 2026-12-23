@@ -12,7 +12,8 @@ switch ($action) {
     case 'get':
         $id = (int)getGet('id');
         $stmt = $db->prepare("
-            SELECT r.*, c.nom AS client_nom, c.prenom AS client_prenom, c.telephone AS client_tel, c.email AS client_email
+            SELECT r.*, c.nom AS client_nom, c.prenom AS client_prenom, c.telephone AS client_tel, c.email AS client_email,
+                (SELECT s.type_seance FROM consultations s WHERE s.id = r.consultation_id) AS consultation_type
             FROM rendez_vous r
             LEFT JOIN clients c ON r.client_id = c.id
             WHERE r.id = ? AND r.user_id = ?
@@ -41,6 +42,21 @@ switch ($action) {
                 }
             }
             $rdv['en_ligne'] = !empty($rdv['resa_token']);
+            $rdv['commence'] = $rdv['date_rdv'] . ' ' . $rdv['heure_debut'] <= date('Y-m-d H:i:s');
+            $rdv['questionnaire'] = null;
+            if ($rdv['client_id']) {
+                try {
+                    $stQ = $db->prepare("SELECT envoye_at, rempli_at FROM questionnaires_cliente WHERE user_id = ? AND client_id = ? AND type = 'avant'
+                        AND (rdv_id = ? OR (consultation_id IS NOT NULL AND consultation_id = ?)) ORDER BY rempli_at IS NULL, id DESC LIMIT 1");
+                    $stQ->execute([$userId, $rdv['client_id'], $id, $rdv['consultation_id']]);
+                    if ($q = $stQ->fetch()) {
+                        $rdv['questionnaire'] = $q['rempli_at'] ? 'rempli le ' . date('d/m', strtotime($q['rempli_at'])) : ($q['envoye_at'] ? 'envoyé le ' . date('d/m', strtotime($q['envoye_at'])) . ', pas encore rempli' : 'lien créé, pas encore rempli');
+                        $rdv['questionnaire_rempli'] = (bool)$q['rempli_at'];
+                    }
+                } catch (PDOException $e) {
+                    // colonnes créées à la prochaine mise à niveau
+                }
+            }
             unset($rdv['resa_token'], $rdv['resa_ip_hash'], $rdv['visio_password'], $rdv['visio_token'], $rdv['visio_room_id']);
             echo json_encode(['success' => true, 'rdv' => $rdv]);
         } else {

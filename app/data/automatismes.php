@@ -2,6 +2,7 @@
 /**
  * Envois automatiques par e-mail, au nom du praticien :
  *  - rappel du rendez-vous la veille (avec le lien de visio s'il est en visio) ;
+ *  - questionnaire « avant séance », dans les trois jours qui précèdent le rendez-vous ;
  *  - questionnaires de suivi à J+7 et J+21 : les liens sont créés quand le
  *    PHV a été partagé avec la cliente, puis envoyés le jour venu.
  *
@@ -27,12 +28,20 @@ function syncAutomatismesSchema(PDO $db): array
         $db->exec("ALTER TABLE users ADD COLUMN auto_rappel TINYINT(1) NOT NULL DEFAULT 1, ADD COLUMN auto_suivi TINYINT(1) NOT NULL DEFAULT 1");
         $msgs[] = 'Colonnes users.auto_rappel / auto_suivi ajoutées (envois automatiques).';
     }
+    if (!in_array('auto_avant', $cols, true)) {
+        $db->exec("ALTER TABLE users ADD COLUMN auto_avant TINYINT(1) NOT NULL DEFAULT 1");
+        $msgs[] = 'Colonne users.auto_avant ajoutée (questionnaire avant séance).';
+    }
     require_once __DIR__ . '/questionnaires.php';
     syncQuestionnairesSchema($db);
     $cols = $db->query("SHOW COLUMNS FROM questionnaires_cliente")->fetchAll(PDO::FETCH_COLUMN);
     if (!in_array('envoye_at', $cols, true)) {
         $db->exec("ALTER TABLE questionnaires_cliente ADD COLUMN envoye_at DATETIME NULL");
         $msgs[] = 'Colonne questionnaires_cliente.envoye_at ajoutée.';
+    }
+    if (!in_array('rdv_id', $cols, true)) {
+        $db->exec("ALTER TABLE questionnaires_cliente ADD COLUMN rdv_id INT NULL, ADD INDEX (rdv_id)");
+        $msgs[] = 'Colonne questionnaires_cliente.rdv_id ajoutée.';
     }
     $db->exec("CREATE TABLE IF NOT EXISTS automatismes_etat (
         cle VARCHAR(40) PRIMARY KEY,
@@ -91,6 +100,8 @@ function autoComptePro(array $u): bool
 function autoExecuter(PDO $db, bool $force = false): array
 {
     autoPurger($db);
+    require_once __DIR__ . '/agenda.php';
+    rdvCloturer($db);
     if (!emailPret()) {
         return ['saute' => 'envoi d\'e-mails non configuré'];
     }
@@ -102,7 +113,7 @@ function autoExecuter(PDO $db, bool $force = false): array
     if (!(int)$db->query("SELECT GET_LOCK('naturovisio_automatismes', 0)")->fetchColumn()) {
         return ['saute' => 'passage déjà en cours'];
     }
-    $cr = ['rappels' => 0, 'suivis' => 0, 'liens' => 0, 'essais' => 0, 'echecs' => 0];
+    $cr = ['rappels' => 0, 'avant' => 0, 'suivis' => 0, 'liens' => 0, 'essais' => 0, 'echecs' => 0];
     try {
         autoNoterEtat($db, 'dernier_passage', '');
         $heure = (int)date('G');
@@ -116,6 +127,7 @@ function autoExecuter(PDO $db, bool $force = false): array
         $cr['liens'] = autoCreerLiensSuivi($db);
         if ($journee) {
             autoEnvoyerRappels($db, $cr);
+            autoEnvoyerAvant($db, $cr);
             autoEnvoyerSuivis($db, $cr);
             autoRappelerFinEssai($db, $cr);
         }
@@ -157,7 +169,7 @@ function autoEnvoyerRappels(PDO $db, array &$cr): void
         FROM rendez_vous r
         JOIN users u ON u.id = r.user_id
         JOIN clients c ON c.id = r.client_id AND c.user_id = r.user_id
-        WHERE r.rappel_envoye = 0 AND r.statut IN ('planifie','confirme')
+        WHERE r.rappel_envoye = 0 AND r.statut IN ('planifie','confirme') AND COALESCE(r.resa_etat, '') NOT IN ('nouvelle','attente')
           AND u.auto_rappel = 1 AND " . autoSqlComptesActifs('u') . "
           AND c.email IS NOT NULL AND c.email <> ''
           AND TIMESTAMP(r.date_rdv, r.heure_debut) BETWEEN NOW() + INTERVAL 2 HOUR AND NOW() + INTERVAL 30 HOUR
@@ -175,6 +187,36 @@ function autoEnvoyerRappels(PDO $db, array &$cr): void
         } catch (Throwable $e) {
             $cr['echecs']++;
             error_log('Rappel de rendez-vous non envoyé (rdv ' . (int)$rdv['id'] . ') : ' . get_class($e));
+        }
+    }
+}
+
+/**
+ * Questionnaire « avant séance » des rendez-vous des trois prochains jours
+ * (ou tout de suite si le rendez-vous est pris plus tard), une seule fois.
+ */
+function autoEnvoyerAvant(PDO $db, array &$cr): void
+{
+    require_once __DIR__ . '/agenda.php';
+    $st = $db->query("SELECT r.id, r.user_id
+        FROM rendez_vous r
+        JOIN users u ON u.id = r.user_id
+        JOIN clients c ON c.id = r.client_id AND c.user_id = r.user_id
+        LEFT JOIN consultations co ON co.id = r.consultation_id
+        WHERE r.statut IN ('planifie','confirme') AND COALESCE(r.resa_etat, '') NOT IN ('nouvelle','attente') AND r.type_rdv <> 'autre'
+          AND u.auto_avant = 1 AND " . autoSqlComptesActifs('u') . "
+          AND c.email IS NOT NULL AND c.email <> ''
+          AND TIMESTAMP(r.date_rdv, r.heure_debut) BETWEEN NOW() + INTERVAL 2 HOUR AND NOW() + INTERVAL 72 HOUR
+          AND (co.id IS NULL OR co.statut = 'en_cours')
+          AND NOT EXISTS (SELECT 1 FROM questionnaires_cliente q WHERE q.user_id = r.user_id AND q.client_id = r.client_id AND q.type = 'avant'
+              AND (q.rdv_id = r.id OR (q.consultation_id IS NOT NULL AND q.consultation_id = r.consultation_id) OR q.created_at > NOW() - INTERVAL 5 DAY))
+        LIMIT 200");
+    foreach ($st->fetchAll() as $r) {
+        try {
+            rdvEnvoyerQuestionnaire($db, (int)$r['id'], (int)$r['user_id']) === null ? $cr['avant']++ : $cr['echecs']++;
+        } catch (Throwable $e) {
+            $cr['echecs']++;
+            error_log('Questionnaire avant séance non envoyé (rdv ' . (int)$r['id'] . ') : ' . get_class($e));
         }
     }
 }

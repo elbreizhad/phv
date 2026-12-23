@@ -5,6 +5,9 @@ require_once __DIR__ . '/../../data/ia-credits.php';
 
 $uid = currentUserId();
 try {
+    if (!isAdmin() && !hasActiveSubscription($uid)) {
+        throw new RuntimeException('Les crédits servent avec un abonnement en cours : choisissez d\'abord une formule.');
+    }
     if (isAdmin() || !iaAccesBrouillon($uid)) {
         throw new RuntimeException("Les crédits IA sont réservés aux formules Pro et Premium.");
     }

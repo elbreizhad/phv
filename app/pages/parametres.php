@@ -265,10 +265,11 @@ $manque = $em['adresse'] === '' || $em['siret'] === '';
         <input type="hidden" name="action" value="automatismes-reglages">
         <div class="ios-groupe">
             <?= reglagesInter('rappel', '#c4704b', 'Rappel la veille', 'auto_rappel', !empty($user['auto_rappel']), !empty($lectureSeule)) ?>
+            <?php if (array_key_exists('auto_avant', $user)): ?><?= reglagesInter('suivi', '#4a7a9b', 'Questionnaire avant la séance', 'auto_avant', !empty($user['auto_avant']), !empty($lectureSeule)) ?><?php endif; ?>
             <?= reglagesInter('suivi', '#6b4a9b', 'Suivi à J+7 et J+21', 'auto_suivi', !empty($user['auto_suivi']), !empty($lectureSeule)) ?>
         </div>
         <noscript><button type="submit" class="btn btn-secondary btn-sm">Enregistrer</button></noscript>
-        <p class="ios-note" role="status">Envoyés par e-mail à votre nom avant un rendez-vous ou après le partage du PHV, aux clients qui ont une adresse dans leur fiche. Le suivi est un court questionnaire.</p>
+        <p class="ios-note" role="status">Envoyés par e-mail à votre nom avant un rendez-vous ou après le partage du PHV, aux clients qui ont une adresse dans leur fiche. Le questionnaire avant la séance part dans les trois jours qui précèdent le rendez-vous ; le suivi est un court questionnaire.</p>
     </form>
     <?php endif; ?>
 

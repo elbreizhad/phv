@@ -102,8 +102,7 @@ foreach ($seance['reperes'] as $k => $r) {
 }
 $contexte = trim(implode("\n", array_filter([
     (string)$consultation['motif'],
-    (string)($consultation['client_traitements'] ?? ''),
-    (string)($consultation['client_antecedents'] ?? ''),
+    (string)$consultation['client_sante'],
 ])));
 ?>
 <style>
@@ -188,8 +187,11 @@ a.cb-quota.fini:hover{text-decoration:underline}
 .cb-fdlg{width:min(760px,calc(100vw - 24px));max-height:calc(100vh - 32px);margin:auto;inset:0;border:0;border-radius:16px;padding:0;box-shadow:0 20px 60px #0004;display:none;flex-direction:column}
 .cb-fdlg[open]{display:flex}
 .cb-fdlg::backdrop{background:#1f2a2299}
-.cb-vq{width:min(440px,calc(100vw - 24px));border:0;border-radius:16px;padding:1.2rem 1.3rem;box-shadow:0 20px 60px #0004}
+.cb-vq{width:min(440px,calc(100vw - 24px));margin:auto;border:0;border-radius:16px;padding:1.2rem 1.3rem;box-shadow:0 20px 60px #0004}
 .cb-vq::backdrop{background:#1f2a2299}
+.cb-reprise{margin-top:.8rem;padding:.7rem .8rem;border:1px solid #ecd9a8;background:#fdf8ea;border-radius:10px;font-size:.88rem}
+.cb-reprise ul{margin:.35rem 0 .6rem;padding-left:1.1rem}
+.cb-reprise small{color:#6b7280}
 .cb-vq h3{margin:0 0 .4rem;font-size:1.15rem}
 .cb-vq p{margin:0 0 1rem;color:#4a5240;line-height:1.5}
 .cb-vq-act{display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap}
@@ -456,7 +458,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
 <div class="page-header cb-page-header">
     <div class="cb-ident">
         <h1><?= e($consultation['client_prenom'] . ' ' . $consultation['client_nom']) ?></h1>
-        <p class="subtitle">Séance en cours<?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?><?php if (!empty($consultation['motif'])): ?> <span class="cb-motif" title="<?= e($consultation['motif']) ?>"><?= e($consultation['motif']) ?></span><?php endif; ?> <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span></p>
+        <p class="subtitle"><?= in_array($consultation['statut'], ['phv', 'terminee'], true) ? 'Séance terminée' : ($consultation['date_consultation'] > date('Y-m-d') ? 'Séance à venir' : 'Séance en cours') ?><?= $age !== null ? ' · ' . $age . ' ans' : '' ?> · <?= e(date('d/m/Y', strtotime($consultation['date_consultation']))) ?><?php if (!empty($consultation['motif'])): ?> <span class="cb-motif" title="<?= e($consultation['motif']) ?>"><?= e($consultation['motif']) ?></span><?php endif; ?> <span class="cb-statut" id="cbStatut"><?= $seance['existe'] ? '✓ Enregistré' : 'Prêt' ?></span></p>
     </div>
     <div class="d-flex gap-1 cb-actions" style="flex-wrap:wrap">
         <button type="button" class="btn btn-secondary cb-outils" id="cbOutils" aria-pressed="false">Plus d'outils</button>
@@ -563,7 +565,17 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                     <?php if (!empty($consultation['client_profession'])): ?><dt>Profession</dt><dd><?= e($consultation['client_profession']) ?></dd><?php endif; ?>
                     <dt>Traitements (fiche client)</dt><dd><?= e(($consultation['client_traitements'] ?? '') ?: '—') ?></dd>
                     <dt>Antécédents (fiche client)</dt><dd><?= e(($consultation['client_antecedents'] ?? '') ?: '—') ?></dd>
-                </dl></div></div>
+                    <?php if (($consultation['client_allergies'] ?? '') !== '' && $consultation['client_allergies'] !== null): ?><dt>Allergies</dt><dd><?= e($consultation['client_allergies']) ?></dd><?php endif; ?>
+                    <?php $situation = array_keys(array_filter(['Grossesse' => !empty($consultation['client_grossesse']), 'Allaitement' => !empty($consultation['client_allaitement'])]));
+                    if ($situation): ?><dt>Situation</dt><dd><strong><?= e(implode(', ', $situation)) ?></strong></dd><?php endif; ?>
+                </dl>
+                <?php if ($consultation['client_reprise']): ?>
+                <div class="cb-reprise"><strong>Noté aux séances précédentes, absent de sa fiche</strong>
+                    <ul><?php foreach (array_slice($consultation['client_reprise'], 0, 6) as $rp): ?><li><?= e($rp['texte']) ?> <small>(<?= e(date('d/m/Y', strtotime($rp['date']))) ?>)</small></li><?php endforeach; ?></ul>
+                    <button type="button" class="btn btn-secondary btn-sm" id="cbReprise">Ajouter à sa fiche</button>
+                    <p class="text-sm text-muted" style="margin:.4rem 0 0" role="status">Déjà pris en compte dans les alertes.</p></div>
+                <?php endif; ?>
+                </div></div>
             <?php if ($questionnaires !== null): ?>
             <div class="card cb-q" id="cbQuestCard" data-onglet="Questionnaire"><div class="card-header"><h3>Questionnaires du client</h3></div>
                 <div class="card-body" id="cbQuest"></div></div>
@@ -1095,7 +1107,7 @@ $('#cbPhases').addEventListener('click',e=>{
 function rendreAlertes(){
   const tNotes=texteNotes(), tCtx=norm(CONTEXTE), html=[];
   ALERTES.forEach(a=>{
-    const src=[a.re.test(tNotes)&&'séance',a.re.test(tCtx)&&'fiche client'].filter(Boolean);
+    const src=[a.re.test(tNotes)&&'séance',a.re.test(tCtx)&&'dossier du client'].filter(Boolean);
     if(src.length)html.push(`<div class="cb-alerte ${a.niveau}"><strong>${a.niveau==='medecin'?'Orienter vers un médecin — ':'Vigilance — '}${esc(a.titre)}</strong>${esc(a.conduite)}<small>Repéré dans : ${src.join(', ')}</small></div>`);
   });
   // Interactions : le produit naturel et le médicament cités (séance ou fiche client)
@@ -1163,6 +1175,14 @@ async function creerQuest(type){
     QUEST=d.questionnaires;rendreQuest();
   }catch(e){alert('Lien impossible à créer : '+(e.message||'erreur'))}
 }
+$('#cbReprise')?.addEventListener('click',async e=>{
+  const b=e.currentTarget, m=b.parentNode.querySelector('[role=status]');b.disabled=true;
+  try{
+    const r=await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-consultation-beta'},body:JSON.stringify({...charge(),action:'sante_fiche'})});
+    const d=await r.json().catch(()=>null);if(!r.ok||!d||!d.ok)throw 0;
+    b.textContent='Ajouté à sa fiche ✓';m.textContent='Vous pouvez relire et compléter sa fiche dans « Clients ».';
+  }catch(_){b.disabled=false;m.textContent="Non enregistré : vérifiez votre connexion, puis réessayez."}
+});
 function questVersNotes(){
   const r=QUEST.avant&&QUEST.avant.reponses;if(!r)return;
   const t=maintenant(), ech=Object.entries(QECH).filter(([k])=>r[k]).map(([k,l])=>`${l.toLowerCase()} ${r[k]}/10`).join(', ');

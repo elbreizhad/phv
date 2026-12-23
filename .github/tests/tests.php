@@ -20,6 +20,7 @@ require $app . '/data/double-auth.php';
 require $app . '/data/sauvegardes.php';
 require $app . '/data/db-import.php';
 $db = getDB();
+dbHeureParis($db);
 $ko = $n = 0;
 function verifie(string $quoi, bool $ok, string $detail = ''): void
 {
@@ -493,6 +494,71 @@ verifie('congés : aucun créneau', $libres($j3) === '');
 $db->exec("UPDATE users SET formule = 'essentiel' WHERE id = $ua");
 verifie('formule Essentiel : réglages fermés', $a->aller('reservation&rub=horaires')['code'] === 302);
 $db->exec("UPDATE users SET formule = 'pro' WHERE id = $ua");
+
+// --- Cohérence du parcours : dossier de santé, statuts, envois, règlements ---
+require_once $app . '/data/profil-sante.php';
+require_once $app . '/data/automatismes.php';
+$db->prepare("INSERT INTO clients (user_id, nom, prenom, email, taille_cm, poids_kg) VALUES (?, 'Suivi', 'Lina', 'lina@example.com', 168, 61.5)")->execute([$ua]);
+$cs = (int)$db->lastInsertId();
+$a->aller('clients', ['action' => 'client-save', 'id' => $cs, 'prenom' => 'Lina', 'nom' => 'Suivi', 'email' => 'lina@example.com']);
+verifie('fiche client : taille et poids gardés', $statut('SELECT CONCAT(taille_cm, "/", poids_kg) FROM clients WHERE id = ?', [$cs]) === '168/61.5');
+$a->aller('clients', ['action' => 'client-save', 'id' => $cs, 'prenom' => 'Lina', 'nom' => 'Suivi', 'email' => 'lina@example.com', 'allergies' => 'pollens', 'grossesse' => '1']);
+verifie('fiche client : champs de santé enregistrés', $statut('SELECT CONCAT(allergies, grossesse) FROM clients WHERE id = ?', [$cs]) === 'pollens1');
+$seanceDe = static function (string $date, array $notes, bool $accord = true) use ($db, $ua, $cs): int {
+    $db->prepare("INSERT INTO consultations (client_id, user_id, motif, date_consultation, type_seance, statut) VALUES (?, ?, 'Fatigue', ?, 'suivi', 'en_cours')")->execute([$cs, $ua, $date]);
+    $id = (int)$db->lastInsertId();
+    $db->prepare('INSERT INTO consultation_beta (consultation_id, user_id, notes, consentement_at) VALUES (?, ?, ?, ?)')->execute([$id, $ua, json_encode($notes), $accord ? $date . ' 10:00:00' : null]);
+    return $id;
+};
+$note = static fn(string $t, string $theme = '', string $qui = '') => ['id' => md5($t), 't' => '2026-01-01 10:00:00', 'texte' => $t, 'theme' => $theme, 'qui' => $qui];
+$s1 = $seanceDe(date('Y-m-d', strtotime('-30 days')), [$note('Prend du Levothyrox 75'), $note('Aime la marche'), $note('Vous prenez la pilule ?', '', 'naturo')]);
+$s0 = $seanceDe(date('Y-m-d', strtotime('-60 days')), [$note('Sous Previscan depuis mars')], false);
+$s2 = $seanceDe(date('Y-m-d'), []);
+$c2 = phvBetaConsultation($db, $s2, $ua);
+verifie('santé : traitements des séances passées repris, pas les questions du praticien', str_contains($c2['client_sante'], 'Levothyrox') && str_contains($c2['client_sante'], 'Previscan') && !str_contains($c2['client_sante'], 'pilule') && !str_contains($c2['client_sante'], 'marche'));
+require_once $app . '/data/ia.php';
+$ctx = iaContexteSeance($c2, consultBetaCharger($db, $s2, $ua), 5000);
+$ctx = is_array($ctx) ? implode("\n", array_map('strval', $ctx)) : (string)$ctx;
+verifie("santé : l'IA connaît le traitement noté avec accord, jamais celui noté sans", str_contains($ctx, 'Levothyrox') && !str_contains($ctx, 'Previscan') && str_contains($ctx, 'pollens'));
+verifie('santé : un autre praticien ne voit rien', santeReprise($db, $ids['test_b'], $cs) === []);
+santeAjouterFiche($db, $ua, $cs, $s2);
+verifie('santé : recopié dans la fiche, plus rien à reprendre', str_contains((string)$statut('SELECT traitements_en_cours FROM clients WHERE id = ?', [$cs]), 'Levothyrox') && santeReprise($db, $ua, $cs) === []);
+
+phvBetaEnregistrer($db, $s1, $ua, ['sections' => ['objectifs' => 'Mieux dormir'], 'produits' => [], 'fiches' => []]);
+verifie('PHV : le précédent est proposé et se reprend', (int)(phvBetaPrecedent($db, $ua, $c2)['id'] ?? 0) === $s1 && (phvModeleCharger($db, $ua, "seance-$s1")['sections']['objectifs'] ?? '') === 'Mieux dormir' && phvModeleCharger($db, $ids['test_b'], "seance-$s1") === null);
+
+$creerRdv = static function (string $quand, string $statut = 'confirme', ?int $consult = null) use ($db, $ua, $cs): int {
+    $t = strtotime($quand);
+    $db->prepare("INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, statut, date_rdv, heure_debut, heure_fin, duree_minutes, consultation_id) VALUES (?, ?, 'x', 'suivi', ?, ?, ?, ?, 30, ?)")
+        ->execute([$ua, $cs, $statut, date('Y-m-d', $t), date('H:i:s', $t), '23:59:00', $consult]);
+    return (int)$db->lastInsertId();
+};
+$passe = $creerRdv('-3 days 10:00');
+$futur = $creerRdv('+2 days 10:00');
+$annule = $creerRdv('-3 days 12:00', 'annule');
+rdvCloturer($db, $ua);
+verifie('rendez-vous : les passés se terminent, ni les futurs ni les annulés', $statut('SELECT GROUP_CONCAT(statut ORDER BY id) FROM rendez_vous WHERE id IN (?, ?, ?)', [$passe, $futur, $annule]) === 'termine,confirme,annule');
+$b->aller('agenda', ['action' => 'rdv-statut', 'rdv_id' => $passe, 'statut' => 'no_show']);
+verifie("rendez-vous : absence impossible sur l'agenda d'un autre", $statut('SELECT statut FROM rendez_vous WHERE id = ?', [$passe]) === 'termine');
+$a->aller('agenda', ['action' => 'rdv-statut', 'rdv_id' => $passe, 'statut' => 'no_show']);
+verifie('rendez-vous : client absent', $statut('SELECT statut FROM rendez_vous WHERE id = ?', [$passe]) === 'no_show');
+
+questCreer($db, $ua, $cs, null, 'avant', null, null, $futur);
+$s3 = $seanceDe(date('Y-m-d', strtotime('+2 days')), []);
+verifie('questionnaire envoyé avant la séance : retrouvé dans la séance du même jour', questPourSeance($db, $ua, $cs, $s2)['avant'] === null && questPourSeance($db, $ua, $cs, $s3)['avant'] !== null);
+verifie('séance préparée à l\'avance : « Prévue »', isset(consultBetaAVenir($db, $ua)[$s3]) && !isset(consultBetaAVenir($db, $ua)[$s1]));
+
+$ca = array_sum(payEncaissements($db, $ua, (int)date('Y')));
+$pay = paySeanceCreer($db, $ua, ['libelle' => 'Séance de suivi', 'montant_cents' => 5500, 'contexte' => 'apres', 'client_id' => $cs, 'consultation_id' => $s1, 'email' => 'lina@example.com']);
+$pay = is_array($pay) ? $pay : paySeanceParId($db, (int)$pay);
+paySeanceMarquerPaye($db, $pay, 'especes');
+$fact = $db->query('SELECT f.* FROM paiements_seance p JOIN factures f ON f.id = p.facture_id WHERE p.id = ' . (int)$pay['id'])->fetch();
+verifie('règlement sans facture : facture créée du bon montant', $fact && (float)$fact['montant_ttc'] === 55.0 && (int)$fact['client_id'] === $cs);
+verifie("règlement : compté une seule fois dans le chiffre d'affaires", abs(array_sum(payEncaissements($db, $ua, (int)date('Y'))) - $ca - 55) < 0.01);
+paySeanceMarquerPaye($db, $pay, 'especes');
+verifie('règlement : deux signaux, une seule facture', (int)$statut('SELECT COUNT(*) FROM factures WHERE client_id = ?', [$cs]) === 1);
+verifie('type de séance réservée : nom et public', resaPublic(['public_vise' => 'tous', 'nom' => 'Première séance']) === 'nouveau' && resaPublic(['public_vise' => 'tous', 'nom' => 'Séance de suivi']) === 'suivi' && resaPublic(['public_vise' => 'tous', 'nom' => 'Séance']) === 'tous');
+verifie('motifs devinés', motifCategorie('Ballonnements après les repas') === 'digestif' && motifCategorie('Je dors mal') === 'stress_sommeil' && motifCategorie('Encourager') === 'autre');
 
 // --- Suppression du compte ---
 $db->prepare("INSERT INTO users (username, password_hash, nom, prenom, email, role, formule, actif) VALUES ('test_parti', ?, 'Test', 'Parti', 'parti@example.com', 'praticien', 'pro', 1)")->execute([password_hash($mdp, PASSWORD_DEFAULT)]);

@@ -88,6 +88,44 @@ if ($editMode) {
                     </div>
                 </div>
 
+                <div class="form-section" id="sante">
+                    <div class="form-section-title">Santé</div>
+                    <p class="form-hint" style="margin-top:0">Sert aux alertes pendant la séance, dans le PHV et dans la bibliothèque. Notez les médicaments par leur nom.</p>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="cl-trait">Traitements, compléments et plantes en cours</label>
+                            <textarea name="traitements_en_cours" id="cl-trait" class="form-control" rows="3" placeholder="Ex. : Levothyrox 75 µg, pilule, magnésium"><?= e($client['traitements_en_cours'] ?? '') ?></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cl-antec">Antécédents</label>
+                            <textarea name="antecedents_medicaux" id="cl-antec" class="form-control" rows="3" placeholder="Ex. : hypothyroïdie, vésicule retirée en 2015"><?= e($client['antecedents_medicaux'] ?? '') ?></textarea>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="cl-allerg">Allergies</label>
+                            <textarea name="allergies" id="cl-allerg" class="form-control" rows="2" placeholder="Ex. : pollens, aspirine"><?= e($client['allergies'] ?? '') ?></textarea>
+                        </div>
+                        <div class="form-group">
+                            <span class="form-label">Situation</span>
+                            <?php foreach (['grossesse' => 'Grossesse en cours', 'allaitement' => 'Allaitement en cours'] as $k => $l): ?>
+                            <input type="hidden" name="<?= $k ?>" value="0">
+                            <label class="form-check" style="margin-bottom:.4rem"><input type="checkbox" name="<?= $k ?>" value="1" <?= !empty($client[$k]) ? 'checked' : '' ?>> <span class="form-check-label"><?= $l ?></span></label>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <div class="form-row form-row-3">
+                        <div class="form-group">
+                            <label class="form-label" for="cl-taille">Taille (cm)</label>
+                            <input type="number" name="taille_cm" id="cl-taille" class="form-control" min="30" max="250" step="1" value="<?= e((string)($client['taille_cm'] ?? '')) ?>">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="cl-poids">Poids (kg)</label>
+                            <input type="number" name="poids_kg" id="cl-poids" class="form-control" min="1" max="400" step="0.1" value="<?= e((string)($client['poids_kg'] ?? '')) ?>">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="form-section">
                     <div class="form-section-title">Informations complémentaires</div>
                     <div class="form-group">

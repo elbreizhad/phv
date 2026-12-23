@@ -78,6 +78,24 @@ function tdbMailto(string $email, string $sujet, string $corps): string
     return 'mailto:' . rawurlencode($email) . '?subject=' . rawurlencode($sujet) . '&body=' . rawurlencode($corps);
 }
 
+/** Rendez-vous des sept jours suivants (demain compris), les cinq premiers. */
+function tdbProchains(PDO $db, int $uid): array
+{
+    require_once __DIR__ . '/reservation.php';
+    $out = [];
+    foreach (tdbLignes($db, "SELECT r.date_rdv, r.heure_debut, r.type_rdv, r.visio_enabled, r.titre, r.prestation_nom, r.statut, r.resa_etat, c.prenom, c.nom
+            FROM rendez_vous r LEFT JOIN clients c ON c.id = r.client_id
+            WHERE r.user_id = ? AND r.date_rdv > CURDATE() AND r.date_rdv <= CURDATE() + INTERVAL 7 DAY AND r.statut NOT IN ('annule', 'no_show')
+            ORDER BY r.date_rdv, r.heure_debut LIMIT 5", [$uid]) as $r) {
+        $out[] = ['date' => $r['date_rdv'],
+            'quand' => ($r['date_rdv'] === date('Y-m-d', strtotime('tomorrow')) ? 'Demain' : ucfirst(resaDateFr($r['date_rdv'], false))) . ' à ' . tdbHeure($r['heure_debut']),
+            'nom' => trim($r['prenom'] . ' ' . $r['nom']) ?: ($r['titre'] ?: 'Rendez-vous'),
+            'quoi' => implode(' · ', array_filter([$r['prestation_nom'] ?: (RDV_TYPES[$r['type_rdv']]['label'] ?? ''), !empty($r['visio_enabled']) ? 'visio' : '',
+                in_array($r['resa_etat'], ['nouvelle', 'attente'], true) ? 'à confirmer' : '']))];
+    }
+    return $out;
+}
+
 /** Rendez-vous du jour, avec ce qu'il faut savoir de la cliente et l'action utile. */
 function tdbAujourdhui(PDO $db, int $uid, bool $visioOk): array
 {
@@ -317,7 +335,8 @@ function tdbChiffres(PDO $db, int $uid, int $phvAttente): array
     };
     return [
         'clients' => $n("SELECT COUNT(*) FROM clients WHERE user_id = ? AND archive_at IS NULL"),
-        'semaine' => $n("SELECT COUNT(*) FROM consultations WHERE user_id = ? AND YEARWEEK(date_consultation, 1) = YEARWEEK(CURDATE(), 1)"),
+        'semaine' => $n("SELECT COUNT(*) FROM consultations WHERE user_id = ? AND YEARWEEK(date_consultation, 1) = YEARWEEK(CURDATE(), 1)")
+            + $n("SELECT COUNT(*) FROM rendez_vous WHERE user_id = ? AND consultation_id IS NULL AND type_rdv <> 'autre' AND statut NOT IN ('annule', 'no_show') AND YEARWEEK(date_rdv, 1) = YEARWEEK(CURDATE(), 1)"),
         'attente' => $phvAttente,
         'envoyes' => $n("SELECT COUNT(*) FROM phv_beta WHERE user_id = ? AND partage_token IS NOT NULL"),
     ];

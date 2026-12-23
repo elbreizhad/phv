@@ -13,8 +13,13 @@ $data = [
     'telephone' => getPost('telephone'),
     'profession' => getPost('profession'),
     'lieu_de_vie' => getPost('lieu_de_vie'),
-    'taille_cm' => getPost('taille_cm') ?: null,
-    'poids_kg' => getPost('poids_kg') ?: null,
+    'taille_cm' => (int)getPost('taille_cm') ?: null,
+    'poids_kg' => (float)str_replace(',', '.', (string)getPost('poids_kg')) ?: null,
+    'traitements_en_cours' => getPost('traitements_en_cours'),
+    'antecedents_medicaux' => getPost('antecedents_medicaux'),
+    'allergies' => getPost('allergies'),
+    'grossesse' => getPost('grossesse') === '1' ? 1 : 0,
+    'allaitement' => getPost('allaitement') === '1' ? 1 : 0,
     'notes' => getPost('notes'),
 ];
 
@@ -37,7 +42,8 @@ if ($data['date_naissance']) {
 }
 
 if ($id) {
-    // Mise à jour
+    // Mise à jour : un champ absent du formulaire n'est jamais effacé
+    $data = array_filter($data, static fn($k) => $k === 'age' || isset($_POST[$k]), ARRAY_FILTER_USE_KEY);
     $sets = [];
     $values = [];
     foreach ($data as $key => $val) {

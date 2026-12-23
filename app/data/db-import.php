@@ -55,6 +55,7 @@ function dbImportIfNeeded(PDO $db, string $appDir): array
         return ["Attention : config/import.sql ne contient aucune table, import ignoré."];
     }
 
+    $fuseau = $db->query('SELECT @@session.time_zone')->fetchColumn();
     $db->exec('SET FOREIGN_KEY_CHECKS = 0');
     try {
         foreach ($tables as $t) {
@@ -75,10 +76,12 @@ function dbImportIfNeeded(PDO $db, string $appDir): array
         }
     } catch (Throwable $e) {
         $db->exec('SET FOREIGN_KEY_CHECKS = 1');
+        $db->exec('SET time_zone = ' . $db->quote($fuseau));
         return ["ERREUR pendant l'import de config/import.sql : " . $e->getMessage()
               . " — le fichier est conservé, corrigez puis relancez le déploiement."];
     }
     $db->exec('SET FOREIGN_KEY_CHECKS = 1');
+    $db->exec('SET time_zone = ' . $db->quote($fuseau)); // la sauvegarde a pu le changer
 
     $nbUsers = (int) $db->query("SELECT COUNT(*) FROM users")->fetchColumn();
     @unlink($file);

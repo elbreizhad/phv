@@ -236,7 +236,7 @@ function ppBlocNouveau(string $type, array $p = []): array
             break;
         case 'deroule':
             $b['etapes'] = [
-                ['titre' => 'Votre rendez-vous', 'texte' => 'Vous choisissez un créneau sur cette page, ou vous m\'indiquez vos disponibilités.'],
+                ['titre' => 'Votre rendez-vous', 'texte' => 'Vous prenez rendez-vous depuis cette page.'],
                 ['titre' => 'Le bilan', 'texte' => 'Nous faisons le point sur votre hygiène de vie, vos habitudes et vos objectifs.'],
                 ['titre' => 'Votre programme', 'texte' => 'Vous recevez un programme d\'hygiène vitale écrit, adapté à votre rythme.'],
                 ['titre' => 'Le suivi', 'texte' => 'Nous ajustons ensemble au fil des semaines.'],
