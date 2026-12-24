@@ -101,7 +101,7 @@ $categories = [
                         <?php endif; ?>
 
                         <?php
-                        $regimes = $r['regimes'] ? json_decode($r['regimes'], true) : [];
+                        $regimes = array_filter((array)json_decode((string)$r['regimes'], true), 'is_string');
                         if (!empty($regimes)):
                         ?>
                         <div class="recette-tags mt-1">

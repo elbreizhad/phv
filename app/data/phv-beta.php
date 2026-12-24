@@ -431,6 +431,20 @@ function phvBetaEnregistrer(PDO $db, int $consultId, int $userId, array $donnees
     }
 }
 
+/** Repère de la version enregistrée : change dès que le PHV est modifié ailleurs. */
+function phvBetaVersion(PDO $db, int $consultId): string
+{
+    $st = $db->prepare('SELECT contenu FROM phv_beta WHERE consultation_id = ?');
+    $st->execute([$consultId]);
+    return md5((string)$st->fetchColumn());
+}
+
+/** Contenu à garder pour « revenir à la version d'avant ». */
+function phvBetaGarder(array $contenu): array
+{
+    return ['modules' => $contenu['modules'] ?? [], 'sections' => $contenu['sections'], 'produits' => $contenu['produits'], 'le' => date('Y-m-d H:i:s')];
+}
+
 /**
  * Rien à lire pour la personne qui recevrait ce PHV ? Compte les blocs
  * visibles qui portent un contenu : ni les séparateurs, ni le rappel du
@@ -527,7 +541,7 @@ function syncStatutsPhvPartages(PDO $db): array
 /** Charge la consultation (du praticien connecté) avec le client. */
 function phvBetaConsultation(PDO $db, int $consultId, int $userId): ?array
 {
-    $st = $db->prepare("SELECT c.*, cl.prenom AS client_prenom, cl.nom AS client_nom, cl.date_naissance AS client_dob,
+    $st = $db->prepare("SELECT c.*, cl.prenom AS client_prenom, cl.nom AS client_nom, cl.adresse AS client_adresse, cl.date_naissance AS client_dob,
             cl.profession AS client_profession, cl.traitements_en_cours AS client_traitements, cl.antecedents_medicaux AS client_antecedents,
             cl.allergies AS client_allergies, cl.grossesse AS client_grossesse, cl.allaitement AS client_allaitement
         FROM consultations c JOIN clients cl ON cl.id = c.client_id WHERE c.id = ? AND c.user_id = ?");

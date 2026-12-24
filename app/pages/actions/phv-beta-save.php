@@ -49,6 +49,12 @@ $fiches = array_values(array_filter(array_map(fn($s) => mb_substr(trim((string)$
 $donnees = ['sections' => $sections, 'produits' => $produits, 'fiches' => $fiches];
 // Brouillon rédigé par l'IA : on garde son origine et la validation de la praticienne
 $avant = phvBetaContenu($db, $consultId);
+// Modifié ailleurs (autre onglet, autre appareil) depuis l'ouverture : cette version est
+// enregistrée, l'autre reste à portée de main, et rien ne part au client sans relecture.
+$modifieAilleurs = getPost('version') !== '' && !hash_equals(phvBetaVersion($db, $consultId), getPost('version')) && !phvBetaVide($avant);
+if ($modifieAilleurs) {
+    $donnees['precedent'] = phvBetaGarder($avant);
+}
 if (!empty($avant['ia']) && is_array($avant['ia'])) {
     $donnees['ia'] = $avant['ia'];
     $donnees['ia']['a_verifier'] = getPost('ia_valide') !== '1';
@@ -69,6 +75,10 @@ if ($modulesJson !== '' && strlen($modulesJson) < 400000) {
     }
 }
 phvBetaEnregistrer($db, $consultId, $userId, $donnees);
+if ($modifieAilleurs) {
+    flashSet('warning', "Votre version est enregistrée. Ce PHV avait aussi été modifié dans un autre onglet ou sur un autre appareil : cette autre version est gardée, elle se retrouve dans « Version d'avant gardée », plus bas dans la page. Vérifiez, puis recommencez votre dernière action si besoin.");
+    redirect($pageRetour, ['id' => $consultId]);
+}
 
 // Générateur IA du constructeur : le PHV vient d'être enregistré, la génération le remplace (version d'avant gardée)
 if (getPost('ia_generer') === '1') {

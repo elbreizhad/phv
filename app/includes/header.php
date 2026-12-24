@@ -103,7 +103,7 @@ if (!empty($lectureSeule) && in_array($page, $pagesLecture, true)): ?>
 $flash = $page === 'phv-beta' ? null : flashGet(); // le constructeur (plein écran) affiche lui-même le message
 if ($flash): ?>
     <div class="page-body" style="padding-bottom:0;">
-        <div class="alert alert-<?= e($flash['type']) ?> animate-in" role="status"><span style="white-space:pre-line"><?= e(trim($flash['message'])) ?></span></div>
+        <div class="alert alert-<?= e($flash['type']) ?> animate-in" data-flash role="status"><span style="white-space:pre-line"><?= e(trim($flash['message'])) ?></span></div>
     </div>
 <?php endif; ?>
 <?php if (isLoggedIn() && in_array($page, ['bibliotheque', 'fiches', 'fiche-view', 'fiche-edit', 'fiche-import', 'ressources', 'ressource-view', 'produits', 'produit-edit', 'protocoles', 'protocole-edit', 'recettes', 'recette-edit', 'phv-templates', 'phv-template-edit'], true)) {

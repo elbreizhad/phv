@@ -9,9 +9,14 @@ if (!preg_match('#^/[a-z0-9/-]*$#', $retour)) {
 }
 $aller = fn(string $etat) => header('Location: ' . siteUrl($retour) . '?attente=' . $etat . '#liste-attente', true, 303);
 
-// Robots (champ piège rempli, jeton absent, trop rapide) : on répond « ok » sans rien enregistrer.
-if (($_POST['site_web'] ?? '') !== '' || !formJetonValide((string) ($_POST['jeton'] ?? ''))) {
+// Robot (champ piège rempli) : on répond « ok » sans rien enregistrer.
+if (($_POST['site_web'] ?? '') !== '') {
     $aller('ok');
+    exit;
+}
+// Page ouverte depuis des heures : une vraie personne doit savoir que rien n'est parti.
+if (!formJetonValide((string) ($_POST['jeton'] ?? ''))) {
+    $aller('renvoyer');
     exit;
 }
 

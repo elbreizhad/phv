@@ -61,7 +61,7 @@ require __DIR__ . '/../includes/header.php';
 
     <h2 id="prestataires">5. Prestataires</h2>
     <p>Vous nous autorisez à faire appel aux prestataires suivants, tenus à des obligations de protection équivalentes. Nous vous annonçons tout ajout ou remplacement par e-mail au moins 30 jours avant : si vous vous y opposez, vous pouvez résilier. Nous restons responsables envers vous de leur travail.</p>
-    <div class="table-scroll" style="margin-bottom:1.4rem">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Prestataires de l'appli" style="margin-bottom:1.4rem">
       <table class="compare">
         <caption>Prestataires de l'appli</caption>
         <thead><tr><th scope="col">Prestataire</th><th scope="col">Rôle</th><th scope="col">Ce qu'il reçoit</th><th scope="col">Établi en</th></tr></thead>

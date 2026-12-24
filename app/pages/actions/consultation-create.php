@@ -12,7 +12,7 @@ $clientId = (int) getPost('client_id');
 $motif = getPost('motif');
 $motifCategorie = getPost('motif_categorie') ?: null;
 $typeSeance = getPost('type_seance') === 'suivi' ? 'suivi' : 'premiere';
-$dateConsultation = getPost('date_consultation') ?: date('Y-m-d');
+$dateConsultation = dateSaisie(getPost('date_consultation')) ? getPost('date_consultation') : date('Y-m-d');
 $rdvId = (int) getPost('rdv_id');
 
 // Le client doit appartenir au praticien connecté
@@ -35,6 +35,17 @@ try {
 require_once __DIR__ . '/../../data/agenda.php';
 if ($rdvId && ($dejaSeance = rdvSeance($db, $rdvId, (int)$userId, $clientId))) {
     redirect('consultation-beta', ['id' => $dejaSeance]);
+}
+
+// Retour arrière puis nouvel envoi : la séance créée il y a un instant, encore vide, est rouverte
+if (!$rdvId) {
+    $st = $db->prepare("SELECT c.id FROM consultations c JOIN consultation_beta b ON b.consultation_id = c.id
+        WHERE c.user_id = ? AND c.client_id = ? AND DATE(c.date_consultation) = ? AND COALESCE(c.motif, '') = ? AND c.statut = 'en_cours'
+          AND c.created_at > NOW() - INTERVAL 30 MINUTE AND COALESCE(JSON_LENGTH(b.notes), 0) = 0 ORDER BY c.id DESC LIMIT 1");
+    $st->execute([$userId, $clientId, $dateConsultation, $motif]);
+    if ($recente = (int)$st->fetchColumn()) {
+        redirect('consultation-beta', ['id' => $recente]);
+    }
 }
 
 $db->beginTransaction();

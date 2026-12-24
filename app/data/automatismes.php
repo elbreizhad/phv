@@ -177,6 +177,7 @@ function autoEnvoyerRappels(PDO $db, array &$cr): void
         JOIN users u ON u.id = r.user_id
         JOIN clients c ON c.id = r.client_id AND c.user_id = r.user_id
         WHERE r.rappel_envoye = 0 AND r.statut IN ('planifie','confirme') AND COALESCE(r.resa_etat, '') NOT IN ('nouvelle','attente')
+          AND (r.resa_token IS NULL OR r.created_at < NOW() - INTERVAL 24 HOUR) -- réservé à l'instant : la confirmation suffit
           AND u.auto_rappel = 1 AND " . autoSqlComptesActifs('u') . "
           AND c.email IS NOT NULL AND c.email <> ''
           AND TIMESTAMP(r.date_rdv, r.heure_debut) BETWEEN NOW() + INTERVAL 2 HOUR AND NOW() + INTERVAL 30 HOUR
@@ -212,7 +213,7 @@ function autoEnvoyerRappels(PDO $db, array &$cr): void
 function autoEnvoyerAvant(PDO $db, array &$cr): void
 {
     require_once __DIR__ . '/agenda.php';
-    $st = $db->query("SELECT r.id, r.user_id
+    $st = $db->query("SELECT r.id, r.user_id, r.client_id
         FROM rendez_vous r
         JOIN users u ON u.id = r.user_id
         JOIN clients c ON c.id = r.client_id AND c.user_id = r.user_id
@@ -223,10 +224,17 @@ function autoEnvoyerAvant(PDO $db, array &$cr): void
           AND TIMESTAMP(r.date_rdv, r.heure_debut) BETWEEN NOW() + INTERVAL 2 HOUR AND NOW() + INTERVAL 72 HOUR
           AND (co.id IS NULL OR co.statut = 'en_cours')
           AND NOT EXISTS (SELECT 1 FROM questionnaires_cliente q WHERE q.user_id = r.user_id AND q.client_id = r.client_id AND q.type = 'avant'
-              AND (q.rdv_id = r.id OR (q.consultation_id IS NOT NULL AND q.consultation_id = r.consultation_id) OR q.created_at > NOW() - INTERVAL 5 DAY)
-              AND NOT (q.rdv_id = r.id AND q.envoye_at IS NULL AND q.rempli_at IS NULL AND q.essais BETWEEN 1 AND " . (AUTO_ESSAIS - 1) . "))
-        LIMIT 200");
+              AND ((q.rdv_id = r.id AND NOT (q.envoye_at IS NULL AND q.rempli_at IS NULL AND q.essais BETWEEN 1 AND " . (AUTO_ESSAIS - 1) . "))
+                OR (q.consultation_id IS NOT NULL AND q.consultation_id = r.consultation_id AND NOT (q.envoye_at IS NULL AND q.rempli_at IS NULL AND q.essais BETWEEN 1 AND " . (AUTO_ESSAIS - 1) . "))
+                -- un envoi raté n'est pas un questionnaire reçu
+                OR (q.created_at > NOW() - INTERVAL 5 DAY AND NOT (q.envoye_at IS NULL AND q.rempli_at IS NULL AND q.essais > 0))))
+        ORDER BY r.date_rdv, r.heure_debut LIMIT 200");
+    $servis = []; // deux rendez-vous rapprochés : un seul questionnaire par client et par passage
     foreach ($st->fetchAll() as $r) {
+        if (isset($servis[$r['user_id'] . '-' . $r['client_id']])) {
+            continue;
+        }
+        $servis[$r['user_id'] . '-' . $r['client_id']] = true;
         try {
             rdvEnvoyerQuestionnaire($db, (int)$r['id'], (int)$r['user_id']) === null ? $cr['avant']++ : $cr['echecs']++;
         } catch (Throwable $e) {
@@ -245,6 +253,7 @@ function autoEnvoyerSuivis(PDO $db, array &$cr): void
         FROM questionnaires_cliente q
         JOIN clients c ON c.id = q.client_id AND c.user_id = q.user_id
         JOIN users u ON u.id = q.user_id
+        JOIN phv_beta p ON p.consultation_id = q.consultation_id AND p.partage_token IS NOT NULL -- programme retiré : plus de suivi
         WHERE q.type = 'suivi' AND q.essais < " . AUTO_ESSAIS . " AND q.envoye_at IS NULL AND q.rempli_at IS NULL
           AND q.echeance <= CURDATE() AND q.echeance >= CURDATE() - INTERVAL 5 DAY AND q.expire_at > NOW()
           AND u.auto_suivi = 1 AND " . autoSqlComptesActifs('u') . "
@@ -325,7 +334,10 @@ function autoRappelerFinEssai(PDO $db, array &$cr): void
             continue; // essai très court : le rappel de l'avant-veille suffit
         }
         $cle = 'essai-' . (int)$s['user_id'];
-        if ((autoEtat($db, $cle)['valeur'] ?? '') === $s['fin'] . '|' . $etape) {
+        // « fin|étape » : parti ; « fin|étape|n » : n essais ratés, retenté aux passages suivants
+        $avant = (string)(autoEtat($db, $cle)['valeur'] ?? '');
+        $essais = preg_match('/^' . preg_quote($s['fin'] . '|' . $etape, '/') . '\|(\d+)$/', $avant, $m) ? (int)$m[1] : 0;
+        if ($avant === $s['fin'] . '|' . $etape || $essais >= AUTO_ESSAIS) {
             continue;
         }
         autoNoterEtat($db, $cle, $s['fin'] . '|' . $etape);
@@ -345,6 +357,9 @@ function autoRappelerFinEssai(PDO $db, array &$cr): void
         $ok = emailEnvoyer((string)$s['email'], $titre, emailGabarit($titre, array_merge(['Bonjour ' . $s['prenom'] . ','], $textes),
             ['texte' => 'Ouvrir mon abonnement', 'url' => rtrim(compteUrlBaseAuto(), '/') . '/index.php?page=abonnement']),
             ['nom_destinataire' => trim($s['prenom'] . ' ' . $s['nom'])]);
+        if (!$ok) {
+            autoNoterEtat($db, $cle, $s['fin'] . '|' . $etape . '|' . ($essais + 1));
+        }
         $ok ? $cr['essais']++ : $cr['echecs']++;
     }
 }

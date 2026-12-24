@@ -218,7 +218,7 @@ function formJeton(): string
     return $t . '.' . hash_hmac('sha256', 'form|' . $t, 'nv-form|' . SITE_DB_PASS . '|' . SITE_DB_NAME);
 }
 
-/** Vrai si le jeton est valide et que le formulaire a été rempli en plus de 3 s et moins de 6 h. */
+/** Vrai si le jeton est valide et que le formulaire a été rempli en plus de 3 s et moins de 6 h. Faux : à renvoyer, jamais « c'est noté ». */
 function formJetonValide(string $jeton): bool
 {
     if (!preg_match('/^(\d{10})\.([a-f0-9]{64})$/', $jeton, $m)) {
@@ -258,6 +258,9 @@ function listeAttenteForm(string $theme = ''): string
         $opts .= '<option value="' . h($k) . '"' . ($k === $theme ? ' selected' : '') . '>' . h($label) . '</option>';
     }
     $err = $etat === 'erreur' ? '<p class="attente-err" role="alert">Merci d\'indiquer une adresse e-mail valide et de cocher la case.</p>' : '';
+    if ($etat === 'renvoyer') {
+        $err = '<p class="attente-err" role="alert">La page était ouverte depuis trop longtemps : votre adresse n\'a pas été enregistrée. Merci de la saisir de nouveau.</p>';
+    }
     return $err . '<form class="attente" method="post" action="' . h(siteUrl('/liste-attente')) . '">'
         . '<input type="hidden" name="jeton" value="' . h(formJeton()) . '">'
         . '<input type="hidden" name="retour" value="' . h(cheminCourant()) . '">'

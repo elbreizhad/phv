@@ -230,7 +230,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                         </thead>
                         <tbody>
                         <?php foreach ($consultations as $c):
-                            [$statusLabel, $statusBadge, $statusBouton] = consultStatut((string)$c['statut'], isset($aVenir[(int)$c['id']]));
+                            [$statusLabel, $statusBadge, $statusBouton] = consultStatut((string)$c['statut'], $aVenir[(int)$c['id']] ?? false);
                         ?>
                             <tr>
                                 <td class="cv-date"><?= formatDate($c['date_consultation']) ?></td>

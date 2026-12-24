@@ -40,6 +40,7 @@ if ($saisie = saisieReprise('client')) {
                 <input type="hidden" name="action" value="client-save">
                 <?php if ($editMode): ?>
                     <input type="hidden" name="id" value="<?= $client['id'] ?>">
+                    <input type="hidden" name="maj" value="<?= e($client['updated_at'] ?? '') ?>">
                 <?php elseif (!empty($demande)): ?>
                     <input type="hidden" name="demande_id" value="<?= (int)$demande['id'] ?>">
                 <?php endif; ?>

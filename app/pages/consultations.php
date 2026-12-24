@@ -114,7 +114,7 @@ try {
                     <tbody>
                     <?php foreach ($consultations as $c):
                         $stepPage = 'consultation-step' . $c['current_step'];
-                        [$statusLabel, $statusBadge, $statusBouton] = consultStatut((string)$c['statut'], isset($aVenir[(int)$c['id']]));
+                        [$statusLabel, $statusBadge, $statusBouton] = consultStatut((string)$c['statut'], $aVenir[(int)$c['id']] ?? false);
                         $isV2 = ($c['resolved_trame'] ?? 'v1') === 'v2';
                         if ($isV2) {
                             if ($c['statut'] === 'phv' || $c['statut'] === 'terminee') {

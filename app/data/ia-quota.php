@@ -205,24 +205,49 @@ function iaDebiter(PDO $db, int $userId, string $action, int $credits, ?int $con
 }
 
 /**
- * Séance avec l'IA : débitée une seule fois par consultation et par mois,
- * quel que soit le nombre de transcriptions, questions ou brouillons.
+ * Avant l'appel : la séance est-elle déjà comptée, sinon reste-t-il assez de crédits ?
+ * Rien n'est débité ici : un service en panne ne coûte rien.
  * @throws RuntimeException
+ */
+function iaSeancePossible(PDO $db, int $userId, ?int $consultId): void
+{
+    if (!$consultId || isAdmin() || iaSeanceDejaComptee($db, $userId, $consultId)) {
+        return;
+    }
+    try {
+        $s = iaSolde($db, $userId);
+    } catch (PDOException $e) {
+        return; // table pas encore créée : on ne bloque pas
+    }
+    if ($s['disponibles'] !== null && $s['disponibles'] < iaPrixAction('seance')) {
+        throw new RuntimeException(iaMessageCreditsManquants(iaPrixAction('seance')));
+    }
+}
+
+/**
+ * Séance avec l'IA (appelée après une réponse réussie) : débitée une seule fois par consultation et par mois,
+ * quel que soit le nombre de transcriptions, questions ou brouillons, même
+ * lancés au même instant depuis deux appareils.
  */
 function iaQuotaSeance(PDO $db, int $userId, ?int $consultId): void
 {
     if (!$consultId || isAdmin()) {
         return;
     }
+    $verrou = 'nv-ia-' . $userId;
     try {
-        $st = $db->prepare("SELECT 1 FROM ia_mouvements WHERE user_id = ? AND consultation_id = ? AND mois = ? AND action = 'seance' LIMIT 1");
-        $st->execute([$userId, $consultId, date('Y-m')]);
-        if ($st->fetchColumn()) {
-            return;
+        $db->prepare('SELECT GET_LOCK(?, 10)')->execute([$verrou]);
+        if (!iaSeanceDejaComptee($db, $userId, $consultId)) {
+            iaDebiter($db, $userId, 'seance', iaPrixAction('seance'), $consultId, 'Séance');
         }
-        iaDebiter($db, $userId, 'seance', iaPrixAction('seance'), $consultId, 'Séance');
-    } catch (PDOException $e) {
-        // table pas encore créée (déploiement à relancer) : on ne bloque pas
+    } catch (PDOException | RuntimeException $e) {
+        // table pas encore créée, ou derniers crédits partis pendant l'appel : la réponse déjà obtenue est donnée
+        error_log('Débit de la séance IA : ' . $e->getMessage());
+    } finally {
+        try {
+            $db->prepare('SELECT RELEASE_LOCK(?)')->execute([$verrou]);
+        } catch (PDOException $e) {
+        }
     }
 }
 

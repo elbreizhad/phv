@@ -97,6 +97,9 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
 .cmd .quitter{background:#a8512e;color:#fff}
 .etat-co{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:#c9d7c1;pointer-events:none}
 .etat-co[hidden]{display:none}
+.avis{position:absolute;top:max(56px,env(safe-area-inset-top));left:12px;right:12px;margin:0 auto;max-width:560px;background:#fcf9f3;color:#1a1f16;border-radius:12px;padding:12px 14px;font-size:15px;z-index:3}
+.avis[hidden]{display:none}
+.avis button{background:#4a6741;color:#fff;margin-top:6px}
 #fiche{position:absolute;inset:max(12px,env(safe-area-inset-top)) 12px calc(84px + env(safe-area-inset-bottom));background:#fcf9f3;color:#1a1f16;border-radius:14px;padding:18px;overflow:auto;max-width:720px;margin:0 auto}
 #fiche[hidden]{display:none}
 @media(max-width:600px){#fiche{bottom:calc(150px + env(safe-area-inset-bottom))}.st{bottom:calc(150px + env(safe-area-inset-bottom))}}
@@ -151,6 +154,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
     <video id="distant" autoplay playsinline></video>
     <video id="local" autoplay playsinline muted></video>
     <div class="etat-co" id="etatCo">Connexion en cours…</div>
+    <div class="avis" id="avis" role="alert" hidden><span></span> <button type="button"></button></div>
     <div class="bandeau">
         <span class="pastille" id="pTrans"<?= $transPossible ? '' : ' hidden' ?>><i></i><span>Transcription désactivée</span></span>
     </div>
@@ -188,6 +192,8 @@ async function ouvrirMedia(){
       flux=await navigator.mediaDevices.getUserMedia({audio});
       const m=$('#errMedia');m.hidden=false;m.textContent="Caméra indisponible : la séance se fera avec votre voix seulement.";
     }
+    if(lien){lien.changerFlux(flux);$('#local').srcObject=flux;avis('');direMedia()} // autorisé après l'entrée
+    surveillerPistes(flux);
     $('#apercu').srcObject=flux;$('#apercu2').srcObject=flux;$('#apercuVide').hidden=flux.getVideoTracks().length>0;
     vumetre();
   }catch(e){
@@ -197,6 +203,22 @@ async function ouvrirMedia(){
   }
   verifier();
 }
+/* Bandeau pendant l'appel : ce qui ne va pas, et le bouton pour y remédier */
+function avis(texte,bouton,action){
+  const z=$('#avis');z.hidden=!texte;if(!texte)return;
+  z.querySelector('span').textContent=texte;const b=z.querySelector('button');b.hidden=!bouton;b.textContent=bouton||'';b.onclick=()=>{z.hidden=true;action&&action()};
+}
+// Caméra débranchée, prise par une autre appli, autorisation retirée…
+function surveillerPistes(f){f.getTracks().forEach(t=>t.addEventListener('ended',()=>{if(!quitte&&flux===f){direMedia();avis((t.kind==='video'?'Votre caméra':'Votre micro')+" s'est arrêté"+(t.kind==='video'?'e':'')+'.','Réactiver',ouvrirMedia)}}))}
+const aPiste=k=>!!(flux&&flux.getTracks().some(t=>t.kind===k&&t.readyState==='live'));
+function direMedia(){if(lien)lien.envoyer({t:'media',audio:aPiste('audio'),video:aPiste('video')})}
+let verrouEcran=null;
+async function garderEcran(){try{if('wakeLock' in navigator&&!$('#seance').hidden&&!quitte)verrouEcran=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')garderEcran()});
+/* Cet appareil et cet onglet : le lien ne sert qu'à une personne à la fois */
+const alea=()=>[...crypto.getRandomValues(new Uint8Array(9))].map(x=>x.toString(16).padStart(2,'0')).join('');
+let APPAREIL='';try{APPAREIL=localStorage.getItem('nv-appareil')||'';if(!APPAREIL){APPAREIL=alea();localStorage.setItem('nv-appareil',APPAREIL)}}catch(e){APPAREIL=APPAREIL||alea()}
+const POSTE=APPAREIL+'.'+alea();
 function vumetre(){
   try{
     const ctx=new (window.AudioContext||window.webkitAudioContext)(), an=ctx.createAnalyser(), d=new Uint8Array(256);
@@ -204,18 +226,19 @@ function vumetre(){
     (function boucle(){if(quitte)return;an.getByteTimeDomainData(d);let m=0;for(const v of d)m=Math.max(m,Math.abs(v-128));$('#niveau').style.width=Math.min(100,m*1.6)+'%';requestAnimationFrame(boucle)})();
   }catch(e){}
 }
-function verifier(){$('#entrer').disabled=!($('#accordVisio').checked&&(!TRANS||document.querySelector('input[name=transcription]:checked')))}
+const VISIO_OK=!!(window.RTCPeerConnection&&navigator.mediaDevices);
+function verifier(){$('#entrer').disabled=!(VISIO_OK&&$('#accordVisio').checked&&(!TRANS||document.querySelector('input[name=transcription]:checked')))}
 if(TRANS&&!Reco&&!serveurTrans)$('#sansReco').hidden=false;
 document.addEventListener('change',verifier);
 $('#entrer').addEventListener('click',async()=>{
   accordTrans=TRANS&&document.querySelector('input[name=transcription]:checked').value==='1';
   $('#entrer').disabled=true;
   try{
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({t:T,action:'arrivee',accord_transcription:TRANS?accordTrans:null})});
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({t:T,action:'arrivee',poste:POSTE,accord_transcription:TRANS?accordTrans:null})});
     const d=await r.json();if(!d.ok)throw new Error(d.erreur||'erreur');
     $('#prepa').hidden=true;$('#attente').hidden=false;
     demarrerLien(d);
-  }catch(e){const m=$('#errMedia');m.hidden=false;m.textContent='Impossible de rejoindre la salle : '+(e.message||'erreur')+'. Réessayez.';$('#entrer').disabled=false}
+  }catch(e){const m=$('#errMedia');m.hidden=false;m.textContent='Impossible de rejoindre la salle : '+(e.message||'erreur')+', puis réessayez.';$('#entrer').disabled=false}
 });
 
 /* ---- règlement demandé par la naturopathe ---- */
@@ -236,9 +259,12 @@ afficherPaiement(<?= json_encode($paieInit, $jsonOpts) ?>);
 let aideMin=null;
 function aideCo(){aideMin=aideMin||setTimeout(()=>{const co=$('#etatCo');if(!co.hidden)co.textContent='La connexion ne se fait pas. Passez du Wi-Fi à la 4G (ou l\'inverse), puis rechargez cette page. Si cela continue, prévenez '+NOM_NATURO+' par téléphone.'},15000)}
 function demarrerLien(d){
-  lien=new VisioLien({api:API,cote:'c',ident:{t:T},ice:d.ice,depuis:d.dernier,flux,
-    onEtat:e=>{afficherPaiement(e.paiement);if(e.admise&&!$('#attente').hidden){$('#attente').hidden=true;$('#seance').hidden=false;$('#local').srcObject=flux}},
-    onFlux:s=>{$('#distant').srcObject=s},
+  lien=new VisioLien({api:API,cote:'c',ident:{t:T,poste:POSTE},ice:d.ice,depuis:d.dernier,flux,
+    onEtat:e=>{afficherPaiement(e.paiement);if(e.admise&&!$('#attente').hidden){$('#attente').hidden=true;$('#seance').hidden=false;$('#local').srcObject=flux;garderEcran();
+      if(!flux)avis((NOM_NATURO||'Votre naturopathe')+' ne peut ni vous voir ni vous entendre : votre caméra et votre micro ne sont pas autorisés.','Autoriser',ouvrirMedia)}},
+    onAilleurs:()=>{quitte=true;arreterReco();if(flux)flux.getTracks().forEach(t=>t.stop());['#prepa','#attente','#seance'].forEach(s=>$(s).hidden=true);
+      $('#fin').hidden=false;$('#fin h1').textContent='Séance ouverte dans un autre onglet';$('#fin p').textContent='Vous pouvez fermer celui-ci.'},
+    onFlux:s=>{const v=$('#distant');v.srcObject=s;v.play().catch(e=>{if(e&&e.name==='NotAllowedError')avis('Votre appareil attend un toucher pour lancer le son et l\'image.','Lancer la vidéo',()=>v.play().catch(()=>{}))})},
     onConnexion:s=>{
       const co=$('#etatCo');
       if(s==='connected'){co.hidden=true;clearTimeout(aideMin);aideMin=null}
@@ -246,7 +272,7 @@ function demarrerLien(d){
       else if(s==='disconnected'||s==='failed'){co.hidden=false;co.textContent='Connexion interrompue, reprise en cours…';aideCo()}
       else if(s==='connecting'){co.hidden=false;co.textContent='Connexion en cours…';aideCo()}
     },
-    onCanal:ouvert=>{if(ouvert){lien.envoyer({t:'reco',dispo:!!Reco&&(!recoBloquee||recoBloquee==='geste'),accord:accordTrans,bloquee:recoBloquee,actif:recoDemarre});lien.envoyer({t:'pause',on:pause});majTrans()}},
+    onCanal:ouvert=>{if(ouvert){direMedia();lien.envoyer({t:'reco',dispo:!!Reco&&(!recoBloquee||recoBloquee==='geste'),accord:accordTrans,bloquee:recoBloquee,actif:recoDemarre});lien.envoyer({t:'pause',on:pause});majTrans()}},
     onMessage:m=>{
       if(m.t==='st'){afficherSt('#stNaturo',m.texte,m.final)}
       else if(m.t==='serveur'){serveurTrans=!!m.on;if(serveurTrans&&ecoute)arreterReco();majTrans()}
@@ -346,7 +372,8 @@ function terminer(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&transActive()&&!reco){ecoute=false;lancerReco()}});
 new MutationObserver(majTrans).observe($('#seance'),{attributes:true,attributeFilter:['hidden']});
 
-ouvrirMedia();
+if(VISIO_OK)ouvrirMedia();
+else{const m=$('#errMedia');m.hidden=false;m.textContent='Ce navigateur ne permet pas les appels vidéo. Ouvrez ce lien avec Safari, Chrome, Edge ou Firefox, à jour.'}
 })();
 </script>
 <?php endif; ?>

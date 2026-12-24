@@ -18,8 +18,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $v['message'] = mb_substr(trim((string) ($_POST['message'] ?? '')), 0, 1000, 'UTF-8');
     $specChoisies = array_values(array_intersect(array_keys($specialites), (array) ($_POST['specialites'] ?? [])));
 
-    if (($_POST['site_web'] ?? '') !== '' || !formJetonValide((string) ($_POST['jeton'] ?? ''))) {
+    if (($_POST['site_web'] ?? '') !== '') {
         $etat = 'ok'; // robot : réponse normale, rien d'enregistré
+    } elseif (!formJetonValide((string) ($_POST['jeton'] ?? ''))) {
+        $erreur = 'La page était ouverte depuis trop longtemps : votre candidature n\'est pas encore partie. Votre saisie est gardée, cochez la case de consentement et envoyez de nouveau.';
     } elseif ($v['prenom'] === '' || $v['nom'] === '' || !filter_var($v['email'], FILTER_VALIDATE_EMAIL) || empty($_POST['ok_rgpd'])) {
         $erreur = 'Merci d\'indiquer vos prénom, nom, une adresse e-mail valide, et de cocher la case de consentement.';
     } else {

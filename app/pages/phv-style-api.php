@@ -56,7 +56,7 @@ if ($op === 'reglages') {
         $rep(400, ['erreur' => 'Logo refusé : image JPEG, PNG ou WebP de 2 Mo maximum.']);
     }
     $nom = bin2hex(random_bytes(12)) . '.' . $types[$mime];
-    if (!move_uploaded_file($f['tmp_name'], phvStyleLogoDir($userId) . '/' . $nom)) {
+    if (!imageEnregistrer($f['tmp_name'], $mime, phvStyleLogoDir($userId) . '/' . $nom, 1200)) {
         $rep(500, ['erreur' => "Le logo n'a pas pu être enregistré sur le serveur."]);
     }
     $style['logo'] = 'phv/' . $userId . '/' . $nom;

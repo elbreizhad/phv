@@ -22,9 +22,10 @@ $contreIndications = getPost('contre_indications');
 $phasesRaw = $_POST['phases'] ?? [];
 $phases = [];
 foreach ($phasesRaw as $phase) {
-    if (!empty($phase['nom'])) {
+    // sans nom mais décrite : gardée sous « Phase 2 »
+    if (is_array($phase) && (trim((string)($phase['nom'] ?? '')) !== '' || trim((string)($phase['description'] ?? '')) !== '')) {
         $phases[] = [
-            'nom' => $phase['nom'],
+            'nom' => trim((string)($phase['nom'] ?? '')) ?: 'Phase ' . (count($phases) + 1),
             'duree' => (int)($phase['duree'] ?? 7),
             'description' => $phase['description'] ?? ''
         ];
@@ -36,9 +37,9 @@ $phasesJson = !empty($phases) ? json_encode($phases) : null;
 $complementsRaw = $_POST['complements'] ?? [];
 $complements = [];
 foreach ($complementsRaw as $comp) {
-    if (!empty($comp['nom'])) {
+    if (is_array($comp) && trim(($comp['nom'] ?? '') . ($comp['posologie'] ?? '') . ($comp['duree'] ?? '')) !== '') {
         $complements[] = [
-            'nom' => $comp['nom'],
+            'nom' => trim((string)($comp['nom'] ?? '')) ?: 'Complément à nommer',
             'posologie' => $comp['posologie'] ?? '',
             'duree' => $comp['duree'] ?? ''
         ];

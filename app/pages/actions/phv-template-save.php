@@ -29,7 +29,10 @@ $liste = [];
 foreach ($compNoms as $i => $n) {
     $n = mb_substr(trim((string)$n), 0, 200);
     if ($n === '') {
-        continue;
+        if (trim(($compPoso[$i] ?? '') . ($compDuree[$i] ?? '')) === '') {
+            continue;
+        }
+        $n = 'Complément à nommer';
     }
     $liste[] = [
         'nom' => $n,

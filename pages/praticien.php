@@ -188,7 +188,7 @@ require __DIR__ . '/../includes/header.php';
     <?php } ?>
     <form method="POST" action="<?= h(SITE_SUBDOMAINS ? '/demande' : siteUrl('/demande')) ?>"<?= $apercu ? ' onsubmit="return false"' : '' ?>>
       <?php if ($flash && empty($flash['resa'])): ?>
-        <div class="f full alert <?= $flash['ok'] ? 'alert-ok' : 'alert-err' ?>" role="alert"><?= h($flash['msg']) ?></div>
+        <div class="f full alert <?= $flash['ok'] ? 'alert-ok' : 'alert-err' ?>" id="demande" style="scroll-margin-top:90px" role="alert"><?= h($flash['msg']) ?></div>
       <?php endif; ?>
       <input type="hidden" name="slug" value="<?= h($p['slug']) ?>">
       <input type="hidden" name="csrf" value="<?= h($csrf) ?>">

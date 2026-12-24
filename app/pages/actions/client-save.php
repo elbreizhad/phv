@@ -50,6 +50,17 @@ foreach (['taille_cm' => ['la taille', 30, 250], 'poids_kg' => ['le poids', 1, 4
     }
     $data[$k] = $v === false || $v === null ? null : ($k === 'taille_cm' ? (int)round($v) : round($v, 1));
 }
+// Fiche modifiée ailleurs depuis l'ouverture du formulaire : rien n'est écrasé sans le dire
+if (!$refus && $id && getPost('maj') !== '') {
+    $st = $db->prepare('SELECT updated_at FROM clients WHERE id = ? AND user_id = ?');
+    $st->execute([$id, $userId]);
+    $maj = $st->fetchColumn();
+    if ($maj && (string)$maj !== getPost('maj')) {
+        saisieGarder('client');
+        flashSet('warning', 'Fiche non enregistrée : elle a été modifiée entre-temps dans un autre onglet ou sur un autre appareil. Votre saisie est gardée ci-dessous ; enregistrez de nouveau pour la garder à la place de l\'autre.');
+        redirect('client-edit', ['id' => (int)$id]);
+    }
+}
 if ($refus) {
     saisieGarder('client');
     flashSet('error', 'Fiche non enregistrée : ' . implode(' ; ', $refus) . '. Votre saisie est gardée.');

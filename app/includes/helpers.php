@@ -199,6 +199,37 @@ function saisieGarder(string $formulaire): void
     $_SESSION['saisie'] = [$formulaire, array_diff_key($_POST, ['action' => 1, 'mdp_actuel' => 1, 'password' => 1])];
 }
 
+/**
+ * Enregistre une image envoyée sans rien de caché dedans (position GPS, appareil, date),
+ * redressée et réduite à $max pixels. Faux si elle est illisible ou démesurée.
+ */
+function imageEnregistrer(string $source, string $mime, string $cible, int $max = 1600): bool
+{
+    $dim = @getimagesize($source);
+    if (!$dim || $dim[0] * $dim[1] > 40000000 || !function_exists('imagecreatefromstring') || !($src = @imagecreatefromstring((string)file_get_contents($source)))) {
+        return false;
+    }
+    if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+        $angle = [3 => 180, 6 => -90, 8 => 90][(int)(@exif_read_data($source)['Orientation'] ?? 1)] ?? 0;
+        $src = $angle ? imagerotate($src, $angle, 0) : $src;
+    }
+    [$l, $h] = [imagesx($src), imagesy($src)];
+    $r = min(1, $max / max($l, $h));
+    [$nl, $nh] = [max(1, (int)round($l * $r)), max(1, (int)round($h * $r))];
+    $dst = imagecreatetruecolor($nl, $nh);
+    if ($mime !== 'image/jpeg') { // fond transparent gardé
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 0, 0, 0, 127));
+    }
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, $nl, $nh, $l, $h);
+    return match ($mime) {
+        'image/png' => imagepng($dst, $cible, 6),
+        'image/webp' => function_exists('imagewebp') && imagewebp($dst, $cible, 86),
+        default => imagejpeg($dst, $cible, 86),
+    };
+}
+
 /** Rend (une seule fois) la saisie gardée pour ce formulaire. */
 function saisieReprise(string $formulaire): ?array
 {

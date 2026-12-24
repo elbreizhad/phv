@@ -537,6 +537,8 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                         <div class="cb-q"><div id="vLien"></div></div>
                         <button type="button" class="btn btn-primary" id="vAdmettre" hidden style="margin-top:.5rem;width:100%">Faire entrer le client</button>
                     </div>
+                    <div class="alert alert-warning" id="vAilleurs" role="status" hidden style="display:block"><span id="vAilleursTxt">Cet appel est ouvert dans un autre onglet ou sur un autre appareil.</span>
+                        <button type="button" class="btn btn-primary btn-sm" id="vReprendre" style="margin-top:.5rem">Reprendre l'appel ici</button></div>
                     <div class="cb-ecran"><video id="vDistant" autoplay playsinline></video><video id="vLocal" autoplay playsinline muted></video>
                         <span class="cb-vtag">Client</span><div class="cb-cap" id="vCap" hidden></div><div class="cb-co" id="vCo">En attente du client</div>
                         <div class="cb-vpop" id="vFichePop" hidden><strong>Montrer une fiche au client</strong>
@@ -919,6 +921,7 @@ document.addEventListener('pointerdown',()=>{dernierGeste=Date.now()},true);
 function recoGesteRecent(){return Date.now()-dernierGeste<4000}
 function demarrerMicro(){
   dbg('demarrerMicro : '+(VOX?'Voxtral':'reco '+(Reco?'ok':'ABSENTE'))+', mode '+state.mode+', accord '+(state.consentement?'oui':'non')+', pause '+visioPause);
+  if(visioEnSeance()&&!visioAccord()){erreurMicro("Votre client n'a pas accepté la transcription : rien n'est transcrit pendant l'appel. Prenez vos notes à la main.");return}
   if((!Reco&&!VOX)||!state.consentement||state.mode!=='transcription'||visioPause){dbg('  → transcription non lancée','err');return}
   const i=$('#cbMicroInfo');delete i.dataset.erreur;i.hidden=true;
   if(VOX){ecoute=true;voxId=null;voxDemarrer();garderEcran();rendreMicro();return}
@@ -1250,10 +1253,11 @@ if(QUEST_DISPO)$('#cbQuest').addEventListener('click',async e=>{
 });
 /* ---- visio : liaison directe, transcription « chacun sa voix » ---- */
 const VISIO_API=<?= json_encode(url('visio-api'), $jsonOpts) ?>, VISIO_INIT=<?= $visioInit ? 'true' : 'false' ?>;
-let visio=null, vFlux=null, vEtat=null, visioPause=false, vMicro=true, vCam=true, vClientReco=null, vSousTitreT=0, vFicheMontree='';
+let vErreur=false, visio=null, vFlux=null, vEtat=null, visioPause=false, vMicro=true, vCam=true, vClientReco=null, vSousTitreT=0, vFicheMontree='';
 function visioEnSeance(){return !!(visio&&vEtat&&vEtat.admise)}
 function visioSousTitre(texte,final){if(visio&&(final||Date.now()-vSousTitreT>700)){vSousTitreT=Date.now();visio.envoyer({t:'st',texte,final})}}
-function vInfo(t){$('#vInfo').textContent=t||''}
+let vSansMedia=''; // caméra ou micro du client absents : reste affiché tant que c'est vrai
+function vInfo(t){$('#vInfo').textContent=t||vSansMedia}
 function vLib(b,t){b.title=t;b.querySelector('.cb-vlib').textContent=t}
 // Caméra et micro ; à défaut le micro seul. Le bouton « Réessayer » reprend sans rouvrir la page.
 async function visioMedia(){
@@ -1265,32 +1269,66 @@ async function visioMedia(){
   }catch(e){
     vInfo('Caméra et micro indisponibles : autorisez-les pour ce site. ');
     const b=document.createElement('button');b.type='button';b.className='btn btn-secondary btn-sm';b.textContent='Réessayer';
-    b.onclick=async()=>{vInfo('');if(await visioMedia()&&visio){visio.o.flux=vFlux;if(vEtat&&vEtat.admise&&vEtat.client_present)visio.appeler()}};
+    b.onclick=async()=>{vInfo('');if(await visioMedia()&&visio)visio.changerFlux(vFlux)};
     $('#vInfo').appendChild(b);return false;
   }
 }
-async function visioOuvrir(){
+let visioDemarre=false;
+async function visioOuvrir(prendre){
   $('#cbVisio').hidden=false;$('.cb-grid').classList.add('visio');
-  if(visio)return;
+  if(visio||visioDemarre)return;
+  visioDemarre=true;
   try{
-    const r=await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({consultation_id:CID,action:'ouvrir'})});
+    if(!window.RTCPeerConnection||!navigator.mediaDevices)throw new Error('ce navigateur ne permet pas les appels vidéo. Ouvrez la séance avec Chrome, Edge, Safari ou Firefox à jour.');
+    const poste=await visioPoste();
+    const r=await fetch(VISIO_API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({consultation_id:CID,action:'ouvrir',poste,prendre:prendre===true})});
     const d=await r.json().catch(()=>null);if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:'erreur '+r.status);
+    if(d.ailleurs){visioAilleurs();visioDemarre=false;return}
+    $('#vAilleurs').hidden=true;$('#vCo').hidden=false;$('#vCo').textContent='En attente du client';
     if(window.transDebugActif)d.url+='&debug=1';
     $('#vLien').innerHTML=blocLien({url:d.url},`Bonjour ${CLIENT.prenom}, voici le lien de notre séance en visio. Ouvrez-le quelques minutes avant l'heure avec Safari, Chrome ou Edge :`);
     await visioMedia();
-    visio=new VisioLien({api:VISIO_API,cote:'p',ident:{consultation_id:CID},ice:d.ice,depuis:d.dernier,flux:vFlux,
-      onEtat:visioEtat,
-      onFlux:f=>{$('#vDistant').srcObject=f;vDistantFlux=f;if(VOX&&ecoute&&visioEnSeance())voxCapter('cliente',f)},
+    visio=new VisioLien({api:VISIO_API,cote:'p',ident:{consultation_id:CID,poste},ice:d.ice,depuis:d.dernier,flux:vFlux,
+      onEtat:e=>{if(vErreur){vErreur=false;vInfo('')}visioEtat(e)},
+      onAilleurs:visioAilleurs,
+      onFlux:f=>{$('#vDistant').srcObject=f;$('#vDistant').play().catch(()=>{});vDistantFlux=f;if(VOX&&ecoute&&visioEnSeance())voxCapter('cliente',f)},
       onConnexion:visioConnexion,
       onMessage:visioMessage,
       onCanal:ouvert=>{if(ouvert){visio.envoyer({t:'serveur',on:VOX});visio.envoyer({t:'pause',on:visioPause});visio.envoyer({t:'trans',on:visioTransPermise()});if(vFicheMontree)visioMontrerFiche(vFicheMontree)}},
-      onErreur:e=>vInfo('Visio : '+(e.message||'erreur'))});
+      onErreur:e=>{vErreur=true;vInfo('Visio : '+(e.message||'erreur'))}});
     visioEtat(d.etat);
     if(d.etat.admise&&d.etat.client_present)visio.appeler();
     remplirFichesVisio();
   }catch(e){vInfo('Visio impossible : '+(e.message||'erreur'))}
+  visioDemarre=false;
 }
-function visioTransPermise(){return state.mode==='transcription'&&!!state.consentement}
+// En visio, l'accord donné par le client lui-même prime sur la case cochée ici
+function visioAccord(){return !!(vEtat&&vEtat.accord_transcription===true)}
+function visioTransPermise(){return state.mode==='transcription'&&!!state.consentement&&(!visioEnSeance()||visioAccord())}
+/* Identifiant de cet onglet : gardé si on recharge la page, refait si l'onglet a été dupliqué */
+const vCanal='BroadcastChannel' in window?new BroadcastChannel('nv-visio'):null;
+let vPoste='';
+const vAlea=()=>[...crypto.getRandomValues(new Uint8Array(9))].map(x=>x.toString(16).padStart(2,'0')).join('');
+if(vCanal)vCanal.addEventListener('message',e=>{if(e.data&&e.data.qui&&e.data.qui===vPoste)vCanal.postMessage({pris:vPoste})});
+async function visioPoste(){
+  if(vPoste)return vPoste;
+  let id='';try{id=sessionStorage.getItem('nv-poste')||''}catch(e){}
+  if(id&&vCanal){
+    const pris=await new Promise(ok=>{const f=e=>{if(e.data&&e.data.pris===id){vCanal.removeEventListener('message',f);ok(true)}};
+      vCanal.addEventListener('message',f);vCanal.postMessage({qui:id});setTimeout(()=>{vCanal.removeEventListener('message',f);ok(false)},250)});
+    if(pris)id='';
+  }
+  vPoste=id||vAlea();try{sessionStorage.setItem('nv-poste',vPoste)}catch(e){}
+  return vPoste;
+}
+/* L'appel est tenu ailleurs : cet onglet se retire et propose de le reprendre */
+function visioAilleurs(){
+  if(visio){const v=visio;visio=null;v.actif=false;v.fermerPc()}
+  vEtat=null;if(ecoute)arreterMicro();
+  if(vFlux)vFlux.getTracks().forEach(t=>t.stop());vFlux=null;vDistantFlux=null;$('#vDistant').srcObject=null;$('#vLocal').srcObject=null;
+  $('#vAilleurs').hidden=false;$('#vAttente').hidden=true;$('#vCo').hidden=false;$('#vCo').textContent='Appel ouvert ailleurs';
+  rendreVisioTrans();
+}
 function visioEtat(e){
   const avant=vEtat;vEtat=e;
   const st=$('#vStatut'), acc=e.accord_transcription;
@@ -1301,9 +1339,11 @@ function visioEtat(e){
   // Accord donné par la cliente elle-même dans la salle d'attente
   if(MODES.transcription&&e.client_present&&acc!==null&&(!avant||avant.accord_transcription!==acc||!avant.client_present)){
     if(acc&&state.mode!=='sans_ia'&&!(state.mode==='transcription'&&state.consentement)){state.mode='transcription';state.consentement=true;state.consentementAt=maintenant();rendreMode();modifie(true)}
-    if(!acc&&ecoute)arreterMicro();
   }
-  if(e.admise&&!e.client_present)$('#vCo').hidden=false,$('#vCo').textContent='Le client a quitté la visio ou sa connexion est coupée.';
+  if(e.admise&&acc!==true&&ecoute){arreterMicro();vInfo("Le client n'a pas accepté la transcription : elle est arrêtée.")}
+  const parti='Le client a quitté la visio ou sa connexion est coupée.', co=$('#vCo');
+  if(e.admise&&!e.client_present&&!(visio&&visio.connecte)){co.hidden=false;co.textContent=parti}
+  else if(co.textContent===parti){co.textContent='Connexion…';co.hidden=!!(visio&&visio.connecte)}
   rendreVisioTrans();
   visioPaiementEtat(e.paiement);
 }
@@ -1323,11 +1363,12 @@ function visioConnexion(s){
     else if(visioTransPermise()&&!ecoute&&!visioPause&&vMicro&&vEtat.accord_transcription)demarrerMicro()}
   else if(s==='reprise'){co.hidden=false;co.textContent='Connexion coupée : reprise automatique…'}
   else if(s==='disconnected'||s==='failed'){co.hidden=false;co.textContent='Connexion instable…'}
-  else if(s==='fin'&&visio){co.hidden=false;co.textContent='Le client a quitté la séance.'}
+  else if(s==='fin'&&visio){vSansMedia='';vInfo('');co.hidden=false;co.textContent='Le client a quitté la séance.'}
 }
 function visioMessage(m){
   if(m.t==='txt'&&m.texte){if(visioTransPermise()&&!visioPause){ajouterOral(String(m.texte).slice(0,2000),'cliente');dbg('texte client ajouté aux notes','ok')}else dbg('texte client IGNORÉ : mode '+state.mode+', accord '+state.consentement+', pause '+visioPause,'err');$('#vCap').hidden=true}
   else if(m.t==='int'){const c=$('#vCap');c.hidden=!m.texte;c.textContent=String(m.texte||'').slice(-220);clearTimeout(c._t);c._t=setTimeout(()=>c.hidden=true,6000)}
+  else if(m.t==='media'){vSansMedia=m.audio&&m.video?'':!m.audio&&!m.video?"Le client n'a autorisé ni sa caméra ni son micro : vous ne pouvez ni le voir ni l'entendre. Un message le lui dit.":!m.audio?"Le client n'a pas autorisé son micro : vous ne l'entendez pas.":'Le client est sans caméra.';vInfo('')}
   else if(m.t==='pause'){visioPause=!!m.on;appliquerPause();vInfo(m.on?'Le client a mis la transcription en pause.':'')}
   else if(m.t==='reco'&&VOX){/* transcription faite ici : le navigateur du client n'intervient pas */}
   else if(m.t==='reco'){
@@ -1398,7 +1439,8 @@ async function visioRaccrocher(){
   $('#cbVisio').hidden=true;$('.cb-grid').classList.remove('visio');
 }
 if($('#cbVisio')){
-  $('#cbVisioBtn').addEventListener('click',visioOuvrir);
+  $('#cbVisioBtn').addEventListener('click',()=>visioOuvrir());
+  $('#vReprendre').addEventListener('click',()=>visioOuvrir(true));
   $('#vAdmettre').addEventListener('click',async()=>{
     const b=$('#vAdmettre');b.disabled=true;
     try{
@@ -1486,7 +1528,7 @@ function charge(){
   const etat=reperesEtat(), reperes={}, d=photo(), c=confirme;
   Object.entries(etat).forEach(([k,v])=>reperes[k]={coche:v.coche,source:v.source});
   const env={consultation_id:CID,nb:state.notes.length,supprimees:state.supprimees,debut:state.debut,reperes,reperes_modifies:d.manuels!==c.manuels,
-    notes:state.notes.filter(n=>d.notes[n.id]!==c.notes[n.id])};
+    notes:state.notes.filter(n=>d.notes[n.id]!==c.notes[n.id]).map(n=>c.notes[n.id]===undefined?n:{...n,avant:(JSON.parse(c.notes[n.id])||{}).texte})};
   if(d.mode!==c.mode||d.consentement!==c.consentement){env.mode=state.mode;env.consentement=!!state.consentement}
   if(d.fiches!==c.fiches)env.fiches=state.fiches;
   if(d.ressources!==c.ressources)env.ressources=state.ressources;

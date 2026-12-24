@@ -64,6 +64,10 @@ try {
     if (($seance['mode'] ?? '') !== 'transcription' || empty($seance['consentement_at'])) {
         transFin(403, ['ok' => false, 'erreur' => "Transcription non autorisée : mode Transcription et accord du client nécessaires."]);
     }
+    require_once __DIR__ . '/../../data/visio.php';
+    if (visioTranscriptionRefusee($db, $consultId, $userId)) {
+        transFin(403, ['ok' => false, 'erreur' => "le client n'a pas accepté la transcription : rien n'est transcrit."]);
+    }
     $duree = voxDureeWav($f['tmp_name']);
     if ($duree < 0.3 || $duree > 60) {
         transFin(400, ['ok' => false, 'erreur' => 'Durée du morceau invalide.']);

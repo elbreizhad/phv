@@ -14,17 +14,20 @@ $lien = trim(getPost('lien'));
 $fiches = array_values(array_filter(array_map('trim', (array)($_POST['fiches'] ?? []))));
 
 $back = $produitId ? ['id' => $produitId] : [];
+$refuser = static function (string $msg) use ($back): void {
+    saisieGarder('produit');
+    flashSet('error', $msg . ' Votre saisie est gardée.');
+    redirect('produit-edit', $back);
+};
 
 if ($nom === '' || mb_strlen($nom) > 150) {
-    flashSet('error', 'Le nom du produit est obligatoire (150 caractères maximum).');
-    redirect('produit-edit', $back);
+    $refuser('Le nom du produit est obligatoire (150 caractères maximum).');
 }
 if (!array_key_exists($categorie, produitCategories())) {
     $categorie = 'complement';
 }
 if ($lien !== '' && (!filter_var($lien, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $lien) || strlen($lien) > 500)) {
-    flashSet('error', 'Le lien doit être une adresse web complète, commençant par https://');
-    redirect('produit-edit', $back);
+    $refuser('Le lien doit être une adresse web complète, commençant par https://.');
 }
 
 // Produit existant : il doit appartenir au praticien
@@ -40,7 +43,7 @@ if ($produitId) {
     $ancienne = $row['photo'];
 }
 
-// Photo : JPEG, PNG ou WebP, 3 Mo maximum, vérifiée par son contenu
+// Photo : JPEG, PNG ou WebP, 8 Mo maximum, vérifiée par son contenu puis ré-encodée
 $photo = $ancienne;
 $supprimerAncienne = false;
 if (getPost('supprimer_photo') === '1') {
@@ -52,14 +55,12 @@ if ($f && ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
     $types = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
     $mime = ($f['error'] === UPLOAD_ERR_OK && is_uploaded_file($f['tmp_name']))
         ? (new finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']) : null;
-    if (!$mime || !isset($types[$mime]) || $f['size'] > 3 * 1024 * 1024 || !@getimagesize($f['tmp_name'])) {
-        flashSet('error', 'Photo refusée : JPEG, PNG ou WebP de 3 Mo maximum.');
-        redirect('produit-edit', $back);
+    if (!$mime || !isset($types[$mime]) || $f['size'] > 8 * 1024 * 1024 || !@getimagesize($f['tmp_name'])) {
+        $refuser('Photo refusée : JPEG, PNG ou WebP de 8 Mo maximum.');
     }
     $nomFichier = bin2hex(random_bytes(12)) . '.' . $types[$mime];
-    if (!move_uploaded_file($f['tmp_name'], produitPhotoDir($userId) . '/' . $nomFichier)) {
-        flashSet('error', "La photo n'a pas pu être enregistrée sur le serveur.");
-        redirect('produit-edit', $back);
+    if (!imageEnregistrer($f['tmp_name'], $mime, produitPhotoDir($userId) . '/' . $nomFichier)) {
+        $refuser("Cette photo n'a pas pu être lue : essayez-en une autre.");
     }
     $photo = 'produits/' . $userId . '/' . $nomFichier;
     $supprimerAncienne = true;

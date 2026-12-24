@@ -35,7 +35,7 @@ function verifie(string $quoi, bool $ok, string $detail = ''): void
 /** Petit navigateur : garde les cookies, ne suit pas les redirections. */
 class Nav
 {
-    private array $cookies = [];
+    public array $cookies = [];
     public function __construct(private string $base)
     {
     }
@@ -341,11 +341,15 @@ if (is_file($fichierAbo)) {
     verifie('identifiant créé automatiquement', str_starts_with((string)$statut("SELECT username FROM users WHERE id = ?", [$neuf]), 'zoe.d-ete'));
     verifie('connexion avec l\'e-mail', str_contains((new Nav($base))->connecter('nouvelle@example.com', 'Phrase-de-test-43')['vers'], 'dashboard'));
     $etape = fn(string $e, array $d) => $n1->aller("demarrage&etape=$e", ['action' => 'demarrage'] + $d);
-    $r = $etape('cabinet', ['rue_cabinet' => '3 rue du Test', 'code_postal_cabinet' => '27000', 'ville_cabinet' => 'Évreux', 'siret' => '123', 'telephone_cabinet' => '0102030405']);
-    verifie('SIRET incomplet refusé, saisie gardée', $r['code'] === 200 && str_contains($r['corps'], '14 chiffres') && str_contains($r['corps'], '3 rue du Test'));
+    $refusEtape = function (string $e, array $d) use ($etape, $n1): string {
+        $r = $etape($e, $d); // refusée : retour sur la même étape, qui redonne la saisie
+        return $r['code'] === 302 && str_ends_with($r['vers'], 'etape=' . $e) ? $n1->aller('demarrage&etape=' . $e)['corps'] : '';
+    };
+    $r = $refusEtape('cabinet', ['rue_cabinet' => '3 rue du Test', 'code_postal_cabinet' => '27000', 'ville_cabinet' => 'Évreux', 'siret' => '123', 'telephone_cabinet' => '0102030405']);
+    verifie('SIRET incomplet refusé, saisie gardée', str_contains($r, '14 chiffres') && str_contains($r, '3 rue du Test'));
     verifie('cabinet enregistré', str_contains($etape('cabinet', ['rue_cabinet' => '3 rue du Test', 'code_postal_cabinet' => '27000', 'ville_cabinet' => 'Évreux', 'siret' => '123 456 789 00011'])['vers'], 'etape=seances')
         && $statut("SELECT siret FROM user_settings WHERE user_id = ?", [$neuf]) === '12345678900011');
-    verifie('séance sans aucun tarif refusée', $etape('seances', ['prestations' => [['nom' => 'Bilan', 'duree' => 75, 'tarif' => '']], 'heure_debut' => '07:00', 'heure_fin' => '21:00'])['code'] === 200);
+    verifie('séance sans aucun tarif refusée', $refusEtape('seances', ['prestations' => [['nom' => 'Bilan', 'duree' => 75, 'tarif' => '']], 'heure_debut' => '07:00', 'heure_fin' => '21:00']) !== '');
     $seances = ['prestations' => [['nom' => 'Bilan', 'duree' => 75, 'tarif' => '72,50'], ['nom' => 'Suivi', 'duree' => 45, 'tarif' => '']], 'heure_debut' => '07:00', 'heure_fin' => '21:00'];
     $etape('seances', $seances);
     $etape('seances', $seances);
@@ -354,7 +358,7 @@ if (is_file($fichierAbo)) {
     $autre = (int)$statut("SELECT id FROM prestations WHERE user_id = ? LIMIT 1", [$neuf]);
     $a->aller('demarrage&etape=seances', ['action' => 'demarrage', 'prestations' => [['id' => $autre, 'nom' => 'Pris', 'duree' => 60, 'tarif' => '1']], 'heure_debut' => '08:00', 'heure_fin' => '20:00']);
     verifie("tarifs d'un autre praticien intouchables", $statut("SELECT nom FROM prestations WHERE id = ?", [$autre]) === 'Bilan');
-    verifie('IBAN faux refusé', $etape('reglement', ['modes' => ['virement'], 'virement_titulaire' => 'Zoé', 'virement_iban' => 'FR7612345'])['code'] === 200);
+    verifie('IBAN faux refusé', $refusEtape('reglement', ['modes' => ['virement'], 'virement_titulaire' => 'Zoé', 'virement_iban' => 'FR7612345']) !== '');
     $r = $etape('reglement', ['cabinet' => ['especes'], 'modes' => ['virement'], 'virement_titulaire' => 'Zoé', 'virement_iban' => 'FR76 3000 6000 0112 3456 7890 189']);
     verifie('règlement enregistré', str_contains($r['vers'], 'etape=page') && $statut("SELECT modes FROM praticien_paiements WHERE user_id = ?", [$neuf]) === 'virement,sur_place', (string)$statut("SELECT modes FROM praticien_paiements WHERE user_id = ?", [$neuf]));
     $etape('page', ['accroche' => 'Votre énergie au quotidien', 'modalites' => 'mixte', 'ville' => 'Évreux', 'themes' => ['stress'], 'presentation' => 'Bonjour', 'titre' => 'Naturopathe', 'publie' => '1']);
@@ -810,6 +814,74 @@ $db->exec("INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, date_rd
 $bilans = [rgpdEffacer($db, $uP, $noa2), rgpdEffacer($db, $uP, $noa)];
 verifie('effacement : aucun rendez-vous ni demande ne reste', $bilans === ['supprime', 'archive']
     && (int)$statut("SELECT COUNT(*) FROM rendez_vous WHERE titre LIKE 'Noa%'", []) === 0 && (int)$statut("SELECT COUNT(*) FROM demandes_rdv WHERE email = 'noa@example.com'", []) === 0, json_encode($bilans));
+
+// ---- audit de fin d'année : visio, agenda, envois automatiques, formulaires publics
+require_once $app . '/data/visio.php';
+$cV = (int)$statut('SELECT id FROM consultations WHERE user_id = ? ORDER BY id LIMIT 1', [$uP]);
+$salleV = visioSalle($db, $cV, $uP, true);
+$tV = $salleV['token'];
+$visio = static function (array $corps, bool $praticien = false) use ($base, $a): array {
+    $c = curl_init($base . '?page=visio-api');
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_PROXY => '', CURLOPT_POSTFIELDS => json_encode($corps),
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Requested-With: phv-visio'],
+        CURLOPT_COOKIE => $praticien ? implode('; ', array_map(fn($k, $v) => "$k=$v", array_keys($a->cookies), $a->cookies)) : '']);
+    return json_decode((string)curl_exec($c), true) ?: [];
+};
+$r = $visio(['t' => $tV, 'action' => 'arrivee', 'accord' => true, 'accord_transcription' => false, 'poste' => 'aaaaaaaa.1111']);
+verifie('visio : le client arrive', !empty($r['ok']), json_encode($r));
+$db->prepare('UPDATE visio_salles SET admise = 1 WHERE id = ?')->execute([$salleV['id']]);
+verifie('visio : client qui refuse la transcription, serveur fermé', visioTranscriptionRefusee($db, $cV, $uP));
+$r = $visio(['t' => $tV, 'action' => 'arrivee', 'accord' => true, 'accord_transcription' => true, 'poste' => 'bbbbbbbb.2222']);
+verifie('visio : un second appareil ne prend pas la place', empty($r['ok']) && $statut('SELECT poste_c FROM visio_salles WHERE id = ?', [$salleV['id']]) === 'aaaaaaaa.1111', json_encode($r));
+$db->prepare('UPDATE visio_salles SET client_vu_at = NOW() - INTERVAL 1 MINUTE WHERE id = ?')->execute([$salleV['id']]);
+$r = $visio(['t' => $tV, 'action' => 'arrivee', 'accord' => true, 'accord_transcription' => true, 'poste' => 'bbbbbbbb.2222']);
+verifie('visio : autre appareil, à faire entrer de nouveau', !empty($r['ok']) && (int)$statut('SELECT admise FROM visio_salles WHERE id = ?', [$salleV['id']]) === 0);
+$visio(['consultation_id' => $cV, 'action' => 'ouvrir', 'poste' => 'cccccccc'], true);
+$r = $visio(['consultation_id' => $cV, 'action' => 'ouvrir', 'poste' => 'dddddddd'], true);
+verifie("visio : un second onglet ne vole pas l'appel", !empty($r['ailleurs']), json_encode($r));
+$r = $visio(['consultation_id' => $cV, 'action' => 'ouvrir', 'poste' => 'dddddddd', 'prendre' => true], true);
+verifie('visio : reprise volontaire possible', !empty($r['ok']) && empty($r['ailleurs']));
+$db->prepare("UPDATE visio_salles SET statut = 'terminee' WHERE id = ?")->execute([$salleV['id']]);
+$rouverte = visioSalle($db, $cV, $uP, true);
+verifie('visio : rouverte après « Terminer », même lien', $rouverte['token'] === $tV && $rouverte['statut'] === 'ouverte' && !$rouverte['admise'] && $rouverte['client_arrive_at'] === null);
+
+// Même note réécrite dans deux onglets
+$noteX = static fn(string $texte, ?string $avant = null) => ['notes' => [['id' => 'note-x', 'texte' => $texte, 'theme' => ''] + ($avant === null ? [] : ['avant' => $avant])]];
+consultBetaEnregistrer($db, $cV, $uP, $noteX('dort mal'));
+consultBetaEnregistrer($db, $cV, $uP, $noteX('dort mal depuis mars', 'dort mal'));
+$e = consultBetaEnregistrer($db, $cV, $uP, $noteX('dort bien', 'dort mal'));
+$textes = array_column($e['notes'], 'texte');
+verifie('note modifiée dans deux onglets : les deux versions restent', in_array('dort bien', $textes, true) && in_array('dort mal depuis mars', $textes, true), json_encode($textes));
+
+// Rendez-vous annulé puis replanifié
+$db->exec("INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, date_rdv, heure_debut, heure_fin, statut) VALUES ($uP, $mia, 'Mia', 'suivi', CURDATE() + INTERVAL 40 DAY, '10:00', '11:00', 'annule')");
+$rR = (int)$db->lastInsertId();
+$jourR = $statut('SELECT CURDATE() + INTERVAL 41 DAY', []);
+$a->aller('agenda', ['action' => 'rdv-save', 'rdv_id' => $rR, 'client_id' => $mia, 'titre' => 'Mia', 'type_rdv' => 'suivi', 'date_rdv' => $jourR, 'heure_debut' => '10:00', 'heure_fin' => '11:00']);
+verifie('agenda : rendez-vous annulé puis replanifié, de nouveau planifié', $statut('SELECT CONCAT(statut, date_rdv) FROM rendez_vous WHERE id = ?', [$rR]) === 'planifie' . $jourR);
+
+// Double envoi de « Nouvelle consultation »
+$compte = static fn() => (int)$statut("SELECT COUNT(*) FROM consultations WHERE client_id = ? AND motif = 'Double envoi'", [$mia]);
+foreach ([1, 2] as $_) {
+    $a->aller('consultation-new', ['action' => 'consultation-create', 'client_id' => $mia, 'date_consultation' => date('Y-m-d'), 'motif' => 'Double envoi', 'type_consultation' => 'suivi']);
+}
+verifie('consultation envoyée deux fois : une seule créée', $compte() === 1, (string)$compte());
+
+// Produit refusé : saisie gardée ; protocole : phase sans nom gardée
+$a->aller('produit-edit', ['action' => 'produit-save', 'nom' => 'Tisane gardée', 'lien' => 'pas-une-adresse', 'notes' => 'note produit']);
+$h = $a->aller('produit-edit')['corps'];
+verifie('produit refusé : saisie gardée', str_contains($h, 'Tisane gardée') && str_contains($h, 'note produit'));
+$a->aller('protocole-edit', ['action' => 'protocole-save', 'nom' => 'Protocole test P', 'phases' => [['nom' => '', 'description' => 'phase sans nom']]]);
+verifie('protocole : phase décrite mais sans nom gardée', str_contains((string)$statut("SELECT JSON_UNQUOTE(phases) FROM protocoles WHERE user_id = ? AND nom = 'Protocole test P'", [$uP]), 'phase sans nom'));
+
+// Photo envoyée : redressée et sans données cachées
+if (function_exists('imagecreatetruecolor')) {
+    require_once $app . '/includes/helpers.php';
+    [$src, $dst] = [tempnam(sys_get_temp_dir(), 'im'), tempnam(sys_get_temp_dir(), 'im')];
+    imagejpeg(imagecreatetruecolor(2400, 1200), $src);
+    file_put_contents($src, substr_replace((string)file_get_contents($src), "\xFF\xFE\x00\x0DGPS-SECRET!", 2, 0)); // commentaire caché
+    verifie('photo : réduite et sans données cachées', imageEnregistrer($src, 'image/jpeg', $dst) && getimagesize($dst)[0] === 1600 && !str_contains((string)file_get_contents($dst), 'GPS-SECRET'));
+}
 
 $a->aller('client-new', ['action' => 'client-save', 'nom' => 'Gardé', 'prenom' => '', 'notes' => 'ma longue note']);
 verifie('client sans prénom : saisie gardée', str_contains($a->aller('client-new')['corps'], 'ma longue note'));

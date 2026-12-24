@@ -302,10 +302,54 @@ function iaPseudonymiser(string $texte, array $consultation): string
         }
     }
     foreach ($formes as $mot) {
-        $motif = preg_replace('/\s+/', '\\s+', preg_quote($mot, '/'));
-        $texte = preg_replace('/(?<![\p{L}])' . $motif . '(?![\p{L}])/iu', 'le client', $texte);
+        $texte = preg_replace('/(?<![\p{L}])' . iaMotifNom($mot) . '(?![\p{L}])/iu', 'le client', $texte) ?? $texte;
+    }
+    // Adresse de la fiche recopiée dans une note : ligne par ligne (« 12 rue des Lilas », « 35000 Rennes »)
+    foreach (preg_split('/[\r\n,;]+/', (string)($consultation['client_adresse'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $bout) {
+        if (mb_strlen($bout = trim($bout)) >= 6 && preg_match('/\d/', $bout)) {
+            $texte = preg_replace('/(?<![\p{L}\d])' . iaMotifNom($bout) . '(?![\p{L}\d])/iu', '[adresse]', $texte) ?? $texte;
+        }
     }
     return $texte;
+}
+
+/** Lettres d'un nom, avec ou sans accents : « Leroy » pour « Léroy », et l'inverse. */
+function iaMotifNom(string $mot): string
+{
+    static $variantes = ['a' => 'aàáâãäå', 'c' => 'cç', 'e' => 'eèéêë', 'i' => 'iìíîï', 'n' => 'nñ', 'o' => 'oòóôõö', 'u' => 'uùúûü', 'y' => 'yýÿ'];
+    $motif = '';
+    foreach (mb_str_split(preg_replace('/[\s-]+/u', ' ', mb_strtolower($mot))) as $l) {
+        if ($l === ' ') {
+            $motif .= '[\s-]+';
+        } elseif (in_array($l, ["'", '’'], true)) {
+            $motif .= "['’\s]?";
+        } else {
+            $base = array_filter($variantes, fn($v) => mb_strpos($v, $l) !== false);
+            $motif .= $base ? '[' . reset($base) . ']' : preg_quote($l, '/');
+        }
+    }
+    return $motif;
+}
+
+/** Mots des allergies de la fiche que l'on retrouve dans le programme (« arachide », « camomille »…). */
+function iaAllergiesCitees(string $programme, string $allergies): array
+{
+    require_once __DIR__ . '/matiere-medicale.php';
+    $lignes = mmSansAccents(implode("\n", array_map('precautionSansExclus', explode("\n", $programme))));
+    $neutres = ['allergie', 'allergies', 'allergique', 'intolerance', 'intolerances', 'intolerant', 'intolerante', 'aucune', 'aucun', 'connue', 'connues', 'connu',
+        'neant', 'saisonniere', 'saisonnieres', 'severe', 'legere', 'forte', 'suspectee', 'avec', 'sans', 'dans', 'depuis', 'fruit', 'fruits', 'produit', 'produits',
+        'aliment', 'aliments', 'alimentaire', 'alimentaires', 'huile', 'huiles', 'plante', 'plantes', 'type', 'reaction', 'enfance', 'cutanee', 'peau', 'signale', 'signalee'];
+    $trouves = [];
+    foreach (preg_split('/[^\p{L}]+/u', $allergies, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $mot) {
+        $m = rtrim(mmSansAccents($mot), 'sx');
+        if (mb_strlen($m) < 4 || in_array(mmSansAccents($mot), $neutres, true)) {
+            continue;
+        }
+        if (preg_match('/\b' . preg_quote($m, '/') . '[sx]?\b/', $lignes)) {
+            $trouves[$m] = mb_strtolower($mot);
+        }
+    }
+    return array_values($trouves);
 }
 
 /** Contexte de la séance commun aux deux usages (pseudonymisé). */
@@ -405,7 +449,7 @@ function iaClient(?string $cle = null): Anthropic\Client
     require_once __DIR__ . '/../lib/anthropic/vendor/autoload.php';
     return new Anthropic\Client(
         apiKey: $cle ?? iaCle(),
-        requestOptions: ['transporter' => new GuzzleHttp\Client(['timeout' => 170, 'connect_timeout' => 15]), 'maxRetries' => 1],
+        requestOptions: ['transporter' => new GuzzleHttp\Client(['timeout' => 170, 'connect_timeout' => 15]), 'maxRetries' => 0], // reprise décidée dans iaAppeler()
     );
 }
 
@@ -435,14 +479,15 @@ function iaTesterCle(string $cle): string
 }
 
 /**
- * Appel à Claude avec sortie JSON imposée par un schéma.
+ * Appel à Claude avec sortie JSON imposée par un schéma. $utile dit si la réponse
+ * contient vraiment quelque chose : sinon c'est un échec, et rien n'est débité.
  * @return array données décodées
  * @throws RuntimeException message lisible par la praticienne
  */
-function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne, array $schema, string $effort, int $maxTokens, ?string &$modeleUtilise = null, array $documents = [], ?string $systeme = null): array
+function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne, array $schema, string $effort, int $maxTokens, ?string &$modeleUtilise = null, array $documents = [], ?string $systeme = null, ?callable $utile = null): array
 {
     iaVerifierPlafond($userId, $usage);
-    iaQuotaSeance(getDB(), $userId, $consultId);
+    iaSeancePossible(getDB(), $userId, $consultId);
     @set_time_limit(240);
     $statut = 'erreur';
     $entree = $sortie = 0;
@@ -462,7 +507,17 @@ function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne
         $params['betas'] = ['server-side-fallback-2026-07-01'];
     }
     try {
-        $message = iaClient()->beta->messages->create(...$params);
+        $debut = microtime(true);
+        try {
+            $message = iaClient()->beta->messages->create(...$params);
+        } catch (Anthropic\Core\Exceptions\APIStatusException $e) {
+            // Service surchargé qui répond tout de suite : un second essai. Jamais après une longue attente.
+            if (microtime(true) - $debut > 20 || !in_array((int)$e->status, [429, 500, 502, 503, 529], true)) {
+                throw $e;
+            }
+            sleep(3);
+            $message = iaClient()->beta->messages->create(...$params);
+        }
         $modele = $modeleUtilise = (string)($message->model ?? $modele) ?: $modele;
         $entree = (int)$message->usage->inputTokens;
         $sortie = (int)$message->usage->outputTokens;
@@ -484,7 +539,12 @@ function iaAppeler(int $userId, ?int $consultId, string $usage, string $consigne
         if (!is_array($json)) {
             throw new RuntimeException("Réponse de l'IA illisible. Réessayez.");
         }
+        if ($utile && !$utile($json)) {
+            $statut = 'vide';
+            throw new RuntimeException("L'IA n'a rien proposé cette fois. Ajoutez des notes ou des fiches, puis réessayez : aucun crédit n'a été compté.");
+        }
         $statut = 'ok';
+        iaQuotaSeance(getDB(), $userId, $consultId);
         return $json;
     } catch (Anthropic\Core\Exceptions\AuthenticationException | Anthropic\Core\Exceptions\PermissionDeniedException $e) {
         throw new RuntimeException("Clé API refusée : vérifiez config/ia.php sur le serveur.");
@@ -731,7 +791,8 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
         $schema['required'][] = 'composition';
     }
 
-    $res = iaAppeler($userId, (int)$consultation['id'], 'brouillon_phv', $consigne, $schema, 'medium', 16000, $modeleUtilise);
+    $res = iaAppeler($userId, (int)$consultation['id'], 'brouillon_phv', $consigne, $schema, 'medium', 16000, $modeleUtilise, [], null,
+        static fn(array $j) => trim(implode('', array_map(fn($s) => implode('', array_filter((array)$s, 'is_string')), (array)($j['sections'] ?? [])))) !== '');
 
     $out = ['sections' => [], 'produits' => [], 'fiches' => array_values($seance['fiches_retenues'])];
     foreach (array_keys($sections) as $k) {
@@ -757,9 +818,12 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
     $texteBrouillon = implode("\n", $out['sections']) . "\n" . implode("\n", array_map(fn($p) => $catalogue[$p['id']]['nom'] . ' ' . $p['remarques'], $out['produits']));
     $profil = mmProfil($db, (int)$consultation['client_id'], $userId);
     foreach (mmVerifierLignes(explode("\n", $texteBrouillon), $profil) as $a) {
-        if ($a['niveau'] === 'fort') {
+        if ($a['niveau'] === 'fort' || str_starts_with(mb_strtolower((string)$a['situation']), 'allergi')) {
             $points[] = 'Contre-indication possible — ' . $a['nom'] . ' : ' . $a['texte'];
         }
+    }
+    foreach (iaAllergiesCitees($texteBrouillon, $profil['allergies']) as $mot) {
+        $points[] = "Allergie notée dans la fiche (« $mot ») : le programme cite ce mot. Vérifiez la ligne concernée.";
     }
     $points = array_values(array_unique($points));
     $out['ia'] = ['genere_at' => date('Y-m-d H:i:s'), 'modele' => $modeleUtilise, 'a_verifier' => true, 'points' => $points];

@@ -12,7 +12,7 @@ if (!$p) {
     notFound();
 }
 
-$back = praticienUrl($p['slug']) . '#reserver';
+$back = praticienUrl($p['slug']) . '#demande';
 if (!rdvOuvert()) {
     header('Location: ' . $back, true, 303);
     exit;
@@ -25,11 +25,14 @@ $fail = function (string $msg) use ($back): void {
 };
 
 // Robots : on fait comme si tout s'était bien passé, sans rien enregistrer.
-$isBot = ($_POST['site_web'] ?? '') !== '' || (time() - (int) ($_POST['t'] ?? 0)) < 3;
-if ($isBot) {
+if (($_POST['site_web'] ?? '') !== '') {
     $_SESSION['demande_flash'] = ['ok' => true, 'msg' => 'Votre demande a bien été envoyée.'];
     header('Location: ' . $back, true, 303);
     exit;
+}
+
+if ((time() - (int) ($_POST['t'] ?? 0)) < 3) {
+    $fail('Votre demande n\'est pas encore partie. Merci de l\'envoyer de nouveau.');
 }
 
 if (!hash_equals($_SESSION['csrf'] ?? '', (string) ($_POST['csrf'] ?? ''))) {

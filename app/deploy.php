@@ -18,8 +18,8 @@ require_once __DIR__ . '/config/deploy-config.php';
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     header('Content-Type: text/plain; charset=utf-8');
 
-    $providedKey = $_GET['key'] ?? '';
-    if (!hash_equals(DEPLOY_KEY, $providedKey)) {
+    $providedKey = is_string($_GET['key'] ?? null) ? $_GET['key'] : '';
+    if (str_starts_with(DEPLOY_KEY, 'CHANGE_MOI') || !hash_equals(DEPLOY_KEY, $providedKey)) {
         http_response_code(403);
         exit("Accès refusé.\n");
     }

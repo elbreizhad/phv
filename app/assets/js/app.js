@@ -142,8 +142,8 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Flash message auto-dismiss
-    document.querySelectorAll('.alert').forEach(function(alert) {
+    // Seul un message de réussite s'efface : avertissements, erreurs et consignes restent
+    document.querySelectorAll('.alert-success[data-flash]').forEach(function(alert) {
         setTimeout(function() {
             alert.style.opacity = '0';
             alert.style.transform = 'translateY(-10px)';

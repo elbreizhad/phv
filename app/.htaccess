@@ -11,6 +11,11 @@ DirectoryIndex index.php
 <IfModule mod_rewrite.c>
 RewriteEngine On
 
+# HTTPS obligatoire (adresse tapée sans https, vieux favori)
+RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
 # Appli installée dans le dossier app/ du site public (naturovisio.fr/app/...) :
 # on renvoie vers son sous-domaine (app.naturovisio.fr) pour n'avoir qu'une adresse.
 RewriteCond %{REQUEST_URI} ^/app(/|$)

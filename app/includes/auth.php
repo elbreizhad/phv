@@ -3,6 +3,8 @@
  * Système d'authentification simple
  */
 
+const SESSION_DUREE = 12 * 3600;
+
 function initSession(): void {
     if (session_status() === PHP_SESSION_NONE) {
         // Cookie de session : invisible du JavaScript, jamais envoyé par un
@@ -11,6 +13,17 @@ function initSession(): void {
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
         session_set_cookie_params(['path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
         ini_set('session.use_strict_mode', '1');
+        // Une journée de travail sans reconnexion. Dossier à part : dans celui de l'hébergeur,
+        // les sessions sont effacées après 24 minutes, quel que soit ce réglage.
+        $dossier = __DIR__ . '/../storage/sessions';
+        if (is_dir($dossier) || @mkdir($dossier, 0700, true)) {
+            if (is_writable($dossier)) {
+                session_save_path($dossier);
+                ini_set('session.gc_maxlifetime', (string) SESSION_DUREE);
+                ini_set('session.gc_probability', '1');
+                ini_set('session.gc_divisor', '200');
+            }
+        }
         session_start();
     }
 }
@@ -56,6 +69,8 @@ function loginOuvrir(array $user, bool $mdpAChanger = false): void {
     if ($mdpAChanger) {
         $_SESSION['mdp_a_changer'] = true;
     }
+    // Repère de l'appareil : une saisie gardée n'est rendue qu'au compte qui l'a tapée
+    setcookie('nv_qui', repereCompte((int) $user['id']), ['path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty(session_get_cookie_params()['secure'])]);
 }
 
 function logout(): void {
@@ -97,8 +112,37 @@ function sessionRefusee(): ?string {
     return null;
 }
 
+function repereCompte(int $id): string {
+    return hash('sha256', 'nv_qui|' . $id);
+}
+
+/** Session terminée pendant la saisie : le formulaire envoyé est gardé jusqu'à la reconnexion (page « reprise »). */
+function garderEnvoi(): void {
+    $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $action === '' || !empty($_SERVER['HTTP_X_REQUESTED_WITH'])
+        || ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? 'document') !== 'document'
+        || preg_match('/^(securite|compte|login|totp|sauvegarde)/', $action) || (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 2000000) {
+        return;
+    }
+    $_SESSION['envoi_garde'] = ['requete' => (string) ($_SERVER['QUERY_STRING'] ?? ''), 'champs' => $_POST, 'le' => time(), 'qui' => (string) ($_COOKIE['nv_qui'] ?? '')];
+    flashSet('warning', 'Vous étiez déconnecté : reconnectez-vous, votre saisie est gardée.');
+}
+
+/** Saisie gardée pour ce compte (2 heures), sinon null. */
+function envoiGarde(): ?array {
+    $e = $_SESSION['envoi_garde'] ?? null;
+    if (!$e || $e['le'] < time() - 7200 || !isLoggedIn() || !hash_equals(repereCompte(currentUserId()), $e['qui'])) {
+        if ($e && isLoggedIn()) {
+            unset($_SESSION['envoi_garde']);
+        }
+        return null;
+    }
+    return $e;
+}
+
 function requireAuth(): void {
     if (!isLoggedIn()) {
+        garderEnvoi();
         header('Location: ' . APP_URL . '/index.php?page=login');
         exit;
     }

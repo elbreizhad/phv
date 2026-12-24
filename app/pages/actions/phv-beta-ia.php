@@ -58,7 +58,7 @@ if ($rdv['quand'] !== '') {
     array_splice($brouillon['modules'], $i, 0, [['type' => 'rdv', 'd' => $rdv]]);
 }
 $brouillon['fiches'] = array_values(array_unique(array_merge($actuel['fiches'], $brouillon['fiches'])));
-$brouillon['precedent'] = ['modules' => $actuel['modules'], 'sections' => $actuel['sections'], 'produits' => $actuel['produits'], 'le' => date('Y-m-d H:i:s')];
+$brouillon['precedent'] = phvBetaGarder($actuel);
 phvBetaEnregistrer($db, $consultId, $userId, $brouillon);
 $nb = count(array_filter($brouillon['modules'], fn($m) => empty($m['masque'])));
 flashSet('success', "Brouillon rédigé par l'IA ($nb blocs) : relisez chaque bloc, vérifiez les points signalés à droite, puis cochez « J'ai relu et validé ». Vous pouvez revenir à la version d'avant.");

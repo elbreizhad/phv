@@ -181,7 +181,9 @@ function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modifica
         $paragraphes[] = (float)$rdv['tarif'] > 0 ? 'Tarif : ' . resaPrix($rdv['tarif']) . '.' : 'Cette séance vous est offerte.';
     }
     $page = $jeton !== '' ? appUrlAbsolue() . '/index.php?page=rdv-client&t=' . $jeton : null;
-    $paragraphes[] = 'Un empêchement ? ' . ($page ? 'Annulez depuis la page de votre rendez-vous' . ($lien ? ' (' . $page . ')' : '') . ', ou répondez à ce message.' : 'Répondez simplement à ce message.');
+    require_once __DIR__ . '/reservation-suite.php';
+    $annulable = $page && resaAnnulable($db, $rdv); // sinon la page refuserait l'annulation promise
+    $paragraphes[] = 'Un empêchement ? ' . ($annulable ? 'Annulez depuis la page de votre rendez-vous' . ($lien ? ' (' . $page . ')' : '') . ', ou répondez à ce message.' : 'Répondez simplement à ce message.');
 
     $ok = emailEnvoyer((string)$rdv['client_email'],
         ($rappel ? 'Rappel : votre rendez-vous' : ($modification ? 'Rendez-vous modifié' : 'Confirmation de votre rendez-vous')) . ' du ' . date('d/m/Y', $t),

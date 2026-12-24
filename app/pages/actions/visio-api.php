@@ -45,7 +45,20 @@ try {
             visioFin(200, ['ok' => true, 'etat' => visioEtat($s), 'signaux' => []]);
         }
         $sid = (int)$s['id'];
+        $poste = visioPoste($in['poste'] ?? '');
+        $ici = (string)($s['poste_c'] ?? '');
+        $navigateur = static fn(string $p): string => explode('.', $p)[0];
         if ($action === 'arrivee') {
+            $autre = $poste !== '' && $ici !== '' && $navigateur($poste) !== $navigateur($ici);
+            if ($autre && visioClientPresent($s)) {
+                visioFin(409, ['ok' => false, 'erreur' => 'quelqu\'un y est déjà avec ce lien. Si c\'est vous sur un autre appareil, fermez-y la page, attendez quinze secondes']);
+            }
+            if ($autre && $s['admise']) { // autre appareil : le praticien refait entrer
+                $db->prepare('UPDATE visio_salles SET admise = 0 WHERE id = ?')->execute([$sid]);
+            }
+            if ($poste !== '') {
+                $db->prepare('UPDATE visio_salles SET poste_c = ? WHERE id = ?')->execute([$poste, $sid]);
+            }
             $accord = isset($in['accord_transcription']) ? (int)!empty($in['accord_transcription']) : null; // null : question non posée
             $db->prepare("UPDATE visio_salles SET client_arrive_at = COALESCE(client_arrive_at, NOW()), client_vu_at = NOW(), accord_transcription = ?, accord_at = IF(? IS NULL, NULL, NOW()) WHERE id = ?")
                 ->execute([$accord, $accord, $sid]);
@@ -55,9 +68,12 @@ try {
             $s = visioSalleParToken($db, (string)$in['t']);
             visioFin(200, ['ok' => true, 'etat' => visioEtat($s), 'dernier' => $dernier, 'ice' => visioIceServers()]);
         }
+        if ($poste !== '' && $ici !== '' && $poste !== $ici) { // séance reprise dans un autre onglet
+            visioFin(200, ['ok' => true, 'etat' => ['ailleurs' => true] + visioEtat($s), 'signaux' => []]);
+        }
         if ($action === 'signal') {
             $type = (string)($in['type'] ?? '');
-            if (!in_array($type, ['answer', 'ice', 'bye'], true)) {
+            if (!in_array($type, ['answer', 'ice', 'bye', 'rappel'], true)) {
                 visioFin(400, ['ok' => false, 'erreur' => 'Type inconnu.']);
             }
             visioSignal($db, $sid, 'c', $type, $in['contenu'] ?? null);
@@ -97,6 +113,18 @@ try {
         visioFin(404, ['ok' => false, 'erreur' => 'Aucune visio ouverte.']);
     }
     $sid = (int)$s['id'];
+    // Un seul onglet, un seul appareil tient l'appel : sinon les deux se le reprennent sans fin
+    $poste = visioPoste($in['poste'] ?? '');
+    $tenu = $poste !== '' && !empty($s['poste_p']) && $s['poste_p'] !== $poste;
+    if ($action === 'ouvrir' && $tenu && empty($in['prendre']) && $s['praticien_vu_at'] && time() - strtotime($s['praticien_vu_at']) < 10) {
+        visioFin(200, ['ok' => true, 'ailleurs' => true]);
+    }
+    if ($tenu && in_array($action, ['poll', 'signal'], true)) {
+        visioFin(200, ['ok' => true, 'etat' => ['ailleurs' => true] + visioEtat($s), 'signaux' => []]);
+    }
+    if ($poste !== '' && in_array($action, ['ouvrir', 'poll'], true)) {
+        $db->prepare('UPDATE visio_salles SET poste_p = ?, praticien_vu_at = NOW() WHERE id = ?')->execute([$poste, $sid]);
+    }
     switch ($action) {
         case 'ouvrir':
             $dernier = (int)$db->query("SELECT COALESCE(MAX(id), 0) FROM visio_signaux WHERE salle_id = $sid")->fetchColumn();

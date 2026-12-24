@@ -112,6 +112,9 @@ if ($rdvId) {
 }
 $deplace = $ancien && ($ancien['date_rdv'] !== $dateRdv || substr((string)$ancien['heure_debut'], 0, 5) !== substr($heureDebut, 0, 5));
 
+// Annulé puis enregistré à une date à venir : il a de nouveau lieu
+$replanifie = $ancien && $ancien['statut'] === 'annule' && strtotime("$dateRdv $heureDebut") >= time();
+
 if ($rdvId) {
     // Mise à jour
     $stmt = $db->prepare("
@@ -130,7 +133,15 @@ if ($rdvId) {
         (int)$visioEnabled,
         $rdvId, $userId
     ]);
-    flashSet('success', 'Rendez-vous modifié avec succès.');
+    if ($replanifie) {
+        $db->prepare("UPDATE rendez_vous SET statut = 'planifie', rappel_envoye = 0, rappel_essais = 0 WHERE id = ? AND user_id = ? AND statut = 'annule'")->execute([$rdvId, $userId]);
+        try {
+            $db->prepare("UPDATE rendez_vous SET resa_etat = 'confirmee' WHERE id = ? AND user_id = ? AND resa_etat IN ('annulee', 'refusee') AND client_id IS NOT NULL")->execute([$rdvId, $userId]);
+        } catch (PDOException $e) {
+            // colonnes de la réservation créées à la prochaine mise à niveau
+        }
+    }
+    flashSet('success', $replanifie ? 'Rendez-vous replanifié : il a de nouveau lieu.' : 'Rendez-vous modifié avec succès.');
     $rdvEnregistre = $rdvId;
 } else {
     // Création
@@ -180,15 +191,15 @@ if ($clientId && $visioEnabled && formuleAuMoins($userId, 'pro')) {
         $stR = $db->prepare("SELECT * FROM rendez_vous WHERE id = ? AND user_id = ?");
         $stR->execute([$rdvEnregistre, $userId]);
         $rdvLu = $stR->fetch();
-        if ($rdvLu && !rdvVisioFaite($db, $rdvLu)) {
+        if ($rdvLu && ($replanifie || !rdvVisioFaite($db, $rdvLu))) {
             rdvPreparerVisio($db, $rdvLu, $userId);
         }
     } catch (Throwable $e) {
         error_log('Visio du rendez-vous : ' . $e->getMessage());
     }
 }
-if ($deplace && $clientId && getPost('envoyer_confirmation') !== '1') {
-    flashSet('warning', "Rendez-vous déplacé. Le client n'a pas été prévenu : pensez à l'avertir.");
+if (($deplace || $replanifie) && $clientId && getPost('envoyer_confirmation') !== '1') {
+    flashSet('warning', ($replanifie ? 'Rendez-vous replanifié' : 'Rendez-vous déplacé') . ". Le client n'a pas été prévenu : pensez à l'avertir.");
 }
 
 // Confirmation par e-mail à la cliente (avec le lien de visio si besoin)

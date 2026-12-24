@@ -36,7 +36,7 @@ $totalConsult = array_sum($consultMensuel);
 $moyenneParConsult = $totalConsult > 0 ? $totalCA / $totalConsult : 0;
 
 // Nouveaux clients cette année
-$stmt = $db->prepare("SELECT COUNT(*) FROM clients WHERE user_id = ? AND YEAR(created_at) = ?");
+$stmt = $db->prepare("SELECT COUNT(*) FROM clients WHERE user_id = ? AND archive_at IS NULL AND YEAR(created_at) = ?");
 $stmt->execute([$userId, $annee]);
 $nouveauxClients = $stmt->fetchColumn();
 

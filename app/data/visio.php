@@ -38,6 +38,13 @@ function syncVisioSchema(PDO $db): array
         INDEX (salle_id, id),
         FOREIGN KEY (salle_id) REFERENCES visio_salles(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Poste (navigateur) qui tient l'appel, de chaque côté : un seul à la fois
+    $cols = $db->query('SHOW COLUMNS FROM visio_salles')->fetchAll(PDO::FETCH_COLUMN);
+    foreach (['poste_p' => 'VARCHAR(80) NULL', 'praticien_vu_at' => 'DATETIME NULL', 'poste_c' => 'VARCHAR(80) NULL'] as $col => $def) {
+        if (!in_array($col, $cols, true)) {
+            $db->exec("ALTER TABLE visio_salles ADD COLUMN $col $def");
+        }
+    }
     return ['Tables de la visio vérifiées (visio_salles, visio_signaux).'];
 }
 
@@ -156,9 +163,11 @@ function visioSalle(PDO $db, int $consultId, int $userId, bool $creer = false, ?
     $st->execute([$consultId, $userId]);
     $s = $st->fetch() ?: null;
     if ($s && $creer && ($s['statut'] === 'terminee' || $s['expire_at'] < date('Y-m-d H:i:s'))) {
-        // nouvelle séance de visio : nouveau lien, tout repart de zéro
-        $db->prepare("DELETE FROM visio_salles WHERE id = ?")->execute([$s['id']]);
-        $s = null;
+        // Rouverte : tout repart de zéro, sauf le lien, que le client a peut-être déjà reçu
+        $db->prepare("DELETE FROM visio_signaux WHERE salle_id = ?")->execute([$s['id']]);
+        $db->prepare("UPDATE visio_salles SET statut = 'ouverte', client_arrive_at = NULL, client_vu_at = NULL, admise = 0, accord_transcription = NULL, accord_at = NULL,
+            poste_p = NULL, praticien_vu_at = NULL, poste_c = NULL, expire_at = ? WHERE id = ?")->execute([$expire, $s['id']]);
+        return visioSalle($db, $consultId, $userId);
     }
     if (!$s && $creer) {
         $db->prepare("INSERT INTO visio_salles (consultation_id, user_id, token, expire_at) VALUES (?, ?, ?, ?)")
@@ -208,13 +217,33 @@ function visioSignaux(PDO $db, int $salleId, string $pour, int $depuis): array
     return array_map(fn($r) => ['id' => (int)$r['id'], 'type' => $r['type'], 'contenu' => $r['contenu'] === null ? null : json_decode($r['contenu'], true)], $st->fetchAll());
 }
 
+/** Identifiant de poste envoyé par la page (« navigateur » ou « navigateur.onglet »), nettoyé. */
+function visioPoste($v): string
+{
+    return is_string($v) && preg_match('/^[a-z0-9]{6,36}(\.[a-z0-9]{4,36})?$/', $v) ? $v : '';
+}
+
+/** Client présent dans la salle ou dans l'appel (page ouverte il y a moins de 15 secondes) ? */
+function visioClientPresent(array $s): bool
+{
+    return $s['client_arrive_at'] !== null && $s['client_vu_at'] && time() - strtotime($s['client_vu_at']) < 15;
+}
+
+/** En visio avec un client qui n'a pas accepté la transcription : aucun son ne doit être transcrit. */
+function visioTranscriptionRefusee(PDO $db, int $consultId, int $userId): bool
+{
+    $st = $db->prepare("SELECT 1 FROM visio_salles WHERE consultation_id = ? AND user_id = ? AND statut = 'ouverte' AND admise = 1
+        AND client_vu_at > NOW() - INTERVAL 30 SECOND AND COALESCE(accord_transcription, 0) = 0");
+    $st->execute([$consultId, $userId]);
+    return (bool)$st->fetchColumn();
+}
+
 /** État public de la salle, vu par l'un ou l'autre côté. */
 function visioEtat(array $s): array
 {
-    $vu = $s['client_vu_at'] ? strtotime($s['client_vu_at']) : 0;
     return [
         'statut' => $s['statut'],
-        'client_present' => $s['client_arrive_at'] !== null && time() - $vu < 15,
+        'client_present' => visioClientPresent($s),
         'client_arrive_at' => $s['client_arrive_at'],
         'admise' => (bool)$s['admise'],
         'accord_transcription' => $s['accord_transcription'] === null ? null : (bool)$s['accord_transcription'],
@@ -254,7 +283,8 @@ function visioFichePourCliente(string $nom): ?array
                     $sections[] = ['titre' => $titre, 'texte' => trim((string)$f[$k])];
                 }
             }
-            return ['titre' => $nom, 'sections' => $sections];
+            // le nom de la fiche est celui d'un trouble de santé : il reste chez le praticien
+            return ['titre' => 'Conseils pour votre quotidien', 'sections' => $sections];
         }
     }
     return null;

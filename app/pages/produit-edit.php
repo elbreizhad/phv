@@ -20,6 +20,11 @@ if ($produitId) {
         redirect('produits');
     }
 }
+$saisie = saisieReprise('produit'); // refusée : remise telle quelle
+if ($saisie) {
+    $p = array_merge($p, array_intersect_key(array_filter($saisie, 'is_scalar'), array_flip(['nom', 'laboratoire', 'categorie', 'posologie', 'duree', 'lien', 'notes'])),
+        ['actif' => ($saisie['actif'] ?? '') === '1' ? 1 : 0, 'fiches' => json_encode(array_values(array_filter((array)($saisie['fiches'] ?? []), 'is_string')))]);
+}
 $fichesProduit = $p['fiches'] ? (json_decode($p['fiches'], true) ?: []) : [];
 
 // Fiches pathologies regroupées par système, pour relier le produit
@@ -91,8 +96,9 @@ $img = produitPhotoUrl($p['photo']);
                     <img src="<?= e($img) ?>" alt="" style="width:110px;height:110px;object-fit:contain;border-radius:10px;border:1px solid #e5e7eb;background:#f5f7f4">
                 <?php endif; ?>
                 <div>
-                    <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="form-control">
-                    <p class="text-sm text-muted" style="margin:.4rem 0 0">JPEG, PNG ou WebP, 3 Mo maximum. Elle apparaîtra dans le PHV remis au client.</p>
+                    <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="form-control" aria-label="Photo du produit"
+                        onchange="const f=this.files[0];if(f&&f.size>8*1024*1024){alert('Cette photo dépasse 8 Mo : choisissez-en une plus légère.');this.value=''}">
+                    <p class="text-sm text-muted" style="margin:.4rem 0 0">JPEG, PNG ou WebP, 8 Mo maximum. Elle apparaîtra dans le PHV remis au client.</p>
                     <?php if ($img): ?>
                         <label class="text-sm" style="display:block;margin-top:.4rem"><input type="checkbox" name="supprimer_photo" value="1"> Retirer la photo actuelle</label>
                     <?php endif; ?>

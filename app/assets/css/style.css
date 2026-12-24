@@ -2628,3 +2628,7 @@ a.ios-action:hover { color: var(--sage-700); }
 .liens-legaux a { padding: .35rem 0; color: var(--sage-700); text-decoration: underline; text-underline-offset: 2px; }
 .login-card .liens-legaux { padding: 1.5rem 0 0; }
 @media print { .liens-legaux { display: none; } }
+
+/* Rendez-vous annulé : visible, mais on ne le confond pas avec un vrai */
+.rdv-annule { opacity: .5; }
+.rdv-annule, .rdv-annule * { text-decoration: line-through; }

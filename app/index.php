@@ -60,11 +60,11 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 19;
+const SCHEMA_APPLI_VERSION = 20;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
-    foreach (['demandes' => 'syncDemandesSchema', 'reservation' => 'syncReservationSchema', 'adresses' => 'syncAdresseSchema', 'rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncPhvEnvoi', 'paiements' => 'syncPaiementsSchema', 'abonnements' => 'syncAbonnementsSchema'] as $f => $fn) {
+    foreach (['demandes' => 'syncDemandesSchema', 'reservation' => 'syncReservationSchema', 'adresses' => 'syncAdresseSchema', 'rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncPhvEnvoi', 'paiements' => 'syncPaiementsSchema', 'visio' => 'syncVisioSchema', 'abonnements' => 'syncAbonnementsSchema'] as $f => $fn) {
         try {
             require_once __DIR__ . '/data/' . $f . '.php';
             $fn(getDB());
@@ -176,6 +176,7 @@ if (isLoggedIn() && $_SERVER['REQUEST_METHOD'] === 'GET') {
 $validPages = [
     'login',
     'logout',
+    'reprise',
     'install',
     'dashboard',
     'demarrage',
@@ -294,8 +295,16 @@ if (!in_array($page, $validPages) || !file_exists(__DIR__ . '/pages/' . $page . 
     $page = 'dashboard';
 }
 
+// Saisie envoyée après la fin de la session : proposée dès le retour
+if ($page === 'dashboard' && $_SERVER['REQUEST_METHOD'] === 'GET' && envoiGarde()) {
+    redirect('reprise');
+}
+
 // Actions POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isLoggedIn()) {
+        unset($_SESSION['envoi_garde']);
+    }
     $action = getPost('action');
     // Depuis une page publique (contrôles de connexion et d'abonnement non faits),
     // seules les étapes de connexion passent ; ces pages traitent elles-mêmes leurs formulaires.

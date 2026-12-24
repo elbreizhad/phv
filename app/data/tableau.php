@@ -209,18 +209,20 @@ function tdbTaches(PDO $db, int $uid): array
 {
     $vus = tdbVus($db, $uid);
     $t = [];
+    require_once __DIR__ . '/formules.php';
+    $pro = isAdmin() || formuleAuMoins($uid, 'pro'); // passé à Essentiel : la page des demandes ne s'ouvre plus
     // 0. Rendez-vous pris en ligne, à confirmer
     require_once __DIR__ . '/reservation.php';
     foreach (tdbLignes($db, "SELECT id, resa_prenom, resa_nom, date_rdv, heure_debut, prestation_nom, resa_lieu FROM rendez_vous
             WHERE user_id = ? AND resa_etat IN ('nouvelle', 'attente') AND statut = 'planifie' AND date_rdv >= CURDATE() ORDER BY date_rdv, heure_debut LIMIT 10", [$uid]) as $r) {
         $t[] = ['cle' => 'resa-' . $r['id'], 't' => 'rdv', 'ic' => '📅', 'titre' => 'Rendez-vous à confirmer · ' . trim($r['resa_prenom'] . ' ' . $r['resa_nom']),
             'detail' => resaDateFr($r['date_rdv'], false) . ' à ' . str_replace(':', 'h', substr($r['heure_debut'], 0, 5)) . ' · ' . $r['prestation_nom'] . ' · ' . mb_strtolower(RESA_LIEUX[$r['resa_lieu']] ?? ''),
-            'actions' => [['libelle' => 'Accepter ou refuser', 'principal' => true, 'url' => url('demandes')], ['libelle' => 'Voir la journée', 'url' => url('agenda', ['date' => $r['date_rdv'], 'vue' => 'jour'])]]];
+            'actions' => [...($pro ? [['libelle' => 'Accepter ou refuser', 'principal' => true, 'url' => url('demandes')]] : []), ['libelle' => 'Voir la journée', 'url' => url('agenda', ['date' => $r['date_rdv'], 'vue' => 'jour'])]]];
     }
     // 1. Demandes de rendez-vous venues de la page publique
-    foreach (tdbLignes($db, "SELECT id, prenom, nom, email, type_seance, disponibilites, message, created_at, offre, lieu
+    foreach (!$pro ? [] : (tdbLignes($db, "SELECT id, prenom, nom, email, type_seance, disponibilites, message, created_at, offre, lieu
             FROM demandes_rdv WHERE user_id = ? AND statut = 'nouvelle' ORDER BY created_at DESC LIMIT 10", [$uid]) ?: tdbLignes($db,
-            "SELECT id, prenom, nom, email, type_seance, disponibilites, message, created_at FROM demandes_rdv WHERE user_id = ? AND statut = 'nouvelle' ORDER BY created_at DESC LIMIT 10", [$uid]) as $d) {
+            "SELECT id, prenom, nom, email, type_seance, disponibilites, message, created_at FROM demandes_rdv WHERE user_id = ? AND statut = 'nouvelle' ORDER BY created_at DESC LIMIT 10", [$uid])) as $d) {
         $nom = trim($d['prenom'] . ' ' . $d['nom']);
         $type = ($d['offre'] ?? '') ?: ($d['type_seance'] === 'suivi' ? 'suivi' : 'première séance');
         $t[] = ['cle' => 'dem-' . $d['id'], 't' => 'rdv', 'ic' => '📩', 'titre' => 'Demande de rendez-vous · ' . $nom,

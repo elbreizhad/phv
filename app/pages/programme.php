@@ -13,7 +13,7 @@ $token = (string)getGet('t', '');
 $programmePartage = null;
 if (preg_match('/^[a-f0-9]{32}$/', $token)) {
     try {
-        $st = getDB()->prepare("SELECT consultation_id, user_id FROM phv_beta WHERE partage_token = ?");
+        $st = getDB()->prepare("SELECT p.consultation_id, p.user_id FROM phv_beta p JOIN users u ON u.id = p.user_id AND u.actif = 1 WHERE p.partage_token = ?");
         $st->execute([$token]);
         $programmePartage = $st->fetch() ?: null;
     } catch (PDOException $e) {

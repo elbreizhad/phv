@@ -41,6 +41,9 @@ if (getPost('ia') === '1') {
     }
     $actuel = phvBetaContenu($db, $consultId);
     $brouillon['fiches'] = array_values(array_unique(array_merge($actuel['fiches'], $brouillon['fiches'])));
+    if (!phvBetaVide($actuel)) {
+        $brouillon['precedent'] = phvBetaGarder($actuel); // un PHV déjà commencé se retrouve d'un clic
+    }
     phvBetaEnregistrer($db, $consultId, $userId, $brouillon);
     flashSet('success', "Brouillon rédigé par l'IA : relisez chaque section, vérifiez les points signalés, puis cochez « J'ai relu et validé ».");
     redirect('phv-beta', ['id' => $consultId]);

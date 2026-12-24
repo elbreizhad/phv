@@ -234,6 +234,26 @@ function consultBetaCreer(PDO $db, int $consultId, int $userId): void
  */
 function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in): array
 {
+    consultBetaCreer($db, $consultId, $userId);
+    // Deux appareils qui enregistrent au même instant passent l'un après l'autre : la fusion relit toujours la dernière version
+    $db->beginTransaction();
+    try {
+        $db->prepare('SELECT 1 FROM consultation_beta WHERE consultation_id = ? FOR UPDATE')->execute([$consultId]);
+        $etat = consultBetaFusionner($db, $consultId, $userId, $in);
+        if ($db->inTransaction()) {
+            $db->commit();
+        }
+        return $etat;
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw $e;
+    }
+}
+
+function consultBetaFusionner(PDO $db, int $consultId, int $userId, array $in): array
+{
     $actuel = consultBetaCharger($db, $consultId, $userId);
     $modes = consultBetaModes();
     $mode = isset($modes[$in['mode'] ?? '']) ? $in['mode'] : $actuel['mode'];
@@ -264,6 +284,13 @@ function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in)
         $t = (string)($n['t'] ?? '');
         if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $t)) {
             $t = $notes[$id]['t'] ?? date('Y-m-d H:i:s');
+        }
+        // Même note réécrite autrement dans un autre onglet : les deux versions restent
+        $enBase = (string)($notes[$id]['texte'] ?? '');
+        $vue = isset($n['avant']) ? trim((string)$n['avant']) : null;
+        if ($vue !== null && $enBase !== '' && $enBase !== $vue && !str_contains($texte, $enBase) && !str_contains($enBase, $texte)) {
+            $copie = mb_substr($id, 0, 30) . '-v' . substr(md5($enBase), 0, 6);
+            $notes[$copie] = ['id' => $copie] + $notes[$id];
         }
         $theme = (string)($n['theme'] ?? '');
         $notes[mb_substr($id, 0, 40)] = ['id' => mb_substr($id, 0, 40), 't' => $t, 'texte' => $texte, 'theme' => isset($themes[$theme]) ? $theme : '',
@@ -472,24 +499,26 @@ function consultBetaPrecedente(PDO $db, int $userId, array $consultation): ?arra
     return $out;
 }
 
-/** Séances préparées à l'avance (rappel, lien de visio) et pas encore commencées : [id => true]. */
+/** Séances préparées à l'avance (rappel, lien de visio) et pas encore commencées : [id => true, ou « annulee » si son rendez-vous l'est]. */
 function consultBetaAVenir(PDO $db, int $userId): array
 {
     try {
-        $st = $db->prepare("SELECT c.id FROM consultations c JOIN consultation_beta b ON b.consultation_id = c.id
+        $st = $db->prepare("SELECT c.id, (SELECT COUNT(*) > 0 AND SUM(r.statut <> 'annule') = 0 FROM rendez_vous r WHERE r.consultation_id = c.id)
+            FROM consultations c JOIN consultation_beta b ON b.consultation_id = c.id
             WHERE c.user_id = ? AND c.statut = 'en_cours' AND c.date_consultation >= CURDATE() AND b.debut_at IS NULL AND COALESCE(JSON_LENGTH(b.notes), 0) = 0");
         $st->execute([$userId]);
-        return array_fill_keys(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)), true);
+        return array_map(static fn($annulee) => $annulee ? 'annulee' : true, $st->fetchAll(PDO::FETCH_KEY_PAIR));
     } catch (PDOException $e) {
         return [];
     }
 }
 
 /** Statut à afficher : [libellé, classe du badge, texte du bouton]. */
-function consultStatut(string $statut, bool $aVenir = false): array
+function consultStatut(string $statut, bool|string $aVenir = false): array
 {
     return match (true) {
-        $aVenir => ['Prévue', 'badge-info', 'Préparer'],
+        $aVenir === 'annulee' => ['Annulée', 'badge-secondary', 'Voir'],
+        (bool)$aVenir => ['Prévue', 'badge-info', 'Préparer'],
         $statut === 'terminee' => ['Terminée', 'badge-success', 'Voir'],
         $statut === 'phv' => ['PHV à envoyer', 'badge-sage', 'Continuer le PHV'],
         $statut === 'synthese' => ['Synthèse', 'badge-info', 'Continuer'],

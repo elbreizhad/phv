@@ -23,7 +23,7 @@ $suivante = $cles[$rang + 1] ?? 'fin';
 $precedente = $rang > 0 ? $cles[$rang - 1] : null;
 
 $erreur = '';
-$saisie = [];
+$saisie = saisieReprise('demarrage-' . $etape) ?? []; // étape refusée : saisie remise telle quelle
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'demarrage' && $etape !== 'fin') {
     $saisie = $_POST;
     try {
@@ -40,6 +40,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'demarrage' &
     } catch (RuntimeException $e) {
         $erreur = messageErreur($e);
     }
+    // Retour sur la page en GET : « page précédente » et « actualiser » restent possibles
+    saisieGarder('demarrage-' . $etape);
+    $_SESSION['demarrage_erreur'] = $erreur;
+    redirect('demarrage', ['etape' => $etape]);
+}
+if (!empty($_SESSION['demarrage_erreur'])) {
+    $erreur = (string)$_SESSION['demarrage_erreur'];
+    unset($_SESSION['demarrage_erreur']);
 }
 
 // Valeurs affichées : la saisie refusée, sinon ce qui est enregistré
@@ -57,7 +65,7 @@ $abo = isAdmin() ? null : getSubscription($uid);
 $finEssai = !$abo || $abo['statut'] !== 'essai' ? null : (($abo['stripe_statut'] ?? '') === 'trialing' ? $abo['prochain_prelevement'] : $abo['date_fin']);
 $flash = flashGet();
 $titres = ['cabinet' => ['Votre cabinet', 'Ces informations figurent sur vos factures et vos programmes d\'hygiène vitale.'],
-    'seances' => ['Vos séances et vos tarifs', 'Ils servent pour vos factures, vos demandes de règlement et votre page publique.'],
+    'seances' => ['Vos séances et vos tarifs', 'Ils servent pour vos factures et vos demandes de règlement' . (isset($etapes['page']) ? ', et sur votre page publique.' : '.')],
     'reglement' => ['Comment vos clients vous règlent', 'Vous pouvez en proposer plusieurs : le client choisit.'],
     'page' => ['Votre page publique', 'Votre vitrine sur naturovisio.fr. Vous pourrez l\'enrichir ensuite.'],
     'fin' => [demarrageReste($etapes) === null ? 'Votre cabinet est prêt' : 'Presque prêt', '']];

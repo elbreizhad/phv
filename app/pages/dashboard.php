@@ -301,7 +301,7 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
                         <?php foreach ($dernieres as $c): ?>
                             <?php
                             $stepPage = 'consultation-step' . $c['current_step'];
-                            [$statusLabel, $statusBadge, $statusBouton] = consultStatut((string)$c['statut'], isset($aVenir[(int)$c['id']]));
+                            [$statusLabel, $statusBadge, $statusBouton] = consultStatut((string)$c['statut'], $aVenir[(int)$c['id']] ?? false);
                             ?>
                             <tr>
                                 <td><strong><?= e($c['client_prenom'] . ' ' . $c['client_nom']) ?></strong></td>

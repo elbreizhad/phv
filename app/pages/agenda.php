@@ -79,7 +79,7 @@ $clients = $clientsStmt->fetchAll();
 
 // Stats du jour
 $today = date('Y-m-d');
-$stmtToday = $db->prepare("SELECT COUNT(*) FROM rendez_vous WHERE user_id = ? AND date_rdv = ?");
+$stmtToday = $db->prepare("SELECT COUNT(*) FROM rendez_vous WHERE user_id = ? AND date_rdv = ? AND statut <> 'annule'");
 $stmtToday->execute([$userId, $today]);
 $rdvAujourdhui = $stmtToday->fetchColumn();
 
@@ -219,7 +219,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                             <div class="calendar-day <?= $isToday ? 'today' : '' ?>">
                                 <div class="day-number"><?= $jour ?></div>
                                 <?php foreach (array_slice($rdvJour, 0, 3) as $rdv): ?>
-                                    <div class="day-event" style="background-color: <?= e($rdv['couleur'] ?? '#4a6741') ?>20; border-left-color: <?= e($rdv['couleur'] ?? '#4a6741') ?>;" onclick="viewRdv(<?= $rdv['id'] ?>)">
+                                    <div class="day-event<?= $rdv['statut'] === 'annule' ? ' rdv-annule' : '' ?>" style="background-color: <?= e($rdv['couleur'] ?? '#4a6741') ?>20; border-left-color: <?= e($rdv['couleur'] ?? '#4a6741') ?>;" onclick="viewRdv(<?= $rdv['id'] ?>)">
                                         <span class="event-time"><?= substr($rdv['heure_debut'], 0, 5) ?></span>
                                         <span class="event-title"><?= e($rdv['client_prenom'] ?? $rdv['titre']) ?></span>
                                     </div>
@@ -264,7 +264,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                                             $duree = $rdv['duree_minutes'] ?? 60;
                                             $hauteur = ($duree / 60) * 100;
                                             ?>
-                                            <div class="timeline-event" style="height: <?= $hauteur ?>%; background-color: <?= e($rdv['couleur'] ?? '#4a6741') ?>;" onclick="viewRdv(<?= $rdv['id'] ?>)">
+                                            <div class="timeline-event<?= $rdv['statut'] === 'annule' ? ' rdv-annule' : '' ?>" style="height: <?= $hauteur ?>%; background-color: <?= e($rdv['couleur'] ?? '#4a6741') ?>;" onclick="viewRdv(<?= $rdv['id'] ?>)">
                                                 <div class="event-content">
                                                     <strong><?= e($rdv['client_prenom'] ? $rdv['client_prenom'] . ' ' . $rdv['client_nom'] : $rdv['titre']) ?></strong>
                                                     <span><?= substr($rdv['heure_debut'], 0, 5) ?> - <?= substr($rdv['heure_fin'], 0, 5) ?></span>
@@ -317,7 +317,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                                             $heureRdv = (int)substr($rdv['heure_debut'], 0, 2);
                                             if ($heureRdv === $h) {
                                                 ?>
-                                                <div class="week-event" style="background-color: <?= e($rdv['couleur'] ?? '#4a6741') ?>;" onclick="viewRdv(<?= $rdv['id'] ?>)">
+                                                <div class="week-event<?= $rdv['statut'] === 'annule' ? ' rdv-annule' : '' ?>" style="background-color: <?= e($rdv['couleur'] ?? '#4a6741') ?>;" onclick="viewRdv(<?= $rdv['id'] ?>)">
                                                     <span class="event-time"><?= substr($rdv['heure_debut'], 0, 5) ?></span>
                                                     <span class="event-client"><?= e($rdv['client_prenom'] ?? $rdv['titre']) ?></span>
                                                 </div>
@@ -394,7 +394,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
 
 <!-- Modal Nouveau RDV -->
 <div id="rdv-modal" class="modal" style="display: none;">
-    <div class="modal-backdrop" onclick="closeRdvModal()"></div>
+    <div class="modal-backdrop" onclick="if(!rdvModifie()||confirm('Fermer sans enregistrer ce rendez-vous ?'))closeRdvModal()"></div>
     <div class="modal-content">
         <div class="modal-header">
             <h3 id="modal-title">Nouveau rendez-vous</h3>
@@ -527,6 +527,7 @@ function openRdvModal(date = null, hour = null) {
     }
     seancePourClient();
     updateTitreVisibility();
+    rdvDepart = rdvSaisie();
 }
 
 const SEANCES = <?= json_encode($seancesRdv, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
@@ -563,6 +564,11 @@ function demandeAffichee(oui) {
     if (info) info.style.display = oui ? '' : 'none';
     if (champ) champ.disabled = !oui;
 }
+
+// Saisie du rendez-vous à l'ouverture de la fenêtre : un clic à côté ne l'efface pas sans demander
+let rdvDepart = '';
+const rdvSaisie = () => new URLSearchParams(new FormData(document.getElementById('rdv-form'))).toString();
+const rdvModifie = () => rdvSaisie() !== rdvDepart;
 
 function closeRdvModal() {
     document.getElementById('rdv-modal').style.display = 'none';
@@ -677,7 +683,7 @@ function viewRdv(id) {
                 document.getElementById('rdv-view-modal').style.display = 'flex';
                 return;
             }
-            actions += `<button type="button" class="btn btn-outline" onclick="editRdv(${rid})">Modifier</button>`;
+            actions += `<button type="button" class="btn btn-outline" onclick="editRdv(${rid})">${rdv.statut === 'annule' ? 'Replanifier' : 'Modifier'}</button>`;
             if (rdv.statut === 'planifie') {
                 actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-confirm')}${champ('rdv_id', rid)}<button type="submit" class="btn btn-success">Confirmer</button></form>`;
             }
@@ -746,6 +752,7 @@ function editRdv(id) {
                 document.getElementById('rdv_tarif').value = rdv.tarif || '';
                 document.getElementById('rdv_notes').value = rdv.notes || '';
                 updateTitreVisibility();
+                rdvDepart = rdvSaisie();
                 document.getElementById('rdv-modal').style.display = 'flex';
             }
         });
@@ -783,8 +790,8 @@ updateTitreVisibility();
 
 // Click sur cellule pour créer RDV
 document.querySelectorAll('.week-cell, .hour-slot').forEach(cell => {
-    cell.addEventListener('dblclick', function() {
-        if (AGENDA_LECTURE) return;
+    cell.addEventListener('dblclick', function(e) {
+        if (AGENDA_LECTURE || e.target.closest('.week-event, .timeline-event')) return;
         const date = this.dataset.date;
         const hour = this.dataset.hour;
         openRdvModal(date, hour);

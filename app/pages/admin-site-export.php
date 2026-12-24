@@ -10,7 +10,7 @@ $out = fopen('php://output', 'w');
 fwrite($out, "\xEF\xBB\xBF"); // pour Excel
 fputcsv($out, ['email', 'theme', 'inscription'], ';');
 foreach ($rows as $r) {
-    fputcsv($out, [$r['email'], siteThemeLibelle($r['theme']), $r['created_at']], ';');
+    fputcsv($out, [(strpbrk((string)$r['email'][0], '=+-@') !== false ? "'" : '') . $r['email'], siteThemeLibelle($r['theme']), $r['created_at']], ';');
 }
 fclose($out);
 exit;

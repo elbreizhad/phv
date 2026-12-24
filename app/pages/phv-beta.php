@@ -379,6 +379,7 @@ body.plein-ecran .main-content{margin-left:0!important}
     <input type="hidden" name="action" value="<?= $atelier ? 'phv-modele-save' : 'phv-beta-save' ?>">
     <?php if ($atelier): ?><input type="hidden" name="modele_id" value="<?= $modeleId ?>"><?php endif; ?>
     <input type="hidden" name="consultation_id" value="<?= $consultId ?>">
+    <?php if (!$atelier): ?><input type="hidden" name="version" value="<?= phvBetaVersion($db, $consultId) ?>"><?php endif; ?>
     <input type="hidden" name="apres" id="pbApres" value="">
     <input type="hidden" name="modules_json" id="pbModulesJson" value="">
     <input type="hidden" name="modele_op" id="pcModeleOp" value="">
@@ -561,7 +562,7 @@ body.plein-ecran .main-content{margin-left:0!important}
 
         <main class="pc-c" id="pcCentre" aria-label="Document">
             <?php if ($flashPage): ?>
-                <div class="alert alert-<?= e($flashPage['type']) ?> pc-flash" role="status"><span style="white-space:pre-line"><?= e(trim($flashPage['message'])) ?></span></div>
+                <div class="alert alert-<?= e($flashPage['type']) ?> pc-flash" data-flash role="status"><span style="white-space:pre-line"><?= e(trim($flashPage['message'])) ?></span></div>
             <?php endif; ?>
             <?php if ($contenu['nouveau'] && !empty($contenu['repris'])): ?>
                 <div class="alert alert-info pc-flash">Les textes de l'ancien PHV ont été repris pour démarrer.</div>
@@ -781,6 +782,11 @@ const form=$('#pbForm'),zone=$('#pbMods'),pc=$('#pc');
 const S={};BLOCS.forEach(b=>S[b.id]=b);
 let sel=null,modifie=false,nId=0;
 
+/* Entrée dans un champ d'une ligne : ne lance ni l'aperçu ni l'enregistrement */
+form.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.defaultPrevented||!e.target.matches('input:not([type=checkbox]):not([type=radio]):not([type=button])'))return;
+  e.preventDefault();if(e.target.id==='pcModeleNom')$('#pcModeleOk').click();
+});
 /* ---- état « enregistré / modifications » ---- */
 function marquer(){if(modifie)return;modifie=true;const e=$('#pcEtat');e.textContent='Non enregistré';e.title='Modifications non enregistrées';e.classList.add('modif')}
 form.addEventListener('input',e=>{const t=e.target;if(t.closest('#pcDlgIa,#pcDlgModele,#pcModele,#pcTabStyle')||(t.closest('#pcTabBiblio')&&t.type!=='checkbox'))return;marquer()});
