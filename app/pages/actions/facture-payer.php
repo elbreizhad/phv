@@ -32,6 +32,12 @@ if (factureEstProvisoire((string)$facture['numero_facture']) && ($manque = factu
 
 // Le lien de paiement en ligne est fermé : le client ne peut pas payer deux fois
 require_once __DIR__ . '/../../data/paiements.php';
+if ($recu = payReglementRecu($db, $userId, $factureId)) {
+    factureAttribuerNumero($db, $factureId, $userId);
+    payFacturerRegle($db, ['facture_id' => $factureId] + $recu);
+    flashSet('warning', 'Le client avait déjà réglé ' . payEuros((int)$recu['montant_cents']) . ' le ' . formatDate(substr((string)$recu['payee_at'], 0, 10)) . ' : la facture est marquée payée à cette date. Ne l\'encaissez pas une seconde fois.');
+    redirect('facture-view', ['id' => $factureId]);
+}
 payRelierFacture($db, $userId, $factureId);
 $lien = paySeanceLiee($db, $userId, 'facture_id', $factureId);
 if (payFermerDemandes($db, $userId, $factureId)) {

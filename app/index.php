@@ -60,11 +60,11 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 18;
+const SCHEMA_APPLI_VERSION = 19;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
-    foreach (['demandes' => 'syncDemandesSchema', 'reservation' => 'syncReservationSchema', 'adresses' => 'syncAdresseSchema', 'rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncPhvEnvoi', 'paiements' => 'syncPaiementsSchema'] as $f => $fn) {
+    foreach (['demandes' => 'syncDemandesSchema', 'reservation' => 'syncReservationSchema', 'adresses' => 'syncAdresseSchema', 'rgpd' => 'syncRgpdSchema', 'automatismes' => 'syncAutomatismesSchema', 'ia-quota' => 'syncIaQuotaSchema', 'ia-credits' => 'syncIaCreditsSchema', 'fiches-biblio' => 'syncFichesBiblioSchema', 'consultation-beta' => 'syncConsultationBetaSchema', 'phv-style' => 'syncPhvStyleSchema', 'comptes' => 'syncComptesSchema', 'phv-beta' => 'syncPhvEnvoi', 'paiements' => 'syncPaiementsSchema', 'abonnements' => 'syncAbonnementsSchema'] as $f => $fn) {
         try {
             require_once __DIR__ . '/data/' . $f . '.php';
             $fn(getDB());
@@ -475,7 +475,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Pris en ligne : le client est prévenu
             if (($resa = resaDuPraticien($db, currentUserId(), $rdvId)) && !resaPasse($resa)) {
                 resaAnnuler($db, $resa, 'praticien');
-                $regle = payDuRdv($db, currentUserId(), $rdvId, 'paye')[0] ?? null;
+                $regle = payCumul(payDuRdv($db, currentUserId(), $rdvId, 'paye'));
                 flashSet($regle ? 'warning' : 'success', (emailPret() ? 'Rendez-vous annulé, le client est prévenu par e-mail.' : 'Rendez-vous annulé. L\'envoi d\'e-mails n\'est pas configuré : prévenez le client.')
                     . ($regle ? ' ' . rdvTexteRembourser($regle) : ''));
                 redirect('agenda');

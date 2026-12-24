@@ -186,7 +186,7 @@ if ($rub !== ''):
             <?= reglagesChamp('siret', 'SIRET', $val('siret', ($reg['siret'] ?? '') ?: (($user['siret'] ?? '') ?: ($pp['siret'] ?? ''))), 'maxlength="20" inputmode="numeric" placeholder="14 chiffres"') ?>
             <label class="ios-ligne ios-champ ios-haut"><span>Mentions en bas de facture</span><textarea name="mentions_facture" rows="3" maxlength="2000"><?= e($val('mentions_facture', factureMentionsDefaut($reg['mentions_facture'] ?? ''))) ?></textarea></label>
         </div>
-        <p class="ios-note">L'adresse et le SIRET sont obligatoires pour émettre une facture.</p>
+        <p class="ios-note">L'adresse et le SIRET sont obligatoires pour émettre une facture. En entreprise individuelle (micro-entreprise comprise), la mention « EI » ou « Entrepreneur individuel » doit accompagner votre nom : ajoutez-la dans « Nom du cabinet », par exemple « Camille Martin EI ».</p>
 
         <?php elseif ($rub === 'agenda'): ?>
         <div class="ios-groupe">

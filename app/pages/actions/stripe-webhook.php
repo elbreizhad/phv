@@ -59,6 +59,15 @@ try {
             webhookFin(200, 'Autre mode');
         }
         $sub = (array)($evt['data']['object'] ?? []);
+        // les événements peuvent arriver dans le désordre : l'état du moment, relu chez Stripe, fait foi
+        if (preg_match('/^sub_[A-Za-z0-9]{6,80}$/', (string)($sub['id'] ?? ''))) {
+            try {
+                $relu = stripeAppel('GET', '/v1/subscriptions/' . rawurlencode($sub['id']));
+                $sub = ($relu['id'] ?? '') === $sub['id'] ? $relu : $sub;
+            } catch (RuntimeException $e) {
+                // Stripe injoignable : l'événement reçu
+            }
+        }
         webhookFin(200, aboAppliquerAbonnement($db, $sub) ? 'Abonnement mis à jour' : 'Abonnement inconnu');
     }
     if (empty($evt['account']) && $evt['type'] === 'checkout.session.completed'
@@ -129,6 +138,11 @@ try {
             }
         }
         $partiel = (int)($charge['amount_refunded'] ?? 0);
+        // remboursement arrivé avant le paiement lui-même : Stripe le renverra
+        if ($pi !== '' && ($attendu = paySeanceParId($db, (int)($charge['metadata']['paiement_id'] ?? 0))) && in_array($attendu['statut'], ['a_payer', 'annule'], true)
+            && (string)$attendu['stripe_compte'] === (string)($evt['account'] ?? '')) {
+            webhookFin(500, 'Paiement pas encore reçu');
+        }
         if ($pi !== '' && empty($charge['refunded']) && $partiel > 0) {
             $db->prepare("UPDATE paiements_seance SET rembourse_cents = LEAST(?, montant_cents), rembourse_at = NOW()
                 WHERE stripe_paiement = ? AND stripe_compte = ? AND statut = 'paye' AND rembourse_cents < ?")

@@ -640,29 +640,85 @@ function payFermerDemandes(PDO $db, int $userId, int $factureId): bool
 }
 
 /**
+ * Règlement (p) et facture (f) de la même séance ? Séance connue des deux
+ * côtés : elle doit être la même. Facture sans séance : même montant depuis
+ * moins de 30 jours, et séance du règlement déjà faite au jour de la facture.
+ * Un client régulier paie souvent le même prix : le montant seul ne suffit pas.
+ */
+const PAY_MEME_SEANCE = "(
+    (f.consultation_id IS NOT NULL AND f.consultation_id = COALESCE(p.consultation_id, r.consultation_id))
+    OR (f.consultation_id IS NULL AND ROUND(f.montant_ttc * 100) = p.montant_cents AND p.created_at >= NOW() - INTERVAL 30 DAY
+        AND COALESCE(r.date_rdv, co.date_consultation, DATE(p.created_at)) <= f.date_facture))";
+const PAY_MEME_SEANCE_JOIN = 'LEFT JOIN rendez_vous r ON r.id = p.rdv_id AND r.user_id = p.user_id LEFT JOIN consultations co ON co.id = p.consultation_id';
+
+/**
  * Rattache à une facture la demande de règlement déjà envoyée pour la même
- * séance (faite pendant la visio, sans facture) : même consultation, sinon même
- * client et même montant depuis moins de 30 jours. Une séance, un seul règlement.
+ * séance (faite pendant la visio, sans facture). Une séance, un seul règlement.
  */
 function payRelierFacture(PDO $db, int $userId, int $factureId): void
 {
     try {
-        $st = $db->prepare("SELECT client_id, consultation_id, montant_ttc FROM factures f WHERE id = ? AND user_id = ? AND montant_ttc > 0
-            AND NOT EXISTS (SELECT 1 FROM paiements_seance p WHERE p.facture_id = f.id AND p.statut IN ('a_payer', 'paye'))");
+        $st = $db->prepare("SELECT p.id FROM factures f JOIN paiements_seance p ON p.user_id = f.user_id AND p.client_id = f.client_id " . PAY_MEME_SEANCE_JOIN . "
+            WHERE f.id = ? AND f.user_id = ? AND f.montant_ttc > 0 AND p.facture_id IS NULL AND p.statut = 'a_payer' AND " . PAY_MEME_SEANCE . "
+              AND NOT EXISTS (SELECT 1 FROM paiements_seance d WHERE d.facture_id = f.id AND d.statut IN ('a_payer', 'paye'))
+            ORDER BY p.id DESC LIMIT 1");
         $st->execute([$factureId, $userId]);
-        if (!($f = $st->fetch())) {
-            return;
-        }
-        $st = $db->prepare("SELECT id FROM paiements_seance WHERE user_id = ? AND client_id = ? AND facture_id IS NULL AND statut = 'a_payer'
-            AND (consultation_id = ? OR ((consultation_id IS NULL OR ? IS NULL) AND montant_cents = ? AND created_at >= NOW() - INTERVAL 30 DAY))
-            ORDER BY (consultation_id <=> ?) DESC, id DESC LIMIT 1");
-        $c = $f['consultation_id'];
-        $st->execute([$userId, (int)$f['client_id'], $c, $c, (int)round((float)$f['montant_ttc'] * 100), $c]);
         if ($id = (int)$st->fetchColumn()) {
             $db->prepare("UPDATE paiements_seance SET facture_id = ? WHERE id = ? AND facture_id IS NULL AND statut = 'a_payer'")->execute([$factureId, $id]);
         }
     } catch (PDOException $e) {
         // table créée à la prochaine mise à niveau
+    }
+}
+
+/**
+ * Le client a-t-il déjà réglé cette facture ? Cherche le règlement reçu qui lui
+ * est lié, sinon celui de la même séance resté sans facture (brouillon supprimé,
+ * demande réglée avant la création de la fiche) et le relie. Une facture émise
+ * passe alors à « payée », à la date du règlement.
+ */
+function payReglementRecu(PDO $db, int $userId, int $factureId): ?array
+{
+    try {
+        $st = $db->prepare("SELECT p.*, f.statut AS f_statut, f.client_id AS f_client FROM factures f JOIN clients c ON c.id = f.client_id
+                JOIN paiements_seance p ON p.user_id = f.user_id AND p.statut = 'paye' " . PAY_MEME_SEANCE_JOIN . "
+            WHERE f.id = ? AND f.user_id = ? AND f.montant_ttc > 0 AND f.statut NOT IN ('payee', 'annulee')
+              AND (p.facture_id = f.id OR (p.facture_id IS NULL AND (p.client_id = f.client_id OR (p.client_id IS NULL AND p.email <> '' AND p.email = c.email)) AND " . PAY_MEME_SEANCE . "))
+            ORDER BY (p.facture_id <=> f.id) DESC, p.id DESC LIMIT 1");
+        $st->execute([$factureId, $userId]);
+        if (!($p = $st->fetch())) {
+            return null;
+        }
+        $db->prepare('UPDATE paiements_seance SET facture_id = ?, client_id = COALESCE(client_id, ?) WHERE id = ?')->execute([$factureId, $p['f_client'], $p['id']]);
+        if ($p['f_statut'] !== 'brouillon') {
+            payFacturerRegle($db, ['facture_id' => $factureId] + $p);
+        }
+        return $p;
+    } catch (PDOException $e) {
+        return null; // table créée à la prochaine mise à niveau
+    }
+}
+
+/** Plusieurs règlements d'une même séance : un seul montant à annoncer. */
+function payCumul(array $reglements): ?array
+{
+    if (!$reglements) {
+        return null;
+    }
+    return ['montant_cents' => array_sum(array_column($reglements, 'montant_cents')), 'rembourse_cents' => array_sum(array_column($reglements, 'rembourse_cents'))] + $reglements[0];
+}
+
+/** Montant déjà réglé pour une séance (centimes) : règlement reçu ou facture payée, 0 sinon. */
+function paySeanceReglee(PDO $db, int $userId, int $consultId): int
+{
+    try {
+        $st = $db->prepare("SELECT (SELECT COALESCE(SUM(montant_cents - rembourse_cents), 0) FROM paiements_seance WHERE consultation_id = ? AND user_id = ? AND statut = 'paye') AS p,
+            (SELECT COALESCE(ROUND(SUM(f.montant_ttc) * 100), 0) FROM factures f WHERE f.consultation_id = ? AND f.user_id = ? AND f.statut = 'payee' AND f.montant_ttc > 0
+                AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de = f.id)) AS f");
+        $st->execute([$consultId, $userId, $consultId, $userId]);
+        return (int)max($st->fetch() ?: [0]);
+    } catch (PDOException $e) {
+        return 0;
     }
 }
 
@@ -755,7 +811,7 @@ function payCommission(array $paiement): int
 function paySeanceMarquerPaye(PDO $db, array $paiement, string $moyen, array $stripe = []): void
 {
     $maj = $db->prepare("UPDATE paiements_seance SET statut = 'paye', moyen = ?, payee_at = NOW(),
-            stripe_paiement = COALESCE(?, stripe_paiement), commission_cents = ? WHERE id = ? AND statut = 'a_payer'");
+            stripe_paiement = COALESCE(?, stripe_paiement), commission_cents = ? WHERE id = ? AND statut IN (" . ($moyen === 'stripe' ? "'a_payer', 'annule'" : "'a_payer'") . ')'); // argent reçu par Stripe : noté même si la demande venait d'être annulée
     $maj->execute([$moyen, $stripe['paiement'] ?? null, (int)($stripe['commission'] ?? 0), $paiement['id']]);
     if (!$maj->rowCount()) {
         return;
@@ -794,12 +850,13 @@ function paySeanceFacturer(PDO $db, array $paiement): ?int
 {
     $uid = (int)$paiement['user_id'];
     $montant = (int)$paiement['montant_cents'] / 100;
-    $st = $db->prepare("SELECT id, statut FROM factures WHERE user_id = ? AND client_id = ? AND montant_ttc = ? AND statut <> 'annulee'
-            AND ((consultation_id IS NOT NULL AND consultation_id = ?) OR (statut <> 'payee' AND date_facture >= CURDATE() - INTERVAL 30 DAY))
-            AND NOT EXISTS (SELECT 1 FROM paiements_seance p WHERE p.facture_id = factures.id AND p.statut = 'paye')
-            AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de = factures.id) AND montant_ttc > 0
-        ORDER BY (consultation_id <=> ?) DESC, id DESC LIMIT 1");
-    $st->execute([$uid, (int)$paiement['client_id'], $montant, $paiement['consultation_id'], $paiement['consultation_id']]);
+    $st = $db->prepare("SELECT f.id, f.statut FROM paiements_seance p JOIN factures f ON f.user_id = p.user_id AND f.client_id = p.client_id " . PAY_MEME_SEANCE_JOIN . "
+        WHERE p.id = ? AND ROUND(f.montant_ttc * 100) = p.montant_cents AND f.statut <> 'annulee' AND f.montant_ttc > 0 AND " . PAY_MEME_SEANCE . "
+            AND (f.consultation_id IS NOT NULL OR (f.statut <> 'payee' AND f.date_facture >= CURDATE() - INTERVAL 30 DAY))
+            AND NOT EXISTS (SELECT 1 FROM paiements_seance d WHERE d.facture_id = f.id AND d.statut = 'paye')
+            AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de = f.id)
+        ORDER BY f.consultation_id IS NULL, f.id DESC LIMIT 1");
+    $st->execute([(int)$paiement['id']]);
     $f = $st->fetch() ?: null;
     $db->beginTransaction();
     try {

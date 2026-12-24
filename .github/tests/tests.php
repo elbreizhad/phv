@@ -757,6 +757,60 @@ $db->exec("INSERT INTO paiements_seance (user_id, token, libelle, montant_cents,
 verifie('règlements : les plus anciens restent accessibles', !str_contains($a->aller('reglements')['corps'], 'Tout premier règlement') && str_contains($a->aller('reglements&p=2')['corps'], 'Tout premier règlement'));
 $db->exec("DELETE FROM paiements_seance WHERE user_id = $uP AND token IN (SELECT MD5(CONCAT('p', seq)) FROM seq_1_to_60)");
 
+// Client régulier au même tarif : le règlement d'une séance ne touche pas la facture d'une autre
+$db->prepare("INSERT INTO clients (user_id, nom, prenom, email) VALUES (?, 'Régulier', 'Noa', 'noa@example.com')")->execute([$uP]);
+$noa = (int)$db->lastInsertId();
+$rdvNoa = static function (int $jours) use ($db, $uP, $noa): array {
+    $db->prepare("INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, date_rdv, heure_debut, heure_fin, tarif, statut, notes) VALUES (?, ?, 'Noa', 'suivi', CURDATE() + INTERVAL ? DAY, '05:00', '05:45', 47, 'confirme', 'sommeil léger')")->execute([$uP, $noa, $jours]);
+    return $db->query('SELECT * FROM rendez_vous WHERE id = ' . (int)$db->lastInsertId())->fetch();
+};
+$ca = fn() => round(array_sum(payEncaissements($db, $uP, (int)date('Y'))), 2);
+$factNoa = static function (string $statut, $co = '') use ($a, $noa): int {
+    $r = $a->aller('factures', ['action' => 'facture-save', 'client_id' => $noa, 'consultation_id' => $co, 'date_facture' => date('Y-m-d'), 'statut' => $statut, 'lignes' => [['description' => 'Séance', 'quantite' => 1, 'prix' => 47]]]);
+    preg_match('/id=(\d+)/', (string)$r['vers'], $m);
+    return (int)($m[1] ?? 0);
+};
+$rB = $rdvNoa(12);
+$pB = paySeanceCreer($db, $uP, ['libelle' => 'Suivi', 'montant_cents' => 4700, 'contexte' => 'reservation', 'client_id' => $noa, 'rdv_id' => (int)$rB['id']]);
+$fA = $factNoa('envoyee');
+$a->aller('factures', ['action' => 'facture-payer', 'facture_id' => $fA, 'mode_paiement' => 'especes']);
+verifie("même tarif : encaisser une séance laisse ouverte la demande du rendez-vous suivant", $statut('SELECT statut FROM paiements_seance WHERE id = ?', [$pB['id']]) === 'a_payer');
+$fC = $factNoa('envoyee');
+paySeanceMarquerPaye($db, $pB, 'virement');
+$fB = (int)$statut('SELECT facture_id FROM paiements_seance WHERE id = ?', [$pB['id']]);
+verifie("même tarif : régler le rendez-vous suivant ne solde pas la facture d'avant", $fB && $fB !== $fC && $statut('SELECT statut FROM factures WHERE id = ?', [$fC]) === 'envoyee');
+// Brouillon d'un règlement reçu, supprimé puis refait : compté une seule fois
+$rD = $rdvNoa(0);
+$cD = rdvPreparerVisio($db, $rD, $uP);
+$pD = paySeanceCreer($db, $uP, ['libelle' => 'Suivi', 'montant_cents' => 4700, 'contexte' => 'avant_visio', 'client_id' => $noa, 'consultation_id' => $cD]);
+$avant = $ca();
+$fD = $factNoa('brouillon', $cD);
+$db->exec("UPDATE paiements_seance SET statut = 'paye', moyen = 'virement', payee_at = NOW(), facture_id = $fD WHERE id = {$pD['id']}");
+$a->aller('factures', ['action' => 'facture-delete', 'facture_id' => $fD]);
+$fE = $factNoa('envoyee', $cD);
+verifie('brouillon refait : la facture émise est déjà payée', $statut('SELECT statut FROM factures WHERE id = ?', [$fE]) === 'payee', (string)$statut('SELECT statut FROM factures WHERE id = ?', [$fE]));
+$a->aller('factures', ['action' => 'facture-payer', 'facture_id' => $fE, 'mode_paiement' => 'especes']);
+verifie("brouillon refait : chiffre d'affaires compté une fois", abs($ca() - $avant - 47) < 0.01, $ca() . ' / ' . $avant);
+// Argent reçu par Stripe sur une demande tout juste annulée : gardé
+$pF = paySeanceCreer($db, $uP, ['libelle' => 'Suivi', 'montant_cents' => 4700, 'contexte' => 'reservation', 'client_id' => $noa, 'rdv_id' => (int)$rdvNoa(20)['id']]);
+$db->exec("UPDATE paiements_seance SET statut = 'annule' WHERE id = {$pF['id']}");
+paySeanceMarquerPaye($db, paySeanceParId($db, (int)$pF['id']), 'stripe', ['paiement' => 'pi_test_annule']);
+verifie("paiement en ligne arrivé après l'annulation : noté", $statut('SELECT statut FROM paiements_seance WHERE id = ?', [$pF['id']]) === 'paye');
+// Effacement RGPD : rendez-vous et demandes compris, avec ou sans facture
+require_once $app . '/data/rgpd.php';
+$demNoa = static function (int $c, string $nom) use ($db, $uP): void {
+    $db->prepare("INSERT INTO demandes_rdv (user_id, prenom, nom, email, type_seance, disponibilites, message, client_id) VALUES (?, 'Noa', ?, 'noa@example.com', 'suivi', 'lundi', 'message intime', ?)")->execute([$uP, $nom, $c]);
+};
+$demNoa($noa, 'Régulier');
+verifie('export du dossier : demandes de rendez-vous comprises', str_contains(json_encode(rgpdExport($db, $uP, $noa), JSON_UNESCAPED_UNICODE), 'message intime'));
+$db->prepare("INSERT INTO clients (user_id, nom, prenom, email) VALUES (?, 'Sansfacture', 'Noa', 'noa@example.com')")->execute([$uP]);
+$noa2 = (int)$db->lastInsertId();
+$demNoa($noa2, 'Sansfacture');
+$db->exec("INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, date_rdv, heure_debut, heure_fin, notes) VALUES ($uP, $noa2, 'Noa Sansfacture', 'suivi', CURDATE(), '04:00', '04:30', 'note intime')");
+$bilans = [rgpdEffacer($db, $uP, $noa2), rgpdEffacer($db, $uP, $noa)];
+verifie('effacement : aucun rendez-vous ni demande ne reste', $bilans === ['supprime', 'archive']
+    && (int)$statut("SELECT COUNT(*) FROM rendez_vous WHERE titre LIKE 'Noa%'", []) === 0 && (int)$statut("SELECT COUNT(*) FROM demandes_rdv WHERE email = 'noa@example.com'", []) === 0, json_encode($bilans));
+
 $a->aller('client-new', ['action' => 'client-save', 'nom' => 'Gardé', 'prenom' => '', 'notes' => 'ma longue note']);
 verifie('client sans prénom : saisie gardée', str_contains($a->aller('client-new')['corps'], 'ma longue note'));
 

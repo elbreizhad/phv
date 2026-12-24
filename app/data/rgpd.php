@@ -54,6 +54,7 @@ function rgpdNomTable(string $t): string
         'bilans_alimentaires' => 'Bilans alimentaires',
         'communications' => 'Échanges',
         'paiements_seance' => 'Règlements en ligne',
+        'demandes_rdv' => 'Demandes de rendez-vous',
     ][$t] ?? ucfirst(str_replace('_', ' ', $t));
 }
 
@@ -124,6 +125,10 @@ function rgpdExport(PDO $db, int $userId, int $clientId): ?array
         }
     } catch (PDOException $e) {
     }
+    $demandes = rgpdDemandes($db, $userId, $clientId);
+    if ($demandes) {
+        $out[rgpdNomTable('demandes_rdv')] = rgpdNettoyerLignes($demandes);
+    }
     if ($consultIds) {
         $marques = implode(',', array_fill(0, count($consultIds), '?'));
         foreach (rgpdTablesLiees($db, 'consultations') as $t => $col) {
@@ -139,6 +144,19 @@ function rgpdExport(PDO $db, int $userId, int $clientId): ?array
         }
     }
     return $out;
+}
+
+/** Demandes de rendez-vous de cette personne : reliées à sa fiche, ou envoyées avec la même adresse et le même nom. */
+function rgpdDemandes(PDO $db, int $userId, int $clientId): array
+{
+    try {
+        $st = $db->prepare("SELECT d.* FROM demandes_rdv d JOIN clients c ON c.id = ? AND c.user_id = d.user_id
+            WHERE d.user_id = ? AND (d.client_id = c.id OR (d.client_id IS NULL AND c.email <> '' AND d.email = c.email AND d.nom = c.nom)) ORDER BY d.id");
+        $st->execute([$clientId, $userId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        return []; // colonne créée à la prochaine mise à niveau
+    }
 }
 
 /** Nombre de factures émises (hors brouillons), à conserver. */
@@ -164,12 +182,23 @@ function rgpdEffacer(PDO $db, int $userId, int $clientId): string
     }
     rgpdEffacerPaiements($db, $userId, $clientId);
     if (rgpdFacturesEmises($db, $clientId) === 0) {
-        $db->prepare("DELETE FROM clients WHERE id = ? AND user_id = ?")->execute([$clientId, $userId]);
+        $db->beginTransaction();
+        try {
+            // les rendez-vous ne partent pas avec la fiche (ils peuvent exister sans client) : effacés ici
+            $db->prepare("DELETE FROM rendez_vous WHERE client_id = ? AND user_id = ?")->execute([$clientId, $userId]);
+            rgpdEffacerDemandes($db, $userId, $clientId);
+            $db->prepare("DELETE FROM clients WHERE id = ? AND user_id = ?")->execute([$clientId, $userId]);
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
         return 'supprime';
     }
     $liees = rgpdTablesLiees($db, 'clients');
     $db->beginTransaction();
     try {
+        rgpdEffacerDemandes($db, $userId, $clientId);
         $db->prepare("DELETE FROM factures WHERE client_id = ? AND numero_facture LIKE 'BROUILLON-%'")->execute([$clientId]);
         foreach ($liees as $t => $col) {
             if ($t === 'factures') {
@@ -194,10 +223,25 @@ function rgpdEffacer(PDO $db, int $userId, int $clientId): string
     return 'archive';
 }
 
+function rgpdEffacerDemandes(PDO $db, int $userId, int $clientId): void
+{
+    $del = $db->prepare('DELETE FROM demandes_rdv WHERE id = ? AND user_id = ?');
+    foreach (rgpdDemandes($db, $userId, $clientId) as $d) {
+        $del->execute([$d['id'], $userId]);
+    }
+}
+
 /** Règlements en ligne : non payés supprimés ; payés gardés (comptabilité) sans l'e-mail. */
 function rgpdEffacerPaiements(PDO $db, int $userId, int $clientId): void
 {
+    require_once __DIR__ . '/paiements.php';
     try {
+        // page de paiement encore ouverte chez le client : fermée d'abord (s'il vient de payer, le règlement est gardé)
+        $st = $db->prepare("SELECT * FROM paiements_seance WHERE client_id = ? AND user_id = ? AND statut = 'a_payer' AND stripe_session IS NOT NULL");
+        $st->execute([$clientId, $userId]);
+        foreach ($st->fetchAll() as $p) {
+            payFermerSession($db, $p);
+        }
         $db->prepare("DELETE FROM paiements_seance WHERE client_id = ? AND user_id = ? AND statut <> 'paye'")->execute([$clientId, $userId]);
         $db->prepare("UPDATE paiements_seance SET email = NULL WHERE client_id = ? AND user_id = ?")->execute([$clientId, $userId]);
     } catch (PDOException $e) {

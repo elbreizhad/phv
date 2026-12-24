@@ -26,7 +26,9 @@ try {
     $numero = factureAttribuerNumero($db, $factureId, $userId);
     $db->prepare("UPDATE factures SET statut = 'envoyee' WHERE id = ? AND user_id = ? AND statut = 'brouillon'")->execute([$factureId, $userId]);
     $db->commit();
-    flashSet('success', "Facture $numero émise. Remettez-la au client avec « Imprimer / PDF ».");
+    require_once __DIR__ . '/../../data/paiements.php';
+    $recu = payReglementRecu($db, $userId, $factureId); // déjà réglée avant d'être émise : payée
+    flashSet('success', "Facture $numero émise" . ($recu ? ' et marquée payée : le client avait déjà réglé ' . payEuros((int)$recu['montant_cents']) : '') . '. Remettez-la au client avec « Imprimer / PDF ».');
 } catch (Throwable $e) {
     if ($db->inTransaction()) {
         $db->rollBack();

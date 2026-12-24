@@ -73,7 +73,7 @@ function rdvFermerSuites(PDO $db, int $rdvId, int $userId): ?array
             $db->prepare("UPDATE paiements_seance SET statut = 'annule' WHERE id = ? AND statut = 'a_payer'")->execute([$p['id']]);
         }
     }
-    return payDuRdv($db, $userId, $rdvId, 'paye')[0] ?? null;
+    return payCumul(payDuRdv($db, $userId, $rdvId, 'paye'));
 }
 
 /** « Le client avait réglé … » : quoi faire de l'argent déjà reçu. */

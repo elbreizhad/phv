@@ -121,8 +121,8 @@ try {
             if (!payPraticienActif(payPraticien($db, $userId))) {
                 visioFin(400, ['ok' => false, 'erreur' => 'Choisissez d\'abord vos moyens de paiement (Réglages › Moyens de paiement).']);
             }
-            if (($deja = paySeanceConsultation($db, $consultId)) && $deja['statut'] === 'paye') {
-                visioFin(400, ['ok' => false, 'erreur' => 'cette séance est déjà réglée (' . payEuros((int)$deja['montant_cents']) . '). Pour un supplément, faites une facture.']);
+            if ($deja = paySeanceReglee($db, $userId, $consultId)) {
+                visioFin(400, ['ok' => false, 'erreur' => 'cette séance est déjà réglée (' . payEuros($deja) . '). Pour un supplément, faites une facture.']);
             }
             $montant = (int)round((float)str_replace(',', '.', (string)($in['montant'] ?? '0')) * 100);
             $libelle = 'Séance de naturopathie';

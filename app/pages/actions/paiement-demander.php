@@ -68,6 +68,9 @@ try {
                 $db->prepare("UPDATE factures SET statut = 'envoyee' WHERE id = ? AND user_id = ?")->execute([$f['id'], $userId]);
             }
         }
+        if (payReglementRecu($db, $userId, (int)$f['id'])) {
+            throw new RuntimeException('Le client a déjà réglé cette facture : elle est marquée payée.');
+        }
         payRelierFacture($db, $userId, (int)$f['id']); // demande déjà envoyée pendant la visio : la même, pas une deuxième
         paySeanceCreer($db, $userId, ['libelle' => 'Facture ' . factureNumeroAffiche($f['numero_facture']), 'montant_cents' => (int)round((float)$f['montant_ttc'] * 100),
             'contexte' => 'apres', 'client_id' => $f['client_id'], 'consultation_id' => $f['consultation_id'], 'facture_id' => $f['id'], 'email' => $f['email']]);

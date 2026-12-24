@@ -194,6 +194,7 @@ function syncAbonnementsSchema(PDO $db): array
         'prochain_prelevement' => "DATE NULL",
         'fin_programmee' => "TINYINT(1) NOT NULL DEFAULT 0",
         'essai_utilise' => "TINYINT(1) NOT NULL DEFAULT 0",
+        'stripe_session' => "VARCHAR(255) NULL",
     ];
     $log = [];
     foreach ($ajouts as $col => $def) {
@@ -261,6 +262,23 @@ function aboCheckout(PDO $db, int $userId, string $formule, string $periodicite)
     if (aboGereParStripe($ligne) && in_array($ligne['stripe_statut'], ['trialing', 'active', 'past_due'], true)) {
         throw new RuntimeException('Vous avez déjà un abonnement : changez de formule depuis « Gérer mon abonnement ».');
     }
+    // page de souscription restée ouverte dans un autre onglet : fermée, pour ne pas souscrire deux fois
+    if ($ligne && !empty($ligne['stripe_session'])) {
+        try {
+            stripeAppel('POST', '/v1/checkout/sessions/' . rawurlencode($ligne['stripe_session']) . '/expire');
+        } catch (RuntimeException $e) {
+            $souscrit = false;
+            try {
+                $souscrit = aboVerifierSession($db, $userId, (string)$ligne['stripe_session']);
+            } catch (RuntimeException $e2) {
+                // page inconnue ou déjà fermée
+            }
+            $ligne = aboLigne($db, $userId);
+            if ($souscrit && in_array($ligne['stripe_statut'] ?? '', ['trialing', 'active', 'past_due'], true)) {
+                throw new RuntimeException('Votre abonnement vient d\'être activé : inutile d\'en prendre un second.');
+            }
+        }
+    }
     $st = $db->prepare("SELECT email, prenom, nom FROM users WHERE id = ?");
     $st->execute([$userId]);
     $u = $st->fetch() ?: [];
@@ -296,7 +314,7 @@ function aboCheckout(PDO $db, int $userId, string $formule, string $periodicite)
     if (!preg_match('#^https?://#', $url)) {
         throw new RuntimeException('Stripe n\'a pas renvoyé de page de paiement.');
     }
-    aboMaj($db, $userId, ['formule' => $formule, 'periodicite' => $periodicite]);
+    aboMaj($db, $userId, ['formule' => $formule, 'periodicite' => $periodicite, 'stripe_session' => preg_match('/^cs_[A-Za-z0-9_]{8,200}$/', (string)($s['id'] ?? '')) ? $s['id'] : null]);
     return $url;
 }
 

@@ -320,6 +320,19 @@ function tdbTaches(PDO $db, int $uid): array
             'actions' => array_merge($p['facture_id'] ? [['libelle' => 'Voir la facture', 'principal' => true, 'url' => url('facture-view', ['id' => (int)$p['facture_id']])]] : [],
                 [['libelle' => 'C\'est réglé', 'api' => ['op' => 'vu', 'cle' => $cle], 'annuler' => ['op' => 'pasvu', 'cle' => $cle], 'fait' => 'Retiré de la liste.']])];
     }
+    // Payé en ligne alors que la facture était déjà encaissée autrement
+    foreach (tdbLignes($db, "SELECT p.id, p.facture_id, p.montant_cents, f.numero_facture, c.prenom, c.nom FROM paiements_seance p JOIN factures f ON f.id = p.facture_id JOIN clients c ON c.id = f.client_id
+            WHERE p.user_id = ? AND p.statut = 'paye' AND p.moyen = 'stripe' AND p.stripe_paiement IS NOT NULL AND f.statut = 'payee' AND NOT (f.reference_paiement <=> LEFT(p.stripe_paiement, 100))
+              AND p.payee_at > NOW() - INTERVAL 180 DAY LIMIT 10", [$uid]) as $p) {
+        $cle = 'dbl-' . $p['id'];
+        if (isset($vus[$cle])) {
+            continue;
+        }
+        $t[] = ['cle' => $cle, 't' => 'fact', 'ic' => '💶', 'urgent' => true, 'titre' => 'Payé deux fois ? · ' . trim($p['prenom'] . ' ' . $p['nom']),
+            'detail' => 'Facture ' . $p['numero_facture'] . ' déjà encaissée, et ' . number_format((int)$p['montant_cents'] / 100, 2, ',', ' ') . ' € payés par carte : vérifiez, puis remboursez la carte depuis Stripe si besoin.',
+            'actions' => [['libelle' => 'Voir la facture', 'principal' => true, 'url' => url('facture-view', ['id' => (int)$p['facture_id']])],
+                ['libelle' => 'C\'est réglé', 'api' => ['op' => 'vu', 'cle' => $cle], 'annuler' => ['op' => 'pasvu', 'cle' => $cle], 'fait' => 'Retiré de la liste.']]];
+    }
     // 4 ter. E-mails automatiques qui n'ont pas pu partir après trois essais
     foreach (tdbLignes($db, "SELECT CONCAT('mail-', r.id, '-', DATE_FORMAT(r.date_rdv, '%y%m%d')) AS cle, 'Rappel non envoyé' AS quoi, r.date_rdv AS d, r.client_id, c.prenom, c.nom, c.email FROM rendez_vous r JOIN clients c ON c.id = r.client_id
             WHERE r.user_id = ? AND r.rappel_envoye = 2 AND r.statut IN ('planifie', 'confirme') AND r.date_rdv >= CURDATE()

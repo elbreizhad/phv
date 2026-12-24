@@ -97,6 +97,14 @@ try {
     $db->beginTransaction();
 
     if ($factureId) {
+        // émise entre-temps dans un autre onglet : elle ne se modifie plus
+        $st = $db->prepare('SELECT statut FROM factures WHERE id = ? AND user_id = ? FOR UPDATE');
+        $st->execute([$factureId, $userId]);
+        if ($st->fetchColumn() !== 'brouillon') {
+            $db->rollBack();
+            flashSet('error', "Cette facture vient d'être émise ailleurs : elle ne peut plus être modifiée.");
+            redirect('facture-view', ['id' => $factureId]);
+        }
         $db->prepare("
             UPDATE factures SET client_id = ?, consultation_id = ?, date_facture = ?, date_echeance = ?,
                 montant_ht = ?, montant_tva = ?, montant_ttc = ?, statut = ?, mode_paiement = ?, notes = ?, mentions_legales = ?
@@ -130,6 +138,8 @@ try {
     }
 
     $db->commit();
+    require_once __DIR__ . '/../../data/paiements.php';
+    $recu = payReglementRecu($db, $userId, $factureId);
     if ($manqueFacture !== null) {
         flashSet('error', 'Facture gardée en brouillon. ' . $manqueFacture);
     } else {
@@ -137,7 +147,8 @@ try {
         $st->execute([$factureId]);
         $dateEmise = (string)$st->fetchColumn();
         flashSet('success', (getPost('facture_id') ? 'Facture modifiée.' : 'Facture créée.')
-            . ($dateEmise !== $dateFacture ? ' Elle est datée du ' . formatDate($dateEmise) . ' : une facture ne peut pas porter une date plus ancienne que la précédente.' : ''));
+            . ($dateEmise !== $dateFacture ? ' Elle est datée du ' . formatDate($dateEmise) . ' : une facture ne peut pas porter une date plus ancienne que la précédente.' : '')
+            . ($recu ? ' Le client a déjà réglé ' . payEuros((int)$recu['montant_cents']) . ' pour cette séance' . ($statut !== 'brouillon' ? ' : elle est marquée payée.' : ' : elle sera marquée payée quand vous l\'émettrez.') : ''));
     }
     redirect('facture-view', ['id' => $factureId]);
 
