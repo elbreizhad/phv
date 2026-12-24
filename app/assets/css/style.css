@@ -2630,5 +2630,5 @@ a.ios-action:hover { color: var(--sage-700); }
 @media print { .liens-legaux { display: none; } }
 
 /* Rendez-vous annulé : visible, mais on ne le confond pas avec un vrai */
-.rdv-annule { opacity: .5; }
-.rdv-annule, .rdv-annule * { text-decoration: line-through; }
+.rdv-annule, .rdv-annule * { text-decoration: line-through; color: #55564f !important; }
+.rdv-annule { background: #ebe8e1 !important; }

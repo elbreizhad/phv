@@ -860,6 +860,44 @@ $jourR = $statut('SELECT CURDATE() + INTERVAL 41 DAY', []);
 $a->aller('agenda', ['action' => 'rdv-save', 'rdv_id' => $rR, 'client_id' => $mia, 'titre' => 'Mia', 'type_rdv' => 'suivi', 'date_rdv' => $jourR, 'heure_debut' => '10:00', 'heure_fin' => '11:00']);
 verifie('agenda : rendez-vous annulé puis replanifié, de nouveau planifié', $statut('SELECT CONCAT(statut, date_rdv) FROM rendez_vous WHERE id = ?', [$rR]) === 'planifie' . $jourR);
 
+// Envois automatiques
+require_once $app . '/data/automatismes.php';
+$db->prepare('UPDATE users SET auto_suivi = 1, auto_avant = 1, auto_rappel = 1 WHERE id = ?')->execute([$uP]);
+$db->prepare("INSERT INTO clients (user_id, nom, prenom, email) VALUES (?, 'Auto', 'Ana', 'ana@example.com')")->execute([$uP]);
+$ana = (int)$db->lastInsertId();
+$tente = static fn(int $q) => (bool)$statut('SELECT envoye_at IS NOT NULL OR essais > 0 FROM questionnaires_cliente WHERE id = ?', [$q]);
+$suivis = [];
+foreach ([null, bin2hex(random_bytes(16))] as $partage) {
+    $db->prepare("INSERT INTO consultations (user_id, client_id, date_consultation, motif) VALUES (?, ?, CURDATE() - INTERVAL 7 DAY, 'Auto')")->execute([$uP, $ana]);
+    $c = (int)$db->lastInsertId();
+    $db->prepare('INSERT INTO phv_beta (consultation_id, user_id, partage_token) VALUES (?, ?, ?)')->execute([$c, $uP, $partage]);
+    questCreer($db, $uP, $ana, $c, 'suivi', 7, date('Y-m-d'));
+    $suivis[] = (int)$statut('SELECT MAX(id) FROM questionnaires_cliente', []);
+}
+$envoisAvant = static function () use ($db): int { // essais d'envoi pendant un passage
+    $cr = array_fill_keys(['avant', 'echecs'], 0);
+    autoEnvoyerAvant($db, $cr);
+    return $cr['avant'] + $cr['echecs'];
+};
+$dejaLa = $envoisAvant();
+$rdvAna = [];
+foreach ([26, 50] as $h) {
+    $db->prepare("INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, date_rdv, heure_debut, heure_fin, statut, resa_token, resa_etat) SELECT ?, ?, 'Ana', 'suivi', DATE(NOW() + INTERVAL ? HOUR), TIME(NOW() + INTERVAL ? HOUR), '23:59', 'confirme', ?, 'confirmee'")
+        ->execute([$uP, $ana, $h, $h, bin2hex(random_bytes(16))]);
+    $rdvAna[] = (int)$db->lastInsertId();
+}
+$cr = array_fill_keys(['rappels', 'avant', 'suivis', 'liens', 'essais', 'echecs'], 0);
+autoEnvoyerSuivis($db, $cr);
+verifie('suivi : rien si le programme a été retiré, envoyé sinon', !$tente($suivis[0]) && $tente($suivis[1]));
+$ensuite = $envoisAvant();
+verifie('avant séance : un seul questionnaire pour deux rendez-vous rapprochés', $ensuite === $dejaLa + 1, "$dejaLa puis $ensuite");
+autoEnvoyerRappels($db, $cr);
+$rappel = static fn() => (int)$statut('SELECT rappel_envoye + rappel_essais FROM rendez_vous WHERE id = ?', [$rdvAna[0]]);
+$aussitot = $rappel();
+$db->prepare('UPDATE rendez_vous SET created_at = NOW() - INTERVAL 2 DAY WHERE id = ?')->execute([$rdvAna[0]]);
+autoEnvoyerRappels($db, $cr);
+verifie("rappel : pas juste après la réservation, mais bien la veille", $aussitot === 0 && $rappel() > 0, $aussitot . ' puis ' . $rappel());
+
 // Double envoi de « Nouvelle consultation »
 $compte = static fn() => (int)$statut("SELECT COUNT(*) FROM consultations WHERE client_id = ? AND motif = 'Double envoi'", [$mia]);
 foreach ([1, 2] as $_) {

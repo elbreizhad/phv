@@ -232,12 +232,14 @@ function consultBetaCreer(PDO $db, int $consultId, int $userId): void
  * peut donc pas effacer de notes.
  * @return array état enregistré
  */
-function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in): array
+function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in, int $essai = 1): array
 {
-    consultBetaCreer($db, $consultId, $userId);
-    // Deux appareils qui enregistrent au même instant passent l'un après l'autre : la fusion relit toujours la dernière version
+    // Deux appareils qui enregistrent au même instant passent l'un après l'autre : la fusion relit toujours la dernière version.
+    // La consultation est réservée d'abord, sinon les deux s'attendent mutuellement.
     $db->beginTransaction();
     try {
+        $db->prepare('SELECT 1 FROM consultations WHERE id = ? FOR UPDATE')->execute([$consultId]);
+        consultBetaCreer($db, $consultId, $userId);
         $db->prepare('SELECT 1 FROM consultation_beta WHERE consultation_id = ? FOR UPDATE')->execute([$consultId]);
         $etat = consultBetaFusionner($db, $consultId, $userId, $in);
         if ($db->inTransaction()) {
@@ -247,6 +249,9 @@ function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in)
     } catch (Throwable $e) {
         if ($db->inTransaction()) {
             $db->rollBack();
+        }
+        if ($essai < 3 && $e instanceof PDOException && in_array((int)($e->errorInfo[1] ?? 0), [1205, 1213], true)) {
+            return consultBetaEnregistrer($db, $consultId, $userId, $in, $essai + 1); // base occupée : nouvel essai
         }
         throw $e;
     }

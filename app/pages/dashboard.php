@@ -398,7 +398,7 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
 .tdb-res p{margin:.6rem;color:var(--text-muted);font-size:.9rem}
 .tdb-grille{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:1.5rem;margin-bottom:1.5rem}
 @media(max-width:1100px){.tdb-grille{grid-template-columns:1fr}}
-.tdb-vide{color:var(--text-muted);margin:0}
+.tdb-vide{color:var(--text-muted);margin:0}.tdb-vide a{text-decoration:underline}
 .tdb-suite{margin:1.1rem 0 .3rem;font-size:.85rem;color:var(--text-muted);font-weight:600}
 .tdb-prochains{list-style:none;margin:0;padding:0}
 .tdb-prochains a{display:flex;flex-wrap:wrap;gap:.15rem .6rem;padding:.45rem 0;border-top:1px solid #eee7da;color:inherit;text-decoration:none;font-size:.9rem}
@@ -431,7 +431,7 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
 .tdb-compte::before{content:"● ";animation:tdbPulse 1.4s infinite}
 @keyframes tdbPulse{50%{opacity:.25}}
 .tdb-ok{color:var(--sage-600);background:var(--sage-50);border-radius:99px;padding:.15rem .6rem;font-size:.78rem}
-.tdb-nb{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:99px;background:var(--terra-500);color:#fff;font:700 .78rem system-ui;margin-left:.4rem;vertical-align:2px;transition:transform .2s,background .3s}
+.tdb-nb{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:99px;background:#a8552f;color:#fff;font:700 .78rem system-ui;margin-left:.4rem;vertical-align:2px;transition:transform .2s,background .3s}
 .tdb-nb.zero{background:var(--sage-500)}.tdb-nb.bump{transform:scale(1.3)}
 .tdb-faire .card-header{flex-wrap:wrap;gap:.6rem}
 .tdb-filtres{display:flex;gap:.25rem;background:var(--cream-200);padding:3px;border-radius:9px;overflow-x:auto;max-width:100%}

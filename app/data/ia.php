@@ -599,7 +599,7 @@ function iaQuestions(int $userId, array $consultation, array $seance): array
         'required' => ['questions'],
         'additionalProperties' => false,
     ];
-    $res = iaAppeler($userId, (int)$consultation['id'], 'questions', $consigne, $schema, 'low', 8000);
+    $res = iaAppeler($userId, (int)$consultation['id'], 'questions', $consigne, $schema, 'low', 8000, utile: static fn(array $j): bool => is_array($j['questions'] ?? null) && $j['questions'] !== []);
     $out = [];
     foreach (array_slice((array)($res['questions'] ?? []), 0, 3) as $q) {
         if (!empty($q['question'])) {
