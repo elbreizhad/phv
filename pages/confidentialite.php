@@ -1,7 +1,7 @@
 <?php
 /*
  * Confidentialité de l'appli : clients des naturopathes, puis praticiens.
- * (Le site public est couvert par /mentions-legales.)
+ * (Le site public a sa propre page : /confidentialite-site.)
  * PREMIÈRE VERSION À FAIRE RELIRE PAR UN JURISTE avant l'ouverture des inscriptions.
  */
 $ed = siteEditeur();
@@ -14,9 +14,9 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <section>
   <div class="wrap prose">
-    <nav class="crumbs" aria-label="Fil d'Ariane"><a href="<?= h(siteUrl('/')) ?>">Accueil</a> › Confidentialité</nav>
-    <h1>Confidentialité</h1>
-    <p>Version du <?= h(date('d/m/Y', strtotime(SITE_JURIDIQUE_MAJ))) ?>. Cette page concerne l'appli NaturoVisio. Pour le site naturovisio.fr (demandes de rendez-vous, liste d'attente, bulle « Une question ? »), voyez les <a href="<?= h(siteUrl('/mentions-legales')) ?>#confidentialite">mentions légales</a>.</p>
+    <nav class="crumbs" aria-label="Fil d'Ariane"><a href="<?= h(siteUrl('/')) ?>">Accueil</a> › Confidentialité de l'appli</nav>
+    <h1>Confidentialité de l'appli</h1>
+    <p>Version du <?= h(date('d/m/Y', strtotime(SITE_JURIDIQUE_MAJ))) ?>. Cette page concerne l'appli NaturoVisio. Pour le site naturovisio.fr (demandes de rendez-vous, liste d'attente, bulle « Une question ? »), voyez la <a href="<?= h(siteUrl('/confidentialite-site')) ?>">confidentialité du site</a>.</p>
     <ul>
       <li><a href="#clients">Votre naturopathe utilise NaturoVisio</a></li>
       <li><a href="#praticiens">Vous êtes naturopathe</a></li>

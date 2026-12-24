@@ -14,7 +14,8 @@
         <a href="<?= h(siteUrl('/a-propos')) ?>">Qui sommes-nous</a><br>
         <a href="<?= h(siteUrl('/plan-du-site')) ?>">Plan du site</a><br>
         <a href="<?= h(siteUrl('/mentions-legales')) ?>">Mentions légales</a><br>
-        <a href="<?= h(siteUrl('/confidentialite')) ?>">Confidentialité</a><br>
+        <a href="<?= h(siteUrl('/confidentialite-site')) ?>">Confidentialité du site</a><br>
+        <a href="<?= h(siteUrl('/confidentialite')) ?>">Confidentialité de l'appli</a><br>
         <a href="<?= h(siteUrl('/conditions')) ?>">Conditions de l'appli</a>
       </p>
     </div>
@@ -49,7 +50,7 @@ if ($tchatVisible): ?>
       <label>E-mail ou téléphone<input name="joindre" maxlength="120" autocomplete="email" required></label>
       <input name="site" tabindex="-1" autocomplete="off" class="tchat-piege" aria-hidden="true">
       <p class="tchat-note">Merci de ne pas détailler votre santé ici : pour un conseil personnalisé, consultez un naturopathe ou votre médecin.</p>
-      <label class="tchat-ok"><input type="checkbox" name="ok" value="1"> <span>J'accepte que ma question et mes coordonnées soient conservées 6 mois pour me répondre (<a href="<?= h(siteUrl('/mentions-legales')) ?>#tchat">en savoir plus</a>).</span></label>
+      <label class="tchat-ok"><input type="checkbox" name="ok" value="1"> <span>J'accepte que ma question et mes coordonnées soient conservées 6 mois pour me répondre (<a href="<?= h(siteUrl('/confidentialite-site')) ?>#tchat">en savoir plus</a>).</span></label>
       <button type="submit" class="btn btn-primary">Envoyer</button>
     </form>
     <div class="tchat-fil" hidden>

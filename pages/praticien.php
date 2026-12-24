@@ -233,7 +233,7 @@ require __DIR__ . '/../includes/header.php';
       <div class="f full"><label for="dispo">Vos disponibilités</label><input id="dispo" name="disponibilites" maxlength="255" placeholder="Ex. : mardi ou jeudi en fin de journée" required value="<?= $v('disponibilites') ?>"></div>
       <div class="f full"><label for="msg">Un mot pour présenter votre demande <span class="opt">(facultatif)</span></label><textarea id="msg" name="message" maxlength="400" placeholder="En une ou deux phrases, sans détail médical."><?= $v('message') ?></textarea></div>
       <label class="check full f" style="flex-direction:row"><input type="checkbox" name="ok_medical" value="1" required> <span>J'ai compris que la naturopathie ne remplace pas un avis ou un traitement médical.</span></label>
-      <label class="check full f" style="flex-direction:row"><input type="checkbox" name="ok_rgpd" value="1" required> <span>J'accepte que mes coordonnées soient transmises à <?= h($p['nom_affiche']) ?> pour traiter ma demande (<a href="<?= h(siteUrl('/mentions-legales#confidentialite')) ?>">confidentialité</a>).</span></label>
+      <label class="check full f" style="flex-direction:row"><input type="checkbox" name="ok_rgpd" value="1" required> <span>J'accepte que mes coordonnées soient transmises à <?= h($p['nom_affiche']) ?> pour traiter ma demande (<a href="<?= h(siteUrl('/confidentialite-site#rendez-vous')) ?>">confidentialité</a>).</span></label>
       <div class="f full"><button class="btn btn-primary" type="submit" style="justify-content:center"<?= $apercu ? ' disabled title="Aperçu"' : '' ?>>Envoyer ma demande</button></div>
     </form>
     <?php if ($creneaux): ?></details><?php endif; ?>

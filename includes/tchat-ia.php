@@ -100,7 +100,7 @@ Ce qu'est NaturoVisio :
 - L'annuaire des naturopathes : {$u('/naturopathes')}
 - Toutes les questions et articles : {$u('/questions')}
 - Qui sommes-nous et charte éditoriale : {$u('/a-propos')}
-- Mentions légales et données personnelles : {$u('/mentions-legales')} ; appli : {$u('/confidentialite')}
+- Mentions légales : {$u('/mentions-legales')} ; données personnelles sur le site : {$u('/confidentialite-site')} ; dans l'appli : {$u('/confidentialite')}
 - Vous êtes naturopathe ? L'appli NaturoVisio aide à préparer les séances, prendre les notes (au cabinet ou en visio, transcription par Mistral avec l'accord du client), rédiger le programme d'hygiène vitale (PHV), suivre les clients et gérer le cabinet ; la fiche praticien sur le site permet d'être trouvé. Présentation : {$u('/praticiens')}
 - La naturopathie accompagne l'hygiène de vie (alimentation, sommeil, gestion du stress, activité physique…) ; elle complète le suivi médical, elle ne le remplace pas.
 

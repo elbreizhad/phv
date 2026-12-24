@@ -373,7 +373,7 @@ $faqFondateurs = [
           </fieldset>
           <label class="lien">Site, Instagram ou autre lien<input id="f-lien" name="lien" value="<?= h($v['lien']) ?>"></label>
           <label class="msg">Un mot sur vous et votre pratique<textarea id="f-message" name="message" rows="4"><?= h($v['message']) ?></textarea></label>
-          <label class="attente-ok-rgpd"><input type="checkbox" name="ok_rgpd" value="1" required><span>J'accepte que NaturoVisio conserve ces informations pour étudier ma candidature et me recontacter (<a href="<?= h(siteUrl('/mentions-legales#candidatures')) ?>">confidentialité</a>).</span></label>
+          <label class="attente-ok-rgpd"><input type="checkbox" name="ok_rgpd" value="1" required><span>J'accepte que NaturoVisio conserve ces informations pour étudier ma candidature et me recontacter (<a href="<?= h(siteUrl('/confidentialite-site#candidatures')) ?>">confidentialité</a>).</span></label>
           <button class="btn btn-primary" type="submit">Envoyer ma candidature</button>
         </form>
       <?php endif; ?>

@@ -17,7 +17,8 @@
  * /fondateurs               invitation naturopathes fondateurs (non référencée)
  * /plan-du-site             plan du site lisible (version Google : /sitemap.xml)
  * /a-propos                 qui sommes-nous, charte éditoriale
- * /mentions-legales
+ * /mentions-legales (site et appli)
+ * /confidentialite-site : données recueillies par le site public
  * /conditions, /confidentialite, /contrat-donnees : textes de l'appli (praticiens et clients)
  * /sitemap.xml, /robots.txt
  */
@@ -121,6 +122,8 @@ if ($path === '/') {
     require __DIR__ . '/pages/conditions.php';
 } elseif ($path === '/confidentialite') {
     require __DIR__ . '/pages/confidentialite.php';
+} elseif ($path === '/confidentialite-site') {
+    require __DIR__ . '/pages/confidentialite-site.php';
 } elseif ($path === '/contrat-donnees') {
     require __DIR__ . '/pages/contrat-donnees.php';
 } elseif (in_array($path, ['/cgv', '/cgu'], true)) {
