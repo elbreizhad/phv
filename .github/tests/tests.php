@@ -628,6 +628,11 @@ $abo("statut = 'actif', date_fin = CURDATE() + INTERVAL 1 YEAR");
 verifie('pied de menu : abonnement actif, sans alerte', str_contains($x = $pied(), 'Pro · jusqu') && !str_contains($x, 'pm-alerte'), strip_tags($x));
 verifie('pied de menu : administrateur sans abonnement', str_contains($admin->aller('clients')['corps'], 'Administrateur · accès complet'));
 
+// --- Informations légales accessibles depuis l'appli ---
+$legal = static fn(string $h): bool => !array_filter(['/mentions-legales', '/confidentialite', '/conditions', '/contrat-donnees'], fn($l) => !str_contains($h, $l . '"') && !str_contains($h, $l . '#'));
+verifie('liens légaux : connexion, inscription, page et réglages', $legal((new Nav($base))->aller('login')['corps']) && $legal((new Nav($base))->aller('mot-de-passe')['corps'])
+    && $legal($a->aller('clients')['corps']) && str_contains($a->aller('parametres')['corps'], 'id="legal"'));
+
 // --- Suppression du compte ---
 $db->prepare("INSERT INTO users (username, password_hash, nom, prenom, email, role, formule, actif) VALUES ('test_parti', ?, 'Test', 'Parti', 'parti@example.com', 'praticien', 'pro', 1)")->execute([password_hash($mdp, PASSWORD_DEFAULT)]);
 $parti = (int)$db->lastInsertId();

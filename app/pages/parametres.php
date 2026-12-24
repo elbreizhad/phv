@@ -287,6 +287,13 @@ $manque = $em['adresse'] === '' || $em['siret'] === '';
         <?= reglagesLigne('export', '#4a7a9b', 'Exporter mes données', 'ZIP', url('export-complet')) ?>
     </div>
 
+    <h2 id="legal">Informations légales et RGPD</h2>
+    <div class="ios-groupe">
+        <?php foreach (array_map(null, array_keys(textesLegaux()), textesLegaux(), [['guide', '#5c6553'], ['securite', '#4a6741'], ['suivi', '#b8863b'], ['praticiens', '#4a7a9b']]) as [$legalUrl, $legalNom, [$legalIc, $legalCoul]]) {
+            echo reglagesLigne($legalIc, $legalCoul, $legalNom, '', $legalUrl, false, true);
+        } ?>
+    </div>
+
     <div class="ios-groupe">
         <?= reglagesLigne('guide', '#4a6741', 'Configuration guidée', '', url('demarrage', ['etape' => 'cabinet'])) ?>
         <?= reglagesLigne('aide', '#5c6553', 'Aide', '', url('aide')) ?>

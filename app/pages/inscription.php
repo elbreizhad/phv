@@ -249,6 +249,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
         </form>
         <p class="text-center text-sm" style="margin-top:1.25rem"><a href="<?= url('login') ?>">J'ai déjà un compte</a></p>
         <?php endif; ?>
+        <?= liensLegaux() ?>
     </div>
 </div>
 <script>

@@ -44,7 +44,8 @@
             · <a href="<?= url('inscription') ?>">Créer un compte</a>
         </p>
 
-        <p class="text-center text-muted text-sm" style="margin-top: 2rem;">
+        <?= liensLegaux() ?>
+        <p class="text-center text-muted text-sm" style="margin-top: 1rem;">
             v<?= APP_VERSION ?>
         </p>
     </div>

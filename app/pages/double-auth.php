@@ -35,6 +35,7 @@ $flash = flashGet();
             <button type="submit" class="btn btn-primary btn-block btn-lg">Se connecter</button>
         </form>
         <p class="text-center text-sm" style="margin-top:1rem"><a href="<?= url('login') ?>">Revenir au début</a></p>
+        <?= liensLegaux() ?>
     </div>
 </div>
 </body>

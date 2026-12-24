@@ -30,6 +30,26 @@ function lienDonneesClient(string $style = ''): string {
     return '<a href="' . SITE_PUBLIC_URL . '/confidentialite#clients" target="_blank" rel="noopener"' . ($style ? ' style="' . $style . '"' : '') . '>Vos données</a>';
 }
 
+/** Textes légaux du site public : adresse => libellé. */
+function textesLegaux(): array {
+    require_once __DIR__ . '/../data/abonnements.php';
+    return [
+        SITE_PUBLIC_URL . '/mentions-legales' => 'Mentions légales',
+        SITE_PUBLIC_URL . '/confidentialite#praticiens' => 'Confidentialité (RGPD)',
+        aboConfig()['url_conditions'] ?: SITE_PUBLIC_URL . '/conditions' => 'Conditions d\'utilisation et de vente',
+        SITE_PUBLIC_URL . '/contrat-donnees' => 'Contrat sur les données clients',
+    ];
+}
+
+/** Ligne de liens légaux, en bas des pages de l'appli et des écrans de connexion. */
+function liensLegaux(): string {
+    $l = [];
+    foreach (textesLegaux() as $adresse => $nom) {
+        $l[] = '<a href="' . e($adresse) . '" target="_blank" rel="noopener">' . e($nom) . '</a>';
+    }
+    return '<nav class="liens-legaux" aria-label="Informations légales">' . implode('', $l) . '</nav>';
+}
+
 function flashSet(string $type, string $message): void {
     $_SESSION['flash'] = ['type' => $type, 'message' => $message];
 }

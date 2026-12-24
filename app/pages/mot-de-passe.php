@@ -99,6 +99,7 @@ if ($jeton !== '') {
             </form>
             <p class="text-sm text-center" style="margin-top:1rem"><a href="<?= url('login') ?>">Retour à la connexion</a></p>
         <?php endif; ?>
+        <?= liensLegaux() ?>
     </div>
 </div>
 </body>

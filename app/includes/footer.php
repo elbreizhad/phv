@@ -1,3 +1,4 @@
+    <?= in_array($page, ['consultation-beta', 'phv-beta'], true) ? '' : liensLegaux() ?>
     </main>
 </div>
 
