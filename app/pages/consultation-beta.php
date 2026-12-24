@@ -488,6 +488,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
             <?php endif; ?>
             <?php endif; ?>
         <?php endif; ?>
+        <a class="btn btn-secondary" href="<?= url('facture-new', ['consultation_id' => $consultId]) ?>" target="_blank" rel="noopener" title="Facturer cette séance (nouvel onglet)">Facturer</a>
         <button type="button" class="btn btn-terra" id="cbFinir">Rédiger le PHV →</button>
     </div>
 </div>
@@ -529,7 +530,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
         <div class="cb-grid">
         <aside class="cb-gauche">
             <?php if ($visioDispo): ?>
-            <div class="card cb-visio" id="cbVisio" hidden><div class="card-header"><h3>Appel vidéo</h3><span class="cb-pastille" id="vPastille">Pas de transcription</span></div>
+            <div class="card cb-visio" id="cbVisio" hidden><div class="card-header"><h3>Appel vidéo</h3><span class="cb-pastille" id="vPastille"<?= isset($modes['transcription']) ? '' : ' hidden' ?>>Pas de transcription</span></div>
                 <div class="card-body">
                     <div id="vAttente">
                         <p class="cb-vinfo" id="vStatut">Envoyez ce lien au client : il teste sa caméra, donne ses accords et attend dans la salle d'attente.</p>
@@ -547,7 +548,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                             <div class="cb-vfiche">
                                 <?php if ($payPrestations): ?>
                                     <select id="vPaieSel" class="form-control" aria-label="Prestation à régler">
-                                        <?php foreach ($payPrestations as $pr): ?><option value="<?= (int)$pr['id'] ?>"><?= e($pr['nom']) ?> — <?= e(payEuros((int)round((float)$pr['tarif'] * 100))) ?></option><?php endforeach; ?>
+                                        <?php foreach ($payPrestations as $pr): ?><option value="<?= (int)$pr['id'] ?>"<?= $pr['nom'] === $consultation['motif'] ? ' selected' : '' ?>><?= e($pr['nom']) ?> — <?= e(payEuros((int)round((float)$pr['tarif'] * 100))) ?></option><?php endforeach; ?>
                                     </select>
                                 <?php else: ?>
                                     <input type="number" id="vPaieMontant" class="form-control" min="1" step="0.01" placeholder="Montant en €" aria-label="Montant en euros">
@@ -808,7 +809,7 @@ function reperesEtat(){
 /* ---- affichage ---- */
 function rendreMode(){
   document.querySelectorAll('#cbModes button').forEach(b=>{const on=b.dataset.mode===state.mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',on);const d=document.createElement('div');d.innerHTML=MODE_EXPL[b.dataset.mode]||'';b.title=d.textContent});
-  const txt=MODES[state.mode][1];
+  const txt=(MODES[state.mode]||[])[1];
   $('#cbAccordBox').hidden=!txt;
   $('#cbModeExpl').innerHTML=MODE_EXPL[state.mode]||'';
   $('#cbAccordTxt').textContent=txt||'';
@@ -1296,9 +1297,9 @@ function visioEtat(e){
   $('#vAttente').hidden=!!e.admise;
   $('#vAdmettre').hidden=!(e.client_present&&!e.admise);
   st.className='cb-vinfo'+(e.client_present?' ok':'');
-  st.textContent=e.client_present?`Le client est dans la salle d'attente · transcription ${acc?'acceptée':'refusée'}.`:"Envoyez ce lien au client : il teste sa caméra, donne ses accords et attend dans la salle d'attente.";
+  st.textContent=e.client_present?`Le client est dans la salle d'attente${MODES.transcription&&acc!==null?` · transcription ${acc?'acceptée':'refusée'}`:''}.`:"Envoyez ce lien au client : il teste sa caméra, donne ses accords et attend dans la salle d'attente.";
   // Accord donné par la cliente elle-même dans la salle d'attente
-  if(e.client_present&&acc!==null&&(!avant||avant.accord_transcription!==acc||!avant.client_present)){
+  if(MODES.transcription&&e.client_present&&acc!==null&&(!avant||avant.accord_transcription!==acc||!avant.client_present)){
     if(acc&&state.mode!=='sans_ia'&&!(state.mode==='transcription'&&state.consentement)){state.mode='transcription';state.consentement=true;state.consentementAt=maintenant();rendreMode();modifie(true)}
     if(!acc&&ecoute)arreterMicro();
   }

@@ -374,7 +374,13 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                         <td class="actions">
                             <button type="button" class="btn btn-outline btn-sm" onclick="viewRdv(<?= $rdv['id'] ?>)">Voir</button>
                             <?php if (!$lecture && $rdv['client_id'] && ($rdv['statut'] === 'planifie' || $rdv['statut'] === 'confirme')): ?>
-                                <a href="<?= url('consultation-new', ['client_id' => $rdv['client_id'], 'rdv_id' => $rdv['id']]) ?>" class="btn btn-primary btn-sm">Démarrer</a>
+                                <?php if ($visioPossible && (!empty($rdv['visio_enabled']) || $rdv['type_rdv'] === 'visio')): // la séance où le client attend ?>
+                                    <form method="POST" style="display:inline"><input type="hidden" name="action" value="rdv-visio"><input type="hidden" name="rdv_id" value="<?= (int)$rdv['id'] ?>"><input type="hidden" name="quoi" value="ouvrir"><button type="submit" class="btn btn-primary btn-sm">Lancer la visio</button></form>
+                                <?php elseif (!empty($rdv['consultation_id'])): ?>
+                                    <a href="<?= url('consultation-beta', ['id' => $rdv['consultation_id']]) ?>" class="btn btn-primary btn-sm">Ouvrir la séance</a>
+                                <?php else: ?>
+                                    <a href="<?= url('consultation-new', ['client_id' => $rdv['client_id'], 'rdv_id' => $rdv['id']]) ?>" class="btn btn-primary btn-sm">Démarrer</a>
+                                <?php endif; ?>
                             <?php endif; ?>
                         </td>
                     </tr>
@@ -687,6 +693,8 @@ function viewRdv(id) {
                     actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-visio')}${champ('rdv_id', rid)}${champ('quoi', 'lien')}<button type="submit" class="btn btn-outline">Préparer le lien client</button></form>`;
                 }
                 actions += `<form method="POST" style="display:inline;">${champ('action', 'rdv-visio')}${champ('rdv_id', rid)}${champ('quoi', 'ouvrir')}<button type="submit" class="btn btn-primary" style="background:#6b4a9b;">Ouvrir la séance en visio</button></form>`;
+            } else if (cid && ouvert && rdv.consultation_id) {
+                actions += `<a href="${AGENDA_URL}?page=consultation-beta&id=${encodeURIComponent(rdv.consultation_id)}" class="btn btn-primary">Ouvrir la séance</a>`;
             } else if (cid && ouvert) {
                 actions += `<a href="${AGENDA_URL}?page=consultation-new&client_id=${cid}&rdv_id=${rid}" class="btn btn-primary">Démarrer consultation</a>`;
             }

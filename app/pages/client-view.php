@@ -35,6 +35,17 @@ try {
     $consultations = $fallback->fetchAll();
 }
 
+// Séances déjà facturées : [consultation => facture]
+$facturees = [];
+try {
+    $st = $db->prepare("SELECT consultation_id, id FROM factures f WHERE client_id = ? AND user_id = ? AND consultation_id IS NOT NULL AND statut <> 'annulee' AND montant_ttc >= 0
+        AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de = f.id) ORDER BY id");
+    $st->execute([$clientId, $userId]);
+    $facturees = $st->fetchAll(PDO::FETCH_KEY_PAIR);
+} catch (PDOException $e) {
+    // colonne créée à la prochaine mise à niveau
+}
+
 // Rendez-vous (à venir d'abord) et questionnaires remplis
 $rdvs = $quests = [];
 require_once __DIR__ . '/../data/agenda.php';
@@ -67,6 +78,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
         <?php if (empty($lectureSeule)): ?><a href="<?= url('client-edit', ['id' => $clientId]) ?>" class="btn btn-outline">Modifier</a><?php endif; ?>
         <a href="<?= url('client-export', ['id' => $clientId]) ?>" class="btn btn-outline" target="_blank" rel="noopener" title="Toutes ses données dans un fichier, à lui remettre sur demande (RGPD)">Télécharger le dossier</a>
         <?php if (empty($lectureSeule)): ?><a href="<?= url('agenda', ['nouveau' => $clientId]) ?>" class="btn btn-outline">Prendre un rendez-vous</a>
+        <a href="<?= url('facture-new', ['client_id' => $clientId]) ?>" class="btn btn-outline">Facturer</a>
         <a href="<?= url('consultation-new', ['client_id' => $clientId]) ?>" class="btn btn-terra">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             Nouvelle consultation
@@ -225,7 +237,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                                 <td><span class="badge badge-<?= $c['type_seance'] === 'premiere' ? 'terra' : 'sage' ?>"><?= $c['type_seance'] === 'premiere' ? '1ère séance' : 'Suivi' ?></span></td>
                                 <td class="text-sm"><?= e(mb_strimwidth($c['motif'], 0, 50, '...')) ?></td>
                                 <td><span class="badge <?= $statusBadge ?>"><?= $statusLabel ?></span></td>
-                                <td style="display:flex;gap:.3rem;">
+                                <td style="display:flex;flex-wrap:wrap;gap:.3rem;">
                                     <?php
                                     $isV2 = ($c['resolved_trame'] ?? 'v1') === 'v2';
                                     if ($isV2) {
@@ -255,11 +267,13 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                                     <a href="<?= $continueUrl ?>" class="btn btn-outline btn-sm">
                                         <?= $statusBouton ?>
                                     </a>
-                                    <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="display:inline;margin-left:1.2rem;" onsubmit="return confirm('Supprimer cette consultation du <?= formatDate($c['date_consultation']) ?> ?');">
+                                    <?php $faite = $facturees[(int)$c['id']] ?? 0; ?>
+                                    <a href="<?= $faite ? url('facture-view', ['id' => $faite]) : url('facture-new', ['consultation_id' => $c['id']]) ?>" class="btn btn-outline btn-sm"><?= $faite ? 'Facture' : 'Facturer' ?></a>
+                                    <form method="POST" action="<?= url('client-view', ['id' => $clientId]) ?>" style="display:inline;margin-left:.2rem;" onsubmit="return confirm('Supprimer cette consultation du <?= formatDate($c['date_consultation']) ?> ?');">
                                         <input type="hidden" name="action" value="consultation-delete">
                                         <input type="hidden" name="consultation_id" value="<?= $c['id'] ?>">
                                         <input type="hidden" name="return_to" value="client-view">
-                                        <button type="submit" class="btn btn-sm" style="background:#fee;color:#a83a20;border:1px solid #f5c5b8;" title="Supprimer cette consultation">Supprimer</button>
+                                        <button type="submit" class="btn btn-sm" style="background:#fee;color:#a83a20;border:1px solid #f5c5b8;" title="Supprimer cette consultation" aria-label="Supprimer cette consultation">🗑</button>
                                     </form>
                                 </td>
                             </tr>

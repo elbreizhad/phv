@@ -31,6 +31,12 @@ try {
     redirect('client-view', ['id' => $clientId]);
 }
 
+// Le rendez-vous a déjà sa séance : on l'ouvre, jamais une deuxième
+require_once __DIR__ . '/../../data/agenda.php';
+if ($rdvId && ($dejaSeance = rdvSeance($db, $rdvId, (int)$userId, $clientId))) {
+    redirect('consultation-beta', ['id' => $dejaSeance]);
+}
+
 $db->beginTransaction();
 try {
     $stmt = $db->prepare("INSERT INTO consultations (client_id, user_id, motif, motif_categorie, date_consultation, type_seance, statut, current_step) VALUES (?, ?, ?, ?, ?, ?, 'en_cours', 1)");

@@ -82,6 +82,18 @@ function factureAttribuerNumero(PDO $db, int $factureId, int $userId): ?string
     }
 }
 
+/** Pourquoi ce brouillon ne peut pas être émis (null : rien ne s'y oppose). */
+function factureRefusEmission(array $f): ?string
+{
+    if (!factureEstProvisoire($f['numero_facture'])) {
+        return null;
+    }
+    if ((float)$f['montant_ttc'] <= 0) {
+        return 'Une facture à 0 € ne peut pas être émise : gardez-la en brouillon ou supprimez-la.';
+    }
+    return (string)$f['date_facture'] > date('Y-m-d') ? 'Cette facture porte une date future : modifiez sa date avant de l\'émettre.' : null;
+}
+
 /** Une facture envoyée dont l'échéance est passée est en retard. */
 const FACTURE_SQL_RETARD = "(statut = 'en_retard' OR (statut = 'envoyee' AND date_echeance IS NOT NULL AND date_echeance < CURDATE()))";
 
@@ -157,6 +169,35 @@ function factureAvoir(PDO $db, int $factureId, int $userId): int
         }
         throw $e;
     }
+}
+
+/**
+ * Ce qu'il faut pour facturer une séance : client, facture déjà faite, ligne à
+ * proposer (règlement demandé, sinon tarif du rendez-vous ou de sa prestation).
+ */
+function factureSeance(PDO $db, int $consultId, int $userId): ?array
+{
+    $st = $db->prepare('SELECT client_id FROM consultations WHERE id = ? AND user_id = ?');
+    $st->execute([$consultId, $userId]);
+    if (!($clientId = (int)$st->fetchColumn())) {
+        return null;
+    }
+    $lire = static function (string $sql) use ($db, $consultId, $userId): array {
+        try {
+            $st = $db->prepare($sql);
+            $st->execute([$consultId, $userId]);
+            return $st->fetch() ?: [];
+        } catch (PDOException $e) {
+            return []; // colonnes créées à la prochaine mise à niveau
+        }
+    };
+    $deja = $lire("SELECT id FROM factures f WHERE consultation_id = ? AND user_id = ? AND statut <> 'annulee' AND montant_ttc >= 0
+        AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de = f.id) ORDER BY id DESC LIMIT 1");
+    $ligne = $lire("SELECT libelle AS description, montant_cents / 100 AS prix_unitaire FROM paiements_seance WHERE consultation_id = ? AND user_id = ? AND statut = 'a_payer' ORDER BY id DESC LIMIT 1")
+        ?: $lire("SELECT COALESCE(NULLIF(r.prestation_nom, ''), p.nom, 'Séance de naturopathie') AS description, COALESCE(r.tarif, p.tarif) AS prix_unitaire
+            FROM rendez_vous r LEFT JOIN prestations p ON p.id = r.prestation_id AND p.user_id = r.user_id WHERE r.consultation_id = ? AND r.user_id = ? ORDER BY r.id DESC LIMIT 1");
+    return ['client_id' => $clientId, 'facture_id' => (int)($deja['id'] ?? 0),
+        'ligne' => (float)($ligne['prix_unitaire'] ?? 0) > 0 ? ['description' => $ligne['description'], 'quantite' => 1, 'prix_unitaire' => (float)$ligne['prix_unitaire']] : null];
 }
 
 /** Mentions proposées tant que le praticien n'a pas écrit les siennes. */

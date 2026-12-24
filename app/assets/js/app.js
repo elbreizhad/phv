@@ -33,7 +33,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Les formulaires de recherche/filtre (GET) ne contiennent rien à "perdre".
     const forms = document.querySelectorAll('form:not([method="GET"]):not([method="get"])');
     forms.forEach(function(form) {
-        if (!form.getAttribute('method')) return;
+        if (!form.getAttribute('method') || form.hasAttribute('data-inter')) return; // interrupteurs : enregistrés tout de suite
         let changed = false;
         form.addEventListener('change', function() {
             changed = true;

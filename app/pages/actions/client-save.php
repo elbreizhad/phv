@@ -23,19 +23,6 @@ $data = [
     'notes' => getPost('notes'),
 ];
 
-if ($data['nom'] === '' || $data['prenom'] === '') {
-    flashSet('error', 'Le nom et le prénom du client sont obligatoires.');
-    redirect($id ? 'client-edit' : 'client-new', $id ? ['id' => $id] : []);
-}
-if ($data['email'] !== '' && !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
-    flashSet('error', "L'adresse email du client n'est pas valide.");
-    redirect($id ? 'client-edit' : 'client-new', $id ? ['id' => $id] : []);
-}
-if ($data['date_naissance'] && strtotime($data['date_naissance']) > time()) {
-    flashSet('error', 'La date de naissance ne peut pas être dans le futur.');
-    redirect($id ? 'client-edit' : 'client-new', $id ? ['id' => $id] : []);
-}
-
 // Vérifications : rien n'est perdu, le formulaire revient tel que tapé
 $refus = [];
 foreach (['nom' => ['le nom', 100], 'prenom' => ['le prénom', 100], 'email' => ["l'e-mail", 255], 'telephone' => ['le téléphone', 20],

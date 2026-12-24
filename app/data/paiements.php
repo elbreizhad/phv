@@ -196,6 +196,9 @@ function syncPaiementsSchema(PDO $db): array
     if (!in_array('avoir_de', $db->query('SHOW COLUMNS FROM factures')->fetchAll(PDO::FETCH_COLUMN), true)) {
         $db->exec('ALTER TABLE factures ADD COLUMN avoir_de INT NULL, ADD UNIQUE KEY uniq_avoir (avoir_de)');
     }
+    if (!in_array('rembourse_cents', $db->query('SHOW COLUMNS FROM paiements_seance')->fetchAll(PDO::FETCH_COLUMN), true)) {
+        $db->exec('ALTER TABLE paiements_seance ADD COLUMN rembourse_cents INT NOT NULL DEFAULT 0, ADD COLUMN rembourse_at DATETIME NULL');
+    }
     return ['Tables des paiements vérifiées (praticien_paiements, paiements_seance).'];
 }
 
@@ -633,6 +636,33 @@ function payFermerDemandes(PDO $db, int $userId, int $factureId): bool
     return false;
 }
 
+/**
+ * Rattache à une facture la demande de règlement déjà envoyée pour la même
+ * séance (faite pendant la visio, sans facture) : même consultation, sinon même
+ * client et même montant depuis moins de 30 jours. Une séance, un seul règlement.
+ */
+function payRelierFacture(PDO $db, int $userId, int $factureId): void
+{
+    try {
+        $st = $db->prepare("SELECT client_id, consultation_id, montant_ttc FROM factures f WHERE id = ? AND user_id = ? AND montant_ttc > 0
+            AND NOT EXISTS (SELECT 1 FROM paiements_seance p WHERE p.facture_id = f.id AND p.statut IN ('a_payer', 'paye'))");
+        $st->execute([$factureId, $userId]);
+        if (!($f = $st->fetch())) {
+            return;
+        }
+        $st = $db->prepare("SELECT id FROM paiements_seance WHERE user_id = ? AND client_id = ? AND facture_id IS NULL AND statut = 'a_payer'
+            AND (consultation_id = ? OR ((consultation_id IS NULL OR ? IS NULL) AND montant_cents = ? AND created_at >= NOW() - INTERVAL 30 DAY))
+            ORDER BY (consultation_id <=> ?) DESC, id DESC LIMIT 1");
+        $c = $f['consultation_id'];
+        $st->execute([$userId, (int)$f['client_id'], $c, $c, (int)round((float)$f['montant_ttc'] * 100), $c]);
+        if ($id = (int)$st->fetchColumn()) {
+            $db->prepare("UPDATE paiements_seance SET facture_id = ? WHERE id = ? AND facture_id IS NULL AND statut = 'a_payer'")->execute([$factureId, $id]);
+        }
+    } catch (PDOException $e) {
+        // table créée à la prochaine mise à niveau
+    }
+}
+
 /** Demande de règlement à partir du lien public (avec le nom du praticien). */
 function paySeanceParToken(PDO $db, string $token): ?array
 {
@@ -704,6 +734,7 @@ function paySeanceFacturer(PDO $db, array $paiement): ?int
     $st = $db->prepare("SELECT id, statut FROM factures WHERE user_id = ? AND client_id = ? AND montant_ttc = ? AND statut <> 'annulee'
             AND ((consultation_id IS NOT NULL AND consultation_id = ?) OR (statut <> 'payee' AND date_facture >= CURDATE() - INTERVAL 30 DAY))
             AND NOT EXISTS (SELECT 1 FROM paiements_seance p WHERE p.facture_id = factures.id AND p.statut = 'paye')
+            AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de = factures.id) AND montant_ttc > 0
         ORDER BY (consultation_id <=> ?) DESC, id DESC LIMIT 1");
     $st->execute([$uid, (int)$paiement['client_id'], $montant, $paiement['consultation_id'], $paiement['consultation_id']]);
     $f = $st->fetch() ?: null;
@@ -744,14 +775,18 @@ function paySeanceBilan(PDO $db, int $paiementId): string
 
 /**
  * Encaissements par mois (euros), [1 => …, 12 => …] : factures payées, plus
- * les règlements reçus dont la facture n'est pas (encore) payée.
+ * les règlements reçus dont la facture n'est pas (encore) payée, moins les
+ * remboursements partiels faits dans Stripe (un avoir compte déjà le reste).
  */
 function payEncaissements(PDO $db, int $userId, int $annee): array
 {
     $mois = array_fill(1, 12, 0.0);
     foreach (["SELECT MONTH(date_paiement) m, SUM(montant_ttc) ca FROM factures WHERE user_id = ? AND statut = 'payee' AND YEAR(date_paiement) = ? GROUP BY m",
         "SELECT MONTH(p.payee_at) m, SUM(p.montant_cents) / 100 ca FROM paiements_seance p LEFT JOIN factures f ON f.id = p.facture_id
-            WHERE p.user_id = ? AND p.statut = 'paye' AND (f.id IS NULL OR f.statut <> 'payee') AND YEAR(p.payee_at) = ? GROUP BY m"] as $sql) {
+            WHERE p.user_id = ? AND p.statut = 'paye' AND (f.id IS NULL OR f.statut <> 'payee') AND YEAR(p.payee_at) = ? GROUP BY m",
+        "SELECT MONTH(p.rembourse_at) m, -SUM(p.rembourse_cents) / 100 ca FROM paiements_seance p
+            WHERE p.user_id = ? AND p.statut = 'paye' AND p.rembourse_cents > 0 AND YEAR(p.rembourse_at) = ?
+              AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de = p.facture_id) GROUP BY m"] as $sql) {
         try {
             $st = $db->prepare($sql);
             $st->execute([$userId, $annee]);
@@ -859,6 +894,10 @@ function payBlocLien(array $pay, ?string $email, array $retour): string
         . e(payEuros((int)$pay['montant_cents'])) . '</strong> · ' . e($pay['libelle'])
         . ($pay['statut'] === 'paye' && $pay['moyen'] ? ' <span class="text-muted text-sm">(' . e(['stripe' => 'carte en ligne', 'lien' => 'lien de paiement', 'carte' => 'carte au cabinet'][$pay['moyen']] ?? $pay['moyen']) . ')</span>' : '')
         . '</p>';
+    if ($pay['statut'] === 'paye' && (int)($pay['rembourse_cents'] ?? 0) > 0) {
+        $h .= '<p class="text-sm" style="margin:0">Dont <strong>' . e(payEuros((int)$pay['rembourse_cents'])) . '</strong> remboursés au client depuis Stripe'
+            . ($pay['rembourse_at'] ? ' le ' . e(date('d/m/Y', strtotime($pay['rembourse_at']))) : '') . ' : déjà retirés de vos encaissements.</p>';
+    }
     if ($pay['statut'] === 'a_payer') {
         $corps = "Bonjour,\n\nVoici le lien pour régler votre séance (" . payEuros((int)$pay['montant_cents']) . ") :\n" . $url . "\n\nBelle journée.";
         $h .= '<div class="d-flex gap-1" style="flex-wrap:wrap;align-items:center">'

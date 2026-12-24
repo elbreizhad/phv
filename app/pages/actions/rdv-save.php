@@ -93,7 +93,7 @@ if ($heureFin) {
 // on enregistre quand même (cas volontaire possible) mais on prévient.
 $overlapStmt = $db->prepare("
     SELECT titre, heure_debut FROM rendez_vous
-    WHERE user_id = ? AND date_rdv = ? AND id != ? AND statut != 'annule'
+    WHERE user_id = ? AND date_rdv = ? AND id != ? AND statut NOT IN ('annule', 'no_show')
       AND heure_debut < ? AND heure_fin > ?
     LIMIT 1
 ");
@@ -215,7 +215,8 @@ if ($demandeClassee && !empty($_SESSION['flash'])) {
 }
 
 if ($overlap) {
-    flashSet('warning', 'Rendez-vous enregistré, mais attention : il chevauche « ' . $overlap['titre'] . ' » (' . substr($overlap['heure_debut'], 0, 5) . ').');
+    // s'ajoute au message déjà prévu (« client pas prévenu », « confirmation non envoyée »…)
+    flashSet('warning', rtrim((string)($_SESSION['flash']['message'] ?? 'Rendez-vous enregistré.')) . ' Attention : il chevauche « ' . $overlap['titre'] . ' » (' . substr($overlap['heure_debut'], 0, 5) . ').');
 }
 
 redirect('agenda', ['date' => $dateRdv]);

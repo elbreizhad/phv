@@ -55,6 +55,9 @@ try {
         if (!$f || in_array($f['statut'], ['payee', 'annulee'], true)) {
             throw new RuntimeException('Cette facture ne peut plus être réglée en ligne.');
         }
+        if (($refus = factureRefusEmission($f)) !== null) {
+            throw new RuntimeException($refus);
+        }
         if (factureEstProvisoire($f['numero_facture'])) {
             // Demander le règlement revient à émettre la facture : numéro définitif.
             if (($manque = factureManque($db, $userId)) !== null) {
@@ -65,6 +68,7 @@ try {
                 $db->prepare("UPDATE factures SET statut = 'envoyee' WHERE id = ? AND user_id = ?")->execute([$f['id'], $userId]);
             }
         }
+        payRelierFacture($db, $userId, (int)$f['id']); // demande déjà envoyée pendant la visio : la même, pas une deuxième
         paySeanceCreer($db, $userId, ['libelle' => 'Facture ' . factureNumeroAffiche($f['numero_facture']), 'montant_cents' => (int)round((float)$f['montant_ttc'] * 100),
             'contexte' => 'apres', 'client_id' => $f['client_id'], 'consultation_id' => $f['consultation_id'], 'facture_id' => $f['id'], 'email' => $f['email']]);
         flashSet('success', 'Lien de règlement prêt : copiez-le ou envoyez-le par e-mail.');

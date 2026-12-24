@@ -142,7 +142,7 @@ function aideFaq(): array
             ['« Vérifier ce PHV » et « Langage simple »', '« Vérifier ce PHV » contrôle le programme sans IA et gratuitement (contre-indications, posologies) d\'après la fiche du client ; enregistrez d\'abord. « Langage simple » (1 crédit) réécrit les conseils simplement ; « Appliquer » ou « Garder l\'original ».'],
         ],
         'Factures et paiements' => [
-            ['Comment créer une facture ?', '« Facturation », « Nouvelle facture » : client, date, lignes (« + Ajouter une ligne » ou « Ajout rapide » d\'une prestation).'],
+            ['Comment créer une facture ?', '« Facturation », « Nouvelle facture » : client, date, lignes (« + Ajouter une ligne » ou « Ajout rapide » d\'une prestation). Plus rapide : « Facturer » depuis la séance ou la fiche du client, le client et le tarif sont déjà remplis.'],
             ['« Enregistrer brouillon » ou « Créer et marquer envoyée » ?', 'Le brouillon reste modifiable et n\'a pas de numéro. « Créer et marquer envoyée » donne le numéro définitif (F + année + numéro d\'ordre) ; la facture ne peut plus être modifiée ni supprimée.'],
             ['Et la TVA ?', 'Les factures sont sans TVA, avec la mention « TVA non applicable, art. 293 B du CGI » ajoutée si vos mentions n\'en parlent pas. SIRET et mentions : « Réglages › Cabinet et factures ».'],
             ['Comment avoir le PDF d\'une facture ?', '« PDF » dans la liste ou « Imprimer / PDF » dans la facture, puis « Enregistrer au format PDF » dans la fenêtre d\'impression. L\'appli n\'envoie pas la facture par e-mail elle-même : joignez le PDF à votre e-mail, ou créez un lien de règlement.'],

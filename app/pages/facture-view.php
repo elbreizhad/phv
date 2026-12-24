@@ -49,7 +49,9 @@ $praticien = $userStmt->fetch();
 $emetteur = factureEmetteur($db, $userId);
 $estAvoir = (float)$facture['montant_ttc'] < 0;
 $avoir = $estAvoir ? null : factureAvoirDe($db, $factureId);
-$aEncaisser = in_array($facture['statut'], ['envoyee', 'en_retard'], true) && empty($lectureSeule);
+$brouillon = $facture['statut'] === 'brouillon' && empty($lectureSeule);
+$pretAEmettre = $brouillon && factureRefusEmission($facture) === null;
+$aEncaisser = (in_array($facture['statut'], ['envoyee', 'en_retard'], true) && empty($lectureSeule)) || $pretAEmettre;
 ?>
 
 <div class="page-header">
@@ -63,7 +65,14 @@ $aEncaisser = in_array($facture['statut'], ['envoyee', 'en_retard'], true) && em
         <a href="<?= url('factures') ?>" class="btn btn-secondary">Retour</a>
         <a href="<?= url('facture-export', ['id' => $factureId]) ?>" class="btn btn-outline" target="_blank">Imprimer / PDF</a>
         <?php if ($facture['statut'] === 'brouillon' && empty($lectureSeule)): ?>
-            <a href="<?= url('facture-new', ['id' => $factureId]) ?>" class="btn btn-primary">Modifier</a>
+            <a href="<?= url('facture-new', ['id' => $factureId]) ?>" class="btn <?= $pretAEmettre ? 'btn-secondary' : 'btn-primary' ?>">Modifier</a>
+            <?php if ($pretAEmettre): ?>
+            <form method="POST" style="display: inline;" onsubmit="return confirm('Une fois émise, la facture reçoit son numéro et ne pourra plus être modifiée ni supprimée. Continuer ?');">
+                <input type="hidden" name="action" value="facture-emettre">
+                <input type="hidden" name="facture_id" value="<?= $factureId ?>">
+                <button type="submit" class="btn btn-primary">Émettre la facture</button>
+            </form>
+            <?php endif; ?>
             <form method="POST" style="display: inline;" onsubmit="return confirm('Supprimer ce brouillon de facture ?');">
                 <input type="hidden" name="action" value="facture-delete">
                 <input type="hidden" name="facture_id" value="<?= $factureId ?>">
@@ -102,6 +111,7 @@ $aEncaisser = in_array($facture['statut'], ['envoyee', 'en_retard'], true) && em
                     <input type="date" name="date_paiement" id="enc-date" class="form-control" required value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" style="width:auto"></div>
                 <button type="submit" class="btn btn-success">Marquer comme payée</button>
             </form>
+            <?php if ($pretAEmettre): ?><p class="text-sm text-muted" style="margin:.6rem 0 0">Déjà payée ? Ce bouton l'émet et la marque payée : elle ne sera plus modifiable.</p><?php endif; ?>
         </div>
     </div>
     <?php endif; ?>

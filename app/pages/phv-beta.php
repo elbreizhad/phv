@@ -358,6 +358,7 @@ body.plein-ecran .main-content{margin-left:0!important}
   .pc:not([data-vue=g]) .pc-g,.pc:not([data-vue=c]) .pc-c,.pc:not([data-vue=d]) .pc-d{display:none}
   .pc-g,.pc-d{border:0}
 }
+@media (max-width:1400px){.pc-titre{flex-basis:170px}.pc-top select{max-width:140px}.pc-top .btn{padding-left:.9rem;padding-right:.9rem}}
 @media (max-width:640px){
   .pc-top{padding:.45rem .6rem;gap:.4rem}
   .pc-cache-m{display:none}
@@ -780,7 +781,7 @@ const S={};BLOCS.forEach(b=>S[b.id]=b);
 let sel=null,modifie=false,nId=0;
 
 /* ---- état « enregistré / modifications » ---- */
-function marquer(){if(modifie)return;modifie=true;const e=$('#pcEtat');e.textContent='Modifications non enregistrées';e.classList.add('modif')}
+function marquer(){if(modifie)return;modifie=true;const e=$('#pcEtat');e.textContent='Non enregistré';e.title='Modifications non enregistrées';e.classList.add('modif')}
 form.addEventListener('input',e=>{const t=e.target;if(t.closest('#pcDlgIa,#pcDlgModele,#pcModele,#pcTabStyle')||(t.closest('#pcTabBiblio')&&t.type!=='checkbox'))return;marquer()});
 window.addEventListener('beforeunload',e=>{if(modifie){e.preventDefault();e.returnValue=''}});
 

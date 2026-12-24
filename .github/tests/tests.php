@@ -312,7 +312,7 @@ foreach (consultBetaModes() as $k => $m) {
 }
 
 // --- Factures : identité obligatoire ---
-$facture = ['action' => 'facture-save', 'client_id' => $client, 'date_facture' => date('Y-m-d'), 'statut' => 'envoyee', 'lignes' => [['description' => 'Séance', 'quantite' => 1, 'prix_unitaire' => 70]]];
+$facture = ['action' => 'facture-save', 'client_id' => $client, 'date_facture' => date('Y-m-d'), 'statut' => 'envoyee', 'lignes' => [['description' => 'Séance', 'quantite' => 1, 'prix' => 70]]];
 $a->aller('facture-new', $facture);
 verifie('sans SIRET : brouillon', $statut("SELECT statut FROM factures WHERE user_id = ? ORDER BY id DESC LIMIT 1", [$ids['test_a']]) === 'brouillon');
 $db->prepare("UPDATE users SET siret = '12345678900011', adresse = '1 rue du Test, 27000 Évreux' WHERE id = ?")->execute([$ids['test_a']]);
@@ -690,6 +690,40 @@ $a->aller('agenda', ['rdv_id' => $rid, 'date_rdv' => date('Y-m-d', strtotime('+3
 verifie('rendez-vous déplacé : le rappel repartira', $rid && $statut("SELECT CONCAT(date_rdv, '|', rappel_envoye) FROM rendez_vous WHERE id = ?", [$rid]) === date('Y-m-d', strtotime('+31 days')) . '|0');
 $a->aller('agenda', ['heure_debut' => '23:30', 'heure_fin' => '00:30', 'duree_minutes' => 60] + $rd);
 verifie('rendez-vous après minuit refusé', (int)$statut("SELECT COUNT(*) FROM rendez_vous WHERE client_id = ?", [$mia]) === 1);
+
+// --- Une séance, un seul règlement ; brouillon émis ; 0 € refusé ; remboursement partiel ---
+$caS = static fn() => array_sum(payEncaissements($db, $ids['test_a'], (int)date('Y')));
+$av = $caS();
+$demande = paySeanceCreer($db, $ids['test_a'], ['libelle' => 'Séance visio', 'montant_cents' => 7100, 'contexte' => 'avant_visio', 'client_id' => $mia]);
+$autre = paySeanceCreer($db, $ids['test_a'], ['libelle' => 'Autre séance', 'montant_cents' => 9900, 'contexte' => 'avant_visio', 'client_id' => $mia]);
+$a->aller('facture-new', $fac(['statut' => 'brouillon', 'lignes' => [['description' => 'Séance', 'quantite' => 1, 'prix' => 71]]]));
+$f3 = $derniere();
+$b->aller('factures', ['action' => 'facture-emettre', 'facture_id' => $f3['id']]);
+verifie('brouillon : intouchable pour un autre praticien', $derniere()['statut'] === 'brouillon');
+$a->aller('factures', ['action' => 'facture-emettre', 'facture_id' => $f3['id']]);
+verifie('brouillon émis avec son numéro', $derniere()['statut'] === 'envoyee' && str_starts_with($derniere()['numero_facture'], 'F'));
+$a->aller('factures', ['action' => 'facture-payer', 'facture_id' => $f3['id'], 'mode_paiement' => 'especes', 'date_paiement' => date('Y-m-d')]);
+verifie('facture encaissée : le lien de règlement de la séance est fermé, pas les autres', $statut('SELECT statut FROM paiements_seance WHERE id = ?', [$demande['id']]) === 'annule'
+    && $statut('SELECT statut FROM paiements_seance WHERE id = ?', [$autre['id']]) === 'a_payer');
+verifie('séance encaissée : comptée une seule fois', abs($caS() - $av - 71) < 0.01);
+paySeanceMarquerPaye($db, $autre, 'especes');
+$db->exec("UPDATE paiements_seance SET rembourse_cents = 1900, rembourse_at = NOW() WHERE id = " . (int)$autre['id']);
+verifie('remboursement partiel retiré des encaissements', abs($caS() - $av - 71 - 80) < 0.01, (string)$caS());
+$a->aller('facture-new', $fac(['lignes' => [['description' => 'Offerte', 'quantite' => 1, 'prix' => 0]]]));
+verifie('facture à 0 € : non émise, saisie gardée', (float)$derniere()['montant_ttc'] > 0 && str_contains($a->aller('facture-new')['corps'], 'Offerte'));
+$db->prepare("INSERT INTO consultations (client_id, user_id, motif, date_consultation, type_seance, statut) VALUES (?, ?, 'Suivi', CURDATE(), 'suivi', 'en_cours')")->execute([$mia, $ids['test_a']]);
+$csR = (int)$db->lastInsertId();
+$db->prepare("INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, date_rdv, heure_debut, heure_fin, tarif, consultation_id) VALUES (?, ?, 'Mia', 'suivi', CURDATE(), '08:00', '09:00', 63, ?)")->execute([$ids['test_a'], $mia, $csR]);
+$rdR = (int)$db->lastInsertId();
+$nbS = (int)$statut('SELECT COUNT(*) FROM consultations WHERE client_id = ?', [$mia]);
+$r = $a->aller('consultation-new', ['action' => 'consultation-create', 'client_id' => $mia, 'rdv_id' => $rdR, 'motif' => 'Suivi']);
+verifie('démarrer un rendez-vous déjà préparé : même séance', str_contains((string)$r['vers'], "id=$csR") && (int)$statut('SELECT COUNT(*) FROM consultations WHERE client_id = ?', [$mia]) === $nbS, (string)$r['vers']);
+verifie('facturer la séance : tarif repris', (bool)preg_match('/,1(\.0)?,63(\.0)?\]/', $a->aller("facture-new&consultation_id=$csR")['corps']));
+verifie("facturer : séance d'un autre praticien ignorée", !preg_match('/,63(\.0)?\]/', $b->aller("facture-new&consultation_id=$csR")['corps']));
+$db->exec("DELETE FROM rendez_vous WHERE id = $rdR");
+$db->exec("DELETE FROM consultations WHERE id = $csR");
+$a->aller('client-new', ['action' => 'client-save', 'nom' => 'Gardé', 'prenom' => '', 'notes' => 'ma longue note']);
+verifie('client sans prénom : saisie gardée', str_contains($a->aller('client-new')['corps'], 'ma longue note'));
 
 // --- Fiche commune ajoutée par l'administration : une seule version par praticien ---
 require_once $app . '/data/fiches-biblio.php';

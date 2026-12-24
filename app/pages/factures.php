@@ -188,7 +188,7 @@ $caMois = $encaisse[(int)date('n')];
                             </td>
                             <td class="actions">
                                 <a href="<?= url('facture-view', ['id' => $f['id']]) ?>" class="btn btn-outline btn-sm">Voir</a>
-                                <?php if (in_array($f['statut'], ['envoyee', 'en_retard'], true) && empty($lectureSeule)): ?>
+                                <?php if ((in_array($f['statut'], ['envoyee', 'en_retard'], true) || ($f['statut'] === 'brouillon' && factureRefusEmission($f) === null)) && empty($lectureSeule)): ?>
                                     <a href="<?= url('facture-view', ['id' => $f['id']]) ?>#encaisser" class="btn btn-success btn-sm">Encaisser</a>
                                 <?php endif; ?>
                                 <a href="<?= url('facture-export', ['id' => $f['id']]) ?>" class="btn btn-secondary btn-sm" target="_blank">PDF</a>

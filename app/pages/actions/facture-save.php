@@ -85,7 +85,8 @@ $montantTtc = $montantHt;
 $refus = !$lignesValides ? 'il faut au moins une ligne' : ($montantHt > 9999999 ? 'le total est trop élevé'
     : (!dateSaisie($dateFacture) ? "la date de facture n'est pas valide"
     : ($statut !== 'brouillon' && $dateFacture > date('Y-m-d') ? 'une facture ne peut pas être émise avec une date future'
-    : ($dateEcheance !== null && (!dateSaisie($dateEcheance) || $dateEcheance < $dateFacture) ? "l'échéance doit être le jour de la facture ou après" : ''))));
+    : ($statut !== 'brouillon' && $montantTtc <= 0 ? 'une facture à 0 € ne peut pas être émise, enregistrez-la en brouillon'
+    : ($dateEcheance !== null && (!dateSaisie($dateEcheance) || $dateEcheance < $dateFacture) ? "l'échéance doit être le jour de la facture ou après" : '')))));
 if ($refus !== '') {
     saisieGarder('facture');
     flashSet('error', "Facture non enregistrée : $refus. Votre saisie est gardée.");

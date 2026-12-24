@@ -108,7 +108,7 @@ try {
         }
         webhookFin(200, stripeAppliquerSession($db, $paiement, $session) ? 'Règlement enregistré' : 'Session non payée');
     }
-    // Remboursement complet fait par le praticien depuis Stripe
+    // Remboursement fait par le praticien depuis Stripe : complet (avoir) ou partiel (montant noté)
     if ($evt['type'] === 'charge.refunded') {
         $charge = (array)($evt['data']['object'] ?? []);
         $pi = (string)($charge['payment_intent'] ?? '');
@@ -127,6 +127,12 @@ try {
                 }
                 $db->prepare("UPDATE paiements_seance SET statut = 'rembourse' WHERE id = ?")->execute([$rembourse['id']]);
             }
+        }
+        $partiel = (int)($charge['amount_refunded'] ?? 0);
+        if ($pi !== '' && empty($charge['refunded']) && $partiel > 0) {
+            $db->prepare("UPDATE paiements_seance SET rembourse_cents = LEAST(?, montant_cents), rembourse_at = NOW()
+                WHERE stripe_paiement = ? AND stripe_compte = ? AND statut = 'paye' AND rembourse_cents < ?")
+                ->execute([$partiel, $pi, (string)($evt['account'] ?? ''), $partiel]);
         }
         webhookFin(200, 'Remboursement noté');
     }

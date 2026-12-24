@@ -46,9 +46,9 @@ try {
         }
         $sid = (int)$s['id'];
         if ($action === 'arrivee') {
-            $accord = !empty($in['accord_transcription']) ? 1 : 0;
-            $db->prepare("UPDATE visio_salles SET client_arrive_at = COALESCE(client_arrive_at, NOW()), client_vu_at = NOW(), accord_transcription = ?, accord_at = NOW() WHERE id = ?")
-                ->execute([$accord, $sid]);
+            $accord = isset($in['accord_transcription']) ? (int)!empty($in['accord_transcription']) : null; // null : question non posée
+            $db->prepare("UPDATE visio_salles SET client_arrive_at = COALESCE(client_arrive_at, NOW()), client_vu_at = NOW(), accord_transcription = ?, accord_at = IF(? IS NULL, NULL, NOW()) WHERE id = ?")
+                ->execute([$accord, $accord, $sid]);
             $db->prepare("DELETE FROM visio_signaux WHERE salle_id = ? AND created_at < NOW() - INTERVAL 1 DAY")->execute([$sid]);
             $dernier = (int)$db->query("SELECT COALESCE(MAX(id), 0) FROM visio_signaux WHERE salle_id = $sid")->fetchColumn();
             visioSignal($db, $sid, 'c', 'client_pret');

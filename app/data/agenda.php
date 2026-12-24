@@ -52,6 +52,24 @@ function rdvPreparerVisio(PDO $db, array $rdv, int $userId): int
     }
 }
 
+/** Séance déjà rattachée à ce rendez-vous (0 : aucune). */
+function rdvSeance(PDO $db, int $rdvId, int $userId, int $clientId): int
+{
+    $st = $db->prepare('SELECT c.id FROM rendez_vous r JOIN consultations c ON c.id = r.consultation_id AND c.user_id = r.user_id AND c.client_id = r.client_id
+        WHERE r.id = ? AND r.user_id = ? AND r.client_id = ?');
+    $st->execute([$rdvId, $userId, $clientId]);
+    return (int)$st->fetchColumn();
+}
+
+/** Séance encore ouverte d'un rendez-vous d'aujourd'hui de ce client : ['id', 'heure_debut'] ou null. */
+function rdvSeanceDuJour(PDO $db, int $userId, int $clientId): ?array
+{
+    $st = $db->prepare("SELECT c.id, r.heure_debut FROM rendez_vous r JOIN consultations c ON c.id = r.consultation_id AND c.user_id = r.user_id AND c.client_id = r.client_id
+        WHERE r.user_id = ? AND r.client_id = ? AND r.date_rdv = CURDATE() AND r.statut IN ('planifie', 'confirme') AND c.statut = 'en_cours' ORDER BY r.heure_debut LIMIT 1");
+    $st->execute([$userId, $clientId]);
+    return $st->fetch() ?: null;
+}
+
 /** La visio de ce rendez-vous a-t-elle déjà eu lieu (raccrochée par le praticien) ? */
 function rdvVisioFaite(PDO $db, array $rdv): bool
 {

@@ -20,13 +20,17 @@ try {
 $praticienne = $salle ? trim($salle['praticien_prenom'] . ' ' . $salle['praticien_nom']) : '';
 // Transcription par le serveur (Voxtral) : la cliente n'a rien à régler, son navigateur ne transcrit pas
 $voxSalle = false;
-if ($salle && voxActif()) {
+// Même règle que l'écran de séance : Premium, ou Pro avec Voxtral. Sinon la question n'est pas posée.
+$transPossible = false;
+if ($salle) {
     try {
         $stu = getDB()->prepare("SELECT role, ia_premium, formule FROM users WHERE id = ?");
         $stu->execute([(int)$salle['user_id']]);
         $u = $stu->fetch();
         // Pro et Premium (formule vide = Pro, voir data/formules.php)
-        $voxSalle = $u && ($u['role'] === 'admin' || (int)$u['ia_premium'] === 1 || ($u['formule'] ?? null) !== 'essentiel');
+        $premium = $u && ($u['role'] === 'admin' || (int)$u['ia_premium'] === 1);
+        $voxSalle = voxActif() && ($premium || ($u && ($u['formule'] ?? null) !== 'essentiel'));
+        $transPossible = $premium || $voxSalle;
     } catch (PDOException $e) {
     }
 }
@@ -47,6 +51,7 @@ html,body{height:100%}
 body{margin:0;background:#1e2b1b;color:#eef2ea;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
 .etape{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom))}
 .etape[hidden]{display:none}
+.pastille[hidden]{display:none}
 .boite{width:100%;max-width:560px}
 h1{font-family:"Playfair Display",Georgia,serif;font-size:28px;line-height:1.15;margin:0 0 6px}
 p{margin:0 0 12px}
@@ -118,6 +123,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
     <div class="carte">
         <label><input type="checkbox" id="accordVisio"> <span>J'accepte de faire ma séance en visio. <small>L'image et le son passent directement entre nos deux appareils et ne sont pas enregistrés.</small></span></label>
     </div>
+    <?php if ($transPossible): ?>
     <div class="carte">
         <p style="font-weight:600;margin-bottom:4px">Transcription de la séance (facultatif)</p>
         <?php if ($voxSalle): ?>
@@ -130,6 +136,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
         <label><input type="radio" name="transcription" value="0"> <span>Je préfère sans transcription</span></label>
         <small id="sansReco" hidden>Votre navigateur ne sait pas transcrire la voix : seule la voix de votre naturopathe serait transcrite. Pour la transcription, utilisez Safari, Chrome ou Edge.</small>
     </div>
+    <?php endif; ?>
     <button type="button" class="principal" id="entrer" disabled>Entrer dans la salle d'attente</button>
 </div></section>
 
@@ -145,7 +152,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
     <video id="local" autoplay playsinline muted></video>
     <div class="etat-co" id="etatCo">Connexion en cours…</div>
     <div class="bandeau">
-        <span class="pastille" id="pTrans"><i></i><span>Transcription désactivée</span></span>
+        <span class="pastille" id="pTrans"<?= $transPossible ? '' : ' hidden' ?>><i></i><span>Transcription désactivée</span></span>
     </div>
     <div class="st" aria-live="polite"><p id="stNaturo" hidden></p><p id="stMoi" hidden></p></div>
     <div id="fiche" hidden role="dialog" aria-label="Fiche partagée"></div>
@@ -167,6 +174,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
 const API=<?= json_encode(url('visio-api'), $jsonOpts) ?>, T=<?= json_encode($token) ?>, NOM_NATURO=<?= json_encode((string)$salle['praticien_prenom'], $jsonOpts) ?>;
 const $=s=>document.querySelector(s);
 const Reco=window.SpeechRecognition||window.webkitSpeechRecognition;
+const TRANS=<?= $transPossible ? 'true' : 'false' ?>;   // le praticien peut transcrire
 let serveurTrans=<?= $voxSalle ? 'true' : 'false' ?>;   // transcription faite chez la naturopathe (Voxtral)
 let recoBloquee='', recoGeste=false, recoDemarre=false, recoEchecs=0, recoErreur='', recoGarde=null;
 let flux=null, lien=null, accordTrans=false, pause=false, transGlobale=true, micro=true, cam=true, reco=null, ecoute=false, interimEnvoye=0, quitte=false;
@@ -196,14 +204,14 @@ function vumetre(){
     (function boucle(){if(quitte)return;an.getByteTimeDomainData(d);let m=0;for(const v of d)m=Math.max(m,Math.abs(v-128));$('#niveau').style.width=Math.min(100,m*1.6)+'%';requestAnimationFrame(boucle)})();
   }catch(e){}
 }
-function verifier(){$('#entrer').disabled=!($('#accordVisio').checked&&document.querySelector('input[name=transcription]:checked'))}
-if(!Reco&&!serveurTrans)$('#sansReco').hidden=false;
+function verifier(){$('#entrer').disabled=!($('#accordVisio').checked&&(!TRANS||document.querySelector('input[name=transcription]:checked')))}
+if(TRANS&&!Reco&&!serveurTrans)$('#sansReco').hidden=false;
 document.addEventListener('change',verifier);
 $('#entrer').addEventListener('click',async()=>{
-  accordTrans=document.querySelector('input[name=transcription]:checked').value==='1';
+  accordTrans=TRANS&&document.querySelector('input[name=transcription]:checked').value==='1';
   $('#entrer').disabled=true;
   try{
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({t:T,action:'arrivee',accord_transcription:accordTrans})});
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'phv-visio'},body:JSON.stringify({t:T,action:'arrivee',accord_transcription:TRANS?accordTrans:null})});
     const d=await r.json();if(!d.ok)throw new Error(d.erreur||'erreur');
     $('#prepa').hidden=true;$('#attente').hidden=false;
     demarrerLien(d);

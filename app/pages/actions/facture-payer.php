@@ -7,7 +7,7 @@ $db = getDB();
 $userId = currentUserId();
 
 $factureId = (int)getPost('facture_id');
-$st = $db->prepare("SELECT numero_facture, statut, mode_paiement, montant_ttc FROM factures WHERE id = ? AND user_id = ?");
+$st = $db->prepare("SELECT numero_facture, statut, mode_paiement, montant_ttc, date_facture FROM factures WHERE id = ? AND user_id = ?");
 $st->execute([$factureId, $userId]);
 $facture = $st->fetch();
 if (!$facture) {
@@ -25,13 +25,15 @@ if ($modePaiement === '' || !dateSaisie($datePaiement) || $datePaiement > date('
     flashSet('error', $modePaiement === '' ? 'Indiquez comment le client a payé.' : "La date de paiement doit être celle d'aujourd'hui ou une date passée.");
     redirect('facture-view', ['id' => $factureId]);
 }
-if (factureEstProvisoire((string)$facture['numero_facture']) && ($manque = factureManque($db, $userId)) !== null) {
+if (factureEstProvisoire((string)$facture['numero_facture']) && ($manque = factureRefusEmission($facture) ?? factureManque($db, $userId)) !== null) {
     flashSet('error', $manque);
     redirect('facture-view', ['id' => $factureId]);
 }
 
 // Le lien de paiement en ligne est fermé : le client ne peut pas payer deux fois
 require_once __DIR__ . '/../../data/paiements.php';
+payRelierFacture($db, $userId, $factureId);
+$lien = paySeanceLiee($db, $userId, 'facture_id', $factureId);
 if (payFermerDemandes($db, $userId, $factureId)) {
     flashSet('warning', 'Le client vient de régler cette facture en ligne : elle est déjà payée. Ne l\'encaissez pas une seconde fois.');
     redirect('facture-view', ['id' => $factureId]);
@@ -47,5 +49,5 @@ try {
 $db->prepare("UPDATE factures SET statut = 'payee', mode_paiement = ?, date_paiement = ?, reference_paiement = ? WHERE id = ? AND user_id = ? AND statut NOT IN ('payee', 'annulee')")
     ->execute([$modePaiement, $datePaiement, mb_substr(getPost('reference_paiement'), 0, 100), $factureId, $userId]);
 
-flashSet('success', 'Facture marquée comme payée (' . mb_strtolower(MODES_PAIEMENT[$modePaiement]) . ').');
+flashSet('success', 'Facture marquée comme payée (' . mb_strtolower(MODES_PAIEMENT[$modePaiement]) . ').' . (($lien['statut'] ?? '') === 'a_payer' ? ' Le lien de règlement envoyé au client est fermé.' : ''));
 redirect(getPost('retour') === 'facture-view' ? 'facture-view' : 'factures', getPost('retour') === 'facture-view' ? ['id' => $factureId] : []);

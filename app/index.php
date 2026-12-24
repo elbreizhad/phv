@@ -60,7 +60,7 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 16;
+const SCHEMA_APPLI_VERSION = 17;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
@@ -511,6 +511,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'facture-delete':
             require __DIR__ . '/pages/actions/facture-delete.php';
+            break;
+
+        case 'facture-emettre':
+            require __DIR__ . '/pages/actions/facture-emettre.php';
             break;
 
         case 'facture-payer':

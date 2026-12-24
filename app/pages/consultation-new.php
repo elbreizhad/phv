@@ -51,6 +51,13 @@ if (!$client) {
     return;
 }
 
+// Rendez-vous qui a déjà sa séance (visio préparée) : on l'ouvre, jamais une deuxième
+require_once __DIR__ . '/../data/agenda.php';
+if ((int)getGet('rdv_id') && ($dejaSeance = rdvSeance($db, (int)getGet('rdv_id'), (int)$userId, $clientId))) {
+    redirect('consultation-beta', ['id' => $dejaSeance]);
+}
+$seanceDuJour = (int)getGet('rdv_id') ? null : rdvSeanceDuJour($db, (int)$userId, $clientId);
+
 $nbC = $db->prepare("SELECT COUNT(*) FROM consultations WHERE client_id = ? AND user_id = ?");
 $nbC->execute([$clientId, $userId]);
 $nbConsult = (int) $nbC->fetchColumn();
@@ -67,6 +74,9 @@ $nbConsult = (int) $nbC->fetchColumn();
 <div class="page-body animate-in">
     <div class="card" style="max-width: 700px;">
         <div class="card-body">
+            <?php if ($seanceDuJour): ?>
+            <div class="alert alert-info mb-2"><span>Ce client a déjà une séance prête pour son rendez-vous de <?= e(substr($seanceDuJour['heure_debut'], 0, 5)) ?> aujourd'hui : <a href="<?= url('consultation-beta', ['id' => $seanceDuJour['id']]) ?>">l'ouvrir</a>. Ci-dessous, vous en créez une autre.</span></div>
+            <?php endif; ?>
             <form method="POST" action="<?= url('consultation-new') ?>">
                 <input type="hidden" name="action" value="consultation-create">
                 <input type="hidden" name="client_id" value="<?= $clientId ?>">

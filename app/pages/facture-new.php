@@ -54,7 +54,20 @@ $numeroFacture = isset($facture['numero_facture']) ? factureNumeroAffiche($factu
 
 // Client pré-sélectionné
 $clientId = $facture['client_id'] ?? getGet('client_id', '');
-$consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
+$consultationId = (int)($facture['consultation_id'] ?? getGet('consultation_id', 0)) ?: '';
+// Depuis une séance : sa facture si elle existe déjà, sinon client et tarif remplis
+if (!$facture && $consultationId) {
+    require_once __DIR__ . '/../data/paiements.php';
+    $seance = factureSeance($db, (int)$consultationId, (int)$userId);
+    if (!$seance) {
+        $consultationId = '';
+    } elseif ($seance['facture_id']) {
+        redirect('facture-view', ['id' => $seance['facture_id']]);
+    } else {
+        $clientId = $seance['client_id'];
+        $factureLignes = $seance['ligne'] ? [$seance['ligne']] : [];
+    }
+}
 ?>
 
 <div class="page-header">
