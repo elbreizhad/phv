@@ -398,7 +398,7 @@ body.cb-large .main-content{min-height:0}
 .cb-large #cbReperesCard .card-body{overflow-y:auto;min-height:0}
 .cb-large .cb-tabs>#cbReperesCard .card-body{overflow:visible}
 .cb-large .cb-reperes{grid-template-columns:1fr 1fr;gap:.25rem}
-.cb-large .cb-reperes label{font-size:.8rem;padding:.2rem .35rem;min-height:30px;gap:.3rem;border:1px solid #e4ebe0;white-space:nowrap;overflow:hidden}
+.cb-large .cb-reperes label{font-size:.8rem;padding:.2rem .35rem;min-height:30px;gap:.3rem;border:1px solid #e4ebe0;line-height:1.2;overflow-wrap:anywhere;min-width:0}
 .cb-large .cb-reperes label.coche{border-color:#c9d7c1}
 .cb-large .cb-reperes input{width:15px;height:15px}
 .cb-large .cb-reperes small{font-size:.8rem}
@@ -1254,6 +1254,20 @@ function visioEnSeance(){return !!(visio&&vEtat&&vEtat.admise)}
 function visioSousTitre(texte,final){if(visio&&(final||Date.now()-vSousTitreT>700)){vSousTitreT=Date.now();visio.envoyer({t:'st',texte,final})}}
 function vInfo(t){$('#vInfo').textContent=t||''}
 function vLib(b,t){b.title=t;b.querySelector('.cb-vlib').textContent=t}
+// Caméra et micro ; à défaut le micro seul. Le bouton « Réessayer » reprend sans rouvrir la page.
+async function visioMedia(){
+  const audio={echoCancellation:true,noiseSuppression:true};
+  try{
+    try{vFlux=await navigator.mediaDevices.getUserMedia({audio,video:{width:{ideal:640},height:{ideal:480}}})}
+    catch(e){vFlux=await navigator.mediaDevices.getUserMedia({audio});vInfo('Caméra indisponible : le client vous entend, mais ne vous voit pas.')}
+    $('#vLocal').srcObject=vFlux;return true;
+  }catch(e){
+    vInfo('Caméra et micro indisponibles : autorisez-les pour ce site. ');
+    const b=document.createElement('button');b.type='button';b.className='btn btn-secondary btn-sm';b.textContent='Réessayer';
+    b.onclick=async()=>{vInfo('');if(await visioMedia()&&visio){visio.o.flux=vFlux;if(vEtat&&vEtat.admise&&vEtat.client_present)visio.appeler()}};
+    $('#vInfo').appendChild(b);return false;
+  }
+}
 async function visioOuvrir(){
   $('#cbVisio').hidden=false;$('.cb-grid').classList.add('visio');
   if(visio)return;
@@ -1262,8 +1276,7 @@ async function visioOuvrir(){
     const d=await r.json().catch(()=>null);if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:'erreur '+r.status);
     if(window.transDebugActif)d.url+='&debug=1';
     $('#vLien').innerHTML=blocLien({url:d.url},`Bonjour ${CLIENT.prenom}, voici le lien de notre séance en visio. Ouvrez-le quelques minutes avant l'heure avec Safari, Chrome ou Edge :`);
-    try{vFlux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{width:{ideal:640},height:{ideal:480}}});$('#vLocal').srcObject=vFlux}
-    catch(e){vInfo("Caméra ou micro indisponibles : autorisez-les pour ce site, puis rouvrez la visio.")}
+    await visioMedia();
     visio=new VisioLien({api:VISIO_API,cote:'p',ident:{consultation_id:CID},ice:d.ice,depuis:d.dernier,flux:vFlux,
       onEtat:visioEtat,
       onFlux:f=>{$('#vDistant').srcObject=f;vDistantFlux=f;if(VOX&&ecoute&&visioEnSeance())voxCapter('cliente',f)},
@@ -1676,7 +1689,7 @@ async function finir(avecIa){
   }
   $('#cbFinIa').value=avecIa?'1':'0';
   if(avecIa)$('#cbAttente').style.display='flex';
-  depart=true;$('#cbFinForm').submit();
+  depart=true;$('#cbFinForm').dispatchEvent(new CustomEvent('envoi-direct'));$('#cbFinForm').submit();
   // Filet de sécurité : si le serveur ne répond pas, on ne reste pas bloqué
   setTimeout(()=>{
     if(avecIa)return; // l'IA peut prendre jusqu'à une minute (écran d'attente)

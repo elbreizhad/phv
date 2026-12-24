@@ -4,7 +4,7 @@
   if (!f) return;
   var jours = f.querySelector('.rv-jours'), semaine = f.querySelector('.rv-semaine'), nav = f.querySelectorAll('.rv-nav button');
   var lieux = f.querySelector('.rv-lieux'), qui = f.querySelector('.rv-qui'), choix = f.querySelector('.rv-choix'), tel = f.elements.telephone;
-  var du = f.dataset.date || '', demande = 0, auto = true;
+  var du = f.dataset.date || '', garde = [f.dataset.date, f.dataset.heure], demande = 0, auto = true;
 
   function jour(d) { var p = d.split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }
   function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -64,7 +64,7 @@
     semaine.textContent = dit(r.du, { day: 'numeric', month: 'short' }) + ' – ' + dit(r.au, { day: 'numeric', month: 'short', year: 'numeric' });
     nav[0].disabled = r.du <= iso(new Date());
     nav[1].disabled = plus(r.du, 7) > r.dernier;
-    var dates = Object.keys(r.jours);
+    var dates = Object.keys(r.jours), repris = null;
     dates.forEach(function (d) {
       var c = el('div', 'rv-jour'), h = el('div', 'rv-heures');
       c.appendChild(el('b', '', dit(d, { weekday: 'long', day: 'numeric', month: 'long' })));
@@ -74,10 +74,13 @@
         b.setAttribute('aria-pressed', 'false');
         b.addEventListener('click', function () { choisir(b, d, x); });
         h.appendChild(b);
+        if (garde[0] === d && garde[1] === x) repris = [b, d, x]; // formulaire refusé : l'heure choisie est gardée
       });
       c.appendChild(h);
       jours.appendChild(c);
     });
+    garde = [];
+    if (repris) choisir(repris[0], repris[1], repris[2]);
     if (!dates.length) {
       jours.appendChild(el('p', 'rv-vide', r.prochain ? 'Pas de créneau cette semaine.' : 'Aucun créneau libre pour cette séance à partir de cette date.'));
       if (r.prochain) {

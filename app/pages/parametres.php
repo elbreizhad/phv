@@ -255,7 +255,7 @@ $manque = $em['adresse'] === '' || $em['siret'] === '';
 ?>
 <div class="ios">
     <h1>Réglages</h1>
-    <?php if (!empty($lectureSeule)): ?><div class="alert alert-warning mb-2"><span>Votre accès est terminé : vos réglages sont conservés. <a href="<?= url('abonnement') ?>">Choisir une formule</a> pour les modifier.</span></div><?php endif; ?>
+    <?php if (!empty($lectureSeule)): ?><div class="alert alert-warning mb-2"><span><?= abonnementJamais((int)$userId) ? 'Vous n\'avez pas encore d\'abonnement.' : 'Votre accès est terminé : vos réglages sont conservés.' ?> <a href="<?= url('abonnement') ?>">Choisir une formule</a> pour les modifier.</span></div><?php endif; ?>
 
     <div class="ios-groupe">
         <a class="ios-ligne ios-profil" href="<?= url('parametres', ['rub' => 'profil']) ?>">

@@ -110,6 +110,12 @@ function rgpdExport(PDO $db, int $userId, int $clientId): ?array
             $out[rgpdNomTable($t)] = rgpdNettoyerLignes($lignes);
         }
     }
+    // Détail des factures (lié à la facture, pas directement au client)
+    $q = $db->prepare("SELECT f.numero_facture, l.description, l.quantite, l.prix_unitaire, l.montant FROM facture_lignes l JOIN factures f ON f.id = l.facture_id WHERE f.client_id = ? AND f.user_id = ? ORDER BY f.id, l.id");
+    $q->execute([$clientId, $userId]);
+    if ($lignes = $q->fetchAll(PDO::FETCH_ASSOC)) {
+        $out['Lignes des factures'] = $lignes;
+    }
     try {
         $q = $db->prepare("SELECT * FROM paiements_seance WHERE client_id = ? AND user_id = ? ORDER BY id");
         $q->execute([$clientId, $userId]);
@@ -228,12 +234,59 @@ function rgpdJson(array $dossier): string
     return json_encode($sortie, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
+/** Nom lisible d'une colonne ou d'une clé. */
+function rgpdLibelle(string $k): string
+{
+    return [
+        'id' => 'N° interne', 'nom' => 'Nom', 'prenom' => 'Prénom', 'date_naissance' => 'Date de naissance', 'age' => 'Âge', 'email' => 'E-mail', 'telephone' => 'Téléphone',
+        'lieu_de_vie' => 'Lieu de vie', 'taille_cm' => 'Taille (cm)', 'poids_kg' => 'Poids (kg)', 'traitements_en_cours' => 'Traitements en cours', 'antecedents_medicaux' => 'Antécédents',
+        'created_at' => 'Créé le', 'updated_at' => 'Modifié le', 'archive_at' => 'Archivé le', 'client_id' => 'N° du client', 'consultation_id' => 'N° de la consultation', 'facture_id' => 'N° interne de la facture',
+        'rdv_id' => 'N° du rendez-vous', 'motif_categorie' => 'Catégorie du motif', 'date_consultation' => 'Date de la séance', 'type_seance' => 'Type de séance', 'trame_version' => 'Version de la trame', 'current_step' => 'Étape en cours',
+        'consentement_at' => 'Accord donné le', 'notes' => 'Notes', 'reperes' => 'Repères', 'contenu' => 'Contenu', 'reponses' => 'Réponses', 'rempli_at' => 'Rempli le', 'envoye_at' => 'Envoyé le', 'expire_at' => 'Valable jusqu\'au',
+        'numero_facture' => 'Numéro', 'date_facture' => 'Date', 'date_echeance' => 'Échéance', 'montant_ht' => 'Montant hors taxes (€)', 'taux_tva' => 'Taux de TVA (%)', 'montant_tva' => 'TVA (€)', 'montant_ttc' => 'Total (€)',
+        'mode_paiement' => 'Moyen de paiement', 'date_paiement' => 'Payée le', 'reference_paiement' => 'Référence du paiement', 'mentions_legales' => 'Mentions', 'quantite' => 'Quantité', 'prix_unitaire' => 'Prix unitaire (€)', 'avoir_de' => 'Avoir de la facture (n° interne)',
+        'date_rdv' => 'Date', 'heure_debut' => 'Début', 'heure_fin' => 'Fin', 'duree_minutes' => 'Durée (min)', 'type_rdv' => 'Type', 'visio_enabled' => 'En visio', 'rappel_envoye' => 'Rappel envoyé', 'rappel_date' => 'Rappel envoyé le',
+        'prestation_nom' => 'Séance', 'prestation_id' => 'N° de la prestation', 'resa_etat' => 'État de la réservation', 'resa_lieu' => 'Lieu choisi', 'resa_nom' => 'Nom donné', 'resa_prenom' => 'Prénom donné', 'resa_email' => 'E-mail donné', 'resa_telephone' => 'Téléphone donné',
+        'date_mesure' => 'Date', 'tour_taille_cm' => 'Tour de taille (cm)', 'tour_hanches_cm' => 'Tour de hanches (cm)', 'imc' => 'IMC', 'masse_grasse_pct' => 'Masse grasse (%)', 'masse_musculaire_pct' => 'Masse musculaire (%)',
+        'niveau_stress' => 'Stress (sur 10)', 'qualite_sommeil' => 'Sommeil (sur 10)', 'niveau_energie' => 'Énergie (sur 10)', 'niveau_digestion' => 'Digestion (sur 10)', 'type_objectif' => 'Type', 'valeur_cible' => 'Valeur visée', 'valeur_initiale' => 'Valeur de départ',
+        'date_debut' => 'Débuté le', 'date_cible' => 'Date visée', 'montant_cents' => 'Montant (€)', 'commission_cents' => 'Commission (€)', 'libelle' => 'Libellé', 'payee_at' => 'Payé le', 'moyen' => 'Moyen', 't' => 'Heure', 'texte' => 'Texte', 'qui' => 'Qui', 'theme' => 'Thème', 'phase' => 'Moment', 'marque' => 'Moment clé',
+        'reponse' => 'Réponse', 'question_key' => 'Question', 'serenite' => 'Sérénité (sur 10)', 'energie' => 'Énergie (sur 10)', 'sommeil' => 'Sommeil (sur 10)', 'a_verifier' => 'Brouillon à relire', 'version_client' => 'Version vue par le client', 'complements' => 'Compléments', 'phytotherapie' => 'Phytothérapie', 'aromatherapie' => 'Aromathérapie',
+    ][$k] ?? ucfirst(str_replace('_', ' ', $k));
+}
+
+/** Valeur lisible : montants en euros, oui / non, dates et statuts en français. */
+function rgpdValeur(string $k, $v)
+{
+    if (!is_scalar($v)) {
+        return $v;
+    }
+    if (str_ends_with($k, '_cents')) {
+        return number_format((int)$v / 100, 2, ',', ' ');
+    }
+    if (in_array($k, ['grossesse', 'allaitement', 'visio_enabled', 'rappel_envoye'], true)) {
+        return (int)$v ? 'oui' : 'non';
+    }
+    if ($k === 'mode_paiement' && isset(MODES_PAIEMENT[$v])) {
+        return MODES_PAIEMENT[$v];
+    }
+    if ($k === 'type_rdv' && isset(RDV_TYPES[$v])) {
+        return RDV_TYPES[$v]['label'];
+    }
+    if ($k === 'statut') {
+        return FACTURE_STATUTS[$v]['label'] ?? RDV_STATUTS[$v]['label'] ?? ucfirst(str_replace('_', ' ', (string)$v));
+    }
+    if (preg_match('/^(\d{4})-(\d\d)-(\d\d)(?: (\d\d):(\d\d):\d\d)?$/', (string)$v, $m)) {
+        return "$m[3]/$m[2]/$m[1]" . (isset($m[4]) && $m[4] . $m[5] !== '0000' ? " à $m[4] h $m[5]" : '');
+    }
+    return $v;
+}
+
 /** Dossier en page lisible ; $actions : boutons (HTML) affichés en haut, jamais imprimés. */
 function rgpdHtml(array $dossier, string $actions = ''): string
 {
     $fiche = $dossier['Fiche'][0];
     $decoder = 'rgpdDecoder';
-    $libelle = static fn(string $k): string => ucfirst(str_replace('_', ' ', $k));
+    $libelle = 'rgpdLibelle';
     $afficher = static function ($v) use (&$afficher): string {
         if (is_array($v)) {
             $h = '<ul>';
@@ -241,7 +294,7 @@ function rgpdHtml(array $dossier, string $actions = ''): string
                 if ($x === null || $x === '' || $x === []) {
                     continue;
                 }
-                $h .= '<li>' . (is_int($k) ? '' : '<em>' . e(ucfirst(str_replace('_', ' ', (string)$k))) . ' :</em> ') . $afficher($x) . '</li>';
+                $h .= '<li>' . (is_int($k) ? '' : '<em>' . e(rgpdLibelle((string)$k)) . ' :</em> ') . $afficher($x) . '</li>';
             }
             return $h . '</ul>';
         }
@@ -283,7 +336,7 @@ function rgpdHtml(array $dossier, string $actions = ''): string
     <?php foreach ($lignes as $ligne): ?>
         <div class="bloc"><dl>
         <?php foreach ($ligne as $k => $v): $v = $decoder($v); if ($v === null || $v === '' || $v === []) { continue; } ?>
-            <dt><?= e($libelle((string)$k)) ?></dt><dd><?= $afficher($v) ?></dd>
+            <dt><?= e($libelle((string)$k)) ?></dt><dd><?= $afficher(rgpdValeur((string)$k, $v)) ?></dd>
         <?php endforeach; ?>
         </dl></div>
     <?php endforeach; ?>

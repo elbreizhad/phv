@@ -5,6 +5,12 @@
 $db = getDB();
 
 $userId = (int) getPost('user_id');
+// Saisie refusée : le formulaire garde ce qui était écrit (sauf le mot de passe)
+$refuser = static function (string $message) use ($userId): void {
+    saisieGarder('admin-user');
+    flashSet('error', $message);
+    redirect('admin-user-edit', $userId ? ['id' => $userId] : []);
+};
 $prenom = trim(getPost('prenom'));
 $nom = trim(getPost('nom'));
 $username = trim(getPost('username'));
@@ -14,8 +20,7 @@ $role = getPost('role') === 'admin' ? 'admin' : 'praticien';
 $password = getPost('password');
 
 if ($prenom === '' || $nom === '' || $username === '') {
-    flashSet('error', 'Prénom, nom et identifiant sont obligatoires.');
-    redirect('admin-user-edit', $userId ? ['id' => $userId] : []);
+    $refuser('Prénom, nom et identifiant sont obligatoires.');
 }
 
 // Un administrateur ne peut pas changer son propre rôle (évite de se
@@ -30,8 +35,7 @@ if ($password !== '') {
     require_once __DIR__ . '/../../data/comptes.php';
     $erreurMdp = compteErreurMdp((string)$password);
     if ($erreurMdp !== null) {
-        flashSet('error', $erreurMdp);
-        redirect('admin-user-edit', $userId ? ['id' => $userId] : []);
+        $refuser($erreurMdp);
     }
 }
 
@@ -39,8 +43,19 @@ if ($password !== '') {
 $dupCheck = $db->prepare("SELECT id FROM users WHERE username = ? AND id != ?");
 $dupCheck->execute([$username, $userId ?: 0]);
 if ($dupCheck->fetch()) {
-    flashSet('error', 'Cet identifiant est déjà utilisé par un autre compte.');
-    redirect('admin-user-edit', $userId ? ['id' => $userId] : []);
+    $refuser('Cet identifiant est déjà utilisé par un autre compte.');
+}
+
+// L'e-mail sert à se connecter : un seul compte par adresse
+if ($email !== '') {
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $refuser('L\'adresse e-mail n\'est pas valide.');
+    }
+    $dupCheck = $db->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
+    $dupCheck->execute([$email, $userId ?: 0]);
+    if ($dupCheck->fetch()) {
+        $refuser('Cette adresse e-mail est déjà utilisée par un autre compte.');
+    }
 }
 
 if ($userId) {
@@ -69,8 +84,7 @@ if ($userId) {
     flashSet('success', 'Praticien modifié.');
 } else {
     if ($password === '') {
-        flashSet('error', 'Un mot de passe est requis pour créer un compte.');
-        redirect('admin-user-edit');
+        $refuser('Un mot de passe est requis pour créer un compte.');
     }
     $hash = password_hash($password, PASSWORD_DEFAULT);
     $stmt = $db->prepare("INSERT INTO users (prenom, nom, username, email, telephone, role, password_hash, actif) VALUES (?, ?, ?, ?, ?, ?, ?, 1)");

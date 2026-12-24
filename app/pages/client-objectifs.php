@@ -94,6 +94,12 @@ $objectifs = $objectifsStmt->fetchAll();
                                 </form>
                                 <button type="button" class="btn btn-outline btn-sm" onclick="editProgression(<?= $obj['id'] ?>, <?= $obj['progression'] ?>)">Modifier progression</button>
                             <?php endif; ?>
+                            <?php if (empty($lectureSeule)): ?><form method="POST" style="display: inline;" onsubmit="return confirm('Supprimer cet objectif ?')">
+                                <input type="hidden" name="action" value="objectif-save">
+                                <input type="hidden" name="supprimer" value="<?= $obj['id'] ?>">
+                                <input type="hidden" name="client_id" value="<?= $clientId ?>">
+                                <button type="submit" class="btn btn-secondary btn-sm">Supprimer</button>
+                            </form><?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -102,6 +108,7 @@ $objectifs = $objectifsStmt->fetchAll();
     <?php endif; ?>
 </div>
 
+<?php $saisieO = saisieReprise('objectif') ?? []; $objSaisie = static fn(string $k): string => is_scalar($saisieO[$k] ?? null) ? (string)$saisieO[$k] : ''; ?>
 <!-- Modal Nouvel Objectif -->
 <div id="objectif-modal" class="modal" style="display: none;">
     <div class="modal-backdrop" onclick="closeObjectifModal()"></div>
@@ -116,35 +123,35 @@ $objectifs = $objectifsStmt->fetchAll();
             <div class="modal-body">
                 <div class="form-group">
                     <label class="form-label">Titre <span class="required">*</span></label>
-                    <input type="text" name="titre" class="form-control" required placeholder="Ex: Perdre 5kg">
+                    <input type="text" name="titre" class="form-control" maxlength="255" value="<?= e($objSaisie('titre')) ?>" required placeholder="Ex: Perdre 5kg">
                 </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Type d'objectif</label>
                         <select name="type_objectif" class="form-control">
                             <?php foreach (OBJECTIF_TYPES as $key => $label): ?>
-                                <option value="<?= $key ?>"><?= $label ?></option>
+                                <option value="<?= $key ?>" <?= $objSaisie('type_objectif') === $key ? 'selected' : '' ?>><?= $label ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Date cible</label>
-                        <input type="date" name="date_cible" class="form-control">
+                        <input type="date" name="date_cible" class="form-control" value="<?= e($objSaisie('date_cible')) ?>">
                     </div>
                 </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Valeur initiale</label>
-                        <input type="text" name="valeur_initiale" class="form-control" placeholder="Ex: 75kg">
+                        <input type="text" name="valeur_initiale" class="form-control" maxlength="100" value="<?= e($objSaisie('valeur_initiale')) ?>" placeholder="Ex: 75kg">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Valeur cible</label>
-                        <input type="text" name="valeur_cible" class="form-control" placeholder="Ex: 70kg">
+                        <input type="text" name="valeur_cible" class="form-control" maxlength="100" value="<?= e($objSaisie('valeur_cible')) ?>" placeholder="Ex: 70kg">
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Description</label>
-                    <textarea name="description" class="form-control" rows="2" placeholder="Détails de l'objectif..."></textarea>
+                    <textarea name="description" class="form-control" rows="2" placeholder="Détails de l'objectif..."><?= e($objSaisie('description')) ?></textarea>
                 </div>
             </div>
             <div class="modal-footer">
@@ -202,6 +209,7 @@ $objectifs = $objectifsStmt->fetchAll();
 function openObjectifModal() {
     document.getElementById('objectif-modal').style.display = 'flex';
 }
+<?php if (getGet('objectif') && empty($lectureSeule)): ?>openObjectifModal();<?php endif; ?>
 function closeObjectifModal() {
     document.getElementById('objectif-modal').style.display = 'none';
 }

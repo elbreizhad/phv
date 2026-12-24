@@ -58,7 +58,7 @@ $allergenesList = ['Gluten', 'Lactose', 'Oeufs', 'Arachides', 'Fruits à coque',
                         <div class="form-row">
                             <div class="form-group" style="flex: 2;">
                                 <label class="form-label">Nom de la recette <span class="required">*</span></label>
-                                <input type="text" name="nom" class="form-control" required value="<?= e($recette['nom'] ?? '') ?>" <?= !$isOwner ? 'readonly' : '' ?>>
+                                <input type="text" name="nom" class="form-control" required maxlength="200" value="<?= e($recette['nom'] ?? '') ?>" <?= !$isOwner ? 'readonly' : '' ?>>
                             </div>
                             <div class="form-group">
                                 <label class="form-label">Catégorie</label>

@@ -77,11 +77,11 @@ $nbConsult = (int) $nbC->fetchColumn();
                     <div class="d-flex gap-1">
                         <label class="form-check">
                             <input type="radio" name="type_seance" value="premiere" <?= $nbConsult === 0 ? 'checked' : '' ?>>
-                            <label>Première séance (~1h15)</label>
+                            <span class="form-check-label">Première séance (~1h15)</span>
                         </label>
                         <label class="form-check" style="margin-left: 1.5rem;">
                             <input type="radio" name="type_seance" value="suivi" <?= $nbConsult > 0 ? 'checked' : '' ?>>
-                            <label>Séance de suivi (~45min)</label>
+                            <span class="form-check-label">Séance de suivi (~45min)</span>
                         </label>
                     </div>
                 </div>

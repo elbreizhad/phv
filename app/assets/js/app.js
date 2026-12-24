@@ -54,6 +54,10 @@ document.addEventListener('DOMContentLoaded', function() {
         form.addEventListener('submit', function() {
             changed = false;
         });
+        // form.submit() ne déclenche pas « submit » : la page le signale elle-même
+        form.addEventListener('envoi-direct', function() {
+            changed = false;
+        });
     });
 
     // Animations d'entrée

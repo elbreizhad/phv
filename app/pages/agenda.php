@@ -18,7 +18,8 @@ if (!$lecture && (int)getGet('demande') > 0) {
 
 // Paramètres de vue
 $vue = getGet('vue', 'semaine'); // jour, semaine, mois
-$dateParam = getGet('date', date('Y-m-d'));
+$vue = in_array($vue, ['jour', 'semaine', 'mois'], true) ? $vue : 'semaine';
+$dateParam = dateSaisie(getGet('date')) ? getGet('date') : date('Y-m-d');
 $dateActuelle = new DateTime($dateParam);
 
 // Calcul des bornes selon la vue
@@ -91,8 +92,8 @@ switch ($vue) {
         $nextDate->modify('+1 day');
         break;
     case 'mois':
-        $prevDate->modify('-1 month');
-        $nextDate->modify('+1 month');
+        $prevDate->modify('first day of -1 month'); // le 31 janvier + 1 mois sauterait février
+        $nextDate->modify('first day of +1 month');
         break;
     default:
         $prevDate->modify('-1 week');
@@ -161,7 +162,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
             </div>
             <div class="stat-info">
                 <h3><?= count($rdvs) ?></h3>
-                <p>RDV cette <?= $vue === 'mois' ? 'période' : $vue ?></p>
+                <p>RDV <?= ['jour' => 'ce jour', 'semaine' => 'cette semaine', 'mois' => 'ce mois'][$vue] ?></p>
             </div>
         </div>
     </div>
@@ -224,7 +225,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                                     </div>
                                 <?php endforeach; ?>
                                 <?php if (count($rdvJour) > 3): ?>
-                                    <div class="day-more">+<?= count($rdvJour) - 3 ?> autres</div>
+                                    <a class="day-more" href="<?= url('agenda', ['vue' => 'jour', 'date' => $dateJour]) ?>">+<?= count($rdvJour) - 3 ?> autre<?= count($rdvJour) > 4 ? 's' : '' ?></a>
                                 <?php endif; ?>
                             </div>
                             <?php
@@ -372,7 +373,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                         <td><span class="badge <?= RDV_STATUTS[$rdv['statut']]['badge'] ?? 'badge-info' ?>"><?= RDV_STATUTS[$rdv['statut']]['label'] ?? $rdv['statut'] ?></span></td>
                         <td class="actions">
                             <button type="button" class="btn btn-outline btn-sm" onclick="viewRdv(<?= $rdv['id'] ?>)">Voir</button>
-                            <?php if ($rdv['statut'] === 'planifie' || $rdv['statut'] === 'confirme'): ?>
+                            <?php if (!$lecture && $rdv['client_id'] && ($rdv['statut'] === 'planifie' || $rdv['statut'] === 'confirme')): ?>
                                 <a href="<?= url('consultation-new', ['client_id' => $rdv['client_id'], 'rdv_id' => $rdv['id']]) ?>" class="btn btn-primary btn-sm">Démarrer</a>
                             <?php endif; ?>
                         </td>
@@ -441,7 +442,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                 </div>
                 <div class="form-group" id="titre-group" style="display: none;">
                     <label class="form-label">Titre</label>
-                    <input type="text" name="titre" id="rdv_titre" class="form-control" placeholder="Titre du rendez-vous">
+                    <input type="text" name="titre" id="rdv_titre" class="form-control" maxlength="200" placeholder="Titre du rendez-vous">
                 </div>
                 <div class="form-row">
                     <div class="form-group">
@@ -460,7 +461,7 @@ $mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aoû
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Durée (min)</label>
-                        <input type="number" name="duree_minutes" id="rdv_duree" class="form-control" value="90" min="5" step="5">
+                        <input type="number" name="duree_minutes" id="rdv_duree" class="form-control" value="90" min="5" max="1080" step="1">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Tarif (€)</label>
@@ -601,6 +602,10 @@ document.getElementById('rdv_client_id').addEventListener('change', () => {
     if (!document.getElementById('rdv_id').value) seancePourClient();
 });
 document.getElementById('rdv_duree').addEventListener('change', updateHeureFin);
+// Rendez-vous déplacé : le client est prévenu par défaut (la case reste modifiable)
+['rdv_date', 'rdv_heure_debut'].forEach(id => document.getElementById(id).addEventListener('change', () => {
+    if (document.getElementById('rdv_id').value && document.getElementById('rdv_client_id').value) document.getElementById('rdv_confirmation').checked = true;
+}));
 
 function escHtml(v) {
     return String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -720,6 +725,8 @@ function editRdv(id) {
                     if (pid && ![...seance.options].some(o => +o.value === pid)) seance.add(new Option(rdv.prestation_nom || 'Séance', pid), 0);
                     seance.value = pid;
                 }
+                document.getElementById('rdv_confirmation').checked = false;
+                demandeAffichee(false);
                 document.getElementById('rdv_titre').value = rdv.titre || '';
                 document.getElementById('rdv_date').value = rdv.date_rdv;
                 document.getElementById('rdv_heure_debut').value = rdv.heure_debut.substring(0, 5);
@@ -733,6 +740,16 @@ function editRdv(id) {
         });
 }
 
+<?php if (!$lecture && ($saisieRdv = saisieReprise('rdv'))): // saisie refusée : remise telle quelle ?>
+openRdvModal();
+(() => {
+    const s = <?= json_encode(array_filter($saisieRdv, 'is_scalar'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, f = document.getElementById('rdv-form');
+    Object.entries(s).forEach(([k, v]) => { const c = f.elements[k]; if (c) { if (c.type === 'checkbox') c.checked = v === '1'; else c.value = v; } });
+    if (s.rdv_id) document.getElementById('modal-title').textContent = 'Modifier le rendez-vous';
+    if (s.demande_id) demandeAffichee(true);
+    updateTitreVisibility();
+})();
+<?php endif; ?>
 // Retour d'une action sur un rendez-vous : on le rouvre
 <?php if ((int)getGet('voir') > 0): ?>viewRdv(<?= (int)getGet('voir') ?>);<?php endif; ?>
 <?php if (!$lecture && (int)getGet('nouveau') > 0): // depuis la fiche d'un client ?>

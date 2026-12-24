@@ -32,8 +32,8 @@ function payModes(): array
 function payMoments(): array
 {
     return [
-        'reservation' => ['À la réservation', 'Quand il demande un rendez-vous sur votre page : moins de rendez-vous manqués.'],
-        'avant_visio' => ['Avant d\'entrer en visio', 'Dans la salle d\'attente : rien à rembourser si la séance est déplacée.'],
+        'reservation' => ['À la réservation', 'Avec la confirmation d\'un rendez-vous demandé sur votre page publique (formules Pro et Premium) : moins de rendez-vous manqués.'],
+        'avant_visio' => ['Avant d\'entrer en visio', 'Dans la salle d\'attente (formules Pro et Premium) : rien à rembourser si la séance est déplacée.'],
         'apres'       => ['Après la séance', 'Vous lui envoyez un lien de paiement avec sa facture.'],
     ];
 }
@@ -192,6 +192,10 @@ function syncPaiementsSchema(PDO $db): array
         INDEX idx_session (stripe_session),
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    // Avoir : lien vers la facture annulée
+    if (!in_array('avoir_de', $db->query('SHOW COLUMNS FROM factures')->fetchAll(PDO::FETCH_COLUMN), true)) {
+        $db->exec('ALTER TABLE factures ADD COLUMN avoir_de INT NULL, ADD UNIQUE KEY uniq_avoir (avoir_de)');
+    }
     return ['Tables des paiements vérifiées (praticien_paiements, paiements_seance).'];
 }
 
@@ -555,8 +559,12 @@ function paySeanceCreer(PDO $db, int $userId, array $o): array
             $st = $db->prepare("SELECT * FROM paiements_seance WHERE user_id = ? AND $lien = ? AND statut = 'a_payer' ORDER BY id DESC LIMIT 1");
             $st->execute([$userId, (int)$o[$lien]]);
             if ($ex = $st->fetch()) {
-                // le prix a pu changer : on annule la session Stripe en cours
-                $db->prepare("UPDATE paiements_seance SET montant_cents = ?, libelle = ?, contexte = ?, stripe_session = NULL WHERE id = ?")
+                // le prix a changé : la page de paiement en cours est fermée
+                $change = (int)$ex['montant_cents'] !== $montant;
+                if ($change && payFermerSession($db, $ex)) {
+                    return paySeanceParId($db, (int)$ex['id']);
+                }
+                $db->prepare("UPDATE paiements_seance SET montant_cents = ?, libelle = ?, contexte = ?" . ($change ? ', stripe_session = NULL' : '') . " WHERE id = ?")
                     ->execute([$montant, $libelle, $contexte, $ex['id']]);
                 return paySeanceParId($db, (int)$ex['id']);
             }
@@ -581,6 +589,48 @@ function paySeanceParId(PDO $db, int $id): ?array
     $st = $db->prepare("SELECT * FROM paiements_seance WHERE id = ?");
     $st->execute([$id]);
     return $st->fetch() ?: null;
+}
+
+/**
+ * Ferme la page de paiement Stripe encore ouverte d'une demande, pour que le
+ * client ne puisse pas payer deux fois. Renvoie true s'il venait justement de
+ * payer : le règlement est alors enregistré.
+ */
+function payFermerSession(PDO $db, array $paiement): bool
+{
+    if (empty($paiement['stripe_session']) || empty($paiement['stripe_compte']) || $paiement['statut'] !== 'a_payer') {
+        return false;
+    }
+    $chemin = '/v1/checkout/sessions/' . rawurlencode($paiement['stripe_session']);
+    try {
+        stripeAppel('POST', $chemin . '/expire', [], null, $paiement['stripe_compte']);
+        return false;
+    } catch (RuntimeException $e) {
+        try {
+            return stripeAppliquerSession($db, $paiement, stripeAppel('GET', $chemin, [], null, $paiement['stripe_compte']));
+        } catch (RuntimeException $e2) {
+            error_log('Page de paiement non fermée : ' . $e2->getMessage());
+            return false;
+        }
+    }
+}
+
+/** Annule les demandes de règlement encore ouvertes d'une facture. true : le client venait de payer en ligne. */
+function payFermerDemandes(PDO $db, int $userId, int $factureId): bool
+{
+    try {
+        $st = $db->prepare("SELECT * FROM paiements_seance WHERE user_id = ? AND facture_id = ? AND statut = 'a_payer'");
+        $st->execute([$userId, $factureId]);
+        foreach ($st->fetchAll() as $p) {
+            if (payFermerSession($db, $p)) {
+                return true;
+            }
+            $db->prepare("UPDATE paiements_seance SET statut = 'annule' WHERE id = ? AND statut = 'a_payer'")->execute([$p['id']]);
+        }
+    } catch (PDOException $e) {
+        // table créée à la prochaine mise à niveau
+    }
+    return false;
 }
 
 /** Demande de règlement à partir du lien public (avec le nom du praticien). */

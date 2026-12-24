@@ -87,7 +87,7 @@ function fiPreparer(PDO $db, int $userId, string $tmp, string $nomFichier, strin
         throw new RuntimeException("Ce document fait $pages pages : l'import est limité à " . FI_PAGES_MAX . " pages par fichier. Découpez-le (par exemple une plante ou un chapitre par fichier) puis importez chaque partie.");
     }
     if (!iaPeutDebiter($db, $userId, iaPrixImport($pages))) {
-        throw new RuntimeException("Ce document fait $pages pages et coûte " . iaPrixImport($pages) . " crédits IA : votre solde ne suffit pas. Ajoutez des crédits depuis Mon compte › Abonnement, ou découpez le document.");
+        throw new RuntimeException("Ce document fait $pages pages et coûte " . iaPrixImport($pages) . " crédits IA : votre solde ne suffit pas. Ajoutez des crédits depuis Réglages › Abonnement, ou découpez le document.");
     }
     $chemin = rtrim(sys_get_temp_dir(), '/') . '/nv-import-' . bin2hex(random_bytes(16)) . '.pdf';
     if (!@move_uploaded_file($tmp, $chemin) && !@rename($tmp, $chemin)) {

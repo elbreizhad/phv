@@ -202,13 +202,15 @@ function fbMasquees(PDO $db, string $type, int $userId): array
 /** Ligne propre au praticien (ou commune si $userId null) pour une clé. */
 function fbLigne(PDO $db, string $type, ?int $userId, string $cle): ?array
 {
-    if (str_starts_with($cle, 'f:')) {
+    if (str_starts_with($cle, 'f:')) { // fiche à soi ; sinon (plus bas) sa version d'une fiche commune ajoutée par l'administration
         $st = $db->prepare("SELECT * FROM fiches_perso WHERE id = ? AND type = ? AND " . ($userId === null ? 'user_id IS NULL' : 'user_id = ?') . " AND base_cle IS NULL");
         $st->execute($userId === null ? [(int)substr($cle, 2), $type] : [(int)substr($cle, 2), $type, $userId]);
-    } else {
-        $st = $db->prepare("SELECT * FROM fiches_perso WHERE type = ? AND base_cle = ? AND " . ($userId === null ? 'user_id IS NULL' : 'user_id = ?') . " ORDER BY id DESC LIMIT 1");
-        $st->execute($userId === null ? [$type, $cle] : [$type, $cle, $userId]);
+        if (($ligne = $st->fetch(PDO::FETCH_ASSOC)) || $userId === null) {
+            return $ligne ?: null;
+        }
     }
+    $st = $db->prepare("SELECT * FROM fiches_perso WHERE type = ? AND base_cle = ? AND " . ($userId === null ? 'user_id IS NULL' : 'user_id = ?') . " ORDER BY id DESC LIMIT 1");
+    $st->execute($userId === null ? [$type, $cle] : [$type, $cle, $userId]);
     return $st->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
@@ -288,8 +290,13 @@ function fbSupprimer(PDO $db, string $type, ?int $userId, string $cle): void
     if ($ligne = fbLigne($db, $type, $userId, $cle)) {
         $db->prepare("DELETE FROM fiches_perso WHERE id = ?")->execute([$ligne['id']]);
         if (str_starts_with($cle, 'f:')) {
-            // ses propres versions d'une fiche supprimée n'ont plus lieu d'être
-            $db->prepare("DELETE FROM fiches_perso WHERE type = ? AND base_cle = ?")->execute([$type, $cle]);
+            if ($userId === null) {
+                // fiche commune supprimée : la version qu'un praticien en avait faite reste, comme fiche à lui
+                $db->prepare("DELETE FROM fiches_perso WHERE type = ? AND base_cle = ? AND COALESCE(contenu, '') = ''")->execute([$type, $cle]);
+                $db->prepare("UPDATE fiches_perso SET base_cle = NULL, masque = 0 WHERE type = ? AND base_cle = ?")->execute([$type, $cle]);
+            } else {
+                $db->prepare("DELETE FROM fiches_perso WHERE type = ? AND base_cle = ? AND user_id = ?")->execute([$type, $cle, $userId]);
+            }
         }
     }
 }

@@ -20,7 +20,7 @@ if (!rdvOuvert() || !siteCreneaux((int) $p['user_id'], $blocRdv)) {
 }
 $fail = function (string $msg) use ($back): void {
     $_SESSION['demande_flash'] = ['ok' => false, 'resa' => true, 'msg' => $msg];
-    $_SESSION['demande_old'] = array_map(fn($v) => is_string($v) ? $v : '', array_intersect_key($_POST, array_flip(['prenom', 'nom', 'email', 'telephone', 'prestation', 'lieu', 'date'])));
+    $_SESSION['demande_old'] = array_map(fn($v) => is_string($v) ? $v : '', array_intersect_key($_POST, array_flip(['prenom', 'nom', 'email', 'telephone', 'prestation', 'lieu', 'date', 'heure'])));
     header('Location: ' . $back, true, 303);
     exit;
 };

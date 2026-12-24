@@ -19,7 +19,9 @@ try {
             throw new RuntimeException('Règlement introuvable.');
         }
         $quoi = getPost('quoi');
-        if ($quoi === 'annuler' && $pay['statut'] === 'a_payer') {
+        if (in_array($quoi, ['annuler', 'paye'], true) && payFermerSession($db, $pay)) {
+            flashSet('success', 'Le client vient de régler en ligne : le règlement est enregistré' . paySeanceBilan($db, (int)$pay['id']));
+        } elseif ($quoi === 'annuler' && $pay['statut'] === 'a_payer') {
             $db->prepare("UPDATE paiements_seance SET statut = 'annule' WHERE id = ?")->execute([$pay['id']]);
             flashSet('success', 'Demande de règlement annulée : le lien ne permet plus de payer.');
         } elseif ($quoi === 'paye' && $pay['statut'] === 'a_payer') {

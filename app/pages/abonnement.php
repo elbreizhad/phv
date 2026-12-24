@@ -131,6 +131,9 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
         </div>
     </div>
 
+    <?php if (!isAdmin() && !iaAccesBrouillon($uid) && ($iaGardes = (int)iaSolde($db, $uid)['achetes']) > 0): ?>
+    <div class="alert alert-info" style="margin-bottom:1.5rem"><span>Vous avez <strong><?= $iaGardes ?> crédit<?= $iaGardes > 1 ? 's' : '' ?> IA</strong> acheté<?= $iaGardes > 1 ? 's' : '' ?>. Ils n'expirent pas : ils servent avec une formule qui comprend l'IA (Pro ou Premium).</span></div>
+    <?php endif; ?>
     <?php if (!isAdmin() && iaAccesBrouillon($uid)):
         $iaS = iaSolde($db, $uid); $iaT = iaCreditsTarifs(); $iaHisto = iaCreditsHistorique($db, $uid); $iaMvts = iaMouvements($db, $uid, 12);
         $iaPct = $iaS['mois'] ? min(100, (int)round(100 * $iaS['utilises'] / $iaS['mois'])) : 0; ?>
@@ -155,7 +158,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
             </details>
 
             <?php if (!empty($lectureSeule)): ?>
-                <p class="text-sm text-muted" style="margin-bottom:0">Les crédits servent avec un abonnement en cours : choisissez d'abord une formule. Vos crédits achetés restent disponibles.</p>
+                <p class="text-sm text-muted" style="margin-bottom:0">Les crédits servent avec un abonnement en cours : choisissez d'abord une formule.<?= $iaS['achetes'] ? ' Vos crédits achetés restent disponibles.' : '' ?></p>
             <?php elseif (iaCreditsDispo()): ?>
             <h4 style="margin:0 0 .5rem">Ajouter des crédits</h4>
             <div class="d-flex gap-1" style="flex-wrap:wrap;align-items:flex-end">

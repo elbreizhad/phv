@@ -36,6 +36,39 @@ if ($data['date_naissance'] && strtotime($data['date_naissance']) > time()) {
     redirect($id ? 'client-edit' : 'client-new', $id ? ['id' => $id] : []);
 }
 
+// Vérifications : rien n'est perdu, le formulaire revient tel que tapé
+$refus = [];
+foreach (['nom' => ['le nom', 100], 'prenom' => ['le prénom', 100], 'email' => ["l'e-mail", 255], 'telephone' => ['le téléphone', 20],
+    'profession' => ['la profession', 150], 'lieu_de_vie' => ['le lieu de vie', 255]] as $k => [$quoi, $max]) {
+    if (mb_strlen((string)$data[$k]) > $max) {
+        $refus[] = "$quoi dépasse $max caractères";
+    }
+}
+if (!$id || isset($_POST['nom'])) {
+    if (trim((string)$data['nom']) === '' || trim((string)$data['prenom']) === '') {
+        $refus[] = 'le nom et le prénom sont obligatoires';
+    }
+}
+if ($data['email'] !== '' && !filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+    $refus[] = "l'adresse e-mail n'est pas valide";
+}
+if ($data['date_naissance'] !== null && (!dateSaisie($data['date_naissance']) || $data['date_naissance'] > date('Y-m-d'))) {
+    $refus[] = "la date de naissance n'est pas valide";
+}
+$data['sexe'] = in_array($data['sexe'], ['homme', 'femme', 'autre'], true) ? $data['sexe'] : null;
+foreach (['taille_cm' => ['la taille', 30, 250], 'poids_kg' => ['le poids', 1, 400]] as $k => [$quoi, $min, $max]) {
+    $v = nombreSaisi(getPost($k), $min, $max);
+    if ($v === false) {
+        $refus[] = "$quoi doit être entre $min et $max";
+    }
+    $data[$k] = $v === false || $v === null ? null : ($k === 'taille_cm' ? (int)round($v) : round($v, 1));
+}
+if ($refus) {
+    saisieGarder('client');
+    flashSet('error', 'Fiche non enregistrée : ' . implode(' ; ', $refus) . '. Votre saisie est gardée.');
+    redirect($id ? 'client-edit' : 'client-new', $id ? ['id' => (int)$id] : array_filter(['demande' => (int)getPost('demande_id')]));
+}
+
 // Calcul de l'âge
 if ($data['date_naissance']) {
     $data['age'] = (new DateTime($data['date_naissance']))->diff(new DateTime())->y;

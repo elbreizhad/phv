@@ -11,7 +11,7 @@ try {
 $titre = $theme ? 'Naturopathe en visio ou au cabinet : ' . mb_strtolower($themes[$theme], 'UTF-8') : 'Trouver un naturopathe, en visio ou au cabinet';
 $meta = [
     'title' => $titre . ' | NaturoVisio',
-    'description' => 'Choisissez un naturopathe certifié et prenez rendez-vous, en visio ou au cabinet' . ($theme ? ' (' . mb_strtolower($themes[$theme], 'UTF-8') . ')' : '') . ', partout en France.',
+    'description' => (rdvOuvert() ? 'Choisissez un naturopathe et prenez rendez-vous, en visio ou au cabinet' : 'Des naturopathes qui consultent en visio ou au cabinet') . ($theme ? ' (' . mb_strtolower($themes[$theme], 'UTF-8') . ')' : '') . ', partout en France.',
     'canonical' => siteUrl('/naturopathes' . ($theme ? '/' . $theme : '')),
     // Une liste vide n'apporte rien à Google : la page reste visible mais n'est pas référencée.
     'noindex' => !$praticiens,

@@ -61,10 +61,10 @@ try {
         <h1>Consultations</h1>
         <p class="subtitle"><?= $totalConsultations ?> consultation<?= $totalConsultations > 1 ? 's' : '' ?></p>
     </div>
-    <a href="<?= url('consultation-new') ?>" class="btn btn-primary">
+    <?php if (empty($lectureSeule)): ?><a href="<?= url('consultation-new') ?>" class="btn btn-primary">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nouvelle consultation
-    </a>
+    </a><?php endif; ?>
 </div>
 
 <div class="page-body animate-in">

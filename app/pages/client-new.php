@@ -19,6 +19,10 @@ if ($editMode) {
     }
     $client = $demande ? array_intersect_key($demande, ['prenom' => 1, 'nom' => 1, 'email' => 1, 'telephone' => 1]) : null;
 }
+// Saisie refusée : remise telle quelle
+if ($saisie = saisieReprise('client')) {
+    $client = array_merge((array)$client, array_diff_key(array_map('strval', array_filter($saisie, 'is_scalar')), ['id' => 1]));
+}
 ?>
 
 <div class="page-header">
@@ -45,15 +49,15 @@ if ($editMode) {
                     <div class="form-row form-row-3">
                         <div class="form-group">
                             <label class="form-label">Nom <span class="required">*</span></label>
-                            <input type="text" name="nom" class="form-control" required value="<?= e($client['nom'] ?? '') ?>">
+                            <input type="text" name="nom" class="form-control" maxlength="100" required value="<?= e($client['nom'] ?? '') ?>">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Prénom <span class="required">*</span></label>
-                            <input type="text" name="prenom" class="form-control" required value="<?= e($client['prenom'] ?? '') ?>">
+                            <input type="text" name="prenom" class="form-control" maxlength="100" required value="<?= e($client['prenom'] ?? '') ?>">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Date de naissance</label>
-                            <input type="date" name="date_naissance" class="form-control" value="<?= e($client['date_naissance'] ?? '') ?>">
+                            <input type="date" name="date_naissance" class="form-control" max="<?= date('Y-m-d') ?>" value="<?= e($client['date_naissance'] ?? '') ?>">
                         </div>
                     </div>
                     <div class="form-row form-row-3">
@@ -68,11 +72,11 @@ if ($editMode) {
                         </div>
                         <div class="form-group">
                             <label class="form-label">Profession</label>
-                            <input type="text" name="profession" class="form-control" value="<?= e($client['profession'] ?? '') ?>">
+                            <input type="text" name="profession" class="form-control" maxlength="150" value="<?= e($client['profession'] ?? '') ?>">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Lieu de vie</label>
-                            <input type="text" name="lieu_de_vie" class="form-control" placeholder="Ex: Appartement en ville" value="<?= e($client['lieu_de_vie'] ?? '') ?>">
+                            <input type="text" name="lieu_de_vie" class="form-control" maxlength="255" placeholder="Ex: Appartement en ville" value="<?= e($client['lieu_de_vie'] ?? '') ?>">
                         </div>
                     </div>
                 </div>
@@ -82,11 +86,11 @@ if ($editMode) {
                     <div class="form-row form-row-3">
                         <div class="form-group">
                             <label class="form-label">Email</label>
-                            <input type="email" name="email" class="form-control" value="<?= e($client['email'] ?? '') ?>">
+                            <input type="email" name="email" class="form-control" maxlength="255" value="<?= e($client['email'] ?? '') ?>">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Téléphone</label>
-                            <input type="tel" name="telephone" class="form-control" value="<?= e($client['telephone'] ?? '') ?>">
+                            <input type="tel" name="telephone" class="form-control" maxlength="20" value="<?= e($client['telephone'] ?? '') ?>">
                         </div>
                     </div>
                     <div class="form-group">

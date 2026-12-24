@@ -63,7 +63,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
         <h1><?= e($client['prenom'] . ' ' . $client['nom']) ?></h1>
         <p class="subtitle"><?= $age ? $age . ' ans' : '' ?><?= $client['profession'] ? ' - ' . e($client['profession']) : '' ?></p>
     </div>
-    <div class="d-flex gap-1">
+    <div class="d-flex gap-1 flex-wrap">
         <?php if (empty($lectureSeule)): ?><a href="<?= url('client-edit', ['id' => $clientId]) ?>" class="btn btn-outline">Modifier</a><?php endif; ?>
         <a href="<?= url('client-export', ['id' => $clientId]) ?>" class="btn btn-outline" target="_blank" rel="noopener" title="Toutes ses données dans un fichier, à lui remettre sur demande (RGPD)">Télécharger le dossier</a>
         <?php if (empty($lectureSeule)): ?><a href="<?= url('agenda', ['nouveau' => $clientId]) ?>" class="btn btn-outline">Prendre un rendez-vous</a>
@@ -203,7 +203,7 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                 <?php if (empty($consultations)): ?>
                     <div class="empty-state" style="padding: 2rem;">
                         <p>Aucune consultation enregistrée.</p>
-                        <a href="<?= url('consultation-new', ['client_id' => $clientId]) ?>" class="btn btn-terra btn-sm">Démarrer une consultation</a>
+                        <?php if (empty($lectureSeule)): ?><a href="<?= url('consultation-new', ['client_id' => $clientId]) ?>" class="btn btn-terra btn-sm">Démarrer une consultation</a><?php endif; ?>
                     </div>
                 <?php else: ?>
                     <table class="table">
@@ -246,6 +246,8 @@ $age = $client['date_naissance'] ? (new DateTime($client['date_naissance']))->di
                                     <?php if (!empty($lectureSeule)) { // seul le PHV remis reste consultable
                                         if (isset($betaIds[(int)$c['id']]) && in_array($c['statut'], ['terminee', 'phv'], true)) {
                                             echo '<a href="' . url('phv-beta-print', ['id' => $c['id']]) . '" class="btn btn-outline btn-sm">Voir le PHV</a>';
+                                        } else {
+                                            echo '<a href="' . url('client-export', ['id' => $clientId]) . '" class="btn btn-outline btn-sm">Voir dans le dossier</a>';
                                         }
                                         echo '</td></tr>';
                                         continue;

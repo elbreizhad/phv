@@ -13,7 +13,7 @@
   --sage:light-dark(#3f6b4f,#8fc3a0);
   --sage-deep:light-dark(#2c4d38,#b5dcc0);
   --sage-tint:light-dark(#e3ede4,#22352a);
-  --clay:light-dark(#b85c38,#e3936f);
+  --clay:light-dark(#a04a28,#e3936f);
   --clay-tint:light-dark(#f6e3d8,#3a2a22);
   --on-accent:light-dark(#ffffff,#10170f);
   --radius:18px;
@@ -138,6 +138,7 @@ label{font-weight:600;font-size:.95rem}
 label .opt{font-weight:400;color:var(--ink-soft)}
 input,select,textarea{font:inherit;padding:.75em .9em;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 input:focus,select:focus,textarea:focus{border-color:var(--sage);outline:none}
+input[type=radio]:focus-visible,input[type=checkbox]:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
 textarea{min-height:90px;resize:vertical}
 .hint{font-size:.85rem;color:var(--ink-soft)}
 .radios{display:flex;flex-wrap:wrap;gap:.6rem}
@@ -288,7 +289,7 @@ legend .opt{font-weight:400;color:var(--ink-soft)}
 .fd-hero{background:light-dark(#2c4d38,#17251c);color:#f1f6f0;padding:clamp(56px,8vw,104px) 0}
 .fd-hero-in{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
 .fd-hero h1{color:#fff;font-size:clamp(2.2rem,5vw,3.5rem);margin:.4rem 0 1rem}
-.fd-tag{display:inline-block;background:var(--clay);color:#fff;font-weight:700;font-size:.85rem;border-radius:999px;padding:.35em 1em}
+.fd-tag{display:inline-block;background:var(--clay);color:var(--on-accent);font-weight:700;font-size:.85rem;border-radius:999px;padding:.35em 1em}
 .fd-lead{font-size:1.2rem;color:#cfe0d3;max-width:36em;margin:0 0 1.6rem}
 .fd-cta{display:flex;flex-wrap:wrap;align-items:center;gap:1.2rem;margin:0}
 .fd-btn{background:#fff;color:#2c4d38;font-size:1.05rem}

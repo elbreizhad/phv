@@ -89,6 +89,9 @@ function demarrageCabinet(PDO $db, int $userId, array $in, bool $adresseObligato
     if ($siret !== '' && strlen($siret) !== 14) {
         throw new RuntimeException('Un SIRET compte 14 chiffres. Laissez le champ vide si vous ne l\'avez pas encore.');
     }
+    if (($tel = $t('telephone_cabinet', 40)) !== '' && !preg_match('/^\+?[\d\s.()\-]{8,20}$/', $tel)) {
+        throw new RuntimeException('Le téléphone ne doit contenir que des chiffres (ex. : 06 12 34 56 78).');
+    }
     if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         throw new RuntimeException('L\'adresse e-mail du cabinet n\'est pas valide.');
     }

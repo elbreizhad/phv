@@ -48,7 +48,7 @@ $complements = $protocole ? json_decode($protocole['complements'] ?? '[]', true)
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Nom du protocole <span class="required">*</span></label>
-                        <input type="text" name="nom" class="form-control" required value="<?= e($protocole['nom'] ?? '') ?>" placeholder="Ex: Protocole Détox Printanière">
+                        <input type="text" name="nom" class="form-control" required maxlength="200" value="<?= e($protocole['nom'] ?? '') ?>" placeholder="Ex: Protocole Détox Printanière">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Type</label>

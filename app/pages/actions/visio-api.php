@@ -119,7 +119,7 @@ try {
         case 'paiement':
             require_once __DIR__ . '/../../data/paiements.php';
             if (!payPraticienActif(payPraticien($db, $userId))) {
-                visioFin(400, ['ok' => false, 'erreur' => 'Choisissez d\'abord vos moyens de paiement (Configuration › Paiements).']);
+                visioFin(400, ['ok' => false, 'erreur' => 'Choisissez d\'abord vos moyens de paiement (Réglages › Moyens de paiement).']);
             }
             $montant = (int)round((float)str_replace(',', '.', (string)($in['montant'] ?? '0')) * 100);
             $libelle = 'Séance de naturopathie';

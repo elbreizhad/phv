@@ -6,7 +6,11 @@ $db = getDB();
 $userId = currentUserId();
 
 $protocoleId = (int)getPost('protocole_id');
-$nom = getPost('nom');
+$nom = mb_substr(trim(getPost('nom')), 0, 200);
+if ($nom === '') {
+    flashSet('error', 'Donnez un nom avant d\'enregistrer.');
+    redirect('protocoles');
+}
 $typeProtocole = getPost('type_protocole', 'autre');
 $dureeJours = (int)getPost('duree_jours') ?: null;
 $description = getPost('description');

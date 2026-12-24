@@ -138,7 +138,7 @@ $mois = ['01' => 'Janvier', '02' => 'Février', '03' => 'Mars', '04' => 'Avril',
                                     </div>
                                     <div class="timeline-event-desc"><?= e($event['description']) ?></div>
                                     <?php if ($event['type'] === 'consultation'): ?>
-                                        <a href="<?= url('consultation-view', ['id' => $event['id']]) ?>" class="btn btn-outline btn-sm mt-1">Voir</a>
+                                        <a href="<?= empty($lectureSeule) ? url('consultation-view', ['id' => $event['id']]) : url('client-export', ['id' => $clientId]) ?>" class="btn btn-outline btn-sm mt-1">Voir</a>
                                     <?php elseif ($event['type'] === 'facture'): ?>
                                         <a href="<?= url('facture-view', ['id' => $event['id']]) ?>" class="btn btn-outline btn-sm mt-1">Voir</a>
                                     <?php endif; ?>

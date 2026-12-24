@@ -6,11 +6,15 @@ $db = getDB();
 $userId = currentUserId();
 
 $recetteId = (int)getPost('recette_id');
-$nom = getPost('nom');
+$nom = mb_substr(trim(getPost('nom')), 0, 200);
+if ($nom === '') {
+    flashSet('error', 'Donnez un nom avant d\'enregistrer.');
+    redirect('recettes');
+}
 $categorie = getPost('categorie', 'plat');
-$tempsPreparation = getPost('temps_preparation') ?: null;
-$tempsCuisson = getPost('temps_cuisson') ?: null;
-$portions = (int)getPost('portions', 4);
+$tempsPreparation = min(9999, max(0, (int)getPost('temps_preparation'))) ?: null;
+$tempsCuisson = min(9999, max(0, (int)getPost('temps_cuisson'))) ?: null;
+$portions = min(100, max(1, (int)getPost('portions', 4)));
 $ingredients = getPost('ingredients');
 $instructions = getPost('instructions');
 $source = getPost('source');

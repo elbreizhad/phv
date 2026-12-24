@@ -99,7 +99,7 @@ $courbeBien = count($dates) >= 2;
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path d="M12 2a10 10 0 1 0 10 10H12V2z"/></svg>
             </div>
             <div class="stat-info">
-                <h3><?= $derniereMesure['poids_kg'] ? number_format($derniereMesure['poids_kg'], 1) . ' kg' : '-' ?></h3>
+                <h3><?= $derniereMesure['poids_kg'] ? number_format($derniereMesure['poids_kg'], 1, ',', ' ') . ' kg' : '-' ?></h3>
                 <p>Poids actuel</p>
             </div>
         </div>
@@ -222,15 +222,17 @@ $courbeBien = count($dates) >= 2;
                                     <th>Poids</th>
                                     <th>Stress</th>
                                     <th>Sommeil</th>
+                                    <?php if (empty($lectureSeule)): ?><th><span class="sr-only">Supprimer</span></th><?php endif; ?>
                                 </tr>
                             </thead>
                             <tbody>
                             <?php foreach (array_reverse($mesures) as $m): ?>
                                 <tr>
                                     <td><?= formatDate($m['date_mesure']) ?><?php if (!empty($m['origine'])): ?><br><small class="text-muted">Questionnaire<?= $m['origine'] === 'Avant la séance' ? '' : ' ' . e(str_replace('Suivi ', '', $m['origine'])) ?></small><?php endif; ?></td>
-                                    <td><?= $m['poids_kg'] ? number_format($m['poids_kg'], 1) : '-' ?></td>
+                                    <td><?= $m['poids_kg'] ? number_format($m['poids_kg'], 1, ',', ' ') : '-' ?></td>
                                     <td><?= isset($m['niveau_stress']) ? (int)$m['niveau_stress'] . '/10' : '-' ?></td>
                                     <td><?= isset($m['qualite_sommeil']) ? (int)$m['qualite_sommeil'] . '/10' : '-' ?></td>
+                                    <?php if (empty($lectureSeule)): ?><td><?php if (!empty($m['id'])): ?><form method="POST" action="<?= url('client-evolution', ['id' => $clientId]) ?>" onsubmit="return confirm('Supprimer cette mesure ?')"><input type="hidden" name="action" value="mesure-save"><input type="hidden" name="client_id" value="<?= $clientId ?>"><input type="hidden" name="supprimer" value="<?= (int)$m['id'] ?>"><button type="submit" class="btn btn-secondary btn-sm" title="Supprimer cette mesure" aria-label="Supprimer cette mesure" style="padding:.1rem .45rem">✕</button></form><?php endif; ?></td><?php endif; ?>
                                 </tr>
                             <?php endforeach; ?>
                             </tbody>
@@ -242,6 +244,7 @@ $courbeBien = count($dates) >= 2;
     </div>
 </div>
 
+<?php $saisieM = saisieReprise('mesure') ?? []; $mesureSaisie = static fn(string $k): string => is_scalar($saisieM[$k] ?? null) ? (string)$saisieM[$k] : ''; ?>
 <!-- Modal Nouvelle Mesure -->
 <div id="mesure-modal" class="modal" style="display: none;">
     <div class="modal-backdrop" onclick="closeMesureModal()"></div>
@@ -256,42 +259,48 @@ $courbeBien = count($dates) >= 2;
             <div class="modal-body">
                 <div class="form-group">
                     <label class="form-label">Date de mesure</label>
-                    <input type="date" name="date_mesure" class="form-control" required value="<?= date('Y-m-d') ?>">
+                    <input type="date" name="date_mesure" class="form-control" required max="<?= date('Y-m-d') ?>" value="<?= e($mesureSaisie('date_mesure') ?: date('Y-m-d')) ?>">
                 </div>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Poids (kg)</label>
-                        <input type="number" name="poids_kg" class="form-control" step="0.1" placeholder="70.5">
+                        <input type="number" name="poids_kg" class="form-control" step="0.1" min="1" max="400" placeholder="70,5" value="<?= e($mesureSaisie('poids_kg')) ?>">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Tour de taille (cm)</label>
-                        <input type="number" name="tour_taille_cm" class="form-control" placeholder="80">
+                        <input type="number" name="tour_taille_cm" class="form-control" min="20" max="300" placeholder="80" value="<?= e($mesureSaisie('tour_taille_cm')) ?>">
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Niveau de stress (0-10)</label>
                     <div class="score-range">
-                        <input type="range" name="niveau_stress" min="0" max="10" value="5" oninput="this.nextElementSibling.textContent = this.value">
-                        <span class="score-value">5</span>
+                        <select name="niveau_stress" class="form-control" aria-label="Note de 0 à 10">
+                            <option value="">Non noté</option>
+                            <?php for ($i = 0; $i <= 10; $i++): ?><option value="<?= $i ?>" <?= $mesureSaisie('niveau_stress') === (string)$i ? 'selected' : '' ?>><?= $i ?> / 10</option><?php endfor; ?>
+                        </select>
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Qualité du sommeil (0-10)</label>
                     <div class="score-range">
-                        <input type="range" name="qualite_sommeil" min="0" max="10" value="5" oninput="this.nextElementSibling.textContent = this.value">
-                        <span class="score-value">5</span>
+                        <select name="qualite_sommeil" class="form-control" aria-label="Note de 0 à 10">
+                            <option value="">Non noté</option>
+                            <?php for ($i = 0; $i <= 10; $i++): ?><option value="<?= $i ?>" <?= $mesureSaisie('qualite_sommeil') === (string)$i ? 'selected' : '' ?>><?= $i ?> / 10</option><?php endfor; ?>
+                        </select>
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Niveau d'énergie (0-10)</label>
                     <div class="score-range">
-                        <input type="range" name="niveau_energie" min="0" max="10" value="5" oninput="this.nextElementSibling.textContent = this.value">
-                        <span class="score-value">5</span>
+                        <select name="niveau_energie" class="form-control" aria-label="Note de 0 à 10">
+                            <option value="">Non noté</option>
+                            <?php for ($i = 0; $i <= 10; $i++): ?><option value="<?= $i ?>" <?= $mesureSaisie('niveau_energie') === (string)$i ? 'selected' : '' ?>><?= $i ?> / 10</option><?php endfor; ?>
+                        </select>
                     </div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Notes</label>
-                    <textarea name="notes" class="form-control" rows="2" placeholder="Observations..."></textarea>
+                    <textarea name="notes" class="form-control" rows="2" placeholder="Observations..."><?= e($mesureSaisie('notes')) ?></textarea>
                 </div>
             </div>
             <div class="modal-footer">
@@ -387,6 +396,7 @@ if (document.getElementById('bienEtreChart')) new Chart(document.getElementById(
 function openMesureModal() {
     document.getElementById('mesure-modal').style.display = 'flex';
 }
+<?php if (getGet('mesure') && empty($lectureSeule)): ?>openMesureModal();<?php endif; ?>
 function closeMesureModal() {
     document.getElementById('mesure-modal').style.display = 'none';
 }

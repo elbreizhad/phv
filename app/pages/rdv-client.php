@@ -59,7 +59,7 @@ $pay = null;
 if ($etat === 'confirme') {
     if ((int)$rdv['visio_enabled'] === 1 && $rdv['date_rdv'] === resaMaintenant()->format('Y-m-d') && autoComptePro($rdv)) {
         try {
-            if (!($visio = rdvLienVisio($db, $rdv, (int)$rdv['user_id'])) && $rdv['client_id'] && !resaTermine($rdv)) {
+            if (!($visio = rdvLienVisio($db, $rdv, (int)$rdv['user_id'])) && $rdv['client_id'] && !resaTermine($rdv) && !rdvVisioFaite($db, $rdv)) {
                 rdvPreparerVisio($db, $rdv, (int)$rdv['user_id']);
                 $visio = rdvLienVisio($db, resaParJeton($db, $jeton), (int)$rdv['user_id']);
             }
@@ -111,6 +111,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
 
     <div class="carte">
         <p class="quand"><?= e(resaQuand($rdv)) ?></p>
+        <?php if ($rdv['resa_lieu'] !== 'cabinet'): ?><p class="petit" style="margin:-6px 0 10px">Heure de Paris</p><?php endif; ?>
         <dl>
             <dt>Séance</dt><dd><?= e($rdv['prestation_nom']) ?></dd>
             <dt>Durée</dt><dd><?= e(resaDuree((int)$rdv['duree_minutes'])) ?></dd>
@@ -139,7 +140,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var
     <p class="petit">L'annulation en ligne n'est plus possible à moins de <?= $annulation ?> heures du rendez-vous. Un empêchement ? Contactez <?= e($nom) ?><?php
         $contacts = array_filter([$rdv['telephone_public'], $rdv['email_public']]); echo $contacts ? ' : ' . e(implode(' ou ', $contacts)) : ' en répondant à l\'e-mail de confirmation'; ?>.</p>
     <?php endif; ?>
-    <?php if (in_array($etat, ['annulee', 'refusee', 'passe'], true) && $rdv['slug'] && $rdv['publie']): ?>
+    <?php if (in_array($etat, ['annulee', 'refusee', 'passe'], true) && $rdv['slug'] && $rdv['publie'] && ($rdv['role'] === 'admin' || hasActiveSubscription((int)$rdv['user_id']))): ?>
         <a class="btn" href="<?= e(resaUrlPage($rdv['slug'])) ?>">Choisir un autre créneau</a>
     <?php endif; ?>
 <?php endif; ?>

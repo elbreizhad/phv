@@ -50,7 +50,7 @@ $emetteur = factureEmetteur($db, $userId);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Facture <?= e(factureNumeroAffiche($facture['numero_facture'])) ?></title>
+    <title><?= (float)$facture['montant_ttc'] < 0 ? 'Avoir' : 'Facture' ?> <?= e(factureNumeroAffiche($facture['numero_facture'])) ?></title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -173,6 +173,15 @@ $emetteur = factureEmetteur($db, $userId);
             text-transform: uppercase;
             pointer-events: none;
         }
+        @media screen and (max-width: 700px) {
+            body { padding: 16px; font-size: 10.5pt; }
+            .header, .parties { flex-wrap: wrap; gap: 1rem; }
+            .facture-title { text-align: left; }
+            .partie { width: 100%; }
+            .infos { flex-wrap: wrap; gap: 1rem; }
+            th, td { padding: .45rem .3rem; font-size: .8rem; }
+            .totaux-table { width: 100%; }
+        }
         @media print {
             body { padding: 0; }
             @page { margin: 1.5cm; }
@@ -180,7 +189,7 @@ $emetteur = factureEmetteur($db, $userId);
     </style>
 </head>
 <body>
-    <?php if ($facture['statut'] === 'payee'): ?>
+    <?php if ($facture['statut'] === 'payee' && (float)$facture['montant_ttc'] > 0): ?>
     <div class="paye-stamp">PAYÉ</div>
     <?php endif; ?>
 
@@ -195,7 +204,7 @@ $emetteur = factureEmetteur($db, $userId);
             </p>
         </div>
         <div class="facture-title">
-            <h2>FACTURE</h2>
+            <h2><?= (float)$facture['montant_ttc'] < 0 ? 'AVOIR' : 'FACTURE' ?></h2>
             <div class="numero"><?= e(factureNumeroAffiche($facture['numero_facture'])) ?></div>
         </div>
     </div>

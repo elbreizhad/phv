@@ -16,6 +16,14 @@ if ($userId) {
     }
 }
 $isEdit = $editedUser !== null;
+if ($repris = saisieReprise('admin-user')) { // saisie refusée : on garde ce qui était écrit
+    $editedUser = array_intersect_key($repris, array_flip(['prenom', 'nom', 'username', 'email', 'telephone', 'role'])) + ($editedUser ?? [])
+        + ($isEdit ? [] : ['ia_premium' => 0]);
+    if (isset($repris['formule']) && array_key_exists('ia_premium', $editedUser)) {
+        $editedUser['ia_premium'] = $repris['formule'] === 'premium' ? 1 : 0;
+        $editedUser['formule'] = $repris['formule'];
+    }
+}
 ?>
 
 <div class="page-header">
@@ -94,7 +102,7 @@ $isEdit = $editedUser !== null;
                             <option value="<?= $fk ?>" <?= $formuleActuelle === $fk ? 'selected' : '' ?>><?= e($fl) ?></option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="text-sm text-muted mt-1">Essentiel : catalogue officiel (recherche, ajout, alertes). Pro : + idées de produits pour le client. Premium : + IA (questions en séance, brouillon du PHV, suggestions de produits).</p>
+                    <p class="text-sm text-muted mt-1">Essentiel : dossiers, séances, PHV, factures. Pro : + page publique, réservation, visio, brouillon du PHV par l'IA, assistant de la bibliothèque et import de PDF. Premium : + IA pendant la séance (questions suggérées, relecture, synthèse) et suggestions de produits.</p>
                     <?php require_once __DIR__ . '/../data/ia.php'; if (iaCle() === null): ?>
                         <p class="text-sm text-muted mt-1">L'IA n'est pas encore configurée (aucune clé API) : voir <a href="<?= url('admin-ia') ?>">Administration &gt; IA</a>.</p>
                     <?php endif; ?>

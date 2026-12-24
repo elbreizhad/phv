@@ -176,7 +176,7 @@ function iaPeutDebiter(PDO $db, int $userId, int $credits): bool
 function iaMessageCreditsManquants(int $credits): string
 {
     return "Il vous faut $credits crédit" . ($credits > 1 ? 's' : '') . " IA pour cette action et votre solde ne suffit pas. "
-        . "Ajoutez des crédits depuis Mon compte › Abonnement, ou continuez sans IA. Les crédits de votre formule repartent le 1er du mois.";
+        . "Ajoutez des crédits depuis Réglages › Abonnement, ou continuez sans IA. Les crédits de votre formule repartent le 1er du mois.";
 }
 
 /**

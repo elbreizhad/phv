@@ -1164,7 +1164,7 @@ $('#stLogo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)retur
   const fd=new FormData();fd.append('op','logo');fd.append('logo',f);e.target.value='';stEnvoyer(fd,false)});
 $('#stLogoRetirer').addEventListener('click',()=>stEnvoyer({op:'logo_retirer'},true));
 function stGerer(op,id,nom){const f=$('#pcModGerer');f.op.value=op;f.id.value=id;f.nom.value=nom||'';
-  if(modifie&&!confirm('Vos modifications de ce PHV ne sont pas enregistrées. Continuer quand même ?'))return;modifie=false;f.submit()}
+  if(modifie&&!confirm('Vos modifications de ce PHV ne sont pas enregistrées. Continuer quand même ?'))return;modifie=false;f.dispatchEvent(new CustomEvent('envoi-direct'));f.submit()}
 stTab.addEventListener('click',e=>{
   const r=e.target.closest('[data-mod-renommer]'),s=e.target.closest('[data-mod-supprimer]');
   if(r){const nom=prompt('Nouveau nom du modèle',r.dataset.nom);if(nom&&nom.trim())stGerer('renommer',r.dataset.modRenommer,nom.trim())}

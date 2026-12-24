@@ -62,11 +62,11 @@ p{margin:0 0 12px}
 .carte small{color:#4a5240;display:block}
 button{min-height:48px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;padding:0 18px}
 button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
-.principal{width:100%;background:#c4704b;color:#fff}
+.principal{width:100%;background:#a8512e;color:#fff}
 .paie{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 14px;margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
 .paie[hidden]{display:none}
 .paie b{font-size:18px}
-.paie a{background:#c4704b;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:10px 14px}
+.paie a{background:#a8512e;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:10px 14px}
 .paie .ok{color:#a8d5b0;font-weight:700}
 .principal:disabled{opacity:.5;cursor:not-allowed}
 .err{background:#fae8dc;color:#6d3a28;border-radius:10px;padding:10px 12px;margin:10px 0}
@@ -89,7 +89,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
 .cmd{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px 12px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#000b)}
 .cmd button{background:#fcf9f3;color:#1a1f16;font-size:15px}
 .cmd button[aria-pressed=true]{background:#e5a87a}
-.cmd .quitter{background:#c4704b;color:#fff}
+.cmd .quitter{background:#a8512e;color:#fff}
 .etat-co{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:#c9d7c1;pointer-events:none}
 .etat-co[hidden]{display:none}
 #fiche{position:absolute;inset:max(12px,env(safe-area-inset-top)) 12px calc(84px + env(safe-area-inset-bottom));background:#fcf9f3;color:#1a1f16;border-radius:14px;padding:18px;overflow:auto;max-width:720px;margin:0 auto}
@@ -173,13 +173,19 @@ let flux=null, lien=null, accordTrans=false, pause=false, transGlobale=true, mic
 
 /* ---- préparation : caméra, micro, accords ---- */
 async function ouvrirMedia(){
+  const audio={echoCancellation:true,noiseSuppression:true};
   try{
-    flux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});
-    $('#apercu').srcObject=flux;$('#apercu2').srcObject=flux;$('#apercuVide').hidden=true;
+    try{flux=await navigator.mediaDevices.getUserMedia({audio,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}})}
+    catch(e){ // pas de caméra (ou refusée) : la voix seule suffit pour la séance
+      flux=await navigator.mediaDevices.getUserMedia({audio});
+      const m=$('#errMedia');m.hidden=false;m.textContent="Caméra indisponible : la séance se fera avec votre voix seulement.";
+    }
+    $('#apercu').srcObject=flux;$('#apercu2').srcObject=flux;$('#apercuVide').hidden=flux.getVideoTracks().length>0;
     vumetre();
   }catch(e){
     const m=$('#errMedia');m.hidden=false;
-    m.textContent=e&&e.name==='NotAllowedError'?"Caméra ou micro refusés : autorisez-les pour ce site dans les réglages du navigateur, puis rechargez la page.":"Caméra ou micro introuvables. Vous pouvez tout de même entrer : votre naturopathe ne vous verra ou ne vous entendra peut-être pas.";
+    m.textContent=e&&e.name==='NotAllowedError'?"Caméra ou micro refusés : autorisez-les pour ce site dans les réglages du navigateur, puis touchez « Réessayer ».":"Caméra ou micro introuvables. Vous pouvez tout de même entrer : votre naturopathe ne vous verra ou ne vous entendra peut-être pas.";
+    const b=document.createElement('button');b.type='button';b.textContent='Réessayer';b.style.cssText='display:block;margin:.5rem 0 0;padding:.45rem .9rem;border-radius:8px;border:1px solid currentColor;background:none;color:inherit;font:inherit;cursor:pointer';b.onclick=()=>{m.hidden=true;ouvrirMedia()};m.appendChild(b);
   }
   verifier();
 }

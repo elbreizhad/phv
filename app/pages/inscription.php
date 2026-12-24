@@ -39,6 +39,9 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
     }
     $jeton = (string)getPost('jeton');
     $debut = (int)($_SESSION['inscription_debut'] ?? 0);
+    if (time() - (int)($_SESSION['inscription_essais_at'] ?? 0) > 900) { // le blocage dure 15 minutes
+        $_SESSION['inscription_essais'] = 0;
+    }
     $essais = (int)($_SESSION['inscription_essais'] ?? 0);
     try {
         if (!hash_equals((string)($_SESSION['inscription_jeton'] ?? ''), $jeton)) {
@@ -48,9 +51,10 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
             throw new RuntimeException('Merci de réessayer dans quelques secondes.');
         }
         if ($essais >= 8) {
-            throw new RuntimeException('Trop de tentatives : réessayez plus tard ou écrivez-nous.');
+            throw new RuntimeException('Trop de tentatives : réessayez dans 15 minutes ou écrivez-nous.');
         }
         $_SESSION['inscription_essais'] = $essais + 1;
+        $_SESSION['inscription_essais_at'] = time();
         if (getPost('conditions') !== '1') {
             throw new RuntimeException('Merci d\'accepter les conditions pour créer votre compte.');
         }

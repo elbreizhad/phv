@@ -31,6 +31,21 @@ function hasActiveSubscription(int $userId): bool {
     return true;
 }
 
+/** Ce compte n'a-t-il jamais eu d'essai ni d'abonnement ? */
+function abonnementJamais(int $userId): bool {
+    $sub = getSubscription($userId);
+    return !$sub || $sub['statut'] === 'aucun';
+}
+
+/** Un essai offert remplace un abonnement Stripe terminé : ses restes ne comptent plus (la fiche client Stripe est gardée). */
+function abonnementOublierStripe(int $userId): void {
+    try {
+        getDB()->prepare("UPDATE subscriptions SET stripe_abonnement = NULL, stripe_statut = NULL, prochain_prelevement = NULL, fin_programmee = 0 WHERE user_id = ?")->execute([$userId]);
+    } catch (PDOException $e) {
+        // colonnes créées à la prochaine mise à niveau
+    }
+}
+
 function redeemTrialCode(int $userId, string $code): array {
     $code = strtoupper(trim($code));
     if ($code === '') {
@@ -60,6 +75,7 @@ function redeemTrialCode(int $userId, string $code): array {
     if ($existing->fetch()) {
         $db->prepare("UPDATE subscriptions SET statut = 'essai', plan_id = NULL, date_debut = ?, date_fin = ?, source = ? WHERE user_id = ?")
             ->execute([$dateDebut, $dateFin, 'code:' . $code, $userId]);
+        abonnementOublierStripe($userId);
     } else {
         $db->prepare("INSERT INTO subscriptions (user_id, plan_id, statut, date_debut, date_fin, source) VALUES (?, NULL, 'essai', ?, ?, ?)")
             ->execute([$userId, $dateDebut, $dateFin, 'code:' . $code]);

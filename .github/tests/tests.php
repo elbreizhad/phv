@@ -633,6 +633,92 @@ $legal = static fn(string $h): bool => !array_filter(['/mentions-legales', '/con
 verifie('liens légaux : connexion, inscription, page et réglages', $legal((new Nav($base))->aller('login')['corps']) && $legal((new Nav($base))->aller('mot-de-passe')['corps'])
     && $legal($a->aller('clients')['corps']) && str_contains($a->aller('parametres')['corps'], 'id="legal"'));
 
+// --- Prudence : contre-indications, négation, brouillon IA jamais montré au client ---
+require_once $app . '/data/matiere-medicale.php';
+$profil = static fn(string $t, array $x = []) => $x + ['grossesse' => false, 'allaitement' => false, 'age' => 40, 'traitements' => $t, 'traitements_ia' => $t, 'antecedents' => '', 'allergies' => ''];
+foreach ([['Ginkgo 120 mg', $profil('Kardégic'), true], ['Tisane de sauge le soir', $profil('', ['grossesse' => true]), true], ['Prendre du millepertuis', $profil('Zoloft'), true],
+    ['Éviter la réglisse', $profil('hypertension'), false], ['Un peu d\'ail en cuisine', $profil('Kardégic'), false]] as [$l, $pr, $attendu]) {
+    verifie("précaution « $l »", (bool)array_filter(mmVerifierLignes([$l], $pr), fn($x) => $x['niveau'] === 'fort') === $attendu);
+}
+verifie('alertes de séance : la négation compte', !consultBetaAlertesTexte('Pas de fièvre ni saignement') && consultBetaAlertesTexte('Fièvre depuis hier'));
+$brouillonIa = json_decode((string)$statut("SELECT contenu FROM phv_beta WHERE consultation_id = ?", [$consult]), true) ?: [];
+$avantIa = json_encode($brouillonIa, JSON_UNESCAPED_UNICODE);
+$db->prepare("UPDATE phv_beta SET contenu = ? WHERE consultation_id = ?")->execute([json_encode(['ia' => ['a_verifier' => 1]] + array_diff_key($brouillonIa, ['version_client' => 1])), $consult]);
+verifie('brouillon IA jamais montré au client', phvBetaContenuClient($db, $consult) === null);
+$db->prepare("UPDATE phv_beta SET contenu = ? WHERE consultation_id = ?")->execute([$avantIa, $consult]);
+
+// --- Fiche client et mesures : saisie refusée gardée, valeurs facultatives, suppression ---
+$nbCl = (int)$statut("SELECT COUNT(*) FROM clients WHERE user_id = ?", [$ids['test_a']]);
+$a->aller('clients', ['action' => 'client-save', 'prenom' => 'Gardée', 'nom' => 'Saisie', 'poids_kg' => '99999']);
+verifie('client refusé : rien créé, saisie gardée', (int)$statut("SELECT COUNT(*) FROM clients WHERE user_id = ?", [$ids['test_a']]) === $nbCl && str_contains($a->aller('client-new')['corps'], 'value="Gardée"'));
+$a->aller('clients', ['action' => 'client-save', 'prenom' => 'Mia', 'nom' => 'Dupont', 'telephone' => '06 98 76 54 32']);
+$mia = (int)$statut("SELECT id FROM clients WHERE user_id = ? ORDER BY id DESC LIMIT 1", [$ids['test_a']]);
+verifie('recherche : prénom et nom, téléphone sans espaces', str_contains($a->aller('clients&search=mia%20dupont')['corps'], "client-view&id=$mia") && str_contains($a->aller('clients&search=0698765432')['corps'], "client-view&id=$mia"));
+$a->aller("client-evolution&id=$mia", ['action' => 'mesure-save', 'client_id' => $mia, 'date_mesure' => date('Y-m-d'), 'poids_kg' => '61']);
+$a->aller("client-evolution&id=$mia", ['action' => 'mesure-save', 'client_id' => $mia, 'date_mesure' => '2020-01-05', 'poids_kg' => '80']);
+$a->aller("client-evolution&id=$mia", ['action' => 'mesure-save', 'client_id' => $mia, 'date_mesure' => date('Y-m-d', strtotime('+1 year')), 'poids_kg' => '70']);
+verifie('mesures : non noté reste vide, date future refusée, poids récent dans la fiche', $statut("SELECT CONCAT(COUNT(*), '|', COUNT(niveau_stress)) FROM client_mesures WHERE client_id = ?", [$mia]) === '2|0'
+    && (float)$statut("SELECT poids_kg FROM clients WHERE id = ?", [$mia]) === 61.0);
+$mes = (int)$statut("SELECT id FROM client_mesures WHERE client_id = ? LIMIT 1", [$mia]);
+$b->aller("client-evolution&id=$mia", ['action' => 'mesure-save', 'client_id' => $mia, 'supprimer' => $mes]);
+verifie('mesure : intouchable pour un autre praticien', (bool)$statut("SELECT id FROM client_mesures WHERE id = ?", [$mes]));
+$a->aller("client-evolution&id=$mia", ['action' => 'mesure-save', 'client_id' => $mia, 'supprimer' => $mes]);
+verifie('mesure supprimée', !$statut("SELECT id FROM client_mesures WHERE id = ?", [$mes]));
+
+// --- Factures : dates dans l'ordre, encaissement, avoir ---
+$fac = static fn(array $x = []) => $x + ['action' => 'facture-save', 'client_id' => $mia, 'date_facture' => date('Y-m-d'), 'statut' => 'envoyee', 'lignes' => [['description' => 'Séance', 'quantite' => 3, 'prix' => '5.01']]];
+$derniere = static fn() => $db->query("SELECT * FROM factures WHERE user_id = {$ids['test_a']} ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+$a->aller('facture-new', $fac());
+$f1 = $derniere();
+$a->aller('facture-new', $fac(['date_facture' => date('Y-m-d', strtotime('-20 days'))]));
+$f2 = $derniere();
+verifie('facture : centimes justes, date antérieure ramenée à celle de la dernière émise', $f1['montant_ttc'] === '15.03' && $f1['statut'] === 'envoyee' && $f2['id'] !== $f1['id'] && $f2['date_facture'] === $f1['date_facture'] && $f2['numero_facture'] > $f1['numero_facture'], json_encode($f2));
+$a->aller('factures', ['action' => 'facture-payer', 'facture_id' => $f1['id'], 'mode_paiement' => 'cheque', 'date_paiement' => date('Y-m-d')]);
+verifie('facture encaissée avec son moyen', $statut("SELECT CONCAT(statut, '|', mode_paiement) FROM factures WHERE id = ?", [$f1['id']]) === 'payee|cheque');
+$b->aller('factures', ['action' => 'facture-avoir', 'facture_id' => $f1['id']]);
+verifie('avoir : refusé à un autre praticien', !$statut("SELECT id FROM factures WHERE avoir_de = ?", [$f1['id']]));
+$a->aller('factures', ['action' => 'facture-avoir', 'facture_id' => $f1['id']]);
+$a->aller('factures', ['action' => 'facture-avoir', 'facture_id' => $f1['id']]);
+verifie('avoir : un seul, montant négatif, numéro à la suite', $statut("SELECT CONCAT(COUNT(*), '|', MAX(montant_ttc), '|', MAX(numero_facture) > ?) FROM factures WHERE avoir_de = ?", [$f1['numero_facture'], $f1['id']]) === '1|-15.03|1');
+
+// --- Rendez-vous déplacé : rappel remis à zéro, saisie impossible refusée ---
+$rd = ['action' => 'rdv-save', 'client_id' => $mia, 'type_rdv' => 'suivi', 'date_rdv' => date('Y-m-d', strtotime('+30 days')), 'heure_debut' => '10:00', 'heure_fin' => '10:47', 'duree_minutes' => 47];
+$a->aller('agenda', $rd);
+$rid = (int)$statut("SELECT id FROM rendez_vous WHERE client_id = ? ORDER BY id DESC LIMIT 1", [$mia]);
+$db->exec("UPDATE rendez_vous SET rappel_envoye = 1 WHERE id = $rid");
+$a->aller('agenda', ['rdv_id' => $rid, 'date_rdv' => date('Y-m-d', strtotime('+31 days'))] + $rd);
+verifie('rendez-vous déplacé : le rappel repartira', $rid && $statut("SELECT CONCAT(date_rdv, '|', rappel_envoye) FROM rendez_vous WHERE id = ?", [$rid]) === date('Y-m-d', strtotime('+31 days')) . '|0');
+$a->aller('agenda', ['heure_debut' => '23:30', 'heure_fin' => '00:30', 'duree_minutes' => 60] + $rd);
+verifie('rendez-vous après minuit refusé', (int)$statut("SELECT COUNT(*) FROM rendez_vous WHERE client_id = ?", [$mia]) === 1);
+
+// --- Fiche commune ajoutée par l'administration : une seule version par praticien ---
+require_once $app . '/data/fiches-biblio.php';
+$cleF = fbEnregistrer($db, 'matiere', null, null, ['nom' => 'Fiche commune de test']);
+foreach (['A1', 'A2'] as $nomF) {
+    fbEnregistrer($db, 'matiere', $ids['test_a'], $cleF, ['nom' => $nomF]);
+}
+fbEnregistrer($db, 'matiere', $ids['test_b'], $cleF, ['nom' => 'B1']);
+verifie('fiche commune : modifier deux fois ne crée pas de doublon', $statut("SELECT GROUP_CONCAT(nom) FROM fiches_perso WHERE base_cle = ? AND user_id = ?", [$cleF, $ids['test_a']]) === 'A2');
+fbSupprimer($db, 'matiere', $ids['test_a'], $cleF);
+verifie('fiche commune : ma suppression ne touche pas les autres', $statut("SELECT GROUP_CONCAT(nom) FROM fiches_perso WHERE base_cle = ?", [$cleF]) === 'B1');
+fbSupprimer($db, 'matiere', null, $cleF);
+verifie('fiche commune supprimée : la version du praticien lui reste', (bool)$statut("SELECT id FROM fiches_perso WHERE nom = 'B1' AND base_cle IS NULL AND user_id = ?", [$ids['test_b']]));
+
+// --- Comptes : e-mail unique, session coupée quand le compte est désactivé, essai après résiliation ---
+$admin->aller('admin-users', ['action' => 'admin-user-save', 'prenom' => 'Dou', 'nom' => 'Blon', 'username' => 'test_doublon', 'email' => 'test_a@example.com', 'password' => $mdp, 'formule' => 'pro']);
+verifie('admin : e-mail déjà pris refusé, saisie gardée', !$statut("SELECT id FROM users WHERE username = 'test_doublon'", []) && str_contains($admin->aller('admin-user-edit')['corps'], 'value="Blon"'));
+$db->exec("UPDATE subscriptions SET statut = 'expire', stripe_client = 'cus_test', stripe_abonnement = 'sub_test', stripe_statut = 'canceled' WHERE user_id = {$ids['test_b']}");
+$admin->aller('admin-users', ['action' => 'admin-user-grant-trial', 'user_id' => $ids['test_b'], 'jours' => 10]);
+verifie('essai offert après résiliation : accès rouvert, reste de Stripe oublié', $statut("SELECT CONCAT(statut, '|', stripe_client, '|', COALESCE(stripe_abonnement, '-'), '|', COALESCE(stripe_statut, '-')) FROM subscriptions WHERE user_id = ?", [$ids['test_b']]) === 'essai|cus_test|-|-');
+$db->exec("INSERT INTO users (username, password_hash, nom, prenom, email, role, formule, actif) SELECT 'test_coupe', password_hash, 'Test', 'Coupé', 'test_coupe@example.com', 'praticien', 'pro', 1 FROM users WHERE username = 'test_a'");
+$coupe = (int)$db->lastInsertId();
+$x = new Nav($base);
+$x->connecter('test_coupe', $mdp);
+$ouvertAvant = !str_contains($x->aller('abonnement')['vers'], 'login');
+$db->exec("UPDATE users SET actif = 0 WHERE id = $coupe");
+verifie('compte désactivé : session coupée', $ouvertAvant && str_contains($x->aller('abonnement')['vers'], 'login'));
+$db->exec("DELETE FROM users WHERE id = $coupe");
+
 // --- Suppression du compte ---
 $db->prepare("INSERT INTO users (username, password_hash, nom, prenom, email, role, formule, actif) VALUES ('test_parti', ?, 'Test', 'Parti', 'parti@example.com', 'praticien', 'pro', 1)")->execute([password_hash($mdp, PASSWORD_DEFAULT)]);
 $parti = (int)$db->lastInsertId();

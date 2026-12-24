@@ -16,7 +16,7 @@ if (!in_array($rvChoisie, array_map('intval', array_column($rvSeances, 'id')), t
 $rvUrl = fn(string $c) => SITE_SUBDOMAINS && !$apercu ? $c : siteUrl($c);
 $rv = fn(string $k) => isset($old['prestation']) ? h($old[$k] ?? '') : '';
 ?>
-<form class="rv" method="POST" action="<?= h($rvUrl('/reserver')) ?>" data-creneaux="<?= h($rvUrl('/creneaux')) ?>" data-lieu="<?= h($old['lieu'] ?? '') ?>" data-date="<?= h($old['date'] ?? '') ?>"<?= $apercu ? ' data-apercu' : '' ?>>
+<form class="rv" method="POST" action="<?= h($rvUrl('/reserver')) ?>" data-creneaux="<?= h($rvUrl('/creneaux')) ?>" data-lieu="<?= h($old['lieu'] ?? '') ?>" data-date="<?= h($old['date'] ?? '') ?>" data-heure="<?= h($old['heure'] ?? '') ?>"<?= $apercu ? ' data-apercu' : '' ?>>
   <?php if ($flash && !empty($flash['resa'])): ?><div class="f full alert alert-err" role="alert"><?= h($flash['msg']) ?></div><?php endif; ?>
   <input type="hidden" name="slug" value="<?= h($p['slug']) ?>">
   <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
@@ -34,7 +34,7 @@ $rv = fn(string $k) => isset($old['prestation']) ? h($old[$k] ?? '') : '';
   <fieldset class="f full rv-lieux" hidden><legend>Où ?</legend><div class="radios">
     <?php foreach (RESA_LIEUX as $k => $l): ?><label><input type="radio" name="lieu" value="<?= $k ?>"> <?= h($l) ?></label><?php endforeach; ?>
   </div></fieldset>
-  <fieldset class="f full rv-quand"><legend>Votre créneau</legend>
+  <fieldset class="f full rv-quand"><legend>Votre créneau <span class="opt">(heure de Paris)</span></legend>
     <div class="rv-nav"><button type="button" data-sens="-7" aria-label="Semaine précédente" disabled>‹</button><span class="rv-semaine" aria-live="polite">Chargement…</span><button type="button" data-sens="7" aria-label="Semaine suivante" disabled>›</button></div>
     <div class="rv-jours"></div>
   </fieldset>

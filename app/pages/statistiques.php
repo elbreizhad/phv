@@ -14,13 +14,17 @@ require_once __DIR__ . '/../data/agenda.php';
 $caMensuel = payEncaissements($db, (int)$userId, $annee);
 rdvCloturer($db, (int)$userId); // séances passées : « Terminés »
 
+// Séances faites : pas à venir, ni liées à un rendez-vous annulé ou manqué
+$faite = static fn(string $c): string => "$c.date_consultation < CURDATE() + INTERVAL 1 DAY AND NOT EXISTS (SELECT 1 FROM rendez_vous r WHERE r.consultation_id = $c.id
+    AND (r.statut IN ('annule', 'no_show') OR (r.statut IN ('planifie', 'confirme') AND TIMESTAMP(r.date_rdv, r.heure_debut) > NOW())))";
+
 // Consultations par mois
 $consultMensuel = [];
 for ($m = 1; $m <= 12; $m++) {
     $stmt = $db->prepare("
         SELECT COUNT(*) as nb
-        FROM consultations
-        WHERE user_id = ? AND MONTH(date_consultation) = ? AND YEAR(date_consultation) = ?
+        FROM consultations c
+        WHERE " . $faite('c') . " AND user_id = ? AND MONTH(date_consultation) = ? AND YEAR(date_consultation) = ?
     ");
     $stmt->execute([$userId, $m, $annee]);
     $consultMensuel[$m] = (int)$stmt->fetchColumn();
@@ -38,7 +42,7 @@ $nouveauxClients = $stmt->fetchColumn();
 
 // Top motifs de consultation
 // (catégorie choisie, sinon devinée d'après le motif écrit)
-$stmt = $db->prepare("SELECT motif, motif_categorie FROM consultations WHERE user_id = ? AND YEAR(date_consultation) = ?");
+$stmt = $db->prepare("SELECT motif, motif_categorie FROM consultations c WHERE " . $faite('c') . " AND user_id = ? AND YEAR(date_consultation) = ?");
 $stmt->execute([$userId, $annee]);
 $compteMotifs = array_count_values(array_map(static fn($c) => $c['motif_categorie'] ?: motifCategorie((string)$c['motif']), $stmt->fetchAll()));
 arsort($compteMotifs);
@@ -48,8 +52,8 @@ $topMotifs = array_map(static fn($k, $n) => ['motif_categorie' => $k, 'nb' => $n
 $stmt = $db->prepare("
     SELECT COUNT(DISTINCT client_id) as clients_fideles
     FROM consultations c1
-    WHERE user_id = ? AND EXISTS (
-        SELECT 1 FROM consultations c2 WHERE c2.client_id = c1.client_id AND c2.id != c1.id
+    WHERE " . $faite('c1') . " AND user_id = ? AND EXISTS (
+        SELECT 1 FROM consultations c2 WHERE c2.client_id = c1.client_id AND c2.id != c1.id AND " . $faite('c2') . "
     )
 ");
 $stmt->execute([$userId]);

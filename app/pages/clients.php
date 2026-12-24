@@ -10,9 +10,9 @@ $pageNum = max(1, (int) getGet('p', '1'));
 $where = 'c.user_id = ? AND c.archive_at IS NULL';
 $params = [$userId];
 if ($search !== '') {
-    $where .= ' AND (c.nom LIKE ? OR c.prenom LIKE ? OR c.email LIKE ? OR c.telephone LIKE ?)';
-    $like = '%' . $search . '%';
-    array_push($params, $like, $like, $like, $like);
+    [$cond, $pars] = rechercheMots($search, ['c.nom', 'c.prenom', 'c.email', 'c.telephone'], 'c.telephone');
+    $where .= " AND ($cond)";
+    $params = array_merge($params, $pars);
 }
 
 $countStmt = $db->prepare("SELECT COUNT(*) FROM clients c WHERE $where");
@@ -40,10 +40,10 @@ $baseParams = array_filter(['search' => $search, 'tri' => $tri === 'nom' ? 'nom'
         <h1>Clients</h1>
         <p class="subtitle"><?= $totalClients ?> client<?= $totalClients > 1 ? 's' : '' ?><?= $search !== '' ? ' trouvé' . ($totalClients > 1 ? 's' : '') : ' enregistré' . ($totalClients > 1 ? 's' : '') ?></p>
     </div>
-    <a href="<?= url('client-new') ?>" class="btn btn-primary">
+    <?php if (empty($lectureSeule)): ?><a href="<?= url('client-new') ?>" class="btn btn-primary">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nouveau client
-    </a>
+    </a><?php endif; ?>
 </div>
 
 <div class="page-body animate-in">
@@ -113,7 +113,7 @@ $baseParams = array_filter(['search' => $search, 'tri' => $tri === 'nom' ? 'nom'
                             </td>
                             <td class="actions">
                                 <a href="<?= url('client-view', ['id' => $cl['id']]) ?>" class="btn btn-outline btn-sm">Voir</a>
-                                <a href="<?= url('consultation-new', ['client_id' => $cl['id']]) ?>" class="btn btn-terra btn-sm">Consultation</a>
+                                <?php if (empty($lectureSeule)): ?><a href="<?= url('consultation-new', ['client_id' => $cl['id']]) ?>" class="btn btn-terra btn-sm">Consultation</a><?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>

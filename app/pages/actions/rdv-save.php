@@ -23,12 +23,17 @@ $visioEnabled = (bool)getPost('visio_enabled', false);
 if ($typeRdv === 'visio') {
     $visioEnabled = true;
 }
+$typeRdv = isset(RDV_TYPES[$typeRdv]) ? $typeRdv : 'suivi';
 
 // Lieu choisi dans le formulaire (absent : ancien formulaire resté ouvert)
 require_once __DIR__ . '/../../data/agenda.php';
 require_once __DIR__ . '/../../data/reservation-suite.php';
 require_once __DIR__ . '/../../data/formules.php';
 $lieuRdv = isset(RESA_LIEUX[getPost('lieu_rdv')]) ? getPost('lieu_rdv') : null;
+if (!formuleAuMoins($userId, 'pro')) { // pas de visio dans cette formule
+    $visioEnabled = false;
+    $typeRdv = $typeRdv === 'visio' ? 'suivi' : $typeRdv;
+}
 if ($lieuRdv === 'visio' && !formuleAuMoins($userId, 'pro')) {
     $lieuRdv = 'cabinet';
 }
@@ -70,13 +75,15 @@ if (!$heureFin && $heureDebut && $dureeMinutes) {
     $heureFin = date('H:i', $fin);
 }
 
-if ($dateRdv === '' || $heureDebut === '') {
-    flashSet('error', "La date et l'heure de début du rendez-vous sont obligatoires.");
-    redirect('agenda', $dateRdv ? ['date' => $dateRdv] : []);
-}
-if ($heureFin && strtotime($heureFin) <= strtotime($heureDebut)) {
-    flashSet('error', "L'heure de fin doit être après l'heure de début.");
-    redirect('agenda', ['date' => $dateRdv]);
+$heureValide = static fn(string $h): bool => preg_match('/^([01]\d|2[0-3]):[0-5]\d(:\d\d)?$/', $h) === 1;
+$tarif = nombreSaisi((string)$tarif, 0, 99999);
+$refus = !dateSaisie($dateRdv) || !$heureValide($heureDebut) ? "la date et l'heure de début sont obligatoires"
+    : ($heureFin && (!$heureValide($heureFin) || strtotime($heureFin) <= strtotime($heureDebut)) ? "l'heure de fin doit être après l'heure de début (et avant minuit)"
+    : ($tarif === false ? "le tarif n'est pas valide" : (mb_strlen($titre) > 200 ? 'le titre est trop long' : '')));
+if ($refus !== '') {
+    saisieGarder('rdv');
+    flashSet('error', "Rendez-vous non enregistré : $refus.");
+    redirect('agenda', dateSaisie($dateRdv) ? ['date' => $dateRdv] : []);
 }
 if ($heureFin) {
     $dureeMinutes = max(5, (int)((strtotime($heureFin) - strtotime($heureDebut)) / 60)); // l'heure de fin fait foi
@@ -92,6 +99,18 @@ $overlapStmt = $db->prepare("
 ");
 $overlapStmt->execute([$userId, $dateRdv, $rdvId, $heureFin, $heureDebut]);
 $overlap = $overlapStmt->fetch();
+
+// Rendez-vous déplacé ?
+$ancien = null;
+if ($rdvId) {
+    $st = $db->prepare('SELECT * FROM rendez_vous WHERE id = ? AND user_id = ?');
+    $st->execute([$rdvId, $userId]);
+    if (!($ancien = $st->fetch())) {
+        flashSet('error', 'Rendez-vous introuvable.');
+        redirect('agenda');
+    }
+}
+$deplace = $ancien && ($ancien['date_rdv'] !== $dateRdv || substr((string)$ancien['heure_debut'], 0, 5) !== substr($heureDebut, 0, 5));
 
 if ($rdvId) {
     // Mise à jour
@@ -142,17 +161,41 @@ try {
     // colonnes créées à la prochaine mise à niveau
 }
 
+// Déplacé : le rappel repart pour la nouvelle date, la séance préparée suit
+if ($deplace) {
+    try {
+        $db->prepare("UPDATE rendez_vous SET rappel_envoye = 0, statut = IF(statut IN ('termine', 'no_show') AND ? >= NOW(), 'planifie', statut) WHERE id = ? AND user_id = ?")
+            ->execute([$dateRdv . ' ' . $heureDebut, $rdvEnregistre, $userId]);
+    } catch (PDOException $e) {
+        error_log('Rappel du rendez-vous déplacé : ' . $e->getMessage());
+    }
+    if (!empty($ancien['consultation_id'])) {
+        $db->prepare("UPDATE consultations SET date_consultation = ? WHERE id = ? AND user_id = ? AND DATE(date_consultation) = ? AND statut <> 'terminee'")
+            ->execute([$dateRdv, (int)$ancien['consultation_id'], $userId, $ancien['date_rdv']]);
+    }
+}
+// Visio : lien toujours prêt et valable jusqu'au lendemain de la date en cours
+if ($clientId && $visioEnabled && formuleAuMoins($userId, 'pro')) {
+    try {
+        $stR = $db->prepare("SELECT * FROM rendez_vous WHERE id = ? AND user_id = ?");
+        $stR->execute([$rdvEnregistre, $userId]);
+        $rdvLu = $stR->fetch();
+        if ($rdvLu && !rdvVisioFaite($db, $rdvLu)) {
+            rdvPreparerVisio($db, $rdvLu, $userId);
+        }
+    } catch (Throwable $e) {
+        error_log('Visio du rendez-vous : ' . $e->getMessage());
+    }
+}
+if ($deplace && $clientId && getPost('envoyer_confirmation') !== '1') {
+    flashSet('warning', "Rendez-vous déplacé. Le client n'a pas été prévenu : pensez à l'avertir.");
+}
+
 // Confirmation par e-mail à la cliente (avec le lien de visio si besoin)
 if (getPost('envoyer_confirmation') === '1' && $clientId && !empty($rdvEnregistre)) {
     require_once __DIR__ . '/../../data/agenda.php';
     require_once __DIR__ . '/../../data/formules.php';
     try {
-        $stR = $db->prepare("SELECT * FROM rendez_vous WHERE id = ? AND user_id = ?");
-        $stR->execute([$rdvEnregistre, $userId]);
-        $rdvLu = $stR->fetch();
-        if ($rdvLu && $visioEnabled && formuleAuMoins($userId, 'pro') && !rdvLienVisio($db, $rdvLu, $userId)) {
-            rdvPreparerVisio($db, $rdvLu, $userId);
-        }
         $msgConf = rdvEnvoyerConfirmation($db, (int)$rdvEnregistre, $userId, (bool)$rdvId);
     } catch (Throwable $e) {
         $msgConf = "La confirmation n'a pas pu être envoyée (relancez le déploiement si la visio vient d'être mise à jour).";

@@ -27,6 +27,11 @@ if ($pay) {
     // « Payer par carte » : on ouvre la page de paiement Stripe
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['faire'] ?? '') === 'carte' && $carte) {
         try {
+            // page de paiement restée ouverte dans un autre onglet : fermée, jamais deux paiements
+            if (payFermerSession($db, $pay)) {
+                header('Location: ' . url('payer', ['t' => $token]), true, 303);
+                exit;
+            }
             header('Location: ' . stripeCheckout($db, $pay), true, 303);
             exit;
         } catch (RuntimeException $e) {
@@ -93,7 +98,7 @@ dt{color:var(--doux)}dd{margin:0;font-weight:600;word-break:break-all}
     <h1>Lien inconnu</h1>
     <p class="sous">Ce lien de règlement n'existe pas ou n'est plus valable. Demandez un nouveau lien à votre naturopathe.</p>
 <?php else: ?>
-    <h1>Régler ma séance</h1>
+    <h1><?= ['a_payer' => 'Régler ma séance', 'paye' => 'Séance réglée', 'rembourse' => 'Séance remboursée'][$pay['statut']] ?? 'Rien à régler' ?></h1>
     <p class="sous">avec <?= e($praticien) ?>, naturopathe</p>
 
     <?php if ($erreur): ?><div class="msg err" role="alert"><?= e($erreur) ?></div><?php endif; ?>
@@ -103,6 +108,9 @@ dt{color:var(--doux)}dd{margin:0;font-weight:600;word-break:break-all}
         <div class="lib"><?= e($pay['libelle']) ?></div>
         <div class="montant"><?= e(payEuros((int)$pay['montant_cents'])) ?></div>
         <span class="badge<?= $pay['statut'] === 'paye' ? ' ok' : '' ?>"><?= $pay['statut'] === 'paye' ? '✓ ' : '' ?><?= e($statuts[$pay['statut']][0] ?? $pay['statut']) ?></span>
+        <?php if ($pay['statut'] === 'annule'): ?>
+            <p style="margin-top:12px">Cette demande de règlement est annulée : vous n'avez rien à régler ici. En cas de doute, contactez votre naturopathe.</p>
+        <?php endif; ?>
         <?php if ($pay['statut'] === 'paye'): ?>
             <p style="margin-top:12px">Merci ! Votre règlement est bien reçu<?= $pay['payee_at'] ? ' le ' . e(date('d/m/Y', strtotime($pay['payee_at']))) : '' ?>. <?= $pay['contexte'] === 'avant_visio' ? 'Vous pouvez revenir à la salle d\'attente.' : 'Vous pouvez fermer cette page.' ?></p>
         <?php endif; ?>

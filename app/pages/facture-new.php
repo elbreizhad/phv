@@ -41,6 +41,13 @@ if ($editId) {
     $factureLignes = $lStmt->fetchAll();
 }
 
+// Saisie refusée : remise telle quelle
+if ($saisieF = saisieReprise('facture')) {
+    $facture = array_merge($facture ?: ['numero_facture' => null], array_filter($saisieF, 'is_scalar'));
+    $factureLignes = array_map(static fn($l) => ['description' => (string)($l['description'] ?? ''), 'quantite' => (float)($l['quantite'] ?? 1), 'prix_unitaire' => (float)($l['prix'] ?? 0)],
+        array_values(array_filter((array)($saisieF['lignes'] ?? []), 'is_array')));
+}
+
 require_once __DIR__ . '/../data/factures.php';
 // Le numéro définitif est attribué à l'émission (voir data/factures.php)
 $numeroFacture = isset($facture['numero_facture']) ? factureNumeroAffiche($facture['numero_facture']) : 'Nouvelle facture';
@@ -52,7 +59,7 @@ $consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
 
 <div class="page-header">
     <div>
-        <h1><?= $facture ? 'Modifier la facture' : 'Nouvelle facture' ?></h1>
+        <h1><?= $editId ? 'Modifier la facture' : 'Nouvelle facture' ?></h1>
         <p class="subtitle"><?= e($numeroFacture) ?> — le numéro est attribué quand la facture est émise</p>
     </div>
     <a href="<?= url('factures') ?>" class="btn btn-secondary">Retour</a>
@@ -67,7 +74,7 @@ $consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
         <input type="hidden" name="facture_id" value="<?= (int) $editId ?>">
         <input type="hidden" name="consultation_id" value="<?= e($consultationId) ?>">
 
-        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem;">
+        <div class="fac-haut">
             <!-- Informations principales -->
             <div class="card">
                 <div class="card-header">
@@ -201,6 +208,14 @@ $consultationId = $facture['consultation_id'] ?? getGet('consultation_id', '');
 </div>
 
 <style>
+.fac-haut { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
+@media (max-width: 800px) {
+    .fac-haut { grid-template-columns: minmax(0, 1fr); }
+    #lignes-table thead { display: none; }
+    #lignes-table tr { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: .4rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--cream-200); }
+    #lignes-table td { padding: 0; border: 0; width: auto !important; }
+    #lignes-table td:first-child { grid-column: 1 / -1; }
+}
 .total-summary { display: flex; flex-direction: column; gap: 0.5rem; }
 .total-row { display: flex; justify-content: space-between; padding: 0.5rem 0; }
 .total-final { border-top: 2px solid var(--sage-300); padding-top: 1rem; margin-top: 0.5rem; font-size: 1.2rem; font-weight: 700; color: var(--sage-700); }
@@ -214,9 +229,9 @@ function addLigne(description = '', quantite = 1, prix = 0) {
     const tbody = document.getElementById('lignes-body');
     const tr = document.createElement('tr');
     tr.innerHTML = `
-        <td><input type="text" name="lignes[${ligneIndex}][description]" aria-label="Description" class="form-control" required></td>
-        <td><input type="number" name="lignes[${ligneIndex}][quantite]" aria-label="Quantité" class="form-control ligne-qte" min="0.5" step="0.5" onchange="calculateTotals()"></td>
-        <td><input type="number" name="lignes[${ligneIndex}][prix]" aria-label="Prix unitaire" class="form-control ligne-prix" min="0" step="0.01" onchange="calculateTotals()"></td>
+        <td><input type="text" name="lignes[${ligneIndex}][description]" aria-label="Description" class="form-control" maxlength="255" required></td>
+        <td><input type="number" name="lignes[${ligneIndex}][quantite]" aria-label="Quantité" class="form-control ligne-qte" min="0.01" max="9999" step="0.01" onchange="calculateTotals()"></td>
+        <td><input type="number" name="lignes[${ligneIndex}][prix]" aria-label="Prix unitaire" class="form-control ligne-prix" min="0" max="99999" step="0.01" onchange="calculateTotals()"></td>
         <td class="ligne-montant" style="font-weight: 600; text-align: right;"></td>
         <td><button type="button" class="btn btn-danger btn-sm" onclick="removeLigne(this)">&times;</button></td>
     `;
@@ -249,8 +264,8 @@ function calculateTotals() {
     rows.forEach(row => {
         const qte = parseFloat(row.querySelector('.ligne-qte').value) || 0;
         const prix = parseFloat(row.querySelector('.ligne-prix').value) || 0;
-        const montant = qte * prix;
-        row.querySelector('.ligne-montant').textContent = montant.toFixed(2) + ' €';
+        const montant = Math.round((qte * prix + Number.EPSILON) * 100) / 100; // comme sur la facture : total des montants arrondis
+        row.querySelector('.ligne-montant').textContent = montant.toFixed(2).replace('.', ',') + ' €';
         totalHT += montant;
     });
 

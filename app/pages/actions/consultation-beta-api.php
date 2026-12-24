@@ -78,7 +78,7 @@ try {
 
     // Questions suggérées par l'IA (Premium), sur demande
     if (($in['action'] ?? '') === 'questions') {
-        $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (pack Premium)." : iaRefusSeance($etat);
+        $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (formule Premium)." : iaRefusSeance($etat);
         if ($refus !== null) {
             consultBetaApiFin(200, $base + ['erreur_ia' => $refus]);
         }
@@ -93,7 +93,7 @@ try {
 
     // Synthèse d'ouverture (séance précédente et suivi), sur demande
     if ($action === 'synthese') {
-        $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (pack Premium)." : iaRefusSeance($etat);
+        $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (formule Premium)." : iaRefusSeance($etat);
         $prec = consultBetaPrecedente($db, $userId, $consultation);
         if ($refus === null && !$prec) {
             $refus = 'Pas de séance précédente pour ce client.';
@@ -111,7 +111,7 @@ try {
 
     // Relecture de la transcription par l'IA : corrections de mots mal reconnus
     if (($in['action'] ?? '') === 'corrections') {
-        $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (pack Premium)." : iaRefusSeance($etat);
+        $refus = !iaAcces($userId) ? "L'IA n'est pas disponible pour votre compte (formule Premium)." : iaRefusSeance($etat);
         if ($refus !== null) {
             consultBetaApiFin(200, $base + ['erreur_ia' => $refus]);
         }

@@ -11,7 +11,7 @@ $consultationId = getPost('consultation_id') ?: null;
 $numeroFacture = factureNumeroProvisoire(); // numéro définitif à l'émission
 $dateFacture = getPost('date_facture');
 $dateEcheance = getPost('date_echeance') ?: null;
-$modePaiement = getPost('mode_paiement') ?: null;
+$modePaiement = isset(MODES_PAIEMENT[getPost('mode_paiement')]) ? getPost('mode_paiement') : null;
 $statut = getPost('statut', 'brouillon');
 $notes = getPost('notes');
 $mentionsLegales = getPost('mentions_legales');
@@ -21,8 +21,9 @@ $lignes = is_array($_POST['lignes'] ?? null) ? $_POST['lignes'] : [];
 $clientStmt = $db->prepare("SELECT id FROM clients WHERE id = ? AND user_id = ?");
 $clientStmt->execute([$clientId, $userId]);
 if (!$clientStmt->fetch()) {
-    flashSet('error', 'Client invalide.');
-    redirect('factures');
+    saisieGarder('facture');
+    flashSet('error', 'Choisissez un client.');
+    redirect('facture-new', (int)getPost('facture_id') ? ['id' => (int)getPost('facture_id')] : []);
 }
 
 // Vérifier que la consultation (si fournie) appartient aussi à l'utilisateur
@@ -71,21 +72,23 @@ foreach ($lignes as $ligne) {
     if ($description === '') {
         continue;
     }
-    $qte = max(0, (float) ($ligne['quantite'] ?? 1));
-    $prix = max(0, (float) ($ligne['prix'] ?? 0));
-    $lignesValides[] = [$description, $qte, $prix, round($qte * $prix, 2)];
-    $montantHt += $qte * $prix;
+    $qte = min(9999, max(0, round((float)str_replace(',', '.', (string)($ligne['quantite'] ?? 1)), 2)));
+    $prix = min(99999, max(0, round((float)str_replace(',', '.', (string)($ligne['prix'] ?? 0)), 2)));
+    $montant = round($qte * $prix, 2);
+    $lignesValides[] = [mb_substr($description, 0, 255), $qte, $prix, $montant];
+    $montantHt += $montant; // somme des montants affichés
 }
 $montantHt = round($montantHt, 2);
 $montantTva = 0.0;
 $montantTtc = $montantHt;
 
-if (empty($lignesValides)) {
-    flashSet('error', 'La facture doit contenir au moins une ligne.');
-    redirect('facture-new', $factureId ? ['id' => $factureId] : []);
-}
-if ($dateFacture === '') {
-    flashSet('error', 'La date de facture est obligatoire.');
+$refus = !$lignesValides ? 'il faut au moins une ligne' : ($montantHt > 9999999 ? 'le total est trop élevé'
+    : (!dateSaisie($dateFacture) ? "la date de facture n'est pas valide"
+    : ($statut !== 'brouillon' && $dateFacture > date('Y-m-d') ? 'une facture ne peut pas être émise avec une date future'
+    : ($dateEcheance !== null && (!dateSaisie($dateEcheance) || $dateEcheance < $dateFacture) ? "l'échéance doit être le jour de la facture ou après" : ''))));
+if ($refus !== '') {
+    saisieGarder('facture');
+    flashSet('error', "Facture non enregistrée : $refus. Votre saisie est gardée.");
     redirect('facture-new', $factureId ? ['id' => $factureId] : []);
 }
 
@@ -129,12 +132,18 @@ try {
     if ($manqueFacture !== null) {
         flashSet('error', 'Facture gardée en brouillon. ' . $manqueFacture);
     } else {
-        flashSet('success', getPost('facture_id') ? 'Facture modifiée.' : 'Facture créée avec succès.');
+        $st = $db->prepare('SELECT date_facture FROM factures WHERE id = ?');
+        $st->execute([$factureId]);
+        $dateEmise = (string)$st->fetchColumn();
+        flashSet('success', (getPost('facture_id') ? 'Facture modifiée.' : 'Facture créée.')
+            . ($dateEmise !== $dateFacture ? ' Elle est datée du ' . formatDate($dateEmise) . ' : une facture ne peut pas porter une date plus ancienne que la précédente.' : ''));
     }
     redirect('facture-view', ['id' => $factureId]);
 
 } catch (Exception $e) {
     $db->rollBack();
+    error_log('Facture : ' . $e->getMessage());
+    saisieGarder('facture');
     flashSet('error', "Erreur lors de l'enregistrement de la facture.");
     redirect('facture-new', getPost('facture_id') ? ['id' => (int) getPost('facture_id')] : []);
 }

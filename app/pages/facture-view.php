@@ -47,21 +47,22 @@ $userStmt = $db->prepare("SELECT * FROM users WHERE id = ?");
 $userStmt->execute([$userId]);
 $praticien = $userStmt->fetch();
 $emetteur = factureEmetteur($db, $userId);
+$estAvoir = (float)$facture['montant_ttc'] < 0;
+$avoir = $estAvoir ? null : factureAvoirDe($db, $factureId);
+$aEncaisser = in_array($facture['statut'], ['envoyee', 'en_retard'], true) && empty($lectureSeule);
 ?>
 
 <div class="page-header">
     <div>
-        <h1>Facture <?= e(factureNumeroAffiche($facture['numero_facture'])) ?></h1>
+        <h1><?= $estAvoir ? 'Avoir' : 'Facture' ?> <?= e(factureNumeroAffiche($facture['numero_facture'])) ?></h1>
         <p class="subtitle">
-            <span class="badge <?= FACTURE_STATUTS[$facture['statut']]['badge'] ?? 'badge-info' ?>">
-                <?= FACTURE_STATUTS[$facture['statut']]['label'] ?? $facture['statut'] ?>
-            </span>
+            <?php [$fLib, $fBadge] = factureStatutAffiche($facture); ?><span class="badge <?= $fBadge ?>"><?= e($fLib) ?></span>
         </p>
     </div>
-    <div class="d-flex gap-1">
+    <div class="d-flex gap-1 flex-wrap">
         <a href="<?= url('factures') ?>" class="btn btn-secondary">Retour</a>
         <a href="<?= url('facture-export', ['id' => $factureId]) ?>" class="btn btn-outline" target="_blank">Imprimer / PDF</a>
-        <?php if ($facture['statut'] === 'brouillon'): ?>
+        <?php if ($facture['statut'] === 'brouillon' && empty($lectureSeule)): ?>
             <a href="<?= url('facture-new', ['id' => $factureId]) ?>" class="btn btn-primary">Modifier</a>
             <form method="POST" style="display: inline;" onsubmit="return confirm('Supprimer ce brouillon de facture ?');">
                 <input type="hidden" name="action" value="facture-delete">
@@ -69,17 +70,41 @@ $emetteur = factureEmetteur($db, $userId);
                 <button type="submit" class="btn btn-danger">Supprimer</button>
             </form>
         <?php endif; ?>
-        <?php if ($facture['statut'] === 'envoyee'): ?>
-            <form method="POST" style="display: inline;">
-                <input type="hidden" name="action" value="facture-payer">
+        <?php if (!$estAvoir && !$avoir && in_array($facture['statut'], ['envoyee', 'en_retard', 'payee'], true) && empty($lectureSeule)): ?>
+            <form method="POST" style="display: inline;" onsubmit="return confirm('<?= $facture['statut'] === 'payee' ? 'Établir un avoir ? À faire si vous remboursez le client : le montant sera retiré de vos encaissements du jour.' : 'Annuler cette facture ? Un avoir est établi, avec son propre numéro : une facture émise ne se supprime pas.' ?>');">
+                <input type="hidden" name="action" value="facture-avoir">
                 <input type="hidden" name="facture_id" value="<?= $factureId ?>">
-                <button type="submit" class="btn btn-success">Encaisser</button>
+                <button type="submit" class="btn btn-secondary"><?= $facture['statut'] === 'payee' ? 'Rembourser (avoir)' : 'Annuler (avoir)' ?></button>
             </form>
         <?php endif; ?>
     </div>
 </div>
 
 <div class="page-body animate-in">
+    <?php if ($avoir || ($estAvoir && !empty($facture['avoir_de']))): ?>
+    <div class="alert alert-info mb-2"><span><?= $avoir ? 'Cette facture est annulée par l\'avoir' : 'Cet avoir annule' ?>
+        <a href="<?= url('facture-view', ['id' => $avoir ? $avoir['id'] : $facture['avoir_de']]) ?>"><?= $avoir ? e($avoir['numero_facture']) : 'cette facture' ?></a>.</span></div>
+    <?php endif; ?>
+    <?php if ($aEncaisser): ?>
+    <div class="card mb-2" id="encaisser">
+        <div class="card-header"><h3>Encaisser</h3></div>
+        <div class="card-body">
+            <form method="POST" class="d-flex gap-1 flex-wrap" style="align-items:flex-end">
+                <input type="hidden" name="action" value="facture-payer">
+                <input type="hidden" name="retour" value="facture-view">
+                <input type="hidden" name="facture_id" value="<?= $factureId ?>">
+                <div><label class="form-label" for="enc-mode">Moyen de paiement</label>
+                    <select name="mode_paiement" id="enc-mode" class="form-control" required style="width:auto">
+                        <option value="">Choisir…</option>
+                        <?php foreach (MODES_PAIEMENT as $k => $l): ?><option value="<?= $k ?>" <?= $facture['mode_paiement'] === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
+                    </select></div>
+                <div><label class="form-label" for="enc-date">Payée le</label>
+                    <input type="date" name="date_paiement" id="enc-date" class="form-control" required value="<?= date('Y-m-d') ?>" max="<?= date('Y-m-d') ?>" style="width:auto"></div>
+                <button type="submit" class="btn btn-success">Marquer comme payée</button>
+            </form>
+        </div>
+    </div>
+    <?php endif; ?>
     <?php if ($payLien || ($payActif && in_array($facture['statut'], ['brouillon', 'envoyee', 'en_retard'], true))): ?>
     <div class="card mb-2">
         <div class="card-header"><h3>Règlement en ligne</h3></div>
@@ -101,7 +126,7 @@ $emetteur = factureEmetteur($db, $userId);
     <div class="card">
         <div class="card-body">
             <!-- En-tête facture -->
-            <div class="facture-header" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+            <div class="facture-header" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 2rem; margin-bottom: 2rem;">
                 <div class="facture-from">
                     <h4 style="color: var(--sage-700); margin-bottom: 0.5rem;"><?= e(trim((string)($settings['nom_cabinet'] ?? '')) ?: trim($praticien['prenom'] . ' ' . $praticien['nom'])) ?></h4>
                     <p class="text-sm text-muted">
@@ -124,7 +149,7 @@ $emetteur = factureEmetteur($db, $userId);
             </div>
 
             <!-- Infos facture -->
-            <div class="facture-info" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; padding: 1rem; background: var(--cream-50); border-radius: var(--radius-sm); margin-bottom: 2rem;">
+            <div class="facture-info" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem; padding: 1rem; background: var(--cream-50); border-radius: var(--radius-sm); margin-bottom: 2rem;">
                 <div>
                     <span class="text-sm text-muted">N° Facture</span><br>
                     <strong><?= e(factureNumeroAffiche($facture['numero_facture'])) ?></strong>
@@ -144,7 +169,7 @@ $emetteur = factureEmetteur($db, $userId);
             </div>
 
             <!-- Lignes -->
-            <table class="table" style="margin-bottom: 2rem;">
+            <div style="overflow-x:auto"><table class="table" style="margin-bottom: 2rem;">
                 <thead>
                     <tr>
                         <th>Description</th>
@@ -163,11 +188,11 @@ $emetteur = factureEmetteur($db, $userId);
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
-            </table>
+            </table></div>
 
             <!-- Totaux -->
             <div style="display: flex; justify-content: flex-end;">
-                <div style="width: 300px;">
+                <div style="width: 300px; max-width: 100%;">
 <?php if ($facture['montant_tva'] > 0): ?>
                     <div class="total-row" style="display: flex; justify-content: space-between; padding: 0.5rem 0;">
                         <span>Total HT</span>
@@ -189,7 +214,7 @@ $emetteur = factureEmetteur($db, $userId);
 
             <?php if ($facture['statut'] === 'payee' && $facture['date_paiement']): ?>
             <div class="alert alert-success mt-2">
-                <strong>Payée le <?= formatDate($facture['date_paiement']) ?></strong>
+                <strong><?= $estAvoir ? 'Remboursé' : 'Payée' ?> le <?= formatDate($facture['date_paiement']) ?></strong>
                 <?php if ($facture['reference_paiement']): ?> - Réf: <?= e($facture['reference_paiement']) ?><?php endif; ?>
             </div>
             <?php endif; ?>

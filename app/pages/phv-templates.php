@@ -34,7 +34,7 @@ $ajouts = [
 </div>
 
 <div class="page-body animate-in">
-    <?= aidePage('ajouter-bibliotheque', 'À quoi sert cette page ?', "<p>C'est l'entrée unique pour <strong>enrichir votre bibliothèque</strong>.</p><ul><li>Choisissez ce que vous voulez ajouter : une fiche, une ressource, un produit, un protocole, une recette ou un ensemble de conseils.</li><li>Les <strong>ensembles de conseils</strong> (autrefois « modèles de contenu ») regroupent les conseils que vous donnez souvent pour un motif : vous les insérez dans le PHV puis vous les adaptez.</li><li>La présentation du document (logo, couleurs) se règle dans « Mon compte › Modèles de PHV ».</li></ul>") ?>
+    <?= aidePage('ajouter-bibliotheque', 'À quoi sert cette page ?', "<p>C'est l'entrée unique pour <strong>enrichir votre bibliothèque</strong>.</p><ul><li>Choisissez ce que vous voulez ajouter : une fiche, une ressource, un produit, un protocole, une recette ou un ensemble de conseils.</li><li>Les <strong>ensembles de conseils</strong> (autrefois « modèles de contenu ») regroupent les conseils que vous donnez souvent pour un motif : vous les insérez dans le PHV puis vous les adaptez.</li><li>La présentation du document (logo, couleurs) se règle dans « Réglages › Modèles de PHV ».</li></ul>") ?>
 
     <div class="ab-grille">
         <?php foreach ($ajouts as [$titre, $txt, $lien]): ?>

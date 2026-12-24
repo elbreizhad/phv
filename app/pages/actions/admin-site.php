@@ -107,6 +107,10 @@ switch ($action) {
             $msg = 'Renseignez d\'abord la clé du bot et l\'identifiant de discussion.';
             $type = 'error';
         }
+        if ($type === 'success' && getPost('tchat_actif') && ($token === '' || $chat === '')) {
+            $msg .= ' La bulle du site reste cachée tant que Telegram n\'est pas branché : clé du bot et identifiant de discussion.';
+            $type = 'warning';
+        }
         flashSet($type, $msg);
         redirect('admin-site', ['onglet' => 'tchat']);
         break;

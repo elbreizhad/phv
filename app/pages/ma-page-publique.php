@@ -184,6 +184,10 @@ $conf = [
                 <button type="submit" class="btn btn-primary">Enregistrer</button>
             </div>
         </form>
+    <script>
+    // Un champ à corriger dans un panneau replié : on ouvre le panneau, sinon « Enregistrer » semble ne rien faire
+    document.getElementById('ppb-form').addEventListener('invalid', e => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
+    </script>
 
         <div class="ppb-apercu">
             <div class="ppb-apercu-outils">

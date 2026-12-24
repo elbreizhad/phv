@@ -113,8 +113,20 @@ try {
         $charge = (array)($evt['data']['object'] ?? []);
         $pi = (string)($charge['payment_intent'] ?? '');
         if ($pi !== '' && !empty($charge['refunded'])) {
-            $db->prepare("UPDATE paiements_seance SET statut = 'rembourse' WHERE stripe_paiement = ? AND stripe_compte = ? AND statut = 'paye'")
-                ->execute([$pi, (string)($evt['account'] ?? '')]);
+            $st = $db->prepare("SELECT * FROM paiements_seance WHERE stripe_paiement = ? AND stripe_compte = ? AND statut = 'paye'");
+            $st->execute([$pi, (string)($evt['account'] ?? '')]);
+            foreach ($st->fetchAll() as $rembourse) {
+                // la facture est annulée par un avoir : le chiffre d'affaires suit
+                if ($rembourse['facture_id']) {
+                    require_once __DIR__ . '/../../data/factures.php';
+                    try {
+                        factureAvoir($db, (int)$rembourse['facture_id'], (int)$rembourse['user_id']);
+                    } catch (RuntimeException $e) {
+                        error_log('Avoir du remboursement : ' . $e->getMessage());
+                    }
+                }
+                $db->prepare("UPDATE paiements_seance SET statut = 'rembourse' WHERE id = ?")->execute([$rembourse['id']]);
+            }
         }
         webhookFin(200, 'Remboursement noté');
     }

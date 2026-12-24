@@ -32,7 +32,7 @@ require __DIR__ . '/../includes/header.php';
     <h2 id="rendez-vous">Demandes de rendez-vous</h2>
     <p><strong>Données collectées :</strong> prénom, nom, e-mail, téléphone (facultatif), type de séance, thème général, disponibilités et un court message facultatif. Pour un rendez-vous réservé en ligne : prénom, nom, e-mail, téléphone, séance, lieu et créneau choisis. Le formulaire ne demande aucune donnée de santé détaillée : merci de ne pas en saisir.</p>
     <p><strong>Finalité :</strong> transmettre votre demande au naturopathe choisi pour qu'il vous recontacte et fixe le rendez-vous, ou enregistrer le créneau que vous avez réservé.</p>
-    <p><strong>Destinataire :</strong> uniquement le naturopathe que vous avez choisi. Un accusé de réception vous est envoyé par e-mail.</p>
+    <p><strong>Destinataire :</strong> uniquement le naturopathe que vous avez choisi. Un accusé de réception vous est envoyé par e-mail ; il passe par Brevo (société établie en France) quand ce service d'envoi est activé.</p>
     <p><strong>Base légale :</strong> votre consentement, donné en cochant la case du formulaire.</p>
     <p><strong>Durée de conservation :</strong> 12 mois maximum après la demande si elle n'aboutit pas à un suivi. Un rendez-vous réservé en ligne est ensuite conservé par votre naturopathe avec votre dossier client.</p>
     <p><strong>Sécurité :</strong> l'adresse IP n'est pas conservée en clair (empreinte chiffrée utilisée uniquement contre les envois abusifs).</p>
@@ -57,7 +57,7 @@ require __DIR__ . '/../includes/header.php';
 
     <h2 id="cookies">Cookies et services tiers</h2>
     <p><strong>Cookies :</strong> des cookies techniques seulement : la session, nécessaire à la sécurité des formulaires, et, si vous écrivez dans la bulle, un cookie qui relie votre navigateur à votre discussion (30 jours). Aucun cookie publicitaire ni de mesure d'audience.</p>
-    <p><strong>Services tiers :</strong> Telegram et, si l'assistant est activé, Anthropic, pour la bulle « Une question ? » (voir ci-dessus). Les polices de caractères et les images sont servies par le site lui-même.</p>
+    <p><strong>Services tiers :</strong> Brevo pour l'envoi des e-mails (nom, adresse et contenu du message), s'il est activé ; Telegram et, si l'assistant est activé, Anthropic, pour la bulle « Une question ? » (voir ci-dessus). Les polices de caractères et les images sont servies par le site lui-même.</p>
 
     <h2 id="droits">Vos droits</h2>
     <p>Vous pouvez demander à voir vos données, les corriger, en recevoir une copie, les faire effacer, limiter leur usage, vous y opposer ou retirer votre accord à tout moment. Écrivez à <a href="mailto:<?= h(SITE_CONTACT) ?>"><?= h(SITE_CONTACT) ?></a>. Vous pouvez aussi saisir la CNIL (cnil.fr).</p>

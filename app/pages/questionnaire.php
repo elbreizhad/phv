@@ -22,6 +22,8 @@ if ($q && $_SERVER['REQUEST_METHOD'] === 'POST' && !$q['rempli_at']) {
         $erreur = 'Cochez la case d\'accord en bas du questionnaire pour l\'envoyer.';
     } elseif (questEnregistrer($db, $q, $_POST)) {
         $merci = true;
+    } elseif (!$q['rempli_at']) {
+        $erreur = 'Répondez à au moins une question avant d\'envoyer.';
     }
 }
 $deja = $q && $q['rempli_at'] && !$merci;
@@ -58,7 +60,7 @@ textarea{width:100%;min-height:90px;font:inherit;font-size:16px;padding:10px;bor
 .choix label{display:flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid #c9d7c1;border-radius:10px;min-height:44px;cursor:pointer}
 .accord{display:flex;gap:10px;align-items:flex-start;font-size:15px}
 .accord input{width:22px;height:22px;flex:none;margin-top:2px}
-button{width:100%;min-height:52px;border:0;border-radius:12px;background:#c4704b;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button{width:100%;min-height:52px;border:0;border-radius:12px;background:#a8512e;color:#fff;font:inherit;font-weight:700;cursor:pointer}
 button:focus-visible{outline:3px solid #2f4129;outline-offset:2px}
 .msg{background:#fff;border-radius:14px;padding:20px}
 .err{background:#fae8dc;color:#6d3a28;border-radius:10px;padding:12px;margin-bottom:14px}

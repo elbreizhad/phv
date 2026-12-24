@@ -15,16 +15,18 @@ $recherche = getGet('q', '');
 $where = ["f.user_id = ?"];
 $params = [$userId];
 
-if ($statut) {
+if ($statut === 'en_retard' || $statut === 'envoyee') {
+    // « En retard » se calcule : envoyée et échéance passée
+    $where[] = ($statut === 'envoyee' ? "f.statut = 'envoyee' AND NOT " : '') . str_replace(['statut', 'date_echeance'], ['f.statut', 'f.date_echeance'], FACTURE_SQL_RETARD);
+} elseif (isset(FACTURE_STATUTS[$statut])) {
     $where[] = "f.statut = ?";
     $params[] = $statut;
 }
 
 if ($recherche) {
-    $where[] = "(c.nom LIKE ? OR c.prenom LIKE ? OR f.numero_facture LIKE ?)";
-    $params[] = "%$recherche%";
-    $params[] = "%$recherche%";
-    $params[] = "%$recherche%";
+    [$cond, $pars] = rechercheMots($recherche, ['c.nom', 'c.prenom', 'f.numero_facture']);
+    $where[] = "($cond)";
+    $params = array_merge($params, $pars);
 }
 
 // Période
@@ -56,11 +58,10 @@ $factures = $stmt->fetchAll();
 $statsStmt = $db->prepare("
     SELECT
         COUNT(*) as total,
-        SUM(CASE WHEN statut = 'payee' THEN montant_ttc ELSE 0 END) as total_paye,
-        SUM(CASE WHEN statut = 'envoyee' THEN montant_ttc ELSE 0 END) as total_attente,
-        SUM(CASE WHEN statut = 'en_retard' THEN montant_ttc ELSE 0 END) as total_retard
+        SUM(CASE WHEN statut = 'envoyee' AND NOT " . FACTURE_SQL_RETARD . " THEN montant_ttc ELSE 0 END) as total_attente,
+        SUM(CASE WHEN " . FACTURE_SQL_RETARD . " THEN montant_ttc ELSE 0 END) as total_retard
     FROM factures
-    WHERE user_id = ? AND YEAR(date_facture) = YEAR(CURDATE())
+    WHERE user_id = ? -- toutes années : une facture impayée de décembre reste due en janvier
 ");
 $statsStmt->execute([$userId]);
 $stats = $statsStmt->fetch();
@@ -76,10 +77,10 @@ $caMois = $encaisse[(int)date('n')];
         <h1>Facturation</h1>
         <p class="subtitle"><?= count($factures) ?> facture(s)</p>
     </div>
-    <a href="<?= url('facture-new') ?>" class="btn btn-primary">
+    <?php if (empty($lectureSeule)): ?><a href="<?= url('facture-new') ?>" class="btn btn-primary">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         Nouvelle facture
-    </a>
+    </a><?php endif; ?>
 </div>
 
 <div class="page-body animate-in">
@@ -118,8 +119,8 @@ $caMois = $encaisse[(int)date('n')];
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><polyline points="20 6 9 17 4 12"/></svg>
             </div>
             <div class="stat-info">
-                <h3><?= number_format($stats['total_paye'] ?? 0, 2, ',', ' ') ?> €</h3>
-                <p>Payé (année)</p>
+                <h3><?= number_format(array_sum($encaisse), 2, ',', ' ') ?> €</h3>
+                <p>Encaissé en <?= date('Y') ?></p>
             </div>
         </div>
     </div>
@@ -139,7 +140,7 @@ $caMois = $encaisse[(int)date('n')];
                     <?php endforeach; ?>
                 </select>
                 <select name="periode" aria-label="Période" class="form-control" style="width: auto;">
-                    <option value="mois" <?= $periode === 'mois' ? 'selected' : '' ?>>Ce mois</option>
+                    <option value="mois" <?= $periode === 'mois' ? 'selected' : '' ?>>Dernier mois</option>
                     <option value="trimestre" <?= $periode === 'trimestre' ? 'selected' : '' ?>>3 derniers mois</option>
                     <option value="annee" <?= $periode === 'annee' ? 'selected' : '' ?>>Cette année</option>
                     <option value="tout" <?= $periode === 'tout' ? 'selected' : '' ?>>Tout</option>
@@ -151,13 +152,13 @@ $caMois = $encaisse[(int)date('n')];
 
     <!-- Liste -->
     <div class="card">
-        <div class="card-body" style="padding: 0;">
+        <div class="card-body" style="padding: 0; overflow-x: auto;">
             <?php if (empty($factures)): ?>
                 <div class="empty-state">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                    <h3>Aucune facture</h3>
-                    <p>Créez votre première facture pour commencer.</p>
-                    <a href="<?= url('facture-new') ?>" class="btn btn-primary">Créer une facture</a>
+                    <h3>Aucune facture<?= $statut || $recherche || $periode !== 'tout' ? ' pour ces filtres' : '' ?></h3>
+                    <?php if ($statut || $recherche || $periode !== 'tout'): ?><p><a href="<?= url('factures', ['periode' => 'tout']) ?>">Voir toutes les factures</a></p><?php endif; ?>
+                    <?php if (empty($lectureSeule)): ?><a href="<?= url('facture-new') ?>" class="btn btn-primary">Créer une facture</a><?php endif; ?>
                 </div>
             <?php else: ?>
                 <table class="table">
@@ -183,18 +184,12 @@ $caMois = $encaisse[(int)date('n')];
                             </td>
                             <td><strong><?= number_format($f['montant_ttc'], 2, ',', ' ') ?> €</strong></td>
                             <td>
-                                <span class="badge <?= FACTURE_STATUTS[$f['statut']]['badge'] ?? 'badge-info' ?>">
-                                    <?= FACTURE_STATUTS[$f['statut']]['label'] ?? $f['statut'] ?>
-                                </span>
+                                <?php [$fLib, $fBadge] = factureStatutAffiche($f); ?><span class="badge <?= $fBadge ?>"><?= e($fLib) ?></span>
                             </td>
                             <td class="actions">
                                 <a href="<?= url('facture-view', ['id' => $f['id']]) ?>" class="btn btn-outline btn-sm">Voir</a>
-                                <?php if ($f['statut'] === 'envoyee'): ?>
-                                    <form method="POST" style="display: inline;">
-                                        <input type="hidden" name="action" value="facture-payer">
-                                        <input type="hidden" name="facture_id" value="<?= $f['id'] ?>">
-                                        <button type="submit" class="btn btn-success btn-sm">Encaisser</button>
-                                    </form>
+                                <?php if (in_array($f['statut'], ['envoyee', 'en_retard'], true) && empty($lectureSeule)): ?>
+                                    <a href="<?= url('facture-view', ['id' => $f['id']]) ?>#encaisser" class="btn btn-success btn-sm">Encaisser</a>
                                 <?php endif; ?>
                                 <a href="<?= url('facture-export', ['id' => $f['id']]) ?>" class="btn btn-secondary btn-sm" target="_blank">PDF</a>
                             </td>

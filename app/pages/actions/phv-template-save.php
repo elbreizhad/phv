@@ -6,7 +6,11 @@ $db = getDB();
 $userId = currentUserId();
 
 $templateId = (int)getPost('template_id');
-$nom = getPost('nom');
+$nom = mb_substr(trim(getPost('nom')), 0, 200);
+if ($nom === '') {
+    flashSet('error', 'Donnez un nom avant d\'enregistrer.');
+    redirect('phv-templates');
+}
 $motifCategorie = getPost('motif_categorie') ?: null;
 $description = getPost('description');
 $alimentation = getPost('alimentation');

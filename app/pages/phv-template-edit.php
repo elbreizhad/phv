@@ -41,7 +41,7 @@ $isEdit = $template !== null;
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Nom de l'ensemble <span class="required">*</span></label>
-                        <input type="text" name="nom" class="form-control" required value="<?= e($template['nom'] ?? '') ?>" placeholder="Ex: Template troubles digestifs">
+                        <input type="text" name="nom" class="form-control" required maxlength="200" value="<?= e($template['nom'] ?? '') ?>" placeholder="Ex: Template troubles digestifs">
                     </div>
                     <div class="form-group">
                         <label class="form-label">Catégorie de motif</label>

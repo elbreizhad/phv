@@ -140,6 +140,9 @@ function questEnregistrer(PDO $db, array $q, array $post): bool
     if ($q['type'] === 'suivi') {
         $rep['conseils'] = isset(questSuivi()[$post['conseils'] ?? '']) ? $post['conseils'] : '';
     }
+    if (array_filter($rep, static fn($v) => $v !== null && $v !== '') === []) {
+        return false; // rien de rempli : le lien reste utilisable
+    }
     $st = $db->prepare("UPDATE questionnaires_cliente SET reponses = ?, rempli_at = NOW() WHERE id = ? AND rempli_at IS NULL");
     $st->execute([json_encode($rep, JSON_UNESCAPED_UNICODE), $q['id']]);
     return $st->rowCount() > 0;

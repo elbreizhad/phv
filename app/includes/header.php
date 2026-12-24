@@ -97,7 +97,7 @@
 <?php
 if (!empty($lectureSeule) && in_array($page, $pagesLecture, true)): ?>
     <div class="page-body" style="padding-bottom:0;">
-        <div class="alert alert-warning" role="status"><span>Lecture seule : votre essai ou votre abonnement est terminé. Vous pouvez consulter votre agenda et vos dossiers, et les exporter. <a href="<?= url('abonnement') ?>">Choisir une formule</a> pour les modifier.</span></div>
+        <div class="alert alert-warning" role="status"><span><?= abonnementJamais((int)currentUserId()) ? 'Votre compte n\'a pas encore d\'abonnement : vous pouvez regarder l\'appli, sans rien enregistrer.' : 'Lecture seule : votre essai ou votre abonnement est terminé. Vous pouvez consulter votre agenda et vos dossiers, et les exporter.' ?> <a href="<?= url('abonnement') ?>">Choisir une formule</a> pour <?= abonnementJamais((int)currentUserId()) ? 'commencer' : 'les modifier' ?>.</span></div>
     </div>
 <?php endif;
 $flash = $page === 'phv-beta' ? null : flashGet(); // le constructeur (plein écran) affiche lui-même le message

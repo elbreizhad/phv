@@ -175,3 +175,65 @@ function aidePage(string $cle, string $titre, string $html): string
         . 'try{if(localStorage.getItem(d.id)==="0")d.open=false}catch(e){}'
         . 'd.addEventListener("toggle",function(){try{localStorage.setItem(d.id,d.open?"1":"0")}catch(e){}})})();</script>';
 }
+
+/** Nombre saisi (« 70,5 ») : null si vide, false s'il est hors limites ou illisible. */
+function nombreSaisi(string $v, float $min, float $max): float|false|null
+{
+    $v = str_replace([',', ' ', "\u{a0}"], ['.', '', ''], trim($v));
+    if ($v === '') {
+        return null;
+    }
+    return is_numeric($v) && (float)$v >= $min && (float)$v <= $max ? (float)$v : false;
+}
+
+/** Vraie date AAAA-MM-JJ. */
+function dateSaisie(string $v): bool
+{
+    $d = DateTime::createFromFormat('!Y-m-d', $v);
+    return $d !== false && $d->format('Y-m-d') === $v && $v >= '1900-01-01' && $v <= '2100-12-31';
+}
+
+/** Garde ce qui vient d'être tapé pour le remettre dans le formulaire après un refus. */
+function saisieGarder(string $formulaire): void
+{
+    $_SESSION['saisie'] = [$formulaire, array_diff_key($_POST, ['action' => 1, 'mdp_actuel' => 1, 'password' => 1])];
+}
+
+/** Rend (une seule fois) la saisie gardée pour ce formulaire. */
+function saisieReprise(string $formulaire): ?array
+{
+    $s = $_SESSION['saisie'] ?? null;
+    if (!$s || $s[0] !== $formulaire) {
+        return null;
+    }
+    unset($_SESSION['saisie']);
+    return $s[1];
+}
+
+/**
+ * Recherche mot par mot : chaque mot doit se trouver dans une des colonnes, quel
+ * que soit l'ordre (« Prénom Nom » ou « Nom Prénom »). % et _ sont pris tels quels.
+ * @param list<string> $colonnes
+ * @param string|null $telephone colonne de téléphone, comparée sans espaces ni points
+ * @return array{0:string,1:list<string>} condition SQL et paramètres
+ */
+function rechercheMots(string $texte, array $colonnes, ?string $telephone = null): array
+{
+    $conds = [];
+    $params = [];
+    $chiffres = preg_replace('/[\s.\-()]+/', '', $texte);
+    if ($telephone !== null && preg_match('/^\+?\d{4,}$/', $chiffres)) {
+        $chiffres = preg_replace('/^(\+33|0033)0?/', '0', $chiffres);
+        $nu = "REPLACE(REPLACE(REPLACE(REPLACE($telephone, ' ', ''), '.', ''), '-', ''), '+33', '0')";
+        return ["$nu LIKE ?", ['%' . $chiffres . '%']];
+    }
+    foreach (array_slice(preg_split('/\s+/u', trim($texte), -1, PREG_SPLIT_NO_EMPTY) ?: [], 0, 8) as $mot) {
+        $ou = [];
+        foreach ($colonnes as $c) {
+            $ou[] = "$c LIKE ?";
+            $params[] = '%' . addcslashes($mot, '%_\\') . '%';
+        }
+        $conds[] = '(' . implode(' OR ', $ou) . ')';
+    }
+    return [$conds ? implode(' AND ', $conds) : '1=1', $params];
+}

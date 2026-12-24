@@ -52,6 +52,17 @@ function rdvPreparerVisio(PDO $db, array $rdv, int $userId): int
     }
 }
 
+/** La visio de ce rendez-vous a-t-elle déjà eu lieu (raccrochée par le praticien) ? */
+function rdvVisioFaite(PDO $db, array $rdv): bool
+{
+    if (empty($rdv['consultation_id'])) {
+        return false;
+    }
+    $st = $db->prepare("SELECT statut FROM visio_salles WHERE consultation_id = ? AND user_id = ?");
+    $st->execute([(int)$rdv['consultation_id'], (int)$rdv['user_id']]);
+    return $st->fetchColumn() === 'terminee';
+}
+
 /** Lien de visio de la cliente pour ce rendez-vous (null s'il n'est pas prêt). */
 function rdvLienVisio(PDO $db, array $rdv, int $userId): ?string
 {
@@ -88,12 +99,18 @@ function rdvEnvoyerConfirmation(PDO $db, int $rdvId, int $userId, bool $modifica
     $st->execute([$userId]);
     $p = $st->fetch() ?: ['prenom' => '', 'nom' => '', 'email' => ''];
     $nomPraticien = trim($p['prenom'] . ' ' . $p['nom']);
+    try { // même nom que sur sa page publique
+        $st = $db->prepare("SELECT nom_affiche FROM praticien_pages WHERE user_id = ?");
+        $st->execute([$userId]);
+        $nomPraticien = trim((string)$st->fetchColumn()) ?: $nomPraticien;
+    } catch (PDOException $e) {
+    }
 
     $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     $mois = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
     $t = strtotime($rdv['date_rdv']);
     $quand = $jours[(int)date('w', $t)] . ' ' . (int)date('j', $t) . ' ' . $mois[(int)date('n', $t)] . ' ' . date('Y', $t)
-        . ' à ' . str_replace(':', 'h', substr((string)$rdv['heure_debut'], 0, 5));
+        . ' à ' . str_replace(':', 'h', substr((string)$rdv['heure_debut'], 0, 5)) . (!empty($rdv['visio_enabled']) ? ', heure de Paris' : '');
 
     $lien = ($avecVisio && !empty($rdv['visio_enabled'])) ? rdvLienVisio($db, $rdv, $userId) : null;
     $jeton = (string)($rdv['resa_token'] ?? ''); // pris en ligne : le client a sa page de rendez-vous
