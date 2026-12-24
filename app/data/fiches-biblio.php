@@ -125,10 +125,10 @@ function fbDepuisLigne(string $type, array $l): array
  * Chaque fiche porte 'cle' et 'statut' (commune | personnalisee | mienne),
  * plus 'perso_id', 'maj_dispo' (la commune a changé depuis sa version) et 'a_relire'.
  */
-function fbListe(string $type, ?int $userId): array
+function fbListe(string $type, ?int $userId, bool $avecMasquees = false): array
 {
     static $cache = [];
-    $k = $type . ':' . (int)$userId;
+    $k = $type . ':' . (int)$userId . ($avecMasquees ? ':tout' : '');
     if (isset($cache[$k])) {
         return $cache[$k];
     }
@@ -145,7 +145,9 @@ function fbListe(string $type, ?int $userId): array
         $commune = $l['user_id'] === null;
         $base = $l['base_cle'];
         if ($base !== null && (int)$l['masque'] === 1) {
-            unset($liste[$base]);
+            if ($commune || !$avecMasquees) { // masquée par le praticien : gardée pour les vérifications de sécurité
+                unset($liste[$base]);
+            }
             continue;
         }
         if ($base !== null && !isset($liste[$base]) && !$commune) {

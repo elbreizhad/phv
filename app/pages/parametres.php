@@ -59,7 +59,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $rub !== '' && in_array(getPost('ac
                 if ($st->fetch() && mb_strtolower($email) !== mb_strtolower((string)$user['email'])) {
                     throw new RuntimeException('Cette adresse e-mail est déjà utilisée par un autre compte.');
                 }
+                // L'e-mail ouvre le compte (mot de passe oublié) : le changer demande le mot de passe
+                $ancienEmail = (string)$user['email'];
+                $emailChange = mb_strtolower($email) !== mb_strtolower($ancienEmail);
+                if ($emailChange) {
+                    require_once __DIR__ . '/../data/comptes.php';
+                    if (loginBloque($db, (string)$user['username'])) {
+                        throw new RuntimeException('Trop de tentatives : réessayez dans un quart d\'heure.');
+                    }
+                    if (!password_verify(is_string($_POST['mdp_actuel'] ?? null) ? trim($_POST['mdp_actuel']) : '', (string)$user['password_hash'])) {
+                        loginEchec($db, (string)$user['username']);
+                        throw new RuntimeException('Pour changer d\'e-mail, saisissez votre mot de passe actuel.');
+                    }
+                }
                 $db->prepare('UPDATE users SET prenom = ?, nom = ?, email = ? WHERE id = ?')->execute([$t('prenom', 100), $t('nom', 100), $email, $userId]);
+                if ($emailChange) {
+                    require_once __DIR__ . '/../data/email.php';
+                    // un lien « mot de passe oublié » parti à l'ancienne adresse ne vaut plus rien
+                    $db->prepare('UPDATE users SET reset_hash = NULL, reset_expire = NULL WHERE id = ?')->execute([$userId]);
+                    emailEnvoyer($ancienEmail, 'Votre adresse de connexion a changé', emailGabarit('Adresse de connexion changée', [
+                        'Bonjour ' . $t('prenom', 100) . ',',
+                        'L\'adresse e-mail de votre compte ' . APP_NAME . ' vient d\'être remplacée par une autre. Ce message est le dernier envoyé ici.',
+                    ], null, 'Si ce n\'est pas vous, répondez tout de suite à ce message : nous bloquerons le compte.'));
+                }
                 $_SESSION['user_prenom'] = $t('prenom', 100);
                 $_SESSION['user_nom'] = $t('nom', 100);
                 break;
@@ -142,8 +164,9 @@ if ($rub !== ''):
             <?= reglagesChamp('prenom', 'Prénom', $val('prenom', $user['prenom']), 'maxlength="100" autocomplete="given-name"') ?>
             <?= reglagesChamp('nom', 'Nom', $val('nom', $user['nom']), 'maxlength="100" autocomplete="family-name"') ?>
             <?= reglagesChamp('email', 'E-mail', $val('email', $user['email']), 'maxlength="255" autocomplete="email"', 'email') ?>
+            <?= reglagesChamp('mdp_actuel', 'Mot de passe actuel', '', 'maxlength="200" autocomplete="current-password" placeholder="Si l\'e-mail change"', 'password') ?>
         </div>
-        <p class="ios-note">Cet e-mail sert à vous connecter et à recevoir les messages de l'appli. Celui que voient vos clients se règle dans « Cabinet et factures ».</p>
+        <p class="ios-note">Cet e-mail sert à vous connecter et à recevoir les messages de l'appli : pour le changer, saisissez aussi votre mot de passe. Celui que voient vos clients se règle dans « Cabinet et factures ».</p>
 
         <?php elseif ($rub === 'cabinet'): ?>
         <h2>Coordonnées</h2>

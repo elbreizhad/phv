@@ -41,14 +41,9 @@ if ($quoi === 'chercher') {
     echo json_encode($f ? ['ok' => true, 'fiche' => $f] : ['ok' => false, 'erreur' => 'Fiche introuvable.'], JSON_UNESCAPED_UNICODE);
 } elseif ($quoi === 'verifier' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     // Plantes et compléments cités dans le programme, et leurs alertes pour la cliente
-    $citees = mmCiteesDans(mb_substr((string)($_POST['texte'] ?? ''), 0, 60000), mmSectionsConseil());
-    $alertes = [];
-    foreach ($citees as $r) {
-        foreach ($profil ? mmAlertes($r, $profil) : [] as $a) {
-            $alertes[mmNomCourt($r['nom']) . '|' . $a['situation']] ??= ['nom' => mmNomCourt($r['nom']), 'niveau' => $a['niveau'], 'texte' => $a['texte']];
-        }
-    }
-    $alertes = array_values($alertes);
+    $texteVerif = mb_substr((string)($_POST['texte'] ?? ''), 0, 60000);
+    $citees = mmCiteesDans($texteVerif, mmSectionsConseil(), true);
+    $alertes = $profil ? mmVerifierLignes(preg_split('/\R/u', $texteVerif) ?: [], $profil) : [];
     usort($alertes, fn($a, $b) => strcmp($a['niveau'], $b['niveau'])); // « fort » avant « info »
     echo json_encode(['ok' => true, 'citees' => count($citees), 'alertes' => $alertes], JSON_UNESCAPED_UNICODE);
 } else {

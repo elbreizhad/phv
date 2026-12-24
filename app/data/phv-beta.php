@@ -417,6 +417,12 @@ function phvBetaEnregistrer(PDO $db, int $consultId, int $userId, array $donnees
     if ($json !== false) {
         $avant = json_decode((string)$json, true) ?: [];
         $tout = array_merge($avant, $donnees);
+        // Brouillon de l'IA pas encore relu : le client garde la dernière version validée
+        if (empty($tout['ia']['a_verifier'])) {
+            unset($tout['version_client']);
+        } elseif (empty($avant['ia']['a_verifier']) && !isset($avant['version_client'])) {
+            $tout['version_client'] = array_diff_key($avant, ['precedent' => 1, 'version_client' => 1]);
+        }
         $db->prepare("UPDATE phv_beta SET contenu = ? WHERE consultation_id = ? AND user_id = ?")
             ->execute([json_encode($tout, JSON_UNESCAPED_UNICODE), $consultId, $userId]);
     } else {
@@ -534,6 +540,25 @@ function phvBetaConsultation(PDO $db, int $consultId, int $userId): ?array
         $c['client_sante'] = trim(implode("\n", array_filter([(string)$c['client_traitements'], (string)$c['client_antecedents'], santeTexte($c['client_reprise'])])));
     }
     return $c;
+}
+
+/** Ce que voit le client : la dernière version relue (null : rien de validé à montrer). */
+function phvBetaContenuClient(PDO $db, int $consultId): ?array
+{
+    $c = phvBetaContenu($db, $consultId);
+    if (empty($c['ia']['a_verifier'])) {
+        return $c;
+    }
+    if (empty($c['version_client']['sections'])) {
+        return null;
+    }
+    $v = $c['version_client'];
+    $v['sections'] = array_merge(array_fill_keys(array_keys(phvBetaSections()), ''), (array)$v['sections']);
+    $v['produits'] = (array)($v['produits'] ?? []);
+    $v['fiches'] = (array)($v['fiches'] ?? []);
+    $v['modules'] = phvBetaModules($v);
+    $v['nouveau'] = false;
+    return $v;
 }
 
 /** Contenu enregistré, ou pré-rempli depuis le PHV actuel s'il existe. */

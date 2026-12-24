@@ -80,6 +80,9 @@ function mmRechercher(string $q, int $max = 12): array
     return array_column(rechChercher(rechIndex(getDB(), fbUtilisateur()), $q, ['ressource'], $max), 'cle');
 }
 
+require_once __DIR__ . '/precautions.php';
+require_once __DIR__ . '/fiches-biblio.php';
+
 /** Ce qui sert aux alertes, lu sur la fiche de la cliente. */
 function mmProfil(PDO $db, int $clientId, int $userId): array
 {
@@ -114,23 +117,23 @@ function mmProfil(PDO $db, int $clientId, int $userId): array
 function mmRegles(): array
 {
     return [
-        ['anticoagulant ou antiagrégant', '/anticoag|\bavk\b|warfarin|coumadine|previscan|sintrom|kardegic|aspirine|xarelto|eliquis|pradaxa|apixaban|rivaroxaban|dabigatran|clopidogrel|plavix|heparine|lovenox/', '/anticoag|fluidifi|antiagreg|antiplaquet|hemorrag|saignement|chirurgi/'],
-        ['hypertension ou traitement de la tension', '/hypertension|\bhta\b|antihypertens|tension (arterielle )?elevee|amlodipine|ramipril|perindopril|bisoprolol|losartan|valsartan|irbesartan|diuretique|furosemide/', '/hypertension|\bhta\b|antihypertens/'],
-        ['hypotension', '/hypotension|tension basse/', '/hypotension/'],
-        ['antidépresseur ou anxiolytique', '/antidepress|\bisrs\b|sertraline|fluoxetine|prozac|paroxetine|deroxat|escitalopram|seroplex|citalopram|venlafaxine|effexor|duloxetine|lithium|benzodiazepine|anxiolytique|xanax|alprazolam|lexomil|bromazepam|zolpidem|somnifere/', '/antidepress|\bisrs\b|serotonin|\bimao\b|anxiolytique|benzodiazepine|sedatif|somnifere|psychotrope/'],
+        ['anticoagulant ou antiagrégant', '/' . PREC_ANTICOAG . '/', '/anticoag|fluidifi|antiagreg|antiplaquet|hemorrag|saignement|chirurgi/'],
+        ['hypertension ou traitement de la tension', '/(?<!hypo)hypertens|hypertendu|\bhta\b|antihypertens|tension (arterielle )?elevee|\b\w{3,}(sartan|dipine)\b|\b(rami|perindo|enala|lisino|capto|quina|trandola|benaze|fosino)pril|\b(biso|ateno|metopro|nebivo|propano|celipro)\w*lol\b|coversyl|triatec|aprovel|tareg|atacand|kenzen|diuretique|furosemide|lasilix|indapamide|hydrochlorothiazide/', '/hypertension|\bhta\b|antihypertens/'],
+        ['hypotension', '/hypotension|hypotendu|tension basse/', '/hypotension/'],
+        ['antidépresseur ou anxiolytique', '/antidepress|\bisrs\b|sertraline|fluoxetine|prozac|paroxetine|deroxat|escitalopram|seroplex|citalopram|venlafaxine|effexor|duloxetine|lithium|benzodiazepine|anxiolytique|xanax|alprazolam|lexomil|bromazepam|zolpidem|zopiclone|stilnox|imovane|seresta|temesta|valium|cymbalta|laroxyl|amitriptyline|mirtazapine|zoloft|citalopram|somnifere/', '/antidepress|\bisrs\b|serotonin|\bimao\b|anxiolytique|benzodiazepine|sedatif|somnifere|psychotrope/'],
         ['cancer ou antécédent hormono-dépendant', '/cancer|tumeur|hormono|mastose|endometriose|fibrome/', '/hormono|cancer|oestrog|estrog|phyto-?oestrog/'],
-        ['épilepsie', '/epilep|convuls/', '/epilep|convuls|neurotox|cetone/'],
-        ['thyroïde', '/thyro|levothyrox|euthyrox|hashimoto|basedow/', '/thyro|iode/'],
-        ['diabète', '/diabet|insuline|metformine|glucophage|hypoglycemiant/', '/diabet|hypoglyc|glycem/'],
+        ['épilepsie', '/' . PREC_EPILEPSIE . '/', '/epilep|convuls|neurotox|cetone/'],
+        ['thyroïde', '/thyro|levothyrox|euthyrox|euthyral|hashimoto|basedow|neomercazole/', '/thyro|iode/'],
+        ['diabète', '/diabet|insulin|metformin|glucophage|hypoglycemiant|ozempic|trulicity|victoza|gliclazide|diamicron|januvia/', '/diabet|hypoglyc|glycem/'],
         ['contraception hormonale', '/pilule|contracept|sterilet hormonal|implant/', '/contracept|pilule/'],
-        ['greffe ou immunosuppresseur', '/greffe|immunosupp|ciclosporine|tacrolimus|corticoide|cortisone/', '/immunosupp|greffe|ciclosporine|cortico/'],
+        ['greffe ou immunosuppresseur', '/greffe|immunosupp|ciclosporine|tacrolimus|methotrexate|corticoid|cortison|prednis|solupred|cortancyl/', '/immunosupp|greffe|ciclosporine|cortico/'],
         ['maladie auto-immune', '/auto-?immun|lupus|polyarthrite|sclerose en plaques|crohn|rch|psoriasis/', '/auto-?immun|immunostimul/'],
         ['asthme', '/asthm/', '/asthm|bronchospasm/'],
         ['calculs ou obstruction des voies biliaires', '/calcul|lithiase|vesicule|biliaire/', '/calcul|lithiase|obstruction|biliaire/'],
         ['ulcère, gastrite ou reflux', '/ulcere|gastrite|reflux|rgo/', '/ulcere|gastrite|reflux/'],
         ['insuffisance rénale ou hépatique', '/insuffisance (renale|hepatique)|renale|hepati|cirrhose|dialyse/', '/insuffisance|renal|hepat/'],
         ['troubles cardiaques', '/cardiaque|arythmie|insuffisance cardiaque|digoxine|angor|infarctus|pacemaker/', '/cardiaque|digital|arythm|cardio/'],
-        ['statine', '/statine|atorvastatine|rosuvastatine|simvastatine|crestor|tahor/', '/statine/'],
+        ['statine', '/\b\w{4,}statine|statine|crestor|tahor|zocor/', '/statine/'],
         ['chimiothérapie', '/chimio|radiotherap/', '/chimio|radiotherap|antioxyd/'],
     ];
 }
@@ -240,23 +243,31 @@ function mmLignePhv(array $r): string
  * Fiches citées dans un texte (par nom usuel ou nom latin), pour l'IA et
  * les vérifications après coup.
  */
-function mmCiteesDans(string $texte, ?array $sections = null): array
+function mmCiteesDans(string $texte, ?array $sections = null, bool $avecMasquees = false): array
 {
+    // premiers mots trop courants pour désigner la plante à eux seuls
+    static $courants = ['extrait', 'racine', 'feuille', 'graine', 'ecorce', 'bourgeon', 'souci', 'pensee', 'bourse', 'reine', 'verge', 'queue', 'griffe', 'bouillon',
+        'champignon', 'criniere', 'eponge', 'petit', 'champ', 'vigne', 'actee', 'polypore', 'rose'];
+    // précisions entre parenthèses qui ne sont pas un nom
+    static $precisions = ['racine', 'racines', 'feuille', 'feuilles', 'graine', 'graines', 'ecorce', 'aubier', 'bourgeon', 'cardio', 'fleur', 'fleurs', 'parties aeriennes'];
     $t = ' ' . mmSansAccents($texte) . ' ';
     $res = [];
-    foreach (mmListe() as $cle => $r) {
+    foreach ($avecMasquees ? fbListe('matiere', fbUtilisateur(), true) : mmListe() as $cle => $r) {
         if ($sections && !in_array($r['section'], $sections, true)) {
             continue;
         }
         $court = preg_replace("/^(he|huile essentielle) d(e |')/", '', mmSansAccents(mmNomCourt($r['nom'])));
-        $noms = [$court];
+        $noms = array_map('trim', explode('/', $court));
         if (preg_match('/\(([^)]+)\)/u', $r['nom'], $m)) {
-            $noms[] = mmSansAccents(trim(explode('/', $m[1])[0]));
+            $latin = mmSansAccents(trim(explode('/', $m[1])[0]));
+            if (!in_array($latin, $precisions, true)) {
+                $noms[] = $latin;
+            }
         }
         // plantes et champignons : le premier mot suffit (« camomille » pour « Camomille matricaire »)
         $premier = preg_split('/[\s\-—,]+/u', $court)[0] ?? '';
-        if (in_array($r['section'], ['phytologie', 'aromatologie', 'mycotherapie'], true) && mb_strlen($premier) >= 6
-            && !in_array($premier, ['extrait', 'racine', 'feuille', 'graine', 'ecorce', 'bourgeon'], true)) {
+        if (in_array($r['section'], ['phytologie', 'aromatologie', 'mycotherapie'], true) && mb_strlen($premier) >= 5
+            && !in_array($premier, $courants, true)) {
             $noms[] = $premier;
         }
         foreach ($noms as $n) {
@@ -267,4 +278,38 @@ function mmCiteesDans(string $texte, ?array $sections = null): array
         }
     }
     return $res;
+}
+
+/**
+ * Vérification d'un programme pour un client : contre-indications des fiches
+ * citées (même masquées), précautions connues et interactions.
+ * @param list<string> $lignes
+ * @return list<array{nom:string,niveau:string,situation:string,texte:string}>
+ */
+function mmVerifierLignes(array $lignes, array $profil): array
+{
+    $lignes = array_map('precautionSansExclus', $lignes);
+    $out = [];
+    $forts = [];
+    foreach (mmCiteesDans(implode("\n", $lignes), mmSectionsConseil(), true) as $r) {
+        $nom = mmNomCourt($r['nom']);
+        foreach (mmAlertes($r, $profil) as $a) {
+            $out[$nom . '|' . $a['situation']] ??= ['nom' => $nom, 'niveau' => $a['niveau'], 'situation' => $a['situation'], 'texte' => $a['texte']];
+            if ($a['niveau'] === 'fort') {
+                $forts[] = [mmSansAccents($r['nom']), mb_substr(mmSansAccents($a['situation']), 0, 9)];
+            }
+        }
+    }
+    foreach (precautionsTrouvees($lignes, $profil) as $p) {
+        // déjà dit par la fiche elle-même, pour la même raison
+        $debut = mb_substr(mmSansAccents($p['situation']), 0, 9);
+        foreach ($forts as [$nomFiche, $sit]) {
+            if ($sit === $debut && preg_match('~' . $p['motif'] . '~u', $nomFiche)) {
+                continue 2;
+            }
+        }
+        unset($p['motif']);
+        $out[$p['nom'] . '|' . $p['situation']] ??= $p;
+    }
+    return array_values($out);
 }

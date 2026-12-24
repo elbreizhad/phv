@@ -28,7 +28,12 @@ function loginVerifier(string $username, string $password): ?array {
         $trouves = $stmt->fetchAll();
         $user = count($trouves) === 1 ? $trouves[0] : false;
     }
-    if (!$user || !password_verify($password, $user['password_hash'])) {
+    if (!$user) {
+        // même durée que pour un compte existant : le délai ne dit pas si le compte existe
+        password_hash($password, PASSWORD_DEFAULT);
+        return null;
+    }
+    if (!password_verify($password, $user['password_hash'])) {
         return null;
     }
     if (isset($user['actif']) && !$user['actif']) {
@@ -43,6 +48,7 @@ function loginOuvrir(array $user, bool $mdpAChanger = false): void {
     unset($_SESSION['totp_attente'], $_SESSION['totp_prepa'], $_SESSION['totp_secours'], $_SESSION['mdp_a_changer']);
 
     $_SESSION['user_id'] = $user['id'];
+    $_SESSION['empreinte'] = sessionEmpreinte((string)$user['password_hash']);
     $_SESSION['user_nom'] = $user['nom'];
     $_SESSION['user_prenom'] = $user['prenom'];
     $_SESSION['user_username'] = $user['username'];
@@ -65,26 +71,46 @@ function isLoggedIn(): bool {
     return isset($_SESSION['user_id']);
 }
 
+/** Repère du mot de passe gardé en session : s'il change, les autres appareils sont déconnectés. */
+function sessionEmpreinte(string $hash): string {
+    return hash('sha256', 'session|' . $hash);
+}
+
+/**
+ * Relit le compte à chaque page : null si la session est encore valable, sinon la
+ * raison (compte désactivé, mot de passe changé ailleurs). Le rôle est tenu à jour.
+ */
+function sessionRefusee(): ?string {
+    $stmt = getDB()->prepare('SELECT * FROM users WHERE id = ?');
+    $stmt->execute([currentUserId()]);
+    $u = $stmt->fetch();
+    if (!$u || (isset($u['actif']) && (int) $u['actif'] === 0)) {
+        return "Votre compte a été désactivé. Contactez l'administrateur.";
+    }
+    $empreinte = sessionEmpreinte((string) $u['password_hash']);
+    if (!isset($_SESSION['empreinte'])) {
+        $_SESSION['empreinte'] = $empreinte; // session ouverte avant cette version
+    } elseif (!hash_equals($empreinte, (string) $_SESSION['empreinte'])) {
+        return 'Le mot de passe de ce compte a été changé : reconnectez-vous.';
+    }
+    $_SESSION['user_role'] = $u['role'] ?? 'praticien';
+    return null;
+}
+
 function requireAuth(): void {
     if (!isLoggedIn()) {
         header('Location: ' . APP_URL . '/index.php?page=login');
         exit;
     }
-    // Un compte désactivé par un administrateur perd l'accès immédiatement,
+    // Compte désactivé ou mot de passe changé ailleurs : accès perdu immédiatement,
     // pas seulement à la prochaine tentative de connexion.
-    try {
-        $stmt = getDB()->prepare('SELECT actif FROM users WHERE id = ?');
-        $stmt->execute([currentUserId()]);
-        $actif = $stmt->fetchColumn();
-        if ($actif === false || (int) $actif === 0) {
-            logout();
-            session_start();
-            flashSet('error', "Votre compte a été désactivé. Contactez l'administrateur.");
-            header('Location: ' . APP_URL . '/index.php?page=login');
-            exit;
-        }
-    } catch (PDOException $e) {
-        // Colonne pas encore migrée : on laisse passer.
+    $refus = sessionRefusee();
+    if ($refus !== null) {
+        logout();
+        session_start();
+        flashSet('error', $refus);
+        header('Location: ' . APP_URL . '/index.php?page=login');
+        exit;
     }
 }
 

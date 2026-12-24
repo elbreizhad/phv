@@ -230,7 +230,7 @@ function baConstruire(PDO $db, int $userId, array $an, array $profil): array
         // Plantes, huiles, compléments de la fiche : produit du cabinet si possible, sinon ligne de conseil
         $nb = 0;
         foreach (mmCiteesDans(($f['phytotherapie'] ?? '') . "\n" . ($f['complements'] ?? '') . "\n" . ($f['aromatherapie'] ?? '')) as $cleR => $r) {
-            $al = mmAlertes($r, $profil);
+            $al = mmVerifierLignes([$r['nom'] . ($r['section'] === 'micronutrition' ? ' en complément' : '')], $profil);
             $fort = array_values(array_filter($al, fn($a) => $a['niveau'] === 'fort'));
             if ($fort) {
                 $ecartes[mmNomCourt($r['nom'])] = $fort[0]['texte'];
@@ -390,14 +390,16 @@ function baExtraits(PDO $db, int $userId, string $texte, int $max = 10): array
 }
 
 /** Profil de la cliente, pseudonymisé, pour la consigne. */
-function baProfilTexte(array $phv): string
+function baProfilTexte(array $phv, ?array $consultation): string
 {
+    // nom retiré AVANT de couper le texte (un nom coupé ne serait plus reconnu)
+    $sans = static fn(string $t, int $max): string => mb_strimwidth(iaPseudonymiser($t, $consultation ?: ['client_prenom' => $phv['prenom']]), 0, $max, '…');
     $p = $phv['profil'];
     $l = ['Client' . ($p['age'] !== null ? ' de ' . $p['age'] . ' ans' : '')];
     if ($p['grossesse']) { $l[] = 'enceinte'; }
     if ($p['allaitement']) { $l[] = 'allaite'; }
-    $l[] = trim($p['traitements_ia']) !== '' ? 'traitements notés : ' . mb_strimwidth($p['traitements_ia'], 0, 300, '…') : 'aucun traitement noté';
-    if ($p['allergies'] !== '') { $l[] = 'allergies : ' . mb_strimwidth($p['allergies'], 0, 150, '…'); }
+    $l[] = trim($p['traitements_ia']) !== '' ? 'traitements notés : ' . $sans($p['traitements_ia'], 300) : 'aucun traitement noté';
+    if ($p['allergies'] !== '') { $l[] = 'allergies : ' . $sans($p['allergies'], 150); }
     return implode(' ; ', $l);
 }
 
@@ -502,7 +504,7 @@ function baQuestion(PDO $db, int $userId, string $question, ?array $phv): array
     }
     $avecProfil = $phv && baRefusCliente($db, $userId, $phv) === null;
     $consigne = "Question de la naturopathe : « $q »\n\n"
-        . ($avecProfil ? 'Contexte (pseudonymisé) : ' . baProfilTexte($phv) . "\n\n" : '')
+        . ($avecProfil ? 'Contexte (pseudonymisé) : ' . baProfilTexte($phv, $consultation) . "\n\n" : '')
         . "Réponds UNIQUEMENT à partir des extraits de SA bibliothèque ci-dessous ; si l'information n'y est pas, dis-le simplement. "
         . "Au plus 5 phrases, en français simple, sans diagnostic. Cite dans « references » les identifiants entre crochets des extraits utilisés. "
         . "Si une précaution concerne le contexte, mets-la dans « prudence » (sinon chaîne vide).\n\n"
@@ -619,10 +621,13 @@ function baVerifierPhv(PDO $db, int $userId, array $phv): array
             $citees[$cle] = $r;
         }
     }
-    foreach ($citees as $cle => $r) {
-        foreach (mmAlertes($r, $phv['profil']) as $a) {
-            $L[] = ['niveau' => $a['niveau'], 'texte' => mmNomCourt($r['nom']) . ' : ' . $a['texte']];
-        }
+    // ce qui est noté « à limiter » n'est pas un conseil
+    $conseils = array_column($c['produits'], 'nom');
+    foreach ($c['parts'] as $k => $ls) {
+        $conseils = $k === 'limiter' ? $conseils : array_merge($conseils, $ls);
+    }
+    foreach (mmVerifierLignes($conseils, $phv['profil']) as $a) {
+        $L[] = ['niveau' => $a['niveau'], 'texte' => $a['nom'] . ' : ' . $a['texte']];
     }
     // 2. Effet sérotoninergique cumulé, doublons
     $sero = array_filter($citees, fn($r) => preg_match('/griffonia|millepertuis|safran|tryptophane|5.?htp|rhodiola/', mmSansAccents($r['nom'])));

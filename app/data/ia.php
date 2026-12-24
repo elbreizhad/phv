@@ -284,12 +284,23 @@ function iaRefusSeance(array $seance): ?string
 function iaPseudonymiser(string $texte, array $consultation): string
 {
     $texte = preg_replace('/[\w.+-]+@[\w-]+\.[\w.-]+/u', '[e-mail]', $texte);
-    $texte = preg_replace('/(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}/', '[téléphone]', $texte);
+    $texte = preg_replace('/(?:(?:\+|\b00)33[\s.-]?(?:\(0\)[\s.-]?)?|\b0)[1-9](?:[\s.-]?\d{2}){4}/u', '[téléphone]', $texte);
     $prenom = trim((string)($consultation['client_prenom'] ?? ''));
     $nom = trim((string)($consultation['client_nom'] ?? ''));
     // « Prénom Nom » / « Nom Prénom » d'abord, puis chacun seul
     $formes = array_filter([$prenom !== '' && $nom !== '' ? "$prenom $nom" : '', $prenom !== '' && $nom !== '' ? "$nom $prenom" : '', $prenom, $nom],
         fn($m) => mb_strlen($m) >= 2);
+    // Nom composé cité en partie (« Mme Durand » pour « Durand-Martin »)
+    foreach ([$prenom, $nom] as $entier) {
+        $morceaux = preg_split('/[\s-]+/u', $entier) ?: [];
+        if (count($morceaux) > 1) {
+            foreach ($morceaux as $m) {
+                if (mb_strlen($m) >= 3 && !in_array(mb_strtolower($m), ['des', 'del', 'les', 'van', 'von', 'der', 'den', 'ben', 'bin', 'dos', 'saint', 'sainte'], true)) {
+                    $formes[] = $m;
+                }
+            }
+        }
+    }
     foreach ($formes as $mot) {
         $motif = preg_replace('/\s+/', '\\s+', preg_quote($mot, '/'));
         $texte = preg_replace('/(?<![\p{L}])' . $motif . '(?![\p{L}])/iu', 'le client', $texte);
@@ -363,7 +374,7 @@ function iaContexteSeance(array $consultation, array $seance, ?int $limiteOral =
     )));
     $alertes = [];
     foreach (consultBetaAlertes() as [$niveau, $titre, $conduite, $motif]) {
-        if (preg_match('/' . str_replace('/', '\/', $motif) . '/u', $texte)) {
+        if (consultBetaCite($motif, $texte)) {
             $alertes[] = '- ' . ($niveau === 'medecin' ? 'ORIENTER VERS UN MÉDECIN' : 'VIGILANCE') . " — $titre : $conduite";
         }
     }
@@ -745,14 +756,12 @@ function iaBrouillonPhv(PDO $db, int $userId, array $consultation, array $seance
     // Contrôle après coup : plantes et compléments du brouillon croisés avec la fiche de la cliente
     $texteBrouillon = implode("\n", $out['sections']) . "\n" . implode("\n", array_map(fn($p) => $catalogue[$p['id']]['nom'] . ' ' . $p['remarques'], $out['produits']));
     $profil = mmProfil($db, (int)$consultation['client_id'], $userId);
-    foreach (mmCiteesDans($texteBrouillon, mmSectionsConseil()) as $r) {
-        foreach (mmAlertes($r, $profil) as $a) {
-            if ($a['niveau'] === 'fort') {
-                $points[] = 'Contre-indication possible — ' . mmNomCourt($r['nom']) . ' : ' . $a['texte'];
-                $points = array_values(array_unique($points));
-            }
+    foreach (mmVerifierLignes(explode("\n", $texteBrouillon), $profil) as $a) {
+        if ($a['niveau'] === 'fort') {
+            $points[] = 'Contre-indication possible — ' . $a['nom'] . ' : ' . $a['texte'];
         }
     }
+    $points = array_values(array_unique($points));
     $out['ia'] = ['genere_at' => date('Y-m-d H:i:s'), 'modele' => $modeleUtilise, 'a_verifier' => true, 'points' => $points];
     if ($composer) {
         $out['modules'] = iaCompositionModules((array)($res['composition'] ?? []), $illustre ? $typesVisuels : []);
@@ -873,13 +882,14 @@ function iaCorrections(PDO $db, int $userId, array $consultation, array $seance,
     } catch (PDOException $e) {
     }
 
+    $ps = static fn(string $t): string => iaPseudonymiser($t, $consultation); // la fiche peut contenir son nom
     $consigne = "Contexte : consultation de naturopathie en France, transcrite en direct par la reconnaissance vocale du navigateur. "
         . "Cette reconnaissance déforme souvent les noms de médicaments, de plantes, d'huiles essentielles, de compléments alimentaires "
         . "et les termes de santé ou de naturopathie (émonctoires, terrain, cure, drainage, microbiote, cohérence cardiaque…), "
         . "en les découpant en mots courants qui se prononcent pareil.\n\n"
-        . "Traitements connus : " . (trim(($consultation['client_traitements'] ?? '') . "\n" . santeTexte($consultation['client_reprise'] ?? [], 'traitements', true)) ?: 'non renseignés') . "\n"
-        . "Antécédents notés sur la fiche : " . (($consultation['client_antecedents'] ?? '') ?: 'non renseignés') . "\n"
-        . "Motif : " . ($consultation['motif'] ?: 'non renseigné') . "\n\n"
+        . "Traitements connus : " . ($ps(trim(($consultation['client_traitements'] ?? '') . "\n" . santeTexte($consultation['client_reprise'] ?? [], 'traitements', true))) ?: 'non renseignés') . "\n"
+        . "Antécédents notés sur la fiche : " . ($ps((string)($consultation['client_antecedents'] ?? '')) ?: 'non renseignés') . "\n"
+        . "Motif : " . ($ps((string)$consultation['motif']) ?: 'non renseigné') . "\n\n"
         . "Produits du catalogue de la naturopathe : " . ($produits ? implode(', ', $produits) : 'aucun') . "\n"
         . "Plantes, huiles essentielles, micronutriments et champignons connus : " . implode(', ', $vocab) . "\n"
         . "Médicaments courants : " . implode(', ', iaMedicamentsCourants()) . "\n"

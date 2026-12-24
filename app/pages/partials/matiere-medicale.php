@@ -27,6 +27,7 @@ $mmRecherche = $mmRecherche ?? true; // false : seulement le contrôle du progra
 .mm-source{margin-top:.6rem;padding-top:.45rem;border-top:1px solid #ece6dc;font-size:.78rem;color:#6b7280}
 .mm-source.vide{color:#9a6b12;font-style:italic}
 .mm-retenues{background:#f3f7f0;border:1px solid #d9e5d2;border-radius:8px;padding:.45rem .55rem;margin-bottom:.55rem;font-size:.8rem;display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.mm-retenues[hidden]{display:none}
 .mm-retenues strong{width:100%;font-size:.75rem;color:#2d5a3d}
 .mm-ret{background:#fff;border:1px solid #d9e5d2;border-radius:999px;padding:.1rem .2rem .1rem .55rem;display:inline-flex;align-items:center;gap:.15rem}
 .mm-ret button{border:0;background:none;cursor:pointer;color:#6b7280;font-size:.75rem;padding:0 .25rem}

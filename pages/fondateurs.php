@@ -324,7 +324,7 @@ $faqFondateurs = [
     ['Faut-il installer un logiciel ?', ['Non. Tout se passe dans le navigateur, sur ordinateur, tablette ou téléphone.', 'Vos clients n\'installent rien non plus : ils cliquent sur un lien pour la visio, les questionnaires ou leur programme.']],
     ['Je consulte surtout en cabinet : est-ce pour moi ?', ['Oui. L\'appli est pensée autant pour le cabinet que pour la visio.', 'Posez l\'ordinateur ou la tablette sur le bureau : le micro capte la séance, Mistral la transcrit et l\'appli distingue ce que vous dites de ce que dit le client. Vous corrigez d\'un toucher si besoin.', 'L\'agenda, les dossiers, le constructeur de PHV, les factures et la bibliothèque servent de la même façon.']],
     ['L\'IA fait-elle le travail à ma place ?', ['Non. Elle propose (un brouillon de PHV, des fiches, une reformulation), vous décidez : rien ne part sans votre validation.', 'Elle ne pose aucun diagnostic et ne remplace pas un avis médical.']],
-    ['Et les données de mes clients ?', ['La transcription ne se fait qu\'avec l\'accord du client, à chaque séance, et l\'audio n\'est pas conservé.', 'Les textes sont pseudonymisés avant l\'IA (ni nom, ni coordonnées), et vous pouvez exporter le dossier d\'un client s\'il le demande.']],
+    ['Et les données de mes clients ?', ['La transcription ne se fait qu\'avec l\'accord du client, à chaque séance, et l\'audio n\'est pas conservé.', 'Les textes sont pseudonymisés avant l\'IA (nom, prénom, e-mail et téléphone du client retirés), et vous pouvez exporter le dossier d\'un client s\'il le demande.']],
     ['Pourquoi seulement 10 places ?', ['Pour prendre le temps avec chacun : faire connaissance, vous accompagner dans l\'appli et construire les prochaines fonctions avec vos retours.']],
 ];
 ?>

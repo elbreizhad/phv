@@ -74,10 +74,17 @@ try {
     if (!isLoggedIn()) {
         visioFin(401, ['ok' => false, 'erreur' => 'Session expirée : reconnectez-vous.']);
     }
+    if (sessionRefusee() !== null || !empty($_SESSION['mdp_a_changer'])) {
+        visioFin(401, ['ok' => false, 'erreur' => 'Session expirée : reconnectez-vous.']);
+    }
     $userId = currentUserId();
     $consultId = (int)($in['consultation_id'] ?? 0);
     if (!phvBetaConsultation($db, $consultId, $userId)) {
         visioFin(404, ['ok' => false, 'erreur' => 'Consultation introuvable.']);
+    }
+    // Accès terminé : une visio en cours peut finir, pas en ouvrir une ni demander un règlement
+    if (in_array($action, ['ouvrir', 'admettre', 'paiement'], true) && !isAdmin() && !hasActiveSubscription($userId)) {
+        visioFin(403, ['ok' => false, 'erreur' => 'Votre accès est terminé : choisissez une formule pour ouvrir une visio.']);
     }
     if ($action === 'ouvrir') {
         require_once __DIR__ . '/../../data/formules.php';

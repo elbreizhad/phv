@@ -96,21 +96,34 @@ function compteNoterTentative(PDO $db, string $cle): void
     }
 }
 
+/** Identifiant et e-mail d'un même compte partagent le même compteur d'essais. */
+function loginIdentifiant(PDO $db, string $identifiant): string
+{
+    if (str_contains($identifiant, '@')) {
+        $st = $db->prepare('SELECT username FROM users WHERE email = ? LIMIT 2');
+        $st->execute([$identifiant]);
+        $l = $st->fetchAll(PDO::FETCH_COLUMN);
+        return count($l) === 1 ? (string)$l[0] : $identifiant;
+    }
+    return $identifiant;
+}
+
 function loginBloque(PDO $db, string $identifiant): bool
 {
+    $identifiant = loginIdentifiant($db, $identifiant);
     return compteTentatives($db, compteCle('login', $identifiant), false) >= LOGIN_MAX_IDENTIFIANT
         || compteTentatives($db, compteIp(), true, 'login') >= LOGIN_MAX_IP;
 }
 
 function loginEchec(PDO $db, string $identifiant): void
 {
-    compteNoterTentative($db, compteCle('login', $identifiant));
+    compteNoterTentative($db, compteCle('login', loginIdentifiant($db, $identifiant)));
 }
 
 function loginReussi(PDO $db, string $identifiant): void
 {
     try {
-        $db->prepare("DELETE FROM login_tentatives WHERE cle = ?")->execute([compteCle('login', $identifiant)]);
+        $db->prepare("DELETE FROM login_tentatives WHERE cle = ?")->execute([compteCle('login', loginIdentifiant($db, $identifiant))]);
     } catch (PDOException $e) {
     }
 }

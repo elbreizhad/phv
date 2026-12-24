@@ -53,6 +53,9 @@ if ($userId) {
 
     if ($password !== '') {
         $hash = password_hash($password, PASSWORD_DEFAULT);
+        if ($userId === currentUserId()) {
+            $_SESSION['empreinte'] = sessionEmpreinte($hash); // on ne se déconnecte pas soi-même
+        }
         $stmt = $db->prepare("UPDATE users SET prenom = ?, nom = ?, username = ?, email = ?, telephone = ?, role = ?, password_hash = ? WHERE id = ?");
         $stmt->execute([$prenom, $nom, $username, $email ?: null, $telephone ?: null, $role, $hash, $userId]);
     } else {

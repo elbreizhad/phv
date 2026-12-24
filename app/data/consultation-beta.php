@@ -132,6 +132,37 @@ function consultBetaAlertes(): array
     ];
 }
 
+/** Situations de la fiche du client, à surveiller pendant toute la séance (même forme que ci-dessus). */
+function consultBetaAlertesFiche(): array
+{
+    return [
+        ['vigilance', 'Grossesse ou allaitement',
+            "Pas d'huile essentielle, de plante ni de complément sans avis médical ou de la sage-femme (sauge, armoise, réglisse, gattilier, millepertuis…) ; ni jeûne, ni cure détox.",
+            'grossesse en cours|allaitement en cours|enceinte|\ballait(e|ante|er)\b'],
+        ['vigilance', 'Allergies',
+            "Vérifier chaque plante, huile et complément : astéracées (camomille, échinacée, calendula) si allergie aux pollens ; saule et reine-des-prés si allergie à l'aspirine ; produits de la ruche.",
+            'allergies notees|allergique|allergies? (a|au|aux) '],
+    ];
+}
+
+/**
+ * Le motif est-il cité dans ce texte (déjà normalisé), hors négation ?
+ * « Pas de fièvre », « aucun saignement » ne déclenchent rien.
+ */
+function consultBetaCite(string $motif, string $texte): bool
+{
+    if ($texte === '' || !preg_match_all('~' . $motif . '~u', $texte, $m, PREG_OFFSET_CAPTURE)) {
+        return false;
+    }
+    foreach ($m[0] as [$mot, $pos]) {
+        $avant = substr($texte, max(0, $pos - 40), min(40, $pos));
+        if (!preg_match("~(\bpas|\bjamais|\babsence)\s+(eu\s+)?(de\s+|d(?:'|’)\s*)$|\b(aucune?|sans|ni)\s+(de\s+)?$~", $avant)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /**
  * Règles déclenchées par un texte (réponses d'un questionnaire) : les mêmes
  * qu'en séance, « médecin » d'abord. Renvoie [[niveau, titre, conduite], …].
@@ -141,7 +172,7 @@ function consultBetaAlertesTexte(string $texte): array
     $t = consultBetaNormaliser($texte);
     $out = [];
     foreach (consultBetaAlertes() as [$niveau, $titre, $conduite, $motif]) {
-        if ($t !== '' && preg_match('~' . $motif . '~u', $t)) {
+        if (consultBetaCite($motif, $t)) {
             $out[] = [$niveau, $titre, $conduite];
         }
     }
@@ -252,11 +283,15 @@ function consultBetaEnregistrer(PDO $db, int $consultId, int $userId, array $in)
 
     // --- repères : état coché + origine (auto / manuel) ---
     $reperes = [];
+    // page qui n'a pas touché aux repères : ceux réglés à la main dans un autre onglet restent
+    $gardes = array_key_exists('reperes_modifies', $in) && !$in['reperes_modifies']
+        ? array_filter($actuel['reperes'], fn($r) => ($r['source'] ?? '') === 'manuel') : [];
     foreach ((array)($in['reperes'] ?? $actuel['reperes']) as $k => $r) {
         if (isset($themes[$k]) && is_array($r)) {
             $reperes[$k] = ['coche' => !empty($r['coche']), 'source' => ($r['source'] ?? '') === 'manuel' ? 'manuel' : 'auto'];
         }
     }
+    $reperes = array_merge($reperes, $gardes);
 
     // --- fiches retenues : uniquement des fiches existantes ---
     $noms = array_column(getFichesPathologies(), 'nom');

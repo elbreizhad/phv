@@ -33,7 +33,7 @@ if (isset($apercuDemo)) {
     if (!$consultation) {
         redirect('consultations');
     }
-    $contenu = phvBetaContenu($db, $consultId);
+    $contenu = isset($programmePartage) ? phvBetaContenuClient($db, $consultId) : phvBetaContenu($db, $consultId);
 }
 $sec = $contenu['sections'];
 

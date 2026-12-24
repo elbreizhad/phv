@@ -314,7 +314,7 @@ $courbeBien = count($dates) >= 2;
 </style>
 
 <?php if ($courbePoids || $courbeBien): ?>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="<?= APP_URL ?>/assets/js/chart-4.4.0.js"></script>
 <script>
 const dates = <?= json_encode($dates) ?>;
 const datesPoids = <?= json_encode($datesPoids) ?>;

@@ -18,6 +18,8 @@ if ($contenu['nouveau']) {
 } elseif (getPost('op') === 'retirer') {
     phvBetaRetirerPartage($db, $consultId, $userId);
     flashSet('success', 'Partage retiré : le lien ne fonctionne plus.');
+} elseif (!empty($contenu['ia']['a_verifier'])) {
+    flashSet('error', "Le brouillon de l'IA doit d'abord être relu et validé avant d'être envoyé au client.");
 } elseif (getPost('op') === 'envoyer' && ($refus = phvBetaRefusExemples($contenu))) {
     flashSet('error', 'Pas envoyé : ' . $refus);
 } elseif (getPost('op') === 'envoyer') {
@@ -27,8 +29,6 @@ if ($contenu['nouveau']) {
         $erreur = 'relancez le déploiement pour activer cet envoi.';
     }
     flashSet($erreur === null ? 'success' : 'error', $erreur === null ? 'Programme envoyé au client par e-mail.' : 'Programme non envoyé : ' . $erreur);
-} elseif (!empty($contenu['ia']['a_verifier'])) {
-    flashSet('error', "Le brouillon de l'IA doit d'abord être relu et validé avant d'être envoyé au client.");
 } elseif (phvBetaVide($contenu)) {
     flashSet('error', 'Pas partagé : ' . PHV_MESSAGE_VIDE);
 } elseif ($refus = phvBetaRefusExemples($contenu)) {

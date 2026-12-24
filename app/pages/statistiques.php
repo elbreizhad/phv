@@ -239,7 +239,7 @@ $moisNoms = ['', 'Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'S
 </div>
 
 <!-- Chart.js -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="<?= APP_URL ?>/assets/js/chart-4.4.0.js"></script>
 <script>
 const mois = <?= json_encode(array_slice($moisNoms, 1)) ?>;
 const caData = <?= json_encode(array_values($caMensuel)) ?>;

@@ -11,6 +11,12 @@
  * 3. Message d'erreur affiché en texte -> la cause est dans le message.
  */
 
+// Jamais directement : seulement par index.php, qui contrôle l'administrateur
+if (!function_exists('isAdmin') || !isAdmin()) {
+    http_response_code(403);
+    exit;
+}
+
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 

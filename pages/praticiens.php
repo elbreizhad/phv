@@ -45,7 +45,7 @@ $faq = [
     ['Est-ce que l\'IA fait le travail à ma place ?',
         "Non. L'IA propose des questions et un brouillon de PHV à partir de vos notes. Elle ne pose aucun diagnostic. Vous relisez, corrigez et validez tout ce qui part chez le client."],
     ['Que deviennent l\'audio et les données de santé ?',
-        "La transcription n'a lieu qu'avec l'accord du client. L'audio n'est pas conservé : seul le texte rejoint vos notes. Les textes envoyés à l'IA sont pseudonymisés (sans nom ni coordonnées) ; l'IA qui rédige est celle d'Anthropic, une société américaine. Le détail est dans notre page Confidentialité."],
+        "La transcription n'a lieu qu'avec l'accord du client. L'audio n'est pas conservé : seul le texte rejoint vos notes. Les textes envoyés à l'IA sont pseudonymisés : le nom, le prénom, l'e-mail et le téléphone du client en sont retirés (évitez d'y écrire le nom d'un proche) ; l'IA qui rédige est celle d'Anthropic, une société américaine. Le détail est dans notre page Confidentialité."],
     ['Comment fonctionnent les crédits IA ?',
         "Chaque action a un prix fixe, affiché avant de cliquer : une séance avec l'IA coûte 10 crédits, une seule fois par consultation (transcription, questions et brouillon compris) ; une question à la bibliothèque 1 crédit ; un PHV préparé depuis vos notes 3 crédits ; un import de PDF 1 crédit pour 2 pages. Les crédits de votre formule repartent chaque mois ; au-delà, vous en ajoutez à l'unité ou par pack, ou vous continuez sans IA."],
     ['Puis-je changer de formule ou arrêter ?',
@@ -217,7 +217,7 @@ require __DIR__ . '/../includes/header.php';
         <ul>
           <li>Transcription seulement avec l'accord du client, donné à chaque séance.</li>
           <li>L'audio n'est pas conservé : seul le texte rejoint vos notes.</li>
-          <li>Textes pseudonymisés avant l'IA (Anthropic, États-Unis) : ni nom, ni coordonnées.</li>
+          <li>Textes pseudonymisés avant l'IA (Anthropic, États-Unis) : nom, prénom, e-mail et téléphone du client retirés.</li>
           <li>Vos données restent à vous : export complet à tout moment. <a href="<?= h(siteUrl('/contrat-donnees')) ?>">Notre contrat</a>.</li>
         </ul>
       </div>

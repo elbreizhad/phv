@@ -92,7 +92,7 @@ foreach ($reperes as $k => [$label, $raccourci, $mots]) {
     $reperesJs[] = ['cle' => $k, 'label' => $label, 'raccourci' => $raccourci, 'mots' => $mots];
 }
 $interactionsJs = array_map(fn($i) => ['produit' => $i[1], 'mp' => $i[2], 'medic' => $i[3], 'mm' => $i[4], 'risque' => $i[5], 'conduite' => $i[6], 'source' => $i[7]], interactionsBase());
-$alertesJs = array_map(fn($a) => ['niveau' => $a[0], 'titre' => $a[1], 'conduite' => $a[2], 'motif' => $a[3]], consultBetaAlertes());
+$alertesJs = array_map(fn($a) => ['niveau' => $a[0], 'titre' => $a[1], 'conduite' => $a[2], 'motif' => $a[3]], array_merge(consultBetaAlertes(), consultBetaAlertesFiche()));
 // Repères cochés ou décochés à la main (les autres sont recalculés d'après les notes)
 $manuels = [];
 foreach ($seance['reperes'] as $k => $r) {
@@ -110,6 +110,10 @@ foreach (questRemplis($db, (int)$userId, (int)$consultation['client_id']) as $qr
 $contexte = trim(implode("\n", array_filter([
     (string)$consultation['motif'],
     (string)$consultation['client_sante'],
+    !empty($consultation['client_grossesse']) ? 'Grossesse en cours' : '',
+    !empty($consultation['client_allaitement']) ? 'Allaitement en cours' : '',
+    // sans dire lesquelles : « aspirine » ferait croire à un traitement (elles sont dans l'encart du dossier)
+    trim((string)($consultation['client_allergies'] ?? '')) !== '' ? 'Allergies notées sur la fiche' : '',
 ])));
 ?>
 <style>
@@ -252,6 +256,7 @@ a.cb-quota.fini:hover{text-decoration:underline}
 /* pas de classe .alert : app.js efface les .alert au bout de 5 s */
 .cb-info{padding:.8rem 1.1rem;border-radius:var(--radius-sm,8px);font-size:.88rem;line-height:1.5;background:#e8f0f5;color:#2a5a7a;border:1px solid #c8dce8}
 .cb-info[hidden]{display:none}
+.cb-non-enr{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;max-width:min(560px,calc(100vw - 24px));width:max-content;background:#9b1c1c;color:#fff;border-radius:10px;padding:.6rem .9rem;font-size:.88rem;line-height:1.35;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none}
 .cb-avancement{font-size:.8rem;color:#6b7280;font-weight:400}
 /* déroulé de la séance */
 .cb-deroule{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;flex:1 1 100%}
@@ -621,7 +626,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
             <div class="cb-composer">
                 <div class="cb-chips" id="cbChips"></div>
                 <div class="cb-saisie">
-                    <textarea id="cbSaisie" class="form-control" rows="1" placeholder="Note rapide… (Entrée pour ajouter)" title="Maj+Entrée pour aller à la ligne" autocomplete="off"></textarea>
+                    <textarea id="cbSaisie" class="form-control" rows="1" placeholder="Note rapide… (Entrée pour ajouter)" title="Maj+Entrée pour aller à la ligne" autocomplete="off" maxlength="4000"></textarea>
                     <button type="button" class="btn btn-primary" id="cbAjouter">Ajouter</button>
                 </div>
             </div>
@@ -727,13 +732,16 @@ const IA=<?= $iaDispo ? 'true' : 'false' ?>, IA_BROUILLON=<?= $iaBrouillon ? 'tr
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+// Cité hors négation : « pas de fièvre » ne déclenche rien (même règle que consultBetaCite)
+const NEGATION=/(\bpas|\bjamais|\babsence)\s+(eu\s+)?(de\s+|d['’]\s*)$|\b(aucune?|sans|ni)\s+(de\s+)?$/;
+const cite=(re,t)=>{for(const m of t.matchAll(re))if(!NEGATION.test(t.slice(Math.max(0,m.index-40),m.index)))return true;return false};
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const pad=n=>String(n).padStart(2,'0');
 const maintenant=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
 const heure=t=>String(t||'').slice(11,16);
 const dateFr=t=>t?`le ${t.slice(8,10)}/${t.slice(5,7)}/${t.slice(0,4)} à ${t.slice(11,16)}`:'';
 REPERES.forEach(r=>r.re=new RegExp('(^|[^a-z0-9])('+r.mots.map(m=>reEsc(m)).join('|')+')'));
-ALERTES.forEach(a=>a.re=new RegExp(a.motif));
+ALERTES.forEach(a=>a.re=new RegExp(a.motif,'g'));
 INTERACTIONS.forEach(i=>{i.reP=new RegExp(i.mp);i.reM=new RegExp(i.mm)});
 
 /* ---- état ---- */
@@ -751,22 +759,34 @@ let state={
   debutPhase:null,
 };
 let suggestions=<?= json_encode($suggestions, $jsonOpts) ?>;
+// Ce que le serveur a confirmé : seul ce qui a changé ICI est envoyé. Un onglet resté ouvert
+// ne peut donc ni rétablir une note supprimée ailleurs, ni un accord retiré.
+const photo=()=>({mode:state.mode,consentement:!!state.consentement,manuels:JSON.stringify(state.manuels),fiches:JSON.stringify(state.fiches),ressources:JSON.stringify(state.ressources),phase:state.phase,
+  notes:Object.fromEntries(state.notes.map(n=>[n.id,JSON.stringify(n)]))});
+let confirme=photo();
 let theme='';          // thème choisi par un raccourci pour la prochaine note
 let rev=0, revEnregistree=0, enCours=null, relance=null, depart=false;
 
+// Une copie de secours par onglet : l'un ne peut pas effacer celle de l'autre
+const CLE_ONGLET=CLE+':t'+(()=>{try{let i=sessionStorage.getItem('cb-onglet');if(!i){i=Math.random().toString(36).slice(2,10);sessionStorage.setItem('cb-onglet',i)}return i}catch(e){return 'x'}})();
+const copiesReprises=[];
 // Copie de secours restée sur l'appareil (enregistrement non confirmé) : on la fusionne.
 try{
-  const local=JSON.parse(localStorage.getItem(CLE)||'null');
-  if(local&&local.pending){
+  const cles=[CLE];
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(CLE+':t'))cles.push(k)}
+  cles.forEach(k=>{
+    const local=JSON.parse(localStorage.getItem(k)||'null');
+    if(!local||!local.pending)return;
     const parId=new Map(state.notes.map(n=>[n.id,n]));
     (local.notes||[]).forEach(n=>parId.set(n.id,n));
     (local.supprimees||[]).forEach(id=>parId.delete(id));
     state.notes=[...parId.values()].sort((a,b)=>(a.t+a.id).localeCompare(b.t+b.id));
-    state.supprimees=local.supprimees||[];
-    ['mode','consentement','consentementAt','manuels','fiches','ressources','phase','debut'].forEach(k=>{if(k in local)state[k]=local[k]});
+    state.supprimees=[...new Set([...state.supprimees,...(local.supprimees||[])])];
+    ['mode','consentement','consentementAt','manuels','fiches','ressources','phase','debut'].forEach(c=>{if(c in local)state[c]=local[c]});
     if(!document.querySelector('#cbModes [data-mode="'+state.mode+'"]')){state.mode=MODES.notes?'notes':'sans_ia';state.consentement=false;state.consentementAt=null}
+    if(k!==CLE_ONGLET)copiesReprises.push(k);
     rev=1;
-  }
+  });
 }catch(e){}
 
 /* ---- calculs ---- */
@@ -1040,7 +1060,21 @@ function iaRaison(){
   if(!state.consentement)return "cochez l'accord du client (en haut).";
   return '';
 }
+let edition=null; // note en cours de modification : la liste peut se redessiner sans la perdre
+function ouvrirEdition(div,texte){
+  const txt=div.querySelector('.cb-txt');
+  txt.innerHTML=`<textarea class="form-control" maxlength="4000" aria-label="Modifier la note">${esc(texte)}</textarea><div style="margin-top:.35rem;display:flex;gap:.35rem"><button type="button" class="btn btn-primary btn-sm" data-ok>Valider</button><button type="button" class="btn btn-secondary btn-sm" data-annuler>Annuler</button></div>`;
+  return txt.querySelector('textarea');
+}
+function validerEdition(){
+  if(!edition)return;
+  const ta=document.querySelector('#cbFil .cb-note textarea'), n=state.notes.find(x=>x.id===edition), v=ta?ta.value.trim():'';
+  edition=null;
+  if(n&&v&&v!==n.texte){n.texte=v;modifie(true)}
+}
 function rendreNotes(){
+  const taAvant=edition&&document.querySelector('#cbFil .cb-note textarea');
+  const enEdition=taAvant?{v:taAvant.value,d:taAvant.selectionStart,f:taAvant.selectionEnd,focus:document.activeElement===taAvant}:null;
   const fil=$('#cbFil'), bas=fil.scrollHeight-fil.scrollTop-fil.clientHeight<60;
   const libelle=Object.fromEntries(REPERES.map(r=>[r.cle,r.raccourci||r.label]));
   fil.innerHTML=state.notes.length?state.notes.map(n=>`<div class="cb-note${n.source==='voix'?' voix'+(n.qui==='naturo'?' naturo':''):''}${n.cle?' cle':''}" data-id="${esc(n.id)}">
@@ -1049,7 +1083,11 @@ function rendreNotes(){
       <div class="cb-acts"><button type="button" class="${n.cle?'etoile':''}" title="${n.cle?'Moment clé (toucher pour retirer)':'Marquer comme moment clé'}" aria-pressed="${n.cle?'true':'false'}" data-cle>${n.cle?'★':'☆'}<small>Clé</small></button><button type="button" title="Modifier" data-modif>✎<small>Modifier</small></button><button type="button" title="Supprimer" data-suppr>✕<small>Retirer</small></button></div>
     </div>`).join(''):'<p class="cb-vide">Notez ici, en quelques mots, ce que le client vous confie. Les repères et les alertes se mettent à jour tout seuls.</p>';
   $('#cbNb').textContent=state.notes.length?`· ${state.notes.length} note${state.notes.length>1?'s':''}`:'';
-  if(bas)fil.scrollTop=fil.scrollHeight;
+  if(enEdition){
+    const div=[...fil.querySelectorAll('.cb-note')].find(d=>d.dataset.id===edition);
+    if(div){const ta=ouvrirEdition(div,enEdition.v);if(enEdition.focus){ta.focus({preventScroll:true});ta.setSelectionRange(enEdition.d,enEdition.f)}}else edition=null;
+  }
+  if(bas&&!enEdition)fil.scrollTop=fil.scrollHeight;
 }
 function rendreReperes(){
   const etat=reperesEtat(); let n=0;
@@ -1115,7 +1153,7 @@ $('#cbPhases').addEventListener('click',e=>{
 function rendreAlertes(){
   const tNotes=texteNotes(), tCtx=norm(CONTEXTE), tQuest=norm(REPONSES_QUEST), html=[];
   ALERTES.forEach(a=>{
-    const src=[a.re.test(tNotes)&&'séance',a.re.test(tCtx)&&'dossier du client',a.re.test(tQuest)&&'questionnaire'].filter(Boolean);
+    const src=[cite(a.re,tNotes)&&'séance',cite(a.re,tCtx)&&'dossier du client',cite(a.re,tQuest)&&'questionnaire'].filter(Boolean);
     if(src.length)html.push(`<div class="cb-alerte ${a.niveau}"><strong>${a.niveau==='medecin'?'Orienter vers un médecin — ':'Vigilance — '}${esc(a.titre)}</strong>${esc(a.conduite)}<small>Repéré dans : ${src.join(', ')}</small></div>`);
   });
   // Interactions : le produit naturel et le médicament cités (séance ou fiche client)
@@ -1415,12 +1453,31 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-retirer-re
 function toutRendre(){rendreRessourcesRetenues();rendreQuest();rendrePhases();rendreMode();rendreNotes();rendreReperes();rendreAlertes();rendreFiches();rendreChips()}
 
 /* ---- enregistrement ---- */
-function statut(txt,classe){const s=$('#cbStatut');s.textContent=txt;s.className='cb-statut '+(classe||'')}
-function copieLocale(){try{localStorage.setItem(CLE,JSON.stringify({...state,pending:true}))}catch(e){}}
+function statut(txt,classe){
+  const s=$('#cbStatut');s.textContent=txt;s.className='cb-statut '+(classe||'');
+  // le sous-titre peut être coupé : un échec s'affiche toujours en entier
+  let b=$('#cbNonEnr');
+  if(classe==='erreur'){
+    if(!b){b=document.createElement('div');b.id='cbNonEnr';b.className='cb-non-enr';b.setAttribute('role','alert');document.body.appendChild(b)}
+    if(b.textContent!==txt)b.textContent=txt;
+  }else if(b&&classe!=='attente')b.remove();
+}
+function copieLocale(){
+  try{const c=charge();delete c.reperes;
+    if('mode' in c)c.consentementAt=state.consentementAt;
+    if(c.reperes_modifies)c.manuels=state.manuels;
+    localStorage.setItem(CLE_ONGLET,JSON.stringify({...c,pending:true}))}catch(e){}
+}
 function charge(){
-  const etat=reperesEtat(), reperes={};
+  const etat=reperesEtat(), reperes={}, d=photo(), c=confirme;
   Object.entries(etat).forEach(([k,v])=>reperes[k]={coche:v.coche,source:v.source});
-  return {consultation_id:CID,mode:state.mode,consentement:state.consentement,notes:state.notes,supprimees:state.supprimees,reperes,fiches:state.fiches,ressources:state.ressources,phase:state.phase,debut:state.debut};
+  const env={consultation_id:CID,nb:state.notes.length,supprimees:state.supprimees,debut:state.debut,reperes,reperes_modifies:d.manuels!==c.manuels,
+    notes:state.notes.filter(n=>d.notes[n.id]!==c.notes[n.id])};
+  if(d.mode!==c.mode||d.consentement!==c.consentement){env.mode=state.mode;env.consentement=!!state.consentement}
+  if(d.fiches!==c.fiches)env.fiches=state.fiches;
+  if(d.ressources!==c.ressources)env.ressources=state.ressources;
+  if(d.phase!==c.phase)env.phase=state.phase;
+  return env;
 }
 function modifie(immediat){
   rev++;copieLocale();statut('Modifications non enregistrées…','attente');
@@ -1430,19 +1487,26 @@ function modifie(immediat){
 async function enregistrer(){
   if(enCours){await enCours;if(rev===revEnregistree)return true}
   if(rev===revEnregistree)return true;
-  const revEnvoyee=rev, supprEnvoyees=[...state.supprimees];
+  const revEnvoyee=rev, supprEnvoyees=[...state.supprimees], photoEnvoyee=photo(), corps=JSON.stringify(charge());
   statut('Enregistrement…','attente');
   enCours=(async()=>{
     try{
-      const r=await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-consultation-beta'},body:JSON.stringify(charge())});
+      const r=await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'phv-consultation-beta'},body:corps});
       const d=await r.json().catch(()=>null);
       if(!r.ok||!d||!d.ok)throw new Error(d&&d.erreur?d.erreur:(r.redirected||!d?'Session expirée ? Reconnectez-vous dans un autre onglet.':'Erreur '+r.status));
       revEnregistree=Math.max(revEnregistree,revEnvoyee);
       state.supprimees=state.supprimees.filter(id=>!supprEnvoyees.includes(id));
+      confirme=photoEnvoyee;
+      if(rev===revEnvoyee){ // rien changé ici entre-temps : on reprend ce qu'un autre onglet a pu modifier
+        if(d.mode&&MODES[d.mode])state.mode=d.mode;
+        state.consentement=!!d.consentement_at||(!!state.consentement&&!(MODES[state.mode]||[])[1]);
+        if(Array.isArray(d.notes)){state.notes=d.notes;rendreNotes();rendreReperes();rendreAlertes()}
+        confirme=photo();
+      }
       state.consentementAt=d.consentement_at;
       suggestions=d.suggestions||suggestions;
       if(d.questionnaires){QUEST=d.questionnaires;rendreQuest()}
-      if(rev===revEnregistree){try{localStorage.removeItem(CLE)}catch(e){}statut('✓ Enregistré à '+d.enregistre_a)}
+      if(rev===revEnregistree){try{[CLE,CLE_ONGLET,...copiesReprises.splice(0)].forEach(k=>localStorage.removeItem(k))}catch(e){}statut('✓ Enregistré à '+d.enregistre_a)}
       else copieLocale();
       rendreMode();rendreFiches();if(typeof remplirFichesVisio==='function'&&$('#cbVisio')&&!vFicheMontree)remplirFichesVisio();
       return true;
@@ -1500,14 +1564,14 @@ $('#cbFil').addEventListener('click',e=>{
     state.notes=state.notes.filter(n=>n.id!==note.id);state.supprimees.push(note.id);
     rendreNotes();rendreReperes();rendreAlertes();modifie(true);
   }else if(e.target.closest('[data-modif]')){
-    const txt=div.querySelector('.cb-txt');
-    txt.innerHTML=`<textarea class="form-control">${esc(note.texte)}</textarea><div style="margin-top:.35rem;display:flex;gap:.35rem"><button type="button" class="btn btn-primary btn-sm" data-ok>Valider</button><button type="button" class="btn btn-secondary btn-sm" data-annuler>Annuler</button></div>`;
-    txt.querySelector('textarea').focus();
+    if(edition&&edition!==note.id){validerEdition();rendreNotes()} // l'autre note en cours est gardée
+    edition=note.id;
+    const cible=[...document.querySelectorAll('#cbFil .cb-note')].find(d=>d.dataset.id===note.id);
+    if(cible)ouvrirEdition(cible,note.texte).focus();
   }else if(e.target.closest('[data-ok]')){
-    const v=div.querySelector('textarea').value.trim();
-    if(v){note.texte=v;modifie(true)}
+    validerEdition();
     rendreNotes();rendreReperes();rendreAlertes();
-  }else if(e.target.closest('[data-annuler]')){rendreNotes()}
+  }else if(e.target.closest('[data-annuler]')){edition=null;rendreNotes()}
 });
 $('#cbReperes').addEventListener('change',e=>{
   const k=e.target.dataset.repere;if(!k)return;

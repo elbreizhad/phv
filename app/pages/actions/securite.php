@@ -37,10 +37,12 @@ switch (getPost('action')) {
         if (password_verify($nouveau, $compte['password_hash'])) {
             $refuser('Choisissez un mot de passe différent de l\'actuel.');
         }
-        $db->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([password_hash($nouveau, PASSWORD_DEFAULT), $userId]);
+        $hashNouveau = password_hash($nouveau, PASSWORD_DEFAULT);
+        $db->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([$hashNouveau, $userId]);
+        $_SESSION['empreinte'] = sessionEmpreinte($hashNouveau); // cet appareil reste connecté, les autres non
         unset($_SESSION['mdp_a_changer']);
         session_regenerate_id(true);
-        flashSet('success', 'Mot de passe changé.');
+        flashSet('success', 'Mot de passe changé. Vos autres appareils sont déconnectés.');
         break;
 
     case 'securite-totp-preparer':

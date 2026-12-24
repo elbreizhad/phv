@@ -162,10 +162,10 @@ if(rappelsBox){
   let m;document.addEventListener('input',e=>{if(e.target.closest('#pbForm')){clearTimeout(m);m=setTimeout(rendreRappels,400)}});
   document.addEventListener('click',()=>setTimeout(rendreRappels,50));
   setTimeout(rendreRappels,0);
-  // rappel à l'enregistrement (une fois par page)
-  let rappele=false;
+  // rappel à l'enregistrement (une fois par PHV et par onglet)
+  const cleRappel='phv-rappel-'+location.search;let rappele=false;try{rappele=sessionStorage.getItem(cleRappel)==='1'}catch(e){}
   document.getElementById('pbForm')?.addEventListener('submit',e=>{
-    const reste=manquants();if(rappele||!reste.length)return;rappele=true;
+    const reste=manquants();if(rappele||!reste.length)return;rappele=true;try{sessionStorage.setItem(cleRappel,'1')}catch(e){}
     if(!confirm('Noté en séance mais pas encore dans le PHV :\n\n'+reste.map(r=>'• '+r.nom).join('\n')+'\n\nEnregistrer quand même ?')){e.preventDefault();rappelsBox.scrollIntoView({block:'center',behavior:'smooth'})}
   });
 }

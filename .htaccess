@@ -12,6 +12,7 @@ RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 # Dossiers internes jamais servis directement
 RewriteRule ^(config|includes|pages|data)(/|$) - [F,L]
 RewriteRule \.md$ - [F,L]
+RewriteRule (^|/)\.(?!well-known) - [F,L]
 
 # Tout ce qui n'est pas un fichier existant passe par le routeur
 RewriteCond %{REQUEST_FILENAME} !-f

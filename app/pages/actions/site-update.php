@@ -5,6 +5,12 @@
  * de vérification de clé, réservée à l'appel direct de ce fichier).
  */
 
+// Jamais directement : seulement par index.php, qui contrôle l'administrateur
+if (!function_exists('isAdmin') || !isAdmin()) {
+    http_response_code(403);
+    exit;
+}
+
 $deployScript = dirname(__DIR__, 2) . '/deploy.php';
 
 if (!file_exists($deployScript)) {

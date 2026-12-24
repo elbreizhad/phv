@@ -78,11 +78,13 @@ function timeAgo(string $datetime): string {
 }
 
 function getPost(string $key, $default = ''): string {
-    return trim($_POST[$key] ?? $default);
+    $v = $_POST[$key] ?? $default;
+    return is_scalar($v) ? trim((string)$v) : (string)$default;
 }
 
 function getGet(string $key, $default = ''): string {
-    return trim($_GET[$key] ?? $default);
+    $v = $_GET[$key] ?? $default;
+    return is_scalar($v) ? trim((string)$v) : (string)$default;
 }
 
 // Sauvegarder les réponses d'une section du questionnaire

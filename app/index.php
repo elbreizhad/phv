@@ -12,6 +12,29 @@ header("Content-Security-Policy: frame-ancestors 'self'");
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 
+// Erreur imprévue : détail dans le journal du serveur, message simple à l'écran.
+if (!preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', (string)($_SERVER['HTTP_HOST'] ?? ''))) {
+    ini_set('display_errors', '0');
+}
+set_exception_handler(static function (Throwable $e): void {
+    error_log('NaturoVisio : ' . get_class($e) . ' ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    if (!headers_sent()) {
+        http_response_code(500);
+    }
+    if (isset($_SERVER['HTTP_X_REQUESTED_WITH']) || str_ends_with((string)(is_string($_GET['page'] ?? null) ? $_GET['page'] : ''), '-api')) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'erreur' => 'Une erreur est survenue : réessayez.'], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    echo '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Erreur</title></head>'
+        . '<body style="font:17px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px"><h1>Une erreur est survenue</h1>'
+        . '<p>Rien n\'a été enregistré. Revenez en arrière : votre saisie est souvent encore là. Si l\'erreur revient, écrivez-nous.</p>'
+        . '<p><a href="index.php">Retour à l\'accueil</a></p></body></html>';
+});
+
 require_once __DIR__ . '/config/database.php';
 // Base injoignable : config/database.php (propre au serveur, jamais écrasé) affiche
 // l'erreur technique et s'arrête ; le visiteur voit un message simple à la place.
@@ -60,6 +83,12 @@ $page = getGet('page', 'dashboard');
 // Pages accessibles sans authentification
 $publicPages = ['login', 'double-auth', 'install', 'questionnaire', 'visio', 'visio-api', 'programme', 'stripe-webhook', 'payer', 'rdv-client', 'inscription', 'mot-de-passe', 'automatismes'];
 
+// Formulaire envoyé depuis un autre site ou un autre sous-domaine : refusé
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['cross-site', 'same-site'], true) && $page !== 'stripe-webhook') {
+    http_response_code(403);
+    exit('Requête refusée : ouvrez la page depuis l\'appli.');
+}
+
 if (!in_array($page, $publicPages)) {
     requireAuth();
 }
@@ -98,7 +127,7 @@ if (in_array($page, $pagesPro, true) && !isAdmin()) {
 }
 
 // API endpoints (AJAX, JSON response, pas de layout)
-$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'factures-api', 'stats-api', 'rdv-notes-save', 'aide-tchat-api', 'page-publique-photo', 'phv-style-api', 'tableau-api'];
+$apiPages = ['apercu-site', 'admin-site-export', 'matiere-api', 'recherche-api', 'automatismes', 'visio-api', 'catalogue-api', 'stripe-webhook', 'transcription-api', 'consultation-beta-api', 'suggestions-api', 'agenda-api', 'rdv-notes-save', 'aide-tchat-api', 'page-publique-photo', 'phv-style-api', 'tableau-api'];
 if (in_array($page, $apiPages)) {
     if ($page === 'suggestions-api') {
         $apiFile = '/pages/actions/suggestions-api.php';
@@ -247,6 +276,9 @@ $validPages = [
 
 // Déconnexion (avant le contrôle ci-dessous : il n'y a pas de fichier pages/logout.php)
 if ($page === 'logout') {
+    if (in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['cross-site', 'same-site'], true)) {
+        redirect('dashboard'); // lien piégé placé sur un autre site
+    }
     logout();
     redirect('login');
 }
@@ -277,7 +309,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Essai ou abonnement terminé : seuls le compte et l'abonnement se modifient encore
     if ($lectureSeule && !in_array($action, ['abonnement-activer-code', 'abonnement-souscrire', 'abonnement-portail', 'securite-mdp',
-        'securite-totp-preparer', 'securite-totp-annuler', 'securite-totp-activer', 'securite-totp-desactiver', 'compte-supprimer'], true)) {
+        'securite-totp-preparer', 'securite-totp-annuler', 'securite-totp-activer', 'securite-totp-desactiver', 'compte-supprimer', 'client-delete'], true)) {
         flashSet('error', 'Votre accès est en lecture seule : choisissez une formule pour modifier vos dossiers.');
         redirect('abonnement');
     }

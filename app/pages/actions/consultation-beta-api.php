@@ -45,8 +45,14 @@ try {
         'enregistre_a' => date('H:i'),
         'nb_notes' => count($etat['notes']),
         'consentement_at' => $etat['consentement_at'],
+        'mode' => $etat['mode'],
         'suggestions' => consultBetaSuggestions($db, $consultation),
     ];
+
+    // Un autre onglet a ajouté ou retiré des notes : la page se remet à jour
+    if (isset($in['nb']) && (int)$in['nb'] !== count($etat['notes'])) {
+        $base['notes'] = $etat['notes'];
+    }
 
     // Traitements et antécédents des séances précédentes, recopiés dans la fiche du client
     if (($in['action'] ?? '') === 'sante_fiche') {
