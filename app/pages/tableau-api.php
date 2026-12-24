@@ -4,7 +4,6 @@
  * GET  ?q=…                       → résultats de recherche
  * POST JSON {op: vu|pasvu, cle}   → tâche écartée / remise
  *           {op: demande, id, statut}  → demande de rendez-vous nouvelle / traitée
- *           {op: facture_payee, id} | {op: facture_statut, id, statut} (annulation)
  */
 require_once __DIR__ . '/../data/tableau.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -55,18 +54,6 @@ try {
                 $rep(400, ['erreur' => 'Statut inconnu.']);
             }
             $db->prepare("UPDATE demandes_rdv SET statut = ? WHERE id = ? AND user_id = ?")->execute([$statut, $id, $uid]);
-            break;
-        case 'facture_payee':
-            $db->prepare("UPDATE factures SET statut = 'payee', date_paiement = CURDATE() WHERE id = ? AND user_id = ? AND statut IN ('envoyee','en_retard')")
-                ->execute([$id, $uid]);
-            break;
-        case 'facture_statut': // annulation de « Marquer payée »
-            $statut = (string)($in['statut'] ?? '');
-            if (!in_array($statut, ['envoyee', 'en_retard'], true)) {
-                $rep(400, ['erreur' => 'Statut inconnu.']);
-            }
-            $db->prepare("UPDATE factures SET statut = ?, date_paiement = NULL WHERE id = ? AND user_id = ? AND statut = 'payee'")
-                ->execute([$statut, $id, $uid]);
             break;
         default:
             $rep(400, ['erreur' => 'Demande inconnue.']);

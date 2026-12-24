@@ -182,6 +182,8 @@ function factureSeance(PDO $db, int $consultId, int $userId): ?array
     if (!($clientId = (int)$st->fetchColumn())) {
         return null;
     }
+    require_once __DIR__ . '/paiements.php';
+    payRelierSeance($db, $userId, $consultId);
     $lire = static function (string $sql) use ($db, $consultId, $userId): array {
         try {
             $st = $db->prepare($sql);

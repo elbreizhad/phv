@@ -217,13 +217,14 @@ body.plein-ecran .main-content{margin-left:0!important}
 .pc-tuile:hover{border-color:#a6bc9b}
 .pc-tuile .ic{width:30px;height:30px;border-radius:8px;background:#eef2ea;display:grid;place-items:center;flex:none;font-size:1rem}
 .pc-tuile b{display:block;font-size:.88rem}
-.pc-tuile small{display:block;color:#6b7280;font-size:.74rem;line-height:1.25}
+.pc-tuile small{display:block;color:#4b5563;font-size:.74rem;line-height:1.25}
 .pc-tuile .t{flex:1;min-width:0}
 .pc-tuile .plus{border:0;background:#eef2ea;color:#2f4129;border-radius:8px;width:34px;height:34px;font-size:1.2rem;cursor:pointer;flex:none}
 .pc-tuile .plus:hover{background:#2f4129;color:#fff}
 .pc-tuile.dans{cursor:default;opacity:.9}
 .pc-tuile.dans .plus{background:none;font-size:.95rem;color:#5a7a4c}
-.pc-note{font-size:.78rem;color:#6b7280;margin:.3rem 0}
+.pc-note{font-size:.78rem;color:#5b6270;margin:.3rem 0}
+.pc-note a{text-decoration:underline}
 /* document */
 .pc-page{max-width:820px;margin:0 auto;background:#fff;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 12px 40px rgba(60,45,20,.10);padding:2.2rem 2.4rem 3rem;min-height:70vh}
 .pc-page{font-size:1rem}

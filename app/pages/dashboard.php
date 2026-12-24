@@ -225,9 +225,9 @@ $jsonTdb = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS 
         <section class="card tdb-faire" aria-labelledby="tdbFaireT">
             <div class="card-header"><h3 id="tdbFaireT">À faire <span class="tdb-nb<?= $nbTaches ? '' : ' zero' ?>" id="tdbNb"><?= $nbTaches ?></span></h3>
                 <?php $parType = array_count_values(array_column($taches, 't')); if ($nbTaches): ?>
-                <div class="tdb-filtres" role="tablist" aria-label="Filtrer">
-                    <button type="button" class="on" data-f="tout">Tout</button>
-                    <?php foreach (['rdv' => 'Demandes', 'phv' => 'PHV', 'suivi' => 'Suivis', 'fact' => 'Factures'] as $k => $lib): if (!empty($parType[$k])): ?><button type="button" data-f="<?= $k ?>"><?= $lib ?></button><?php endif; endforeach; ?>
+                <div class="tdb-filtres" role="group" aria-label="Filtrer">
+                    <button type="button" class="on" aria-pressed="true" data-f="tout">Tout</button>
+                    <?php foreach (['rdv' => 'Demandes', 'phv' => 'PHV', 'suivi' => 'Suivis', 'fact' => 'Factures'] as $k => $lib): if (!empty($parType[$k])): ?><button type="button" aria-pressed="false" data-f="<?= $k ?>"><?= $lib ?></button><?php endif; endforeach; ?>
                 </div>
                 <?php endif; ?>
             </div>
@@ -508,7 +508,7 @@ $('#tdbTaches')?.addEventListener('click',async e=>{
   const ann=JSON.parse(b.dataset.annuler||'null');
   toast(b.dataset.fait,ann?async()=>{try{await appel(ann)}catch(err){toast(err.message);return}b.disabled=false;li.hidden=false;li.classList.remove('fini');requestAnimationFrame(()=>li.classList.remove('part'));setTimeout(compter,60)}:null);
 });
-function filtrer(f){$$('.tdb-filtres button').forEach(x=>x.classList.toggle('on',x.dataset.f===f));
+function filtrer(f){$$('.tdb-filtres button').forEach(x=>{x.classList.toggle('on',x.dataset.f===f);x.setAttribute('aria-pressed',x.dataset.f===f)});
   $$('#tdbTaches li').forEach(li=>{if(!li.classList.contains('fini'))li.hidden=!(f==='tout'||li.dataset.t===f)})}
 $$('.tdb-filtres button').forEach(b=>b.addEventListener('click',()=>filtrer(b.dataset.f)));
 $$('[data-filtre]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();if($('.tdb-filtres button[data-f="'+a.dataset.filtre+'"]'))filtrer(a.dataset.filtre);$('.tdb-faire').scrollIntoView({behavior:'smooth',block:'start'})}));

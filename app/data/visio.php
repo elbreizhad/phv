@@ -172,6 +172,14 @@ function visioSalle(PDO $db, int $consultId, int $userId, bool $creer = false, ?
     return $s;
 }
 
+/** Le rendez-vous de cette séance est-il annulé (et aucun autre prévu) ? */
+function rdvVisioAnnule(PDO $db, int $consultId): bool
+{
+    $st = $db->prepare("SELECT COUNT(*) > 0 AND SUM(statut <> 'annule') = 0 FROM rendez_vous WHERE consultation_id = ?");
+    $st->execute([$consultId]);
+    return (bool)$st->fetchColumn();
+}
+
 /** Salle par le jeton de la cliente (null si inconnue ou expirée ; voir son statut si terminée). */
 function visioSalleParToken(PDO $db, string $token): ?array
 {

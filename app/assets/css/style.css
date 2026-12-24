@@ -52,7 +52,7 @@
     --text-inverse: #ffffff;
 
     /* Fonctionnel */
-    --success: #4a9b5a;
+    --success: #39794a;
     --warning: #d4a054;
     --danger: #b54a3a;
     --info: #4a7a9b;
@@ -137,6 +137,9 @@ a {
     text-decoration: none;
     transition: var(--transition);
 }
+
+/* lien au milieu d'une phrase : repérable autrement que par sa couleur */
+.text-muted a:not(.btn), label span a { text-decoration: underline; text-underline-offset: 2px; }
 
 a:hover {
     color: var(--sage-700);
@@ -2104,7 +2107,7 @@ table.table td .row-detail-label {
 }
 
 .btn-success:hover {
-    background: #3d8a4a;
+    background: #2e643c;
     color: white;
 }
 

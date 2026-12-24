@@ -300,11 +300,38 @@ function tdbTaches(PDO $db, int $uid): array
                 'Bonjour ' . $f['prenom'] . ",\n\nSauf erreur de ma part, la facture " . $f['numero_facture'] . ' du ' . date('d/m/Y', strtotime($f['date_facture']))
                 . " n'est pas encore réglée. Pourriez-vous y jeter un œil ?\n\nBien à vous,\n" . currentUserName())];
         }
-        $actions[] = ['libelle' => 'Marquer payée', 'api' => ['op' => 'facture_payee', 'id' => (int)$f['id']],
-            'annuler' => ['op' => 'facture_statut', 'id' => (int)$f['id'], 'statut' => $f['statut']], 'fait' => 'Facture ' . $f['numero_facture'] . ' marquée comme payée.'];
-        $actions[] = ['libelle' => 'Voir', 'url' => url('factures')];
+        // page de la facture : moyen de paiement à choisir, lien envoyé au client fermé
+        $actions[] = ['libelle' => 'Encaisser', 'url' => url('facture-view', ['id' => (int)$f['id']])];
         $t[] = ['cle' => 'fac-' . $f['id'], 't' => 'fact', 'ic' => '🧾', 'titre' => 'Facture impayée · ' . $nom,
             'detail' => 'N° ' . $f['numero_facture'] . ' du ' . tdbDateCourte($f['date_facture']) . ' · émise ' . tdbIlYa($f['date_facture']), 'actions' => $actions];
+    }
+    // 4 bis. Rendez-vous annulés déjà réglés : à rembourser (ou à reporter)
+    foreach (tdbLignes($db, "SELECT p.id, p.facture_id, p.moyen, p.montant_cents, p.rembourse_cents, r.date_rdv, c.prenom, c.nom
+            FROM paiements_seance p JOIN rendez_vous r ON r.user_id = p.user_id AND (r.id = p.rdv_id OR (p.rdv_id IS NULL AND r.consultation_id = p.consultation_id)) JOIN clients c ON c.id = p.client_id
+            WHERE p.user_id = ? AND p.statut = 'paye' AND r.statut = 'annule' AND p.rembourse_cents < p.montant_cents AND p.payee_at > NOW() - INTERVAL 180 DAY
+              AND NOT EXISTS (SELECT 1 FROM factures a WHERE a.avoir_de = p.facture_id)
+            GROUP BY p.id ORDER BY p.id DESC LIMIT 10", [$uid]) as $p) {
+        $cle = 'rmb-' . $p['id'];
+        if (isset($vus[$cle])) {
+            continue;
+        }
+        $t[] = ['cle' => $cle, 't' => 'fact', 'ic' => '💶', 'titre' => 'Rendez-vous annulé, déjà réglé · ' . trim($p['prenom'] . ' ' . $p['nom']),
+            'detail' => number_format(((int)$p['montant_cents'] - (int)$p['rembourse_cents']) / 100, 2, ',', ' ') . ' € à rembourser ou à reporter · rendez-vous du ' . tdbDateCourte($p['date_rdv']) . ($p['moyen'] === 'stripe' ? ' · payé par carte : remboursez depuis Stripe' : ''),
+            'actions' => array_merge($p['facture_id'] ? [['libelle' => 'Voir la facture', 'principal' => true, 'url' => url('facture-view', ['id' => (int)$p['facture_id']])]] : [],
+                [['libelle' => 'C\'est réglé', 'api' => ['op' => 'vu', 'cle' => $cle], 'annuler' => ['op' => 'pasvu', 'cle' => $cle], 'fait' => 'Retiré de la liste.']])];
+    }
+    // 4 ter. E-mails automatiques qui n'ont pas pu partir après trois essais
+    foreach (tdbLignes($db, "SELECT CONCAT('mail-', r.id, '-', DATE_FORMAT(r.date_rdv, '%y%m%d')) AS cle, 'Rappel non envoyé' AS quoi, r.date_rdv AS d, r.client_id, c.prenom, c.nom, c.email FROM rendez_vous r JOIN clients c ON c.id = r.client_id
+            WHERE r.user_id = ? AND r.rappel_envoye = 2 AND r.statut IN ('planifie', 'confirme') AND r.date_rdv >= CURDATE()
+            UNION ALL SELECT CONCAT('mail-', q.id, '-0'), IF(q.type = 'suivi', CONCAT('Questionnaire J+', q.jour, ' non envoyé'), 'Questionnaire avant séance non envoyé'), q.echeance, q.client_id, c.prenom, c.nom, c.email FROM questionnaires_cliente q JOIN clients c ON c.id = q.client_id
+            WHERE q.user_id = ? AND q.essais >= 3 AND q.envoye_at IS NULL AND q.rempli_at IS NULL AND q.echeance >= CURDATE() - INTERVAL 10 DAY LIMIT 10", [$uid, $uid]) as $m) {
+        if (isset($vus[$m['cle']])) {
+            continue;
+        }
+        $t[] = ['cle' => $m['cle'], 't' => 'suivi', 'ic' => '✉️', 'titre' => $m['quoi'] . ' · ' . trim($m['prenom'] . ' ' . $m['nom']),
+            'detail' => 'L\'e-mail n\'a pas pu partir (' . tdbDateCourte($m['d']) . ') : vérifiez l\'adresse ' . $m['email'] . ', ou prévenez le client autrement.',
+            'actions' => [['libelle' => 'Fiche du client', 'principal' => true, 'url' => url('client-view', ['id' => (int)$m['client_id']])],
+                ['libelle' => 'C\'est fait', 'api' => ['op' => 'vu', 'cle' => $m['cle']], 'annuler' => ['op' => 'pasvu', 'cle' => $m['cle']], 'fait' => 'Retiré de la liste.']]];
     }
     // 5. Clients à revoir : dernière séance il y a 6 à 16 semaines, rien de prévu
     foreach (tdbLignes($db, "SELECT c.id, c.prenom, c.nom, c.email, MAX(co.date_consultation) derniere

@@ -164,7 +164,7 @@ try {
 // Déplacé : le rappel repart pour la nouvelle date, la séance préparée suit
 if ($deplace) {
     try {
-        $db->prepare("UPDATE rendez_vous SET rappel_envoye = 0, statut = IF(statut IN ('termine', 'no_show') AND ? >= NOW(), 'planifie', statut) WHERE id = ? AND user_id = ?")
+        $db->prepare("UPDATE rendez_vous SET rappel_envoye = 0, rappel_essais = 0, statut = IF(statut IN ('termine', 'no_show') AND ? >= NOW(), 'planifie', statut) WHERE id = ? AND user_id = ?")
             ->execute([$dateRdv . ' ' . $heureDebut, $rdvEnregistre, $userId]);
     } catch (PDOException $e) {
         error_log('Rappel du rendez-vous déplacé : ' . $e->getMessage());
@@ -208,6 +208,8 @@ $demandeClassee = false;
 if (!$rdvId && $clientId && (int)getPost('demande_id')) {
     require_once __DIR__ . '/../../data/demandes.php';
     demandeRelier($db, (int)$userId, (int)getPost('demande_id'), (int)$clientId);
+    require_once __DIR__ . '/../../data/paiements.php';
+    payRelierDemande($db, (int)$userId, (int)getPost('demande_id'), $rdvEnregistre, (int)$clientId);
     $demandeClassee = demandeClasser($db, (int)$userId, (int)getPost('demande_id'));
 }
 if ($demandeClassee && !empty($_SESSION['flash'])) {

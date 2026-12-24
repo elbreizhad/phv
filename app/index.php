@@ -60,7 +60,7 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 17;
+const SCHEMA_APPLI_VERSION = 18;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
@@ -471,15 +471,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $rdvId = (int)getPost('rdv_id');
             $db = getDB();
             require_once __DIR__ . '/data/reservation-suite.php';
+            require_once __DIR__ . '/data/paiements.php';
             // Pris en ligne : le client est prévenu
             if (($resa = resaDuPraticien($db, currentUserId(), $rdvId)) && !resaPasse($resa)) {
                 resaAnnuler($db, $resa, 'praticien');
-                flashSet('success', emailPret() ? 'Rendez-vous annulé, le client est prévenu par e-mail.' : 'Rendez-vous annulé. L\'envoi d\'e-mails n\'est pas configuré : prévenez le client.');
+                $regle = payDuRdv($db, currentUserId(), $rdvId, 'paye')[0] ?? null;
+                flashSet($regle ? 'warning' : 'success', (emailPret() ? 'Rendez-vous annulé, le client est prévenu par e-mail.' : 'Rendez-vous annulé. L\'envoi d\'e-mails n\'est pas configuré : prévenez le client.')
+                    . ($regle ? ' ' . rdvTexteRembourser($regle) : ''));
                 redirect('agenda');
             }
             $stmt = $db->prepare("UPDATE rendez_vous SET statut = 'annule' WHERE id = ? AND user_id = ?");
             $stmt->execute([$rdvId, currentUserId()]);
-            flashSet('success', $resa ? "Rendez-vous annulé. Son heure est passée : aucun e-mail n'est parti au client." : 'Rendez-vous annulé.');
+            $regle = $stmt->rowCount() ? rdvFermerSuites($db, $rdvId, (int)currentUserId()) : null;
+            flashSet($regle ? 'warning' : 'success', ($resa ? "Rendez-vous annulé. Son heure est passée : aucun e-mail n'est parti au client." : 'Rendez-vous annulé. Aucun e-mail n\'est parti : prévenez le client.')
+                . ($regle ? ' ' . rdvTexteRembourser($regle) : ''));
             redirect('agenda');
             break;
 

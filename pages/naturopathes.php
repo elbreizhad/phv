@@ -27,10 +27,10 @@ require __DIR__ . '/../includes/header.php';
     <?= rdvBientot() ?>
     <p><a class="btn btn-primary" href="<?= h(siteUrl('/questions')) ?>">Voir les questions</a></p>
     <?php else: ?>
-    <div class="chips" aria-label="Filtrer par thème">
-      <a class="chip" aria-pressed="<?= $theme ? 'false' : 'true' ?>" href="<?= h(siteUrl('/naturopathes')) ?>" style="text-decoration:none">Tous</a>
+    <div class="chips" role="group" aria-label="Filtrer par thème">
+      <a class="chip" <?= $theme ? '' : 'aria-current="page"' ?> href="<?= h(siteUrl('/naturopathes')) ?>" style="text-decoration:none">Tous</a>
       <?php foreach ($themes as $k => $label): ?>
-        <a class="chip" aria-pressed="<?= $theme === $k ? 'true' : 'false' ?>" href="<?= h(siteUrl('/naturopathes/' . $k)) ?>" style="text-decoration:none"><?= h($label) ?></a>
+        <a class="chip" <?= $theme === $k ? 'aria-current="page"' : '' ?> href="<?= h(siteUrl('/naturopathes/' . $k)) ?>" style="text-decoration:none"><?= h($label) ?></a>
       <?php endforeach; ?>
     </div>
     <?php if ($praticiens): ?>

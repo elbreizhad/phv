@@ -188,21 +188,18 @@ function resaAnnuler(PDO $db, array $rdv, string $par): bool
     if (!$st->rowCount()) {
         return false;
     }
-    try {
-        $db->prepare("UPDATE paiements_seance SET statut = 'annule' WHERE rdv_id = ? AND user_id = ? AND statut = 'a_payer'")->execute([(int)$rdv['id'], (int)$rdv['user_id']]);
-    } catch (PDOException $e) {
-        // colonne créée à la prochaine mise à niveau
-    }
+    $regle = rdvFermerSuites($db, (int)$rdv['id'], (int)$rdv['user_id']);
+    $texteRegle = $regle ? 'Vous aviez réglé ' . payEuros((int)$regle['montant_cents']) . ' : pour le remboursement ou un report, voyez avec ' . resaPraticienNom($rdv) . ' en répondant à ce message.' : '';
     $quand = resaQuand($rdv);
     if ($par === 'client') {
-        resaEcrirePraticien($rdv, 'Rendez-vous annulé par le client', "Le rendez-vous du $quand (" . $rdv['prestation_nom'] . ') est annulé. Le créneau est de nouveau proposé en ligne.', 'agenda', ['date' => $rdv['date_rdv'], 'vue' => 'jour']);
+        resaEcrirePraticien($rdv, 'Rendez-vous annulé par le client', "Le rendez-vous du $quand (" . $rdv['prestation_nom'] . ') est annulé. Le créneau est de nouveau proposé en ligne.' . ($regle ? ' ' . rdvTexteRembourser($regle) : ''), 'agenda', ['date' => $rdv['date_rdv'], 'vue' => 'jour']);
         if ($email !== '') {
-            resaEcrireClient($rdv, $email, 'Votre rendez-vous est annulé', ['Bonjour,', "Votre rendez-vous du $quand avec " . resaPraticienNom($rdv) . ' est annulé, comme demandé.']);
+            resaEcrireClient($rdv, $email, 'Votre rendez-vous est annulé', ['Bonjour,', "Votre rendez-vous du $quand avec " . resaPraticienNom($rdv) . ' est annulé, comme demandé.', ...($texteRegle !== '' ? [$texteRegle] : [])]);
         }
     } elseif ($email !== '' && !resaPasse($rdv)) {
         resaEcrireClient($rdv, $email, $attente ? 'Votre demande de rendez-vous n\'a pas pu être acceptée' : 'Votre rendez-vous est annulé', ['Bonjour,',
             $attente ? resaPraticienNom($rdv) . " n'est pas disponible le $quand." : 'Votre rendez-vous du ' . $quand . ' avec ' . resaPraticienNom($rdv) . ' est annulé.',
-            'Vous pouvez choisir un autre créneau, ou répondre à ce message.'],
+            ...($texteRegle !== '' ? [$texteRegle] : []), 'Vous pouvez choisir un autre créneau, ou répondre à ce message.'],
             $rdv['slug'] && $rdv['publie'] ? ['texte' => 'Choisir un autre créneau', 'url' => resaUrlPage($rdv['slug'])] : null);
     }
     return true;
@@ -225,13 +222,16 @@ function resaLienReglement(PDO $db, array $rdv): ?array
         if ($pay = $st->fetch()) {
             return $pay;
         }
+        if (!empty($rdv['consultation_id']) && ($pay = paySeanceConsultation($db, (int)$rdv['consultation_id']))) {
+            return $pay; // déjà demandé dans la séance
+        }
         $p = payPraticien($db, $uid);
         $cents = (int)round((float)$rdv['tarif'] * 100);
         if ($cents < 100 || $rdv['resa_etat'] !== 'confirmee' || resaPasse($rdv) || !in_array('reservation', $p['moments'], true) || !payPraticienActif($p)) {
             return null;
         }
         return paySeanceCreer($db, $uid, ['libelle' => $rdv['prestation_nom'] . ' du ' . date('d/m/Y', strtotime($rdv['date_rdv'])), 'montant_cents' => $cents, 'contexte' => 'reservation',
-            'origine' => 'site', 'client_id' => $rdv['client_id'], 'rdv_id' => (int)$rdv['id'], 'email' => resaEmailClient($db, $rdv)]);
+            'origine' => 'site', 'client_id' => $rdv['client_id'], 'consultation_id' => $rdv['consultation_id'] ?? null, 'rdv_id' => (int)$rdv['id'], 'email' => resaEmailClient($db, $rdv)]);
     } catch (PDOException | RuntimeException $e) {
         error_log('Règlement à la réservation : ' . $e->getMessage());
         return null;

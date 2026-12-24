@@ -49,6 +49,10 @@ try {
             ->execute([$consultId, $rdvId, $userId, $clientId]);
     }
     $db->commit();
+    if ($rdvId) {
+        require_once __DIR__ . '/../../data/paiements.php';
+        payRelierSeance($db, (int)$userId, $consultId);
+    }
 } catch (PDOException $e) {
     $db->rollBack();
     flashSet('error', 'Création de la consultation impossible. Réessayez.');

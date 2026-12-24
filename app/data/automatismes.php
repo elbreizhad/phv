@@ -19,6 +19,7 @@
 require_once __DIR__ . '/email.php';
 
 const AUTO_INTERVALLE_MIN = 30;
+const AUTO_ESSAIS = 3; // un e-mail refusé est retenté aux passages suivants, puis signalé au praticien
 
 function syncAutomatismesSchema(PDO $db): array
 {
@@ -42,6 +43,12 @@ function syncAutomatismesSchema(PDO $db): array
     if (!in_array('rdv_id', $cols, true)) {
         $db->exec("ALTER TABLE questionnaires_cliente ADD COLUMN rdv_id INT NULL, ADD INDEX (rdv_id)");
         $msgs[] = 'Colonne questionnaires_cliente.rdv_id ajoutée.';
+    }
+    if (!in_array('essais', $cols, true)) {
+        $db->exec("ALTER TABLE questionnaires_cliente ADD COLUMN essais TINYINT NOT NULL DEFAULT 0");
+    }
+    if (!in_array('rappel_essais', $db->query("SHOW COLUMNS FROM rendez_vous")->fetchAll(PDO::FETCH_COLUMN), true)) {
+        $db->exec("ALTER TABLE rendez_vous ADD COLUMN rappel_essais TINYINT NOT NULL DEFAULT 0");
     }
     $db->exec("CREATE TABLE IF NOT EXISTS automatismes_etat (
         cle VARCHAR(40) PRIMARY KEY,
@@ -176,17 +183,24 @@ function autoEnvoyerRappels(PDO $db, array &$cr): void
         LIMIT 200");
     foreach ($st->fetchAll() as $rdv) {
         $uid = (int)$rdv['user_id'];
-        // marqué d'abord : en cas de souci, pas de rappel en double
+        // marqué d'abord : si la page s'arrête en route, pas de rappel en double
         $db->prepare("UPDATE rendez_vous SET rappel_envoye = 1, rappel_date = NOW() WHERE id = ?")->execute([$rdv['id']]);
         try {
             if (!empty($rdv['visio_enabled']) && autoComptePro($rdv) && !rdvLienVisio($db, $rdv, $uid)) {
                 rdvPreparerVisio($db, $rdv, $uid);
             }
             $msg = rdvEnvoyerConfirmation($db, (int)$rdv['id'], $uid, false, true, autoComptePro($rdv));
-            str_starts_with($msg, 'Rappel envoyé') ? $cr['rappels']++ : $cr['echecs']++;
+            $parti = str_starts_with($msg, 'Rappel envoyé');
         } catch (Throwable $e) {
-            $cr['echecs']++;
+            $parti = false;
             error_log('Rappel de rendez-vous non envoyé (rdv ' . (int)$rdv['id'] . ') : ' . get_class($e));
+        }
+        if ($parti) {
+            $cr['rappels']++;
+        } else {
+            // retenté au prochain passage ; 2 : abandonné, le tableau de bord le dit
+            $cr['echecs']++;
+            $db->prepare('UPDATE rendez_vous SET rappel_essais = rappel_essais + 1, rappel_envoye = IF(rappel_essais >= ?, 2, 0), rappel_date = NULL WHERE id = ?')->execute([AUTO_ESSAIS, $rdv['id']]);
         }
     }
 }
@@ -209,7 +223,8 @@ function autoEnvoyerAvant(PDO $db, array &$cr): void
           AND TIMESTAMP(r.date_rdv, r.heure_debut) BETWEEN NOW() + INTERVAL 2 HOUR AND NOW() + INTERVAL 72 HOUR
           AND (co.id IS NULL OR co.statut = 'en_cours')
           AND NOT EXISTS (SELECT 1 FROM questionnaires_cliente q WHERE q.user_id = r.user_id AND q.client_id = r.client_id AND q.type = 'avant'
-              AND (q.rdv_id = r.id OR (q.consultation_id IS NOT NULL AND q.consultation_id = r.consultation_id) OR q.created_at > NOW() - INTERVAL 5 DAY))
+              AND (q.rdv_id = r.id OR (q.consultation_id IS NOT NULL AND q.consultation_id = r.consultation_id) OR q.created_at > NOW() - INTERVAL 5 DAY)
+              AND NOT (q.rdv_id = r.id AND q.envoye_at IS NULL AND q.rempli_at IS NULL AND q.essais BETWEEN 1 AND " . (AUTO_ESSAIS - 1) . "))
         LIMIT 200");
     foreach ($st->fetchAll() as $r) {
         try {
@@ -230,7 +245,7 @@ function autoEnvoyerSuivis(PDO $db, array &$cr): void
         FROM questionnaires_cliente q
         JOIN clients c ON c.id = q.client_id AND c.user_id = q.user_id
         JOIN users u ON u.id = q.user_id
-        WHERE q.type = 'suivi' AND q.envoye_at IS NULL AND q.rempli_at IS NULL
+        WHERE q.type = 'suivi' AND q.essais < " . AUTO_ESSAIS . " AND q.envoye_at IS NULL AND q.rempli_at IS NULL
           AND q.echeance <= CURDATE() AND q.echeance >= CURDATE() - INTERVAL 5 DAY AND q.expire_at > NOW()
           AND u.auto_suivi = 1 AND " . autoSqlComptesActifs('u') . "
           AND c.email IS NOT NULL AND c.email <> ''
@@ -248,6 +263,9 @@ function autoEnvoyerSuivis(PDO $db, array &$cr): void
             'nom_expediteur' => $nomP !== '' ? $nomP . ' via ' . APP_NAME : APP_NAME,
             'repondre_a' => (string)$q['p_email'],
         ]);
+        if (!$ok) {
+            $db->prepare('UPDATE questionnaires_cliente SET envoye_at = NULL, essais = essais + 1 WHERE id = ?')->execute([$q['id']]);
+        }
         $ok ? $cr['suivis']++ : $cr['echecs']++;
     }
 }

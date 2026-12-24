@@ -110,7 +110,7 @@ button:focus-visible{outline:3px solid #e5a87a;outline-offset:2px}
 <?php if (!$salle): ?>
 <div class="etape"><div class="boite"><h1>Lien expiré ou inconnu</h1><p class="sous">Demandez un nouveau lien à votre naturopathe.</p></div></div>
 <?php elseif ($salle['statut'] === 'terminee'): ?>
-<div class="etape"><div class="boite"><h1>Séance terminée</h1><p class="sous">Merci, et à bientôt.</p></div></div>
+<div class="etape"><div class="boite"><?php $annule = rdvVisioAnnule(getDB(), (int)$salle['consultation_id']); ?><h1><?= $annule ? 'Rendez-vous annulé' : 'Séance terminée' ?></h1><p class="sous"><?= $annule ? 'Ce lien n\'est plus valable. En cas de doute, contactez votre naturopathe.' : 'Merci, et à bientôt.' ?></p></div></div>
 <?php else: ?>
 
 <section class="etape" id="prepa"><div class="boite">

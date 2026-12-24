@@ -13,6 +13,9 @@ try {
         redirect('facture-view', ['id' => $factureId]);
     }
     $avoir = factureAvoir($db, $factureId, $userId);
+    // règlement remis en main propre : « Remboursé » (par carte en ligne, Stripe le dira)
+    $db->prepare("UPDATE paiements_seance SET statut = 'rembourse', rembourse_cents = montant_cents, rembourse_at = NOW() WHERE facture_id = ? AND user_id = ? AND statut = 'paye' AND moyen <> 'stripe'")
+        ->execute([$factureId, $userId]);
     flashSet('success', 'Facture annulée : voici son avoir, à remettre au client.');
     redirect('facture-view', ['id' => $avoir]);
 } catch (RuntimeException $e) {

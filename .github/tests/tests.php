@@ -722,6 +722,41 @@ verifie('facturer la séance : tarif repris', (bool)preg_match('/,1(\.0)?,63(\.0
 verifie("facturer : séance d'un autre praticien ignorée", !preg_match('/,63(\.0)?\]/', $b->aller("facture-new&consultation_id=$csR")['corps']));
 $db->exec("DELETE FROM rendez_vous WHERE id = $rdR");
 $db->exec("DELETE FROM consultations WHERE id = $csR");
+
+// Payé à la réservation : la séance le sait ; annulé : visio et demandes fermées, remboursement signalé
+require_once $app . '/data/agenda.php';
+require_once $app . '/data/tableau.php';
+$uP = (int)$ids['test_a'];
+$neufRdv = static function (string $h, float $tarif) use ($db, $uP, $mia): array {
+    $db->prepare("INSERT INTO rendez_vous (user_id, client_id, titre, type_rdv, date_rdv, heure_debut, heure_fin, tarif, visio_enabled, statut) VALUES (?, ?, 'Mia', 'suivi', CURDATE() + INTERVAL 9 DAY, ?, '23:00', ?, 1, 'confirme')")->execute([$uP, $mia, $h, $tarif]);
+    return $db->query('SELECT * FROM rendez_vous WHERE id = ' . (int)$db->lastInsertId())->fetch();
+};
+$rP = $neufRdv('06:00', 64);
+$pP = paySeanceCreer($db, $uP, ['libelle' => 'Suivi', 'montant_cents' => 6400, 'contexte' => 'reservation', 'client_id' => $mia, 'rdv_id' => (int)$rP['id']]);
+paySeanceMarquerPaye($db, $pP, 'virement');
+$cP = rdvPreparerVisio($db, $rP, $uP);
+$vuP = paySeanceConsultation($db, $cP);
+verifie('payé à la réservation : la séance le sait', $vuP && (int)$vuP['id'] === (int)$pP['id'] && $vuP['statut'] === 'paye');
+$r = $a->aller("facture-new&consultation_id=$cP");
+verifie('payé à la réservation : pas de deuxième facture', str_contains((string)$r['vers'], 'facture-view') && str_contains((string)$r['vers'], 'id=' . $vuP['facture_id']), (string)$r['vers']);
+$rQ = $neufRdv('07:00', 52);
+$cQ = rdvPreparerVisio($db, $rQ, $uP);
+$pQ = paySeanceCreer($db, $uP, ['libelle' => 'Suivi', 'montant_cents' => 5200, 'contexte' => 'avant_visio', 'client_id' => $mia, 'consultation_id' => $cQ]);
+$b->aller('agenda', ['action' => 'rdv-cancel', 'rdv_id' => $rQ['id']]);
+verifie("annulation : sans effet sur le rendez-vous d'un autre", $statut('SELECT statut FROM paiements_seance WHERE id = ?', [$pQ['id']]) === 'a_payer' && $statut('SELECT statut FROM visio_salles WHERE consultation_id = ?', [$cQ]) === 'ouverte');
+$a->aller('agenda', ['action' => 'rdv-cancel', 'rdv_id' => $rQ['id']]);
+verifie('annulation : lien de visio et demande de règlement fermés', $statut('SELECT statut FROM paiements_seance WHERE id = ?', [$pQ['id']]) === 'annule' && $statut('SELECT statut FROM visio_salles WHERE consultation_id = ?', [$cQ]) === 'terminee');
+$a->aller('agenda', ['action' => 'rdv-cancel', 'rdv_id' => $rP['id']]);
+$acc = $a->aller('dashboard')['corps'];
+verifie('annulation déjà réglée : signalée', str_contains($acc, 'Rendez-vous annulé, déjà réglé') && str_contains($acc, '64,00 €'));
+$a->aller('factures', ['action' => 'facture-avoir', 'facture_id' => $vuP['facture_id']]);
+verifie('avoir : règlement remboursé, plus rien à faire', $statut('SELECT statut FROM paiements_seance WHERE id = ?', [$pP['id']]) === 'rembourse' && !str_contains($a->aller('dashboard')['corps'], 'Rendez-vous annulé, déjà réglé'));
+$db->exec("DELETE FROM rendez_vous WHERE id IN ({$rP['id']}, {$rQ['id']})");
+$db->exec("DELETE FROM consultations WHERE id IN ($cP, $cQ)");
+$db->exec("INSERT INTO paiements_seance (user_id, token, libelle, montant_cents, contexte, origine) SELECT $uP, MD5(CONCAT('p', seq)), IF(seq = 1, 'Tout premier règlement', 'x'), 1000, 'apres', 'praticien' FROM seq_1_to_60");
+verifie('règlements : les plus anciens restent accessibles', !str_contains($a->aller('reglements')['corps'], 'Tout premier règlement') && str_contains($a->aller('reglements&p=2')['corps'], 'Tout premier règlement'));
+$db->exec("DELETE FROM paiements_seance WHERE user_id = $uP AND token IN (SELECT MD5(CONCAT('p', seq)) FROM seq_1_to_60)");
+
 $a->aller('client-new', ['action' => 'client-save', 'nom' => 'Gardé', 'prenom' => '', 'notes' => 'ma longue note']);
 verifie('client sans prénom : saisie gardée', str_contains($a->aller('client-new')['corps'], 'ma longue note'));
 

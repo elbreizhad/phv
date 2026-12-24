@@ -57,6 +57,9 @@ switch ($action) {
                     // colonnes créées à la prochaine mise à niveau
                 }
             }
+            require_once __DIR__ . '/../data/paiements.php';
+            $regle = payDuRdv($db, (int)$userId, (int)$id, 'paye')[0] ?? null;
+            $rdv['reglement'] = $regle ? 'déjà réglé, ' . payEuros((int)$regle['montant_cents']) : null;
             unset($rdv['resa_token'], $rdv['resa_ip_hash'], $rdv['visio_password'], $rdv['visio_token'], $rdv['visio_room_id']);
             echo json_encode(['success' => true, 'rdv' => $rdv]);
         } else {

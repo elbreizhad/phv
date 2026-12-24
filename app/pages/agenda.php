@@ -648,6 +648,9 @@ function viewRdv(id) {
             if (rdv.tarif) {
                 html += `<p><strong>Tarif :</strong> ${parseFloat(rdv.tarif).toFixed(2)} €</p>`;
             }
+            if (rdv.reglement) {
+                html += `<p><strong>Règlement :</strong> ${escHtml(rdv.reglement)}</p>`;
+            }
             if (rdv.questionnaire) {
                 html += `<p><strong>Questionnaire avant la séance :</strong> ${escHtml(rdv.questionnaire)}</p>`;
             }

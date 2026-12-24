@@ -544,7 +544,7 @@ body.cb-simple .cb-onglets a[href="#cbReperesCard"],body.cb-simple .cb-onglets a
                             <button type="button" class="btn btn-primary btn-sm" id="vFicheBtn">Montrer</button></div></div>
                         <?php if ($payActif): ?>
                         <div class="cb-vpop cb-vpaie" id="vPaie" hidden><strong>Demander un règlement</strong>
-                            <p class="cb-vinfo" id="vPaieEtat">Règlement : le client peut payer dans la salle d'attente.</p>
+                            <p class="cb-vinfo" id="vPaieEtat"><?php $payIci = paySeanceConsultation($db, (int)$consultId); ?><?= $payIci && $payIci['statut'] === 'paye' ? 'Séance déjà réglée : ' . e(payEuros((int)$payIci['montant_cents'])) . '.' : 'Règlement : le client peut payer dans la salle d\'attente.' ?></p>
                             <div class="cb-vfiche">
                                 <?php if ($payPrestations): ?>
                                     <select id="vPaieSel" class="form-control" aria-label="Prestation à régler">

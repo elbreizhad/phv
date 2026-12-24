@@ -84,10 +84,10 @@ function ppChamps(): array
 function ppCouleurs(): array
 {
     return [
-        'sauge'      => ['label' => 'Sauge',      'a' => ['#3f6b4f', '#8fc3a0'], 'd' => ['#2c4d38', '#b5dcc0'], 't' => ['#e3ede4', '#22352a'], 'c' => ['#b85c38', '#e3936f']],
+        'sauge'      => ['label' => 'Sauge',      'a' => ['#3f6b4f', '#8fc3a0'], 'd' => ['#2c4d38', '#b5dcc0'], 't' => ['#e3ede4', '#22352a'], 'c' => ['#a04a28', '#e3936f']],
         'terracotta' => ['label' => 'Terracotta', 'a' => ['#a4532f', '#e8a07c'], 'd' => ['#7c3c20', '#f3c3a8'], 't' => ['#f6e3d8', '#3a2a22'], 'c' => ['#3f6b4f', '#8fc3a0']],
         'ocean'      => ['label' => 'Océan',      'a' => ['#2f5d73', '#8cc0d6'], 'd' => ['#1f4253', '#b8dbe9'], 't' => ['#dde9ee', '#1d2e36'], 'c' => ['#c07a3a', '#e6aa72']],
-        'prune'      => ['label' => 'Prune',      'a' => ['#6b3f5e', '#d1a2c3'], 'd' => ['#4e2c44', '#e6c6dc'], 't' => ['#efe1ea', '#33232e'], 'c' => ['#b85c38', '#e3936f']],
+        'prune'      => ['label' => 'Prune',      'a' => ['#6b3f5e', '#d1a2c3'], 'd' => ['#4e2c44', '#e6c6dc'], 't' => ['#efe1ea', '#33232e'], 'c' => ['#a04a28', '#e3936f']],
         'olive'      => ['label' => 'Olive',      'a' => ['#5f6a2a', '#c2cc86'], 'd' => ['#454e1c', '#dbe2ab'], 't' => ['#eceed9', '#2c3020'], 'c' => ['#9a5b2e', '#dca170']],
         'lavande'    => ['label' => 'Lavande',    'a' => ['#55538a', '#b3b1e3'], 'd' => ['#3d3b6b', '#d4d3f2'], 't' => ['#e6e5f2', '#2a2a3c'], 'c' => ['#b4654a', '#e39d82']],
     ];

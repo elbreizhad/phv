@@ -43,6 +43,8 @@ function rdvPreparerVisio(PDO $db, array $rdv, int $userId): int
         if (!$dejaEnTransaction) {
             $db->commit();
         }
+        require_once __DIR__ . '/paiements.php';
+        payRelierSeance($db, $userId, $consultId);
         return $consultId;
     } catch (Throwable $e) {
         if (!$dejaEnTransaction && $db->inTransaction()) {
@@ -50,6 +52,35 @@ function rdvPreparerVisio(PDO $db, array $rdv, int $userId): int
         }
         throw $e;
     }
+}
+
+/**
+ * Rendez-vous annulé : le lien de visio et la demande de règlement encore
+ * ouverte sont fermés. Renvoie le règlement déjà reçu, à rembourser (ou null).
+ */
+function rdvFermerSuites(PDO $db, int $rdvId, int $userId): ?array
+{
+    require_once __DIR__ . '/paiements.php';
+    try {
+        $db->prepare("UPDATE visio_salles s JOIN rendez_vous r ON r.consultation_id = s.consultation_id AND r.user_id = s.user_id SET s.statut = 'terminee'
+            WHERE r.id = ? AND r.user_id = ? AND r.statut = 'annule'
+              AND NOT EXISTS (SELECT 1 FROM rendez_vous a WHERE a.consultation_id = r.consultation_id AND a.statut IN ('planifie', 'confirme'))")->execute([$rdvId, $userId]);
+    } catch (PDOException $e) {
+        // tables de visio pas encore créées
+    }
+    foreach (payDuRdv($db, $userId, $rdvId, 'a_payer') as $p) {
+        if (!payFermerSession($db, $p)) { // true : le client venait de payer
+            $db->prepare("UPDATE paiements_seance SET statut = 'annule' WHERE id = ? AND statut = 'a_payer'")->execute([$p['id']]);
+        }
+    }
+    return payDuRdv($db, $userId, $rdvId, 'paye')[0] ?? null;
+}
+
+/** « Le client avait réglé … » : quoi faire de l'argent déjà reçu. */
+function rdvTexteRembourser(array $pay): string
+{
+    return 'Le client avait déjà réglé ' . payEuros((int)$pay['montant_cents'] - (int)($pay['rembourse_cents'] ?? 0)) . ' : si vous le remboursez, '
+        . ($pay['moyen'] === 'stripe' ? 'faites-le depuis votre compte Stripe, l\'avoir se fera tout seul.' : 'notez-le avec « Rembourser (avoir) » sur sa facture.');
 }
 
 /** Séance déjà rattachée à ce rendez-vous (0 : aucune). */
@@ -209,7 +240,7 @@ function rdvEnvoyerQuestionnaire(PDO $db, int $rdvId, int $userId): ?string
         'repondre_a' => (string)$r['p_email'],
     ]);
     if (!$ok) {
-        $db->prepare('UPDATE questionnaires_cliente SET envoye_at = NULL WHERE token = ?')->execute([$token]); // l'agenda ne doit pas dire « envoyé »
+        $db->prepare('UPDATE questionnaires_cliente SET envoye_at = NULL, essais = essais + 1 WHERE token = ?')->execute([$token]); // l'agenda ne doit pas dire « envoyé »
         return "L'envoi a échoué : réessayez plus tard.";
     }
     return null;

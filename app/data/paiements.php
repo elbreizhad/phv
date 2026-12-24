@@ -555,6 +555,9 @@ function paySeanceCreer(PDO $db, int $userId, array $o): array
     if ($montant < 100 || $montant > 500000) {
         throw new RuntimeException('Montant invalide (entre 1 € et 5 000 €).');
     }
+    if (!empty($o['consultation_id'])) {
+        payRelierSeance($db, $userId, (int)$o['consultation_id']); // demande faite à la réservation : la même, pas une deuxième
+    }
     $contexte = isset(payMoments()[$o['contexte'] ?? '']) ? $o['contexte'] : 'apres';
     $libelle = mb_substr(trim((string)($o['libelle'] ?? '')), 0, 200) ?: 'Séance de naturopathie';
     foreach (['facture_id', 'consultation_id', 'demande_id', 'rdv_id'] as $lien) {
@@ -663,6 +666,60 @@ function payRelierFacture(PDO $db, int $userId, int $factureId): void
     }
 }
 
+/**
+ * Règlement demandé à la réservation : rattaché à la séance du rendez-vous, avec
+ * sa facture. La séance sait alors ce qui est déjà payé, rien n'est redemandé.
+ */
+function payRelierSeance(PDO $db, int $userId, int $consultId): void
+{
+    try {
+        $db->prepare("UPDATE paiements_seance p JOIN rendez_vous r ON r.id = p.rdv_id AND r.user_id = p.user_id SET p.consultation_id = r.consultation_id
+            WHERE r.consultation_id = ? AND r.user_id = ? AND p.statut <> 'annule'
+              AND (p.consultation_id IS NULL OR NOT EXISTS (SELECT 1 FROM consultations c WHERE c.id = p.consultation_id))")->execute([$consultId, $userId]);
+        $db->prepare('UPDATE factures f JOIN paiements_seance p ON p.facture_id = f.id AND p.user_id = f.user_id SET f.consultation_id = p.consultation_id
+            WHERE p.consultation_id = ? AND f.user_id = ? AND f.consultation_id IS NULL')->execute([$consultId, $userId]);
+    } catch (PDOException $e) {
+        // colonne créée à la prochaine mise à niveau
+    }
+}
+
+/** Règlements d'un rendez-vous : le sien, ou celui de sa séance. */
+function payDuRdv(PDO $db, int $userId, int $rdvId, string $statut): array
+{
+    try {
+        $st = $db->prepare('SELECT p.* FROM paiements_seance p JOIN rendez_vous r ON r.user_id = p.user_id AND (r.id = p.rdv_id OR (p.rdv_id IS NULL AND p.consultation_id = r.consultation_id))
+            WHERE r.id = ? AND r.user_id = ? AND p.statut = ? ORDER BY p.id DESC');
+        $st->execute([$rdvId, $userId, $statut]);
+        return $st->fetchAll();
+    } catch (PDOException $e) {
+        return []; // colonne créée à la prochaine mise à niveau
+    }
+}
+
+/**
+ * Règlement demandé depuis une demande de rendez-vous : il suit le rendez-vous
+ * fixé, et sa facture est faite s'il était déjà payé (pas de fiche client avant).
+ */
+function payRelierDemande(PDO $db, int $userId, int $demandeId, int $rdvId, int $clientId): void
+{
+    try {
+        $db->prepare("UPDATE paiements_seance SET rdv_id = ?, client_id = COALESCE(client_id, ?) WHERE demande_id = ? AND user_id = ? AND rdv_id IS NULL AND statut <> 'annule'")
+            ->execute([$rdvId, $clientId, $demandeId, $userId]);
+        foreach (payDuRdv($db, $userId, $rdvId, 'paye') as $p) {
+            if (!$p['facture_id']) {
+                payFacturerRegle($db, $p);
+            }
+        }
+        $st = $db->prepare('SELECT consultation_id FROM rendez_vous WHERE id = ? AND user_id = ?');
+        $st->execute([$rdvId, $userId]);
+        if ($c = (int)$st->fetchColumn()) {
+            payRelierSeance($db, $userId, $c);
+        }
+    } catch (Throwable $e) {
+        error_log('Règlement de la demande ' . $demandeId . ' : ' . $e->getMessage());
+    }
+}
+
 /** Demande de règlement à partir du lien public (avec le nom du praticien). */
 function paySeanceParToken(PDO $db, string $token): ?array
 {
@@ -703,6 +760,12 @@ function paySeanceMarquerPaye(PDO $db, array $paiement, string $moyen, array $st
     if (!$maj->rowCount()) {
         return;
     }
+    payFacturerRegle($db, ['moyen' => $moyen, 'stripe_paiement' => $stripe['paiement'] ?? null, 'payee_at' => date('Y-m-d H:i:s')] + $paiement);
+}
+
+/** Facture d'un règlement reçu : la sienne, sinon une nouvelle, encaissée à la date du règlement. */
+function payFacturerRegle(PDO $db, array $paiement): void
+{
     require_once __DIR__ . '/factures.php';
     if (!$paiement['facture_id'] && $paiement['client_id']) {
         try {
@@ -714,10 +777,10 @@ function paySeanceMarquerPaye(PDO $db, array $paiement, string $moyen, array $st
     }
     if ($paiement['facture_id']) {
         factureAttribuerNumero($db, (int)$paiement['facture_id'], (int)$paiement['user_id']);
-        $modeFacture = ['stripe' => 'cb', 'virement' => 'virement', 'especes' => 'especes', 'cheque' => 'cheque', 'carte' => 'cb'][$moyen] ?? 'autre';
-        $db->prepare("UPDATE factures SET statut = 'payee', mode_paiement = ?, date_paiement = CURDATE(),
+        $modeFacture = ['stripe' => 'cb', 'virement' => 'virement', 'especes' => 'especes', 'cheque' => 'cheque', 'carte' => 'cb'][$paiement['moyen']] ?? 'autre';
+        $db->prepare("UPDATE factures SET statut = 'payee', mode_paiement = ?, date_paiement = ?,
                 reference_paiement = COALESCE(?, reference_paiement) WHERE id = ? AND user_id = ? AND statut <> 'payee'")
-            ->execute([$modeFacture, isset($stripe['paiement']) ? mb_substr($stripe['paiement'], 0, 100) : null, $paiement['facture_id'], $paiement['user_id']]);
+            ->execute([$modeFacture, substr((string)$paiement['payee_at'], 0, 10), !empty($paiement['stripe_paiement']) ? mb_substr($paiement['stripe_paiement'], 0, 100) : null, $paiement['facture_id'], $paiement['user_id']]);
     }
 }
 

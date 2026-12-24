@@ -18,6 +18,15 @@ function toggleCollapse(id) {
 }
 
 // Mise à jour des valeurs de score en temps réel
+// Double clic sur un bouton d'envoi : un seul enregistrement
+document.addEventListener('submit', function(e) {
+    const f = e.target;
+    if (e.defaultPrevented || (f.getAttribute('method') || '').toLowerCase() !== 'post') return; // refusé par une confirmation : rien n'est parti
+    if (f._envoiLe && Date.now() - f._envoiLe < 3000) { e.preventDefault(); return; }
+    f._envoiLe = Date.now();
+});
+window.addEventListener('pageshow', function() { document.querySelectorAll('form').forEach(function(f) { f._envoiLe = 0; }); });
+
 document.addEventListener('DOMContentLoaded', function() {
     // Score ranges
     document.querySelectorAll('input[type="range"]').forEach(function(range) {
