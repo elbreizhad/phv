@@ -11,7 +11,7 @@
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-brand">
-            <h1><?= e(APP_NAME) ?></h1>
+            <div class="brand-logo"><img src="<?= APP_URL ?>/assets/img/logo-fond-sombre.svg" alt="<?= e(APP_NAME) ?>" width="190" height="32"></div>
             <div class="brand-subtitle">Outil de consultation</div>
         </div>
 

@@ -24,15 +24,15 @@ $cssV = @filemtime(__DIR__ . '/../assets/site.css') ?: 1;
 <meta property="og:description" content="<?= h($meta['description']) ?>">
 <?php endif; ?>
 <meta property="og:locale" content="fr_FR">
-<?php $ogImage = $meta['og_image'] ?? siteUrl('/assets/og-naturovisio.png'); ?>
+<?php $ogImage = $meta['og_image'] ?? siteUrl('/assets/og-naturovisio.png?v=2'); ?>
 <meta property="og:image" content="<?= h($ogImage) ?>">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="NaturoVisio, la naturopathie en visio">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="<?= h(siteUrl('/favicon.ico')) ?>" sizes="48x48">
-<link rel="icon" href="<?= h(siteUrl('/assets/favicon.svg')) ?>" type="image/svg+xml">
-<link rel="apple-touch-icon" href="<?= h(siteUrl('/apple-touch-icon.png')) ?>">
+<link rel="icon" href="<?= h(siteUrl('/favicon.ico')) ?>?v=2" sizes="48x48">
+<link rel="icon" href="<?= h(siteUrl('/assets/favicon.svg')) ?>?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="<?= h(siteUrl('/apple-touch-icon.png')) ?>?v=2">
 <meta name="theme-color" content="#3f6b4f">
 <link rel="preload" href="<?= h(siteUrl('/assets/fonts/fraunces-latin-wght-normal.woff2')) ?>" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="<?= h(siteUrl('/assets/fonts/source-sans-3-latin-wght-normal.woff2')) ?>" as="font" type="font/woff2" crossorigin>
@@ -51,8 +51,7 @@ $cssV = @filemtime(__DIR__ . '/../assets/site.css') ?: 1;
 <header class="nav">
   <div class="wrap">
     <a class="brand" href="<?= h(siteUrl('/')) ?>">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="var(--sage-tint)"/><path d="M10 24c0-8 5-13 14-14-1 9-6 14-14 14z" fill="var(--sage)"/><path d="M10 24l9-9" stroke="var(--surface)" stroke-width="1.6" stroke-linecap="round"/></svg>
-      <span>NaturoVisio<small>La naturopathie en visio</small></span>
+      <?= siteLogo('La naturopathie en visio') ?>
     </a>
     <nav aria-label="Navigation principale"><ul>
       <li><a href="<?= h(siteUrl('/questions')) ?>">Vos questions</a></li>

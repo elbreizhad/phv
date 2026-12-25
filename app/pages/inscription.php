@@ -156,7 +156,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
 <div class="login-page">
     <div class="login-card ins-card animate-in">
         <div class="brand">
-            <h1>NaturoVisio</h1>
+            <h1><img src="<?= APP_URL ?>/assets/img/logo.svg" alt="NaturoVisio" width="250" height="42"></h1>
             <div class="leaf-accent"></div>
             <p>Créer mon espace praticien</p>
         </div>

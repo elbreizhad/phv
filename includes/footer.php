@@ -2,7 +2,7 @@
 <footer>
   <div class="wrap">
     <div>
-      <strong style="font-family:Fraunces,serif;color:var(--ink);font-size:1.1rem">NaturoVisio</strong>
+      <div class="brand"><?= siteLogo() ?></div>
       <p style="margin-top:.6em">Les informations de ce site sont données à titre éducatif. La naturopathie est une approche complémentaire d'hygiène de vie : elle ne se substitue pas à un avis, un diagnostic ou un traitement médical. En cas de symptôme inquiétant, consultez votre médecin. Urgence : 15 ou 112. Détresse psychologique : 3114.</p>
     </div>
     <div>

@@ -51,7 +51,7 @@ if ($jeton !== '') {
 <div class="login-page">
     <div class="login-card animate-in">
         <div class="brand">
-            <h1><?= e(APP_NAME) ?></h1>
+            <h1><img src="<?= APP_URL ?>/assets/img/logo.svg" alt="NaturoVisio" width="250" height="42"></h1>
             <div class="leaf-accent"></div>
             <p><?= $etat === 'choix' ? 'Choisir un nouveau mot de passe' : 'Mot de passe oublié' ?></p>
         </div>

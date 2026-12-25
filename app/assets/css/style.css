@@ -2484,7 +2484,7 @@ table.table:not(.table-editable) td .row-detail-label { font-size: 0.8rem; }
 /* 1. Menu : intitulés et sous-titre couleur sable, filet sous le logo */
 .sidebar-brand .brand-subtitle,.nav-section{color:var(--brun-300)}
 .sidebar-brand{border-bottom-color:rgba(196,162,124,.25)}
-.sidebar-brand h1::after{content:"";display:block;width:34px;height:2px;border-radius:2px;background:var(--brun-300);margin-top:10px}
+.sidebar-brand .brand-logo::after{content:"";display:block;width:34px;height:2px;border-radius:2px;background:var(--brun-300);margin-top:10px}
 /* 2. Titres de page : petit trait noisette */
 .page-header h1::after{content:"";display:block;width:46px;height:3px;border-radius:3px;background:linear-gradient(90deg,var(--brun-400),var(--brun-200));margin:.5rem 0 .2rem}
 /* 3. Cartes : bord plus chaud, titres écorce, en-tête légèrement teinté */
@@ -2632,3 +2632,7 @@ a.ios-action:hover { color: var(--sage-700); }
 /* Rendez-vous annulé : visible, mais on ne le confond pas avec un vrai */
 .rdv-annule, .rdv-annule * { text-decoration: line-through; color: #55564f !important; }
 .rdv-annule { background: #ebe8e1 !important; }
+
+/* Logo */
+.sidebar-brand .brand-logo img { display: block; width: 100%; max-width: 190px; height: auto; }
+.login-card .brand h1 img { display: block; margin: 0 auto; max-width: 100%; height: auto; }

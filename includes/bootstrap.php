@@ -12,6 +12,7 @@ require $configFile;
 date_default_timezone_set('Europe/Paris'); // quel que soit le réglage du serveur
 require __DIR__ . '/../data/questions.php';
 require __DIR__ . '/../data/editeur.php';
+require_once __DIR__ . '/logo.php';
 
 function db(): PDO
 {
@@ -330,7 +331,7 @@ function siteOrganisationLd(): array
         '@type' => 'Organization',
         'name' => 'NaturoVisio',
         'url' => siteUrl('/'),
-        'logo' => ['@type' => 'ImageObject', 'url' => siteUrl('/assets/logo-naturovisio.png'), 'width' => 512, 'height' => 512],
+        'logo' => ['@type' => 'ImageObject', 'url' => siteUrl('/assets/logo-naturovisio.png?v=2'), 'width' => 512, 'height' => 512],
         'email' => SITE_CONTACT,
         'parentOrganization' => ['@type' => 'Organization', 'name' => $ed['nom'], 'url' => $ed['site']],
     ];

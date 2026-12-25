@@ -54,7 +54,7 @@ $meta = [
         ['@context' => 'https://schema.org', '@type' => 'Article', 'headline' => $question['q'],
          'description' => $description, 'inLanguage' => 'fr-FR', 'wordCount' => questionNbMots($question),
          'dateModified' => $maj, 'author' => siteAuteurLd(), 'publisher' => siteOrganisationLd(),
-         'image' => siteUrl('/assets/og-naturovisio.png'),
+         'image' => siteUrl('/assets/og-naturovisio.png?v=2'),
          'mainEntityOfPage' => questionUrl($question['slug']), 'articleSection' => $cat['label']],
         ['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $faqLd],
         ...($relecteur ? [['@context' => 'https://schema.org', '@type' => 'WebPage', 'url' => questionUrl($question['slug']),
