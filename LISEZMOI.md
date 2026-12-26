@@ -157,9 +157,10 @@ le rôle admin.
 
 ### Offre fondateurs (10 places)
 
-- **Gratuit jusqu'à l'ouverture des RDV + 3 mois** : Administration > Codes d'essai,
-  un code par fondateur (durée en jours jusqu'à la date visée, 1 utilisation). Le code
-  donne l'accès Pro.
+- **Gratuit jusqu'à l'ouverture des RDV + 3 mois** : Administration > Inviter à essayer
+  (ou « Lien d'essai » sur la candidature) : un lien par fondateur, durée et formule au
+  choix, à coller dans WhatsApp ou à envoyer par e-mail. La personne crée son compte sans
+  carte, même si les inscriptions sont fermées. Pour prolonger : Praticiens > sa fiche.
 - **Tarif fondateur à vie** : rien à coder, la page de paiement Stripe accepte les codes
   promo. Dans Stripe (mode réel, et aussi en mode test pour essayer) :
   1. Catalogue de produits > Coupons > Créer : réduction en montant (ex. 10 € / mois)

@@ -60,7 +60,7 @@ initSession();
 // Mise à niveau automatique de la base (colonnes et tables des dernières
 // versions) : un seul déploiement suffit ; vérifié une fois, puis repère
 // écrit dans config/ (fichier ignoré par Git).
-const SCHEMA_APPLI_VERSION = 20;
+const SCHEMA_APPLI_VERSION = 21;
 $schemaRepere = __DIR__ . '/config/.schema-version';
 if ((int)@file_get_contents($schemaRepere) < SCHEMA_APPLI_VERSION) {
     $schemaOk = true;
@@ -686,6 +686,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'stripe-connect':
         case 'stripe-actualiser':
             require __DIR__ . '/pages/actions/paiements-save.php';
+            break;
+
+        case 'admin-code-envoyer':
+            requireAdmin();
+            require __DIR__ . '/pages/actions/admin-code-envoyer.php';
             break;
 
         case 'admin-code-toggle':

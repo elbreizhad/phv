@@ -88,6 +88,21 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
         <div class="alert alert-<?= e($retourType) ?> mb-2"><?= e($retour) ?></div>
     <?php endif; ?>
 
+    <?php $essaiLien = isAdmin() || essaiCompteRefus($uid) !== null ? null : essaiEnAttente(); // arrivée par un lien d'essai
+    if ($essaiLien): $essaiNom = $noms[essaiFormule($essaiLien)] ?? ''; ?>
+    <div class="card" style="margin-bottom:1.5rem;">
+        <div class="card-header"><h3>Votre essai offert</h3></div>
+        <div class="card-body">
+            <p style="margin-top:0"><strong><?= (int)$essaiLien['duree_jours'] ?> jour<?= $essaiLien['duree_jours'] > 1 ? 's' : '' ?></strong> à partir d'aujourd'hui<?= $essaiNom !== '' ? ', formule ' . e($essaiNom) : '' ?>, sans carte bancaire.</p>
+            <form method="POST" action="<?= url('abonnement') ?>">
+                <input type="hidden" name="action" value="abonnement-activer-code">
+                <input type="hidden" name="code" value="<?= e($essaiLien['code']) ?>">
+                <button type="submit" class="btn btn-primary">Activer mon essai</button>
+            </form>
+        </div>
+    </div>
+    <?php endif; ?>
+
     <div class="card" style="margin-bottom:1.5rem;">
         <div class="card-header"><h3>Statut actuel</h3></div>
         <div class="card-body">
@@ -238,7 +253,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
     </div>
     <?php endif; ?>
 
-    <?php if (!$isActive): ?>
+    <?php if (!$isActive && !$essaiLien): ?>
     <div class="card" style="margin-bottom:1.5rem;">
         <div class="card-header"><h3>Activer un code d'essai</h3></div>
         <div class="card-body">

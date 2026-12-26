@@ -295,6 +295,8 @@ function autoPurger(PDO $db, bool $force = false): void
         "DELETE FROM rendez_vous WHERE resa_token IS NOT NULL AND client_id IS NULL AND created_at < NOW() - INTERVAL 12 MONTH",
         "UPDATE rendez_vous SET resa_ip_hash = NULL WHERE resa_ip_hash IS NOT NULL AND created_at < NOW() - INTERVAL 1 DAY",
         "DELETE FROM candidatures_fondateurs WHERE statut <> 'acceptee' AND created_at < NOW() - INTERVAL 12 MONTH",
+        "UPDATE trial_codes SET invite_prenom = NULL, invite_email = NULL WHERE invite_email IS NOT NULL AND created_at < NOW() - INTERVAL 12 MONTH",
+        "UPDATE trial_codes SET invite_prenom = NULL WHERE invite_prenom IS NOT NULL AND created_at < NOW() - INTERVAL 12 MONTH",
         "DELETE FROM liste_attente WHERE prevenu_at IS NOT NULL AND prevenu_at < NOW() - INTERVAL 3 MONTH",
     ] as $sql) {
         try {

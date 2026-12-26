@@ -44,7 +44,7 @@ $copieVieille = !$copie || strtotime($copie) < time() - 30 * 86400;
     <div class="ios-groupe">
         <?= reglagesLigne('praticiens', '#4a6741', 'Praticiens', $pluriel($nbPraticiens, 'compte'), url('admin-users')) ?>
         <?= reglagesLigne('abo', '#b8863b', 'Abonnements', $aboTexte, url('admin-abonnements'), $aboAlerte) ?>
-        <?= reglagesLigne('seances', '#c4704b', "Codes d'essai", $nbCodes ? $nbCodes . ' utilisable' . ($nbCodes > 1 ? 's' : '') : 'Aucun', url('admin-codes')) ?>
+        <?= reglagesLigne('seances', '#c4704b', "Inviter à essayer", $nbCodes ? $nbCodes . ' lien' . ($nbCodes > 1 ? 's' : '') . ' en attente' : 'Créer un lien', url('admin-codes')) ?>
     </div>
 
     <h2 id="site">Site public</h2>

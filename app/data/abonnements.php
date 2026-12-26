@@ -207,6 +207,16 @@ function syncAbonnementsSchema(PDO $db): array
     if (!$idx) {
         $db->exec("ALTER TABLE subscriptions ADD INDEX idx_stripe_abonnement (stripe_abonnement)");
     }
+    // Liens d'essai : formule offerte et destinataire
+    if ($db->query("SHOW TABLES LIKE 'trial_codes'")->fetch()) {
+        $colsEssai = $db->query("SHOW COLUMNS FROM trial_codes")->fetchAll(PDO::FETCH_COLUMN);
+        foreach (['formule' => 'VARCHAR(10) NULL', 'invite_prenom' => 'VARCHAR(100) NULL', 'invite_email' => 'VARCHAR(190) NULL', 'envoye_at' => 'DATETIME NULL'] as $col => $def) {
+            if (!in_array($col, $colsEssai, true)) {
+                $db->exec("ALTER TABLE trial_codes ADD COLUMN $col $def");
+                $log[] = "Colonne trial_codes.$col ajoutée.";
+            }
+        }
+    }
     $log[] = 'Abonnements Stripe vérifiés (colonnes de subscriptions).';
     return $log;
 }

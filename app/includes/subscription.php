@@ -46,56 +46,153 @@ function abonnementOublierStripe(int $userId): void {
     }
 }
 
-function redeemTrialCode(int $userId, string $code): array {
+/** Code (ou lien) d'essai, quel que soit son état ; null s'il n'existe pas. */
+function essaiLire(string $code): ?array {
     $code = strtoupper(trim($code));
-    if ($code === '') {
-        return ['success' => false, 'message' => 'Merci de saisir un code.'];
+    if ($code === '' || strlen($code) > 50) {
+        return null;
     }
-
-    $db = getDB();
-    $stmt = $db->prepare("SELECT * FROM trial_codes WHERE code = ? AND actif = 1");
+    $stmt = getDB()->prepare("SELECT * FROM trial_codes WHERE code = ?");
     $stmt->execute([$code]);
-    $trial = $stmt->fetch();
-
-    if (!$trial) {
-        return ['success' => false, 'message' => 'Code invalide ou désactivé.'];
-    }
-    if ($trial['expires_at'] !== null && $trial['expires_at'] < date('Y-m-d')) {
-        return ['success' => false, 'message' => 'Ce code a expiré.'];
-    }
-    if ((int) $trial['usage_count'] >= (int) $trial['usage_max']) {
-        return ['success' => false, 'message' => 'Ce code a déjà été utilisé le nombre maximal de fois.'];
-    }
-
-    $dateDebut = date('Y-m-d');
-    $dateFin = date('Y-m-d', strtotime('+' . (int) $trial['duree_jours'] . ' days'));
-
-    $existing = $db->prepare("SELECT id FROM subscriptions WHERE user_id = ?");
-    $existing->execute([$userId]);
-    if ($existing->fetch()) {
-        $db->prepare("UPDATE subscriptions SET statut = 'essai', plan_id = NULL, date_debut = ?, date_fin = ?, source = ? WHERE user_id = ?")
-            ->execute([$dateDebut, $dateFin, 'code:' . $code, $userId]);
-        abonnementOublierStripe($userId);
-    } else {
-        $db->prepare("INSERT INTO subscriptions (user_id, plan_id, statut, date_debut, date_fin, source) VALUES (?, NULL, 'essai', ?, ?, ?)")
-            ->execute([$userId, $dateDebut, $dateFin, 'code:' . $code]);
-    }
-
-    $db->prepare("UPDATE trial_codes SET usage_count = usage_count + 1 WHERE id = ?")->execute([$trial['id']]);
-
-    return ['success' => true, 'message' => "Période d'essai activée jusqu'au " . formatDate($dateFin) . "."];
+    return $stmt->fetch() ?: null;
 }
 
-function generateTrialCode(int $createdBy, int $dureeJours, int $usageMax, ?string $expiresAt): string {
+/** Ce qui empêche d'utiliser ce code (null = utilisable). */
+function essaiRefus(?array $essai): ?string {
+    if (!$essai || !(int) $essai['actif']) {
+        return 'Cet essai n\'est pas valable : vérifiez le lien ou le code, ou écrivez-nous.';
+    }
+    if ((int) $essai['usage_count'] >= (int) $essai['usage_max']) {
+        return 'Cet essai a déjà été utilisé.';
+    }
+    if ($essai['expires_at'] !== null && $essai['expires_at'] < date('Y-m-d')) {
+        return 'Cet essai a expiré le ' . formatDate($essai['expires_at']) . '.';
+    }
+    return null;
+}
+
+/** Formule offerte par le code ('' : anciens codes, la formule du compte ne change pas). */
+function essaiFormule(array $essai): string {
+    require_once __DIR__ . '/../data/formules.php';
+    $f = (string) ($essai['formule'] ?? '');
+    return isset(formulesListe()[$f]) ? $f : '';
+}
+
+/** Lien à envoyer au praticien. */
+function essaiLien(string $code): string {
+    require_once __DIR__ . '/../data/comptes.php';
+    return compteUrlBase() . '/index.php?page=inscription&essai=' . rawurlencode($code);
+}
+
+/** Le lien d'essai suivi pendant cette visite, s'il est encore utilisable. */
+function essaiEnAttente(): ?array {
+    $essai = essaiLire((string) ($_SESSION['essai_code'] ?? ''));
+    return essaiRefus($essai) === null ? $essai : null;
+}
+
+/** Pourquoi ce compte ne peut pas prendre d'essai maintenant (null = il peut). */
+function essaiCompteRefus(int $userId): ?string {
+    $sub = getSubscription($userId);
+    if ($sub && in_array($sub['stripe_statut'] ?? '', ['trialing', 'active', 'past_due'], true) && !empty($sub['stripe_abonnement'])) {
+        return 'Vous avez déjà un abonnement en cours : l\'essai offert ne s\'y ajoute pas.';
+    }
+    if ($sub && $sub['statut'] === 'actif' && hasActiveSubscription($userId)) {
+        return 'Votre accès est déjà actif : vous n\'avez pas besoin de cet essai.';
+    }
+    return null;
+}
+
+function redeemTrialCode(int $userId, string $code): array {
+    $non = fn(string $m): array => ['success' => false, 'message' => $m];
+    $code = strtoupper(trim($code));
+    if ($code === '') {
+        return $non('Merci de saisir un code.');
+    }
+    $essai = essaiLire($code);
+    $sub = getSubscription($userId);
+    if ($essai && $sub && $sub['source'] === 'code:' . $essai['code']) {
+        return $non('Vous avez déjà utilisé cet essai.');
+    }
+    $refus = essaiRefus($essai) ?? essaiCompteRefus($userId);
+    if ($refus !== null) {
+        return $non($refus);
+    }
+    $code = $essai['code'];
+    $dateFin = date('Y-m-d', strtotime('+' . (int) $essai['duree_jours'] . ' days'));
+    if ($sub && $sub['statut'] === 'essai' && $sub['date_fin'] !== null && $sub['date_fin'] >= $dateFin) {
+        return $non('Votre essai en cours va déjà jusqu\'au ' . formatDate($sub['date_fin']) . ' : gardez celui-ci pour plus tard.');
+    }
+
+    require_once __DIR__ . '/../data/abonnements.php';
     $db = getDB();
+    $seul = !$db->inTransaction(); // l'inscription crée le compte et l'essai ensemble
+    if ($seul) {
+        $db->beginTransaction();
+    }
+    try {
+        // La place est prise en une seule requête : deux personnes ne peuvent pas prendre la dernière
+        $prise = $db->prepare("UPDATE trial_codes SET usage_count = usage_count + 1
+            WHERE id = ? AND actif = 1 AND usage_count < usage_max AND (expires_at IS NULL OR expires_at >= ?)");
+        $prise->execute([$essai['id'], date('Y-m-d')]);
+        if ($prise->rowCount() !== 1) {
+            if ($seul) {
+                $db->rollBack();
+            }
+            return $non('Cet essai a déjà été utilisé.');
+        }
+        $formule = essaiFormule($essai);
+        aboMaj($db, $userId, ['statut' => 'essai', 'plan_id' => null, 'date_debut' => date('Y-m-d'), 'date_fin' => $dateFin,
+            'source' => 'code:' . $code, 'essai_utilise' => 1] + ($formule !== '' ? ['formule' => $formule] : []));
+        abonnementOublierStripe($userId);
+        if ($formule !== '') {
+            formuleEnregistrer($db, $userId, $formule);
+        }
+        if ($seul) {
+            $db->commit();
+        }
+    } catch (Throwable $e) {
+        if ($seul && $db->inTransaction()) {
+            $db->rollBack();
+        }
+        throw $e;
+    }
+    unset($_SESSION['essai_code']);
+
+    return ['success' => true, 'message' => "Votre essai est ouvert jusqu'au " . formatDate($dateFin) . '.'];
+}
+
+/**
+ * Nouveau code d'essai, à envoyer sous forme de lien.
+ * $d : duree_jours, usage_max, expires_at, formule, prenom, email.
+ */
+function essaiCreer(int $createdBy, array $d): int {
+    $db = getDB();
+    $lettres = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sans 0, O, 1, I, L : faciles à confondre
     do {
-        $code = strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
-        $exists = $db->prepare("SELECT id FROM trial_codes WHERE code = ?");
-        $exists->execute([$code]);
-    } while ($exists->fetch());
+        $code = '';
+        for ($i = 0; $i < 10; $i++) {
+            $code .= $lettres[random_int(0, strlen($lettres) - 1)];
+        }
+    } while (essaiLire($code));
 
-    $db->prepare("INSERT INTO trial_codes (code, duree_jours, usage_max, expires_at, created_by) VALUES (?, ?, ?, ?, ?)")
-        ->execute([$code, $dureeJours, $usageMax, $expiresAt ?: null, $createdBy]);
+    $db->prepare("INSERT INTO trial_codes (code, duree_jours, usage_max, expires_at, formule, invite_prenom, invite_email, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        ->execute([$code, $d['duree_jours'], $d['usage_max'], $d['expires_at'], $d['formule'], $d['prenom'] ?: null, $d['email'] ?: null, $createdBy]);
+    return (int) $db->lastInsertId();
+}
 
-    return $code;
+/** Message prêt à envoyer avec le lien (modifiable avant l'envoi). */
+function essaiMessage(array $essai): string {
+    $formule = essaiFormule($essai);
+    $jours = (int) $essai['duree_jours'];
+    $contenu = $formule === 'essentiel' ? 'dossiers clients, agenda, programmes d\'hygiène vitale et factures au même endroit'
+        : 'dossiers clients, agenda, visio, programmes d\'hygiène vitale et factures au même endroit';
+    $seul = (int) $essai['usage_max'] === 1;
+    return 'Bonjour' . (!empty($essai['invite_prenom']) ? ' ' . $essai['invite_prenom'] : '') . ",\n\n"
+        . "Voici votre accès d'essai à " . APP_NAME . ", l'appli des naturopathes : $contenu.\n\n"
+        . "$jours jour" . ($jours > 1 ? 's' : '') . " offert" . ($jours > 1 ? 's' : '') . ($formule !== '' ? ', formule ' . formulesListe()[$formule] : '')
+        . ". Pas de carte bancaire, rien n'est prélevé à la fin.\n\n"
+        . essaiLien($essai['code']) . "\n\n"
+        . ($seul ? 'Ce lien est personnel' . ($essai['expires_at'] ? ' et reste valable jusqu\'au ' . formatDate($essai['expires_at']) : '') . '. ' : ($essai['expires_at'] ? 'Lien valable jusqu\'au ' . formatDate($essai['expires_at']) . '. ' : ''))
+        . "Pour découvrir l'appli, commencez avec un client inventé plutôt qu'un vrai dossier.\n\n"
+        . 'Une question ? Répondez simplement à ce message.';
 }

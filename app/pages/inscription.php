@@ -10,8 +10,28 @@ header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
 header('Referrer-Policy: same-origin');
 
-if (isLoggedIn()) {
-    redirect(isAdmin() ? 'admin-abonnements' : 'abonnement');
+// Lien d'essai envoyé par l'administration : accès offert, sans carte, même si les inscriptions sont fermées
+$codeEssai = $_POST['essai'] ?? $_GET['essai'] ?? '';
+$codeEssai = is_string($codeEssai) ? strtoupper(trim($codeEssai)) : '';
+$essai = $codeEssai !== '' ? essaiLire($codeEssai) : null;
+$essaiRefus = $codeEssai !== '' ? essaiRefus($essai) : null;
+$offert = $essai && $essaiRefus === null;
+$apercu = $offert && isLoggedIn() && isAdmin() && $_SERVER['REQUEST_METHOD'] === 'GET'; // l'administration vérifie son lien
+if ($offert) {
+    $_SESSION['essai_code'] = $essai['code']; // retrouvé sur la page Abonnement après connexion
+}
+
+if (isLoggedIn() && !$apercu) {
+    if ($codeEssai !== '' && !isAdmin()) {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            redirect('dashboard'); // double envoi du formulaire : le compte vient d'être créé
+        }
+        if ($refus = $essaiRefus ?? essaiCompteRefus(currentUserId())) {
+            flashSet('error', $refus);
+        }
+        redirect('abonnement');
+    }
+    redirect(isAdmin() ? ($codeEssai !== '' ? 'admin-codes' : 'admin-abonnements') : 'abonnement');
 }
 
 $cfg = aboConfig();
@@ -19,7 +39,10 @@ $proposees = aboFormulesProposees();
 $ouvert = $cfg['inscription_ouverte'] && $proposees;
 $noms = formulesListe();
 $contact = defined('SITE_CONTACT') ? SITE_CONTACT : 'contact@naturovisio.fr';
-$stripe = aboStripePret();
+$stripe = aboStripePret() && !$offert;
+if ($offert) {
+    $ouvert = true;
+}
 
 $formule = (string)($_POST['formule'] ?? $_GET['formule'] ?? '');
 if (!isset($proposees[$formule])) {
@@ -29,9 +52,12 @@ $periodicite = (string)($_POST['periodicite'] ?? $_GET['periodicite'] ?? 'mensue
 if (!in_array($periodicite, $proposees[$formule] ?? [], true)) {
     $periodicite = $proposees[$formule][0] ?? 'mensuel';
 }
+if ($offert) {
+    $formule = essaiFormule($essai) ?: 'pro';
+}
 
 $erreur = '';
-$v = ['prenom' => '', 'nom' => '', 'email' => ''];
+$v = ['prenom' => $offert ? (string)($essai['invite_prenom'] ?? '') : '', 'nom' => '', 'email' => ''];
 
 if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'inscription') {
     foreach ($v as $k => $_) {
@@ -62,6 +88,13 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
         $v['username'] = aboIdentifiantLibre($db, $v['prenom'], $v['nom']); // on se connecte avec son e-mail
         $db->beginTransaction();
         $userId = aboCreerCompte($db, $v + ['password' => (string)getPost('password')]);
+        if ($offert) {
+            // compte et essai ensemble : si le lien vient d'être pris par quelqu'un d'autre, aucun compte n'est créé
+            $activation = redeemTrialCode($userId, $codeEssai);
+            if (!$activation['success']) {
+                throw new RuntimeException($activation['message']);
+            }
+        }
         $db->commit();
 
         // Connexion directe au nouveau compte
@@ -78,16 +111,21 @@ if ($ouvert && $_SERVER['REQUEST_METHOD'] === 'POST' && getPost('action') === 'i
         require_once __DIR__ . '/../data/comptes.php';
         $nomFormule = $noms[$formule] ?? ucfirst($formule);
         emailEnvoyer($v['email'], 'Bienvenue sur ' . APP_NAME, emailGabarit('Bienvenue ' . $v['prenom'] . ' !', [
-            'Votre compte ' . APP_NAME . ' est créé (formule ' . $nomFormule . ').',
+            'Votre compte ' . APP_NAME . ' est créé (formule ' . $nomFormule . ').' . ($offert ? ' ' . $activation['message'] . ' Rien ne sera prélevé à la fin.' : ''),
             'Pour vous connecter : votre adresse e-mail (' . mb_strtolower($v['email']) . ') et votre mot de passe. Gardez ce message : il contient le lien de connexion.',
             'La configuration de votre cabinet se fait étape par étape : adresse, séances et tarifs, règlement. Si vous l\'interrompez, elle reprend depuis le tableau de bord.',
         ], ['texte' => 'Me connecter', 'url' => compteUrlBase() . '/index.php?page=login'],
             'Une question ? Répondez simplement à ce message.'), ['nom_destinataire' => $v['prenom'] . ' ' . $v['nom']]);
         emailAvisAdmin('Nouveau compte praticien : ' . $v['prenom'] . ' ' . $v['nom'], [
-            'Formule choisie : ' . $nomFormule . ' (' . $periodicite . ').',
+            $offert ? 'Arrivé par le lien d\'essai ' . $essai['code'] . ' : ' . (int)$essai['duree_jours'] . ' jours offerts, formule ' . $nomFormule . '.'
+                : 'Formule choisie : ' . $nomFormule . ' (' . $periodicite . ').',
             'Identifiant : ' . $v['username'] . ' — ' . $v['email'],
         ]);
 
+        if ($offert) {
+            flashSet('success', 'Bienvenue ! ' . $activation['message']);
+            redirect('demarrage');
+        }
         if ($stripe) {
             try {
                 $url = aboCheckout($db, $userId, $formule, $periodicite);
@@ -129,7 +167,12 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>Créer mon compte - NaturoVisio</title>
+    <title><?= $offert ? 'Votre essai offert' : 'Créer mon compte' ?> - NaturoVisio</title>
+    <?php if ($offert): // aperçu du lien dans WhatsApp, Messenger, SMS… ?>
+    <meta property="og:title" content="Votre essai NaturoVisio offert">
+    <meta property="og:description" content="<?= (int)$essai['duree_jours'] ?> jours pour découvrir l'appli des naturopathes, sans carte bancaire.">
+    <meta property="og:image" content="<?= SITE_PUBLIC_URL ?>/assets/og-naturovisio.png">
+    <?php endif; ?>
     <link rel="stylesheet" href="<?= APP_URL ?>/assets/css/style.css?v=<?= @filemtime(__DIR__ . '/../assets/css/style.css') ?: 1 ?>">
     <style>
         .ins-card { max-width: 620px; width: 100%; }
@@ -158,10 +201,15 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
         <div class="brand">
             <h1><img src="<?= APP_URL ?>/assets/img/logo.svg" alt="NaturoVisio" width="250" height="42"></h1>
             <div class="leaf-accent"></div>
-            <p>Créer mon espace praticien</p>
+            <p><?= $offert ? 'Votre essai offert' : 'Créer mon espace praticien' ?></p>
         </div>
 
-        <?php if (!$ouvert): ?>
+        <?php if ($essaiRefus !== null): ?>
+            <div class="alert alert-warning" role="alert"><span><?= e($essaiRefus) ?></span></div>
+            <p>Vous avez déjà créé votre compte avec ce lien ? <a href="<?= url('login') ?>">Connectez-vous</a>.</p>
+            <p>Sinon, demandez un nouveau lien : <a href="mailto:<?= e($contact) ?>?subject=<?= rawurlencode('Mon lien d\'essai NaturoVisio') ?>"><?= e($contact) ?></a></p>
+            <?php if ($ouvert): ?><p class="text-sm"><a href="<?= url('inscription') ?>">Créer un compte sans ce lien</a></p><?php endif; ?>
+        <?php elseif (!$ouvert): ?>
             <p>Les inscriptions en ligne ne sont pas encore ouvertes.</p>
             <p>Écrivez-nous pour recevoir votre accès d'essai : <a href="mailto:<?= e($contact) ?>?subject=<?= rawurlencode('Inscription NaturoVisio') ?>"><?= e($contact) ?></a></p>
             <p class="text-sm"><a href="<?= url('login') ?>">J'ai déjà un compte</a></p>
@@ -173,13 +221,20 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
             <li><span><?= $stripe ? 3 : 2 ?></span>Configuration</li>
         </ol>
         <?php if ($erreur): ?><div class="alert alert-error" role="alert"><?= e($erreur) ?></div><?php endif; ?>
-        <?php if ($cfg['message_accueil']): ?><div class="ins-note"><?= nl2br(e($cfg['message_accueil'])) ?></div><?php endif; ?>
+        <?php if ($apercu): ?><div class="alert alert-info"><span>Aperçu : voici ce que verra la personne invitée. <a href="<?= url('admin-codes', ['voir' => $essai['id']]) ?>">Retour au lien</a></span></div><?php endif; ?>
+        <?php if ($offert): ?>
+            <div class="ins-note"><strong><?= !empty($essai['invite_prenom']) ? e($essai['invite_prenom']) . ', v' : 'V' ?>ous avez <?= (int)$essai['duree_jours'] ?> jour<?= $essai['duree_jours'] > 1 ? 's' : '' ?> pour essayer NaturoVisio<?= essaiFormule($essai) !== '' ? ', formule ' . e($noms[$formule]) : '' ?>.</strong>
+                Aucune carte bancaire. À la fin, rien n'est prélevé : vous choisissez de continuer ou non.</div>
+        <?php elseif ($cfg['message_accueil']): ?><div class="ins-note"><?= nl2br(e($cfg['message_accueil'])) ?></div><?php endif; ?>
 
         <form method="POST" action="<?= url('inscription') ?>">
             <input type="hidden" name="action" value="inscription">
             <input type="hidden" name="jeton" value="<?= e($_SESSION['inscription_jeton']) ?>">
             <div class="ins-hp" aria-hidden="true"><label>Site web <input type="text" name="site_web" tabindex="-1" autocomplete="off"></label></div>
 
+            <?php if ($offert): ?>
+            <input type="hidden" name="essai" value="<?= e($essai['code']) ?>">
+            <?php else: ?>
             <label class="form-label">Votre formule</label>
             <div class="ins-formules" role="radiogroup">
                 <?php foreach ($proposees as $fk => $pers): ?>
@@ -203,6 +258,7 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
                 <input type="hidden" name="periodicite" value="<?= e($cfg['periodicites'][0]) ?>">
             <?php endif; ?>
             <p class="text-sm text-muted" style="margin:-.4rem 0 1rem"><a href="<?= SITE_PUBLIC_URL ?>/praticiens#formules" target="_blank" rel="noopener">Comparer les formules</a> · TVA non applicable (art. 293 B du CGI).</p>
+            <?php endif; ?>
 
             <div class="ins-2">
                 <div class="form-group">
@@ -232,6 +288,9 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
                 <span>J'accepte les <a href="<?= e($conditions) ?>" target="_blank" rel="noopener">conditions d'utilisation et de vente</a> de NaturoVisio et le <a href="<?= SITE_PUBLIC_URL ?>/contrat-donnees" target="_blank" rel="noopener">contrat sur les données</a>, et je m'inscris en tant que professionnel(le). <a href="<?= SITE_PUBLIC_URL ?>/confidentialite" target="_blank" rel="noopener">Confidentialité</a></span>
             </label>
 
+            <?php if ($offert): ?>
+            <p class="text-sm text-muted" style="margin:0 0 1rem">Pour découvrir l'appli, commencez avec un client inventé plutôt qu'un vrai dossier.</p>
+            <?php else: ?>
             <div class="ins-note">
                 <?php if ($stripe && $cfg['essai_jours'] > 0): ?>
                     <strong><?= (int)$cfg['essai_jours'] ?> jours d'essai gratuit.</strong>
@@ -246,9 +305,10 @@ $euros = fn(?float $m) => $m === null ? '' : rtrim(rtrim(number_format($m, 2, ',
                     Vous choisirez votre mode de paiement une fois le compte créé.
                 <?php endif; ?>
             </div>
+            <?php endif; ?>
 
-            <button type="submit" class="btn btn-primary btn-block btn-lg">
-                <?= $stripe ? 'Créer mon compte et continuer' : 'Créer mon compte' ?>
+            <button type="submit" class="btn btn-primary btn-block btn-lg"<?= $apercu ? ' disabled' : '' ?>>
+                <?= $offert ? 'Commencer mon essai' : ($stripe ? 'Créer mon compte et continuer' : 'Créer mon compte') ?>
             </button>
         </form>
         <p class="text-center text-sm" style="margin-top:1.25rem"><a href="<?= url('login') ?>">J'ai déjà un compte</a></p>

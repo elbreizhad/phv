@@ -621,6 +621,57 @@ $a->aller('agenda', ['action' => 'rdv-save', 'client_id' => $cAlix, 'type_rdv' =
 verifie('lecture seule : aucun rendez-vous créé', (int)$statut("SELECT COUNT(*) FROM rendez_vous WHERE user_id = $ua", []) === $nbRdv);
 $db->exec("UPDATE subscriptions SET statut = 'actif', date_fin = CURDATE() + INTERVAL 1 YEAR WHERE user_id = $ua");
 
+// --- Liens d'essai : créés par l'administration, utilisables inscriptions fermées et sans carte ---
+$db->exec("DELETE FROM users WHERE email LIKE 'essai-%@example.com'");
+$creerLien = static function (array $d) use ($admin, $statut): array {
+    preg_match('/voir=(\d+)/', $admin->aller('admin-codes', ['action' => 'admin-code-save'] + $d + ['duree_jours' => 60, 'usage_max' => 1, 'formule' => 'essentiel', 'expires_at' => ''])['vers'], $m);
+    return [$id = (int)($m[1] ?? 0), (string)$statut('SELECT code FROM trial_codes WHERE id = ?', [$id])];
+};
+$parLien = static function (string $code, string $email) use ($base): array {
+    $n = new Nav($base);
+    preg_match('/name="jeton" value="([a-f0-9]+)"/', $n->aller('inscription&essai=' . $code)['corps'], $m);
+    return [$n, ['action' => 'inscription', 'essai' => $code, 'jeton' => $m[1] ?? '', 'prenom' => 'Lou', 'nom' => 'Essai', 'email' => $email, 'password' => 'Phrase-de-test-44', 'conditions' => '1', 'site_web' => '']];
+};
+[$idLien, $codeLien] = $creerLien(['prenom' => 'Lou', 'email' => 'essai-1@example.com']);
+$r = $admin->aller("admin-codes&voir=$idLien")['corps'];
+verifie("lien d'essai : créé, message prêt", strlen($codeLien) === 10 && str_contains($r, 'essai=' . $codeLien) && str_contains($r, 'Bonjour Lou,') && str_contains($r, '60 jours offerts'));
+verifie("lien d'essai : réservé à l'administration", $a->aller('admin-codes', ['action' => 'admin-code-save', 'duree_jours' => 60])['code'] === 302 && !str_contains($a->aller("admin-codes&voir=$idLien")['corps'], $codeLien));
+$r = (new Nav($base))->aller('inscription&essai=' . $codeLien)['corps'];
+verifie("lien d'essai : ouvert même inscriptions fermées, sans e-mail affiché", str_contains($r, 'Commencer mon essai') && str_contains($r, 'Aucune carte bancaire') && !str_contains($r, 'essai-1@example.com'));
+verifie("lien d'essai : aperçu de l'administration sans envoi possible", str_contains($r = $admin->aller('inscription&essai=' . $codeLien)['corps'], 'Aperçu') && str_contains($r, ' disabled>'));
+[$n1, $d1] = $parLien($codeLien, 'essai-1@example.com');
+[$n2, $d2] = $parLien($codeLien, 'essai-2@example.com');
+sleep(4); // délai anti-robot du formulaire
+$r = $n1->aller('inscription', $d1);
+$idEssai = (int)$statut('SELECT id FROM users WHERE email = ?', ['essai-1@example.com']);
+$sEssai = $db->query("SELECT statut, date_fin, source, formule, essai_utilise FROM subscriptions WHERE user_id = $idEssai")->fetch(PDO::FETCH_ASSOC);
+verifie("lien d'essai : compte et essai ouverts", str_contains($r['vers'], 'demarrage') && $sEssai == ['statut' => 'essai', 'date_fin' => date('Y-m-d', strtotime('+60 days')), 'source' => 'code:' . $codeLien, 'formule' => 'essentiel', 'essai_utilise' => 1]
+    && $statut('SELECT formule FROM users WHERE id = ?', [$idEssai]) === 'essentiel', json_encode($sEssai));
+$n2->aller('inscription', $d2);
+verifie("lien d'essai : une seule personne, sans compte à moitié créé", !$statut('SELECT COUNT(*) FROM users WHERE email = ?', ['essai-2@example.com']) && (int)$statut('SELECT usage_count FROM trial_codes WHERE id = ?', [$idLien]) === 1);
+verifie("lien d'essai : déjà utilisé, message clair", str_contains((new Nav($base))->aller('inscription&essai=' . $codeLien)['corps'], 'déjà été utilisé'));
+$admin->aller('admin-codes', ['action' => 'admin-code-save', 'email' => 'essai-1@example.com', 'duree_jours' => 30]);
+verifie("lien d'essai : compte existant repéré", !$statut("SELECT COUNT(*) FROM trial_codes WHERE invite_email = 'essai-1@example.com' AND id > ?", [$idLien]));
+[$idG, $codeG] = $creerLien(['usage_max' => 3, 'duree_jours' => 90, 'formule' => 'pro']);
+$n1->aller('inscription&essai=' . $codeG);
+verifie("lien d'essai : compte existant, proposé sur la page Abonnement", str_contains($n1->aller('abonnement')['corps'], 'Activer mon essai'));
+$n1->aller('abonnement', ['action' => 'abonnement-activer-code', 'code' => strtolower($codeG)]);
+$n1->aller('abonnement', ['action' => 'abonnement-activer-code', 'code' => $codeG]);
+verifie("lien d'essai : prolonge un essai, une fois par compte", $statut('SELECT date_fin FROM subscriptions WHERE user_id = ?', [$idEssai]) === date('Y-m-d', strtotime('+90 days'))
+    && (int)$statut('SELECT usage_count FROM trial_codes WHERE id = ?', [$idG]) === 1 && $statut('SELECT formule FROM users WHERE id = ?', [$idEssai]) === 'pro');
+$db->exec("UPDATE subscriptions SET statut = 'actif', stripe_abonnement = 'sub_test123456', stripe_statut = 'active', source = 'stripe', date_fin = NULL WHERE user_id = $idEssai");
+[, $codeP] = $creerLien([]);
+$n1->aller('abonnement', ['action' => 'abonnement-activer-code', 'code' => $codeP]);
+verifie("lien d'essai : n'efface jamais un abonnement payé", $statut('SELECT stripe_abonnement FROM subscriptions WHERE user_id = ?', [$idEssai]) === 'sub_test123456');
+$db->prepare('UPDATE trial_codes SET expires_at = CURDATE() - INTERVAL 1 DAY WHERE code = ?')->execute([$codeP]);
+verifie("lien d'essai : expiré", str_contains((new Nav($base))->aller('inscription&essai=' . $codeP)['corps'], 'a expiré le'));
+$admin->aller('admin-codes', ['action' => 'admin-code-toggle', 'code_id' => $idG]);
+verifie("lien d'essai : désactivé", str_contains((new Nav($base))->aller('inscription&essai=' . $codeG)['corps'], 'pas valable') && str_contains((new Nav($base))->aller('inscription&essai[]=x')['corps'], 'pas encore ouvertes'));
+require_once $app . '/data/comptes.php';
+$db->exec("UPDATE subscriptions SET stripe_abonnement = NULL, stripe_statut = NULL WHERE user_id = $idEssai");
+compteSupprimer($db, $idEssai);
+verifie("lien d'essai : compte supprimé, plus de nom ni d'e-mail sur le lien", !$statut('SELECT COUNT(*) FROM trial_codes WHERE invite_email IS NOT NULL OR invite_prenom IS NOT NULL', []));
+
 // --- Pied du menu : l'abonnement et les crédits d'un coup d'œil ---
 $pied = static fn(): string => preg_match('~id="piedMenu">.*?</button>\s*</div>~s', $a->aller('clients')['corps'], $m) ? $m[0] : '';
 $abo = static fn(string $sql) => $db->exec("UPDATE subscriptions SET $sql WHERE user_id = $ua");

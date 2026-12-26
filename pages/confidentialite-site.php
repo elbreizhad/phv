@@ -46,7 +46,7 @@ require __DIR__ . '/../includes/header.php';
     <h2 id="candidatures">Candidatures de naturopathes</h2>
     <p><strong>Données collectées :</strong> identité, coordonnées, ville, spécialités, formation, lien vers votre site ou vos réseaux, message.</p>
     <p><strong>Finalité :</strong> étudier votre candidature et vous recontacter. <strong>Destinataire :</strong> l'équipe NaturoVisio uniquement.</p>
-    <p><strong>Base légale :</strong> votre consentement. <strong>Durée de conservation :</strong> 12 mois après le dernier échange si la candidature n'aboutit pas.</p>
+    <p><strong>Base légale :</strong> votre consentement. <strong>Durée de conservation :</strong> 12 mois après le dernier échange si la candidature n'aboutit pas. Si nous vous envoyons un lien d'essai de l'appli, votre prénom et votre e-mail sont gardés 12 mois avec ce lien.</p>
 
     <h2 id="tchat">Bulle « Une question ? »</h2>
     <p><strong>Données collectées :</strong> votre prénom, votre e-mail ou votre téléphone, vos messages, la page d'où vous écrivez. Merci de ne pas y détailler votre santé : pour un conseil personnalisé, consultez un naturopathe ou votre médecin.</p>

@@ -87,7 +87,7 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
     <div class="card" style="margin-bottom:1.5rem;">
         <div class="card-body">
             <p style="margin:0;">Page d'invitation à envoyer aux naturopathes : <a href="<?= e($siteUrl) ?>/fondateurs" target="_blank" rel="noopener"><?= e($siteUrl) ?>/fondateurs</a> (non référencée par Google).
-            Pour leur offrir l'accès : <a href="<?= url('admin-codes') ?>">Codes d'essai</a>.</p>
+            Pour offrir l'accès à une personne qui a candidaté, touchez « Lien d'essai » sur sa candidature.</p>
         </div>
     </div>
     <?php foreach ($candidatures as $c): ?>
@@ -103,13 +103,14 @@ $siteUrl = defined('SITE_PUBLIC_URL') ? rtrim(SITE_PUBLIC_URL, '/') : 'https://n
                         · reçue le <?= formatDate($c['created_at']) ?>
                     </p>
                 </div>
-                <form method="POST" style="display:flex;gap:.5rem;align-items:center;">
+                <form method="POST" style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;">
                     <input type="hidden" name="action" value="admin-candidature-statut">
                     <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
                     <select name="statut" class="form-control" style="width:auto;">
                         <?php foreach ($statuts as $k => $l): ?><option value="<?= $k ?>"<?= $c['statut'] === $k ? ' selected' : '' ?>><?= $l ?></option><?php endforeach; ?>
                     </select>
-                    <button type="submit" class="btn btn-outline btn-sm">Enregistrer</button>
+                    <button type="submit" class="btn btn-outline btn-sm" style="white-space:nowrap">Enregistrer</button>
+                    <a class="btn btn-primary btn-sm" style="white-space:nowrap" href="<?= url('admin-codes', ['candidature' => $c['id']]) ?>">Lien d'essai</a>
                 </form>
             </div>
             <p style="margin:.7rem 0 0;" class="text-sm">

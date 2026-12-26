@@ -36,6 +36,7 @@ function adminEtatPraticien(array $u): array
     <h1>Praticiens</h1>
     <div class="ios-groupe">
         <a class="ios-ligne ios-action" href="<?= url('admin-user-edit') ?>">Nouveau praticien</a>
+        <a class="ios-ligne ios-action" href="<?= url('admin-codes') ?>">Envoyer un lien d'essai</a>
     </div>
     <h2><?= count($users) ?> compte<?= count($users) > 1 ? 's' : '' ?></h2>
     <div class="ios-groupe">

@@ -258,6 +258,9 @@ function compteSupprimer(PDO $db, int $userId): void
         WHERE c.TABLE_SCHEMA = DATABASE() AND c.COLUMN_NAME = 'user_id' AND c.TABLE_NAME <> 'users'")->fetchAll(PDO::FETCH_COLUMN);
     $db->beginTransaction();
     try {
+        // le lien d'essai par lequel la personne est arrivée ne garde ni son prénom ni son e-mail
+        $db->prepare("UPDATE trial_codes SET invite_prenom = NULL, invite_email = NULL
+            WHERE CONCAT('code:', code) = (SELECT source FROM subscriptions WHERE user_id = ?) OR invite_email = (SELECT email FROM users WHERE id = ?)")->execute([$userId, $userId]);
         foreach ($tables as $t) {
             $db->prepare("DELETE FROM `$t` WHERE user_id = ?")->execute([$userId]);
         }
