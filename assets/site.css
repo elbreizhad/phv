@@ -385,3 +385,20 @@ legend .opt{font-weight:400;color:var(--ink-soft)}
 .fd-faq-plus{margin:1.2rem 0 0;text-align:center}
 @media(max-width:820px){.fd-hero-in{grid-template-columns:1fr}}
 @media(max-width:420px){.fd-keys li{grid-template-columns:1fr;gap:4px}}
+
+/* Fondateurs : barre fixe « Demander à tester », effacée quand le formulaire est à l'écran */
+.fd-fixe{position:fixed;left:0;right:0;bottom:0;z-index:50;background:light-dark(#2c4d38,#17251c);color:#fff;border-top:1px solid rgba(255,255,255,.18);padding:10px 0 calc(10px + env(safe-area-inset-bottom));transition:transform .25s,visibility .25s}
+.fd-fixe .wrap{display:flex;align-items:center;justify-content:center;gap:12px 28px}
+.fd-fixe p{margin:0;line-height:1.25}
+.fd-fixe b,.fd-fixe span{display:block}
+.fd-fixe i{font-style:normal}
+#candidature{scroll-margin-top:96px}
+.fd-fixe span{font-size:.9rem;color:#cfe0d3}
+.fd-fixe .btn{flex:none;min-height:44px;padding:.7em 1.3em}
+.fd-fixe .btn:focus-visible{outline:3px solid #e9a27f;outline-offset:2px}
+.fd-fixe.est-cachee{transform:translateY(100%);visibility:hidden}
+body:has(.fd-fixe) footer{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+body:has(.fd-fixe:not(.est-cachee)) .tchat{bottom:calc(82px + env(safe-area-inset-bottom))}
+body:has(.fd-fixe:not(.est-cachee)) .tchat-panneau{max-height:min(620px,calc(100vh - 175px))}
+@media(max-width:560px){.fd-fixe .wrap{justify-content:space-between}.fd-fixe b{font-size:.95rem}.fd-fixe span{font-size:.85rem}.fd-fixe i{display:none}}
+@media(prefers-reduced-motion:reduce){.fd-fixe{transition:none}}

@@ -349,7 +349,7 @@ $faqFondateurs = [
   <div class="wrap">
     <div class="fd-form" id="candidature">
       <h2 class="fd-h2">Proposer ma candidature</h2>
-      <p class="fd-sub">Nous vous répondons par e-mail, rapidement.</p>
+      <p class="fd-sub">C'est aussi ici que vous demandez à tester l'appli. Nous vous répondons par e-mail, rapidement.</p>
       <?php if ($etat === 'ok'): ?>
         <p class="attente-ok" role="status">Merci ! Votre candidature est bien arrivée. Nous revenons vers vous rapidement par e-mail.</p>
       <?php else: ?>
@@ -382,5 +382,23 @@ $faqFondateurs = [
     </div>
   </div>
 </section>
+<?php if ($etat !== 'ok'): ?>
+<aside class="fd-fixe" id="fd-fixe" aria-label="Demander à tester l'appli">
+  <div class="wrap">
+    <p><b>10 places<i> de fondateurs</i></b><span>Appli offerte<i> au départ</i></span></p>
+    <a class="btn fd-btn" href="#candidature">Demander à tester</a>
+  </div>
+</aside>
+<script>
+// La barre s'efface quand le formulaire est à l'écran, pour ne pas couvrir les champs.
+(function () {
+  var barre = document.getElementById('fd-fixe'), form = document.getElementById('candidature');
+  if (!('IntersectionObserver' in window)) return;
+  new IntersectionObserver(function (e) {
+    barre.classList.toggle('est-cachee', e[e.length - 1].isIntersecting);
+  }, { rootMargin: '0px 0px -25% 0px' }).observe(form);
+})();
+</script>
+<?php endif; ?>
 <script src="<?= h(siteUrl('/assets/visionneuse.js')) ?>?v=<?= @filemtime(__DIR__ . '/../assets/visionneuse.js') ?: 1 ?>" defer></script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
